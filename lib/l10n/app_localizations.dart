@@ -11773,6 +11773,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'El hub alcanzó el máximo de 64 canales'**
   String get errorChannelLimit;
+
+  /// No description provided for @bayStateFree.
+  ///
+  /// In es, this message translates to:
+  /// **'Libre'**
+  String get bayStateFree;
+
+  /// No description provided for @bayStateOccupied.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocupada'**
+  String get bayStateOccupied;
+
+  /// No description provided for @bayStateUnknown.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin lectura'**
+  String get bayStateUnknown;
 }
 
 class _AppLocalizationsDelegate

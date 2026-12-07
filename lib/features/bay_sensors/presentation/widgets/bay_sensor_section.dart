@@ -182,6 +182,14 @@ class _MappedSensorState extends State<_MappedSensor> {
           runSpacing: Space.xs,
           children: [
             StatusChip(
+              label: _stateLabel(l10n, sensor.state),
+              tone: switch (sensor.state) {
+                BayState.free => StatusTone.success,
+                BayState.occupied => StatusTone.pending,
+                BayState.unknown => StatusTone.neutral,
+              },
+            ),
+            StatusChip(
               label: _healthLabel(l10n, sensor.health),
               tone: sensor.health == BayHealth.ok
                   ? StatusTone.success
@@ -313,6 +321,12 @@ class _UnmappedSensor extends StatelessWidget {
     );
   }
 }
+
+String _stateLabel(AppLocalizations l10n, BayState state) => switch (state) {
+  BayState.free => l10n.bayStateFree,
+  BayState.occupied => l10n.bayStateOccupied,
+  BayState.unknown => l10n.bayStateUnknown,
+};
 
 String _healthLabel(AppLocalizations l10n, BayHealth health) =>
     switch (health) {

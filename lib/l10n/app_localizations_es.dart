@@ -6735,4 +6735,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get errorChannelLimit => 'El hub alcanzó el máximo de 64 canales';
+
+  @override
+  String get bayStateFree => 'Libre';
+
+  @override
+  String get bayStateOccupied => 'Ocupada';
+
+  @override
+  String get bayStateUnknown => 'Sin lectura';
 }

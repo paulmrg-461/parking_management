@@ -3934,5 +3934,8 @@
   "errorSpotHasSensor": "La bahía ya tiene un sensor mapeado",
   "errorMismatchNotFound": "La discrepancia ya no existe",
   "errorMismatchResolved": "La discrepancia ya se resolvió",
-  "errorChannelLimit": "El hub alcanzó el máximo de 64 canales"
+  "errorChannelLimit": "El hub alcanzó el máximo de 64 canales",
+  "bayStateFree": "Libre",
+  "bayStateOccupied": "Ocupada",
+  "bayStateUnknown": "Sin lectura"
 }

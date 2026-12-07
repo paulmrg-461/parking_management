@@ -37,6 +37,7 @@ void main() {
     expect(find.byKey(const Key('bay_sensor_mapped')), findsOneWidget);
     expect(find.textContaining('Canal 3'), findsOneWidget);
     expect(find.text('Saludable'), findsOneWidget);
+    expect(find.text('Ocupada'), findsOneWidget);
     expect(find.byKey(const Key('bay_sensor_unmap')), findsOneWidget);
   });
 

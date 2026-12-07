@@ -3402,5 +3402,8 @@
   "errorSpotHasSensor": "The bay already has a mapped sensor",
   "errorMismatchNotFound": "The discrepancy no longer exists",
   "errorMismatchResolved": "The discrepancy is already resolved",
-  "errorChannelLimit": "The hub reached its limit of 64 channels"
+  "errorChannelLimit": "The hub reached its limit of 64 channels",
+  "bayStateFree": "Free",
+  "bayStateOccupied": "Occupied",
+  "bayStateUnknown": "No reading"
 }
