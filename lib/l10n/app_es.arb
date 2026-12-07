@@ -3817,5 +3817,122 @@
   "errorBarrierRate": "Demasiadas aperturas manuales; espera un momento",
   "errorBarrierCommandNotFound": "La orden ya no existe",
   "barrierSave": "Guardar",
-  "barrierSaved": "Configuración guardada"
+  "barrierSaved": "Configuración guardada",
+  "baySensorsTitle": "Sensores de bahía",
+  "baySensorFree": "Sensor: bahía libre",
+  "baySensorOccupied": "Sensor: bahía ocupada",
+  "baySensorStale": "Sensor: sin datos recientes",
+  "baySensorFault": "Sensor: falla",
+  "baySensorFlapping": "Sensor: lecturas inestables",
+  "baySensorUnmapped": "Sensor: sin bahía asignada",
+  "baySensorUnknown": "Sensor: sin lectura",
+  "bayAlertsTitle": "Discrepancias de bahía",
+  "bayAlertsHint": "El sensor no coincide con el sistema. Es informativo: no cambia sesiones ni capacidad.",
+  "bayAlertsEmpty": "Los sensores coinciden con el sistema.",
+  "bayAlertOccupiedUnassigned": "Ocupada sin sesión",
+  "bayAlertAssignedEmpty": "Sesión sin vehículo",
+  "bayAlertOutOfService": "Ocupada fuera de servicio",
+  "bayAlertDismiss": "Descartar",
+  "bayAlertDismissed": "Discrepancia descartada",
+  "baySensorSection": "Sensor de bahía",
+  "baySensorNone": "Sin sensor mapeado",
+  "baySensorNoneHint": "Mapea un canal del hub para ver la ocupación real.",
+  "baySensorMap": "Mapear",
+  "baySensorUnmap": "Desmapear",
+  "baySensorUnmapTitle": "Desmapear el sensor",
+  "baySensorSelectTitle": "Sensores libres",
+  "baySensorSelectEmpty": "No hay sensores libres. Conecta un hub o desmapea otro canal.",
+  "baySensorThreshold": "Umbral de ocupación",
+  "baySensorHysteresis": "Histéresis",
+  "baySensorSaveThreshold": "Guardar umbral",
+  "baySensorSaved": "Sensor actualizado",
+  "baySensorNoReport": "Sin lecturas todavía",
+  "baySensorTypeUltrasonic": "Ultrasónico",
+  "baySensorTypeMagnetic": "Magnético",
+  "baySensorTypeContact": "Contacto",
+  "baySensorHealthOk": "Saludable",
+  "baySensorHealthStale": "Sin datos",
+  "baySensorHealthFault": "Falla",
+  "baySensorHealthFlapping": "Inestable",
+  "baySensorHealthUnmapped": "Sin bahía",
+  "baySensorHealthNeverSeen": "Nunca visto",
+  "baySettingsTitle": "Ajustes de sensores",
+  "baySettingsDebounce": "Antirrebote (s)",
+  "baySettingsStale": "Sin datos tras (min)",
+  "baySettingsFlap": "Cambios por hora para alertar",
+  "baySettingsGrace": "Gracia de discrepancia (min)",
+  "baySettingsCooldown": "Enfriamiento de alerta (min)",
+  "baySettingsHint": "Los sensores son informativos: nunca cambian la capacidad ni cierran sesiones.",
+  "baySettingsSaved": "Ajustes guardados",
+  "baySensorAdminOnly": "Solo un administrador puede mapear sensores",
+  "bayAlertSince": "Abierta hace {minutes} min",
+  "@bayAlertSince": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "baySensorUnmapBody": "El sensor dejará de reportar la bahía {code}. La bahía sigue funcionando sin sensor.",
+  "@baySensorUnmapBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "baySensorChannel": "Canal {channel}",
+  "@baySensorChannel": {
+    "placeholders": {
+      "channel": {
+        "type": "int"
+      }
+    }
+  },
+  "baySensorHub": "Hub {name}",
+  "@baySensorHub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "baySensorLastReport": "Última lectura {when}",
+  "@baySensorLastReport": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "baySensorRaw": "Último valor {value}",
+  "@baySensorRaw": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "baySensorFlaps": "{count} cambios en la última hora",
+  "@baySensorFlaps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "baySensorThresholdHint": "{unit}; 0 usa el valor por defecto",
+  "@baySensorThresholdHint": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "errorSensorNotFound": "El sensor ya no existe",
+  "errorSensorAlreadyMapped": "Ese sensor ya está en otra bahía",
+  "errorSpotHasSensor": "La bahía ya tiene un sensor mapeado",
+  "errorMismatchNotFound": "La discrepancia ya no existe",
+  "errorMismatchResolved": "La discrepancia ya se resolvió",
+  "errorChannelLimit": "El hub alcanzó el máximo de 64 canales"
 }

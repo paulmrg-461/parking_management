@@ -23,6 +23,9 @@ String? routeForNotification(AppNotification notification) {
     'barrier_manual_open' ||
     'barrier_command_failed' ||
     'barrier_fault' => '/barrier',
+    // A bay discrepancy is fixed on the board (dismiss) or in the bay editor.
+    'bay_mismatch' => '/',
+    'bay_sensor_unhealthy' => '/spots',
     _ => null,
   };
 }

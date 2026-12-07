@@ -15,6 +15,7 @@ Start here, then open the page you need.
 | [`database.md`](database.md) | Tables, relationships (ER diagram), RPC catalog, RLS model and migration rules. |
 | [`barrier-control.md`](barrier-control.md) | **Barriers**: who may open one, signed commands, the operator page, firmware contract, retention and rollback. |
 | [`lpr-gate.md`](lpr-gate.md) | **Plate camera**: decision table, operator inbox, settings, device protocol, retention and rollback. |
+| [`bay-sensors.md`](bay-sensors.md) | **Bay sensors**: effective state, health, discrepancies, hub protocol, calibration, wiring and pilot. |
 | [`device-gateway.md`](device-gateway.md) | **Device protocol**: headers, endpoints, error table, retry/sequence rules, key rotation and the automated smoke. |
 | [`slot-board.md`](slot-board.md) | **Slot board**: the live bay grid, its states and the operator actions. |
 | [`ui-kit.md`](ui-kit.md) | **Design system**: four screen states, shared widgets, tokens, accessibility and per-module conventions. |

@@ -18,6 +18,8 @@ import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../../core/widgets/submission_feedback.dart';
 import '../../../auth/application/auth_cubit.dart';
+import '../../../bay_sensors/application/bay_occupancy_cubit.dart';
+import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
 import '../../../auth/domain/entities/user.dart';
 import '../../../check_out/domain/entities/check_out_preview.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
@@ -62,6 +64,7 @@ class _SlotBoardCardState extends State<SlotBoardCard> {
           filter: _filter,
           onFilter: (filter) => setState(() => _filter = filter),
           reservations: widget.reservations,
+          occupancy: _occupancy(context),
         ),
         DashboardFailure(:final failure) => Card(
           child: Padding(
@@ -82,6 +85,21 @@ class _SlotBoardCardState extends State<SlotBoardCard> {
         _ => const _SlotBoardSkeleton(),
       },
     );
+  }
+}
+
+/// Sensor layer of the board, when the page provides it. Advisory: the dots
+/// never change a cell's colour or the counts.
+BayOccupancy? _occupancy(BuildContext context) {
+  try {
+    return context.select<BayOccupancyCubit, BayOccupancy?>(
+      (cubit) => switch (cubit.state) {
+        BayOccupancyLoaded(:final occupancy) => occupancy,
+        _ => null,
+      },
+    );
+  } on ProviderNotFoundException {
+    return null;
   }
 }
 
@@ -124,12 +142,14 @@ class _Board extends StatelessWidget {
     required this.filter,
     required this.onFilter,
     this.reservations,
+    this.occupancy,
   });
 
   final SlotBoard board;
   final SlotFilter filter;
   final ValueChanged<SlotFilter> onFilter;
   final ReservationRepository? reservations;
+  final BayOccupancy? occupancy;
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +208,7 @@ class _Board extends StatelessWidget {
                 board: board,
                 filter: filter,
                 reservations: reservations,
+                occupancy: occupancy,
               ),
               if (board.holds.isNotEmpty)
                 _HoldsStrip(board: board, reservations: reservations),
@@ -456,11 +477,13 @@ class _SpotMap extends StatelessWidget {
     required this.board,
     required this.filter,
     this.reservations,
+    this.occupancy,
   });
 
   final SlotBoard board;
   final SlotFilter filter;
   final ReservationRepository? reservations;
+  final BayOccupancy? occupancy;
 
   bool _shows(ParkingSpot spot) => switch (filter) {
     SlotFilter.all => true,
@@ -519,6 +542,7 @@ class _SpotMap extends StatelessWidget {
                                 spot: spot,
                                 session: board.sessionAt(spot),
                                 reservations: reservations,
+                                sensor: occupancy?.of(spot.id),
                                 size: size,
                               ),
                               _ => _EmptySpotCell(
@@ -563,12 +587,14 @@ class _SpotCell extends StatelessWidget {
     required this.spot,
     this.session,
     this.reservations,
+    this.sensor,
     this.size = SpotCellView.cellSize,
   });
 
   final ParkingSpot spot;
   final SlotSession? session;
   final ReservationRepository? reservations;
+  final BayReading? sensor;
   final double size;
 
   @override
@@ -581,6 +607,7 @@ class _SpotCell extends StatelessWidget {
       spot: spot,
       size: size,
       occupied: occupied,
+      sensor: sensor,
       primary: occupied ? session!.plate : spot.code,
       secondary: !active
           ? l10n.slotMaintenanceShort

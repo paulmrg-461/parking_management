@@ -13,6 +13,8 @@ import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../auth/application/auth_cubit.dart';
+import '../../bay_sensors/application/bay_occupancy_cubit.dart';
+import '../../bay_sensors/presentation/widgets/bay_alerts_card.dart';
 import '../../auth/domain/entities/auth_session.dart';
 import '../../auth/domain/entities/user.dart';
 import '../../lots/presentation/lot_switcher.dart';
@@ -41,6 +43,11 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     unawaited(context.read<DashboardCubit>().load());
+    try {
+      unawaited(context.read<BayOccupancyCubit>().load());
+    } on ProviderNotFoundException {
+      // Isolated tests: the board simply draws no sensor dots.
+    }
   }
 
   @override
@@ -171,6 +178,8 @@ class _Dashboard extends StatelessWidget {
           const SizedBox(height: Space.md),
           if (stale == null) const OccupancyForecastCard(),
           if (stale == null) ...[
+            const SizedBox(height: Space.md),
+            const BayAlertsCard(),
             const SizedBox(height: Space.md),
             SlotBoardCard(reservations: reservations),
             const SizedBox(height: Space.md),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/status_colors.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
 import '../../domain/entities/parking_spot.dart';
 
@@ -17,6 +19,7 @@ class SpotCellView extends StatelessWidget {
     this.size = cellSize,
     this.highlighted = false,
     this.occupied = false,
+    this.sensor,
   });
 
   /// Edge of one bay, in logical pixels.
@@ -42,6 +45,10 @@ class SpotCellView extends StatelessWidget {
   /// occupied bays are easy to tell apart.
   final bool occupied;
 
+  /// What the bay sensor reports. Advisory only: it paints a dot and never
+  /// changes the bay's color, the capacity or a session.
+  final BayReading? sensor;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -53,7 +60,7 @@ class SpotCellView extends StatelessWidget {
         ? scheme.primary
         : status.success;
     final scale = size / cellSize;
-    return Container(
+    final cell = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -118,6 +125,65 @@ class SpotCellView extends StatelessWidget {
         ),
       ),
     );
+    if (sensor == null) {
+      return cell;
+    }
+    final mark = _SensorMark.of(context, sensor!);
+    return Stack(
+      children: [
+        cell,
+        Positioned(
+          top: 3,
+          right: 3,
+          child: Semantics(
+            label: mark.label,
+            child: Tooltip(
+              message: mark.label,
+              child: Container(
+                key: const Key('spot_sensor_dot'),
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: mark.color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: scheme.surface, width: 1),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The dot that reports what the bay sensor sees: green free, blue occupied,
+/// amber when the sensor itself is not trustworthy.
+class _SensorMark {
+  const _SensorMark(this.color, this.label);
+
+  final Color color;
+  final String label;
+
+  static _SensorMark of(BuildContext context, BayReading reading) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final status = StatusColors.of(context);
+    return switch (reading.health) {
+      BayHealth.stale => _SensorMark(status.warning, l10n.baySensorStale),
+      BayHealth.fault => _SensorMark(scheme.error, l10n.baySensorFault),
+      BayHealth.flapping => _SensorMark(status.warning, l10n.baySensorFlapping),
+      BayHealth.unmapped => _SensorMark(scheme.outline, l10n.baySensorUnmapped),
+      BayHealth.neverSeen => _SensorMark(scheme.outline, l10n.baySensorUnknown),
+      BayHealth.ok => switch (reading.state) {
+        BayState.free => _SensorMark(status.success, l10n.baySensorFree),
+        BayState.occupied => _SensorMark(
+          scheme.primary,
+          l10n.baySensorOccupied,
+        ),
+        BayState.unknown => _SensorMark(scheme.outline, l10n.baySensorUnknown),
+      },
+    };
   }
 }
 

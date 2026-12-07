@@ -15,6 +15,10 @@ import '../../emergency/presentation/emergency_action.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/submission_feedback.dart';
+import '../../bay_sensors/application/bay_sensors_cubit.dart';
+import '../../bay_sensors/application/bay_settings_cubit.dart';
+import '../../bay_sensors/presentation/widgets/bay_sensor_section.dart';
+import '../../bay_sensors/presentation/widgets/bay_settings_sheet.dart';
 import '../../../core/utils/formatters.dart';
 import '../../check_out/domain/entities/slot_board.dart';
 import '../../home/application/dashboard_cubit.dart';
@@ -40,6 +44,19 @@ class _SpotsPageState extends State<SpotsPage> {
   void initState() {
     super.initState();
     unawaited(context.read<SpotsCubit>().load());
+    try {
+      unawaited(context.read<BaySensorsCubit>().load());
+    } on ProviderNotFoundException {
+      // Isolated tests: the sensor block stays hidden.
+    }
+  }
+
+  void _openSensorSettings(BuildContext context) {
+    try {
+      showBaySettingsSheet(context, context.read<BaySettingsCubit>());
+    } on ProviderNotFoundException {
+      // Isolated tests: no settings cubit to open.
+    }
   }
 
   /// Spots configured in Ajustes (`0` = no limit), read from the shell
@@ -66,6 +83,13 @@ class _SpotsPageState extends State<SpotsPage> {
       appBar: AppBar(
         title: Text(l10n.spotsTitle),
         actions: [
+          if (widget.isAdmin)
+            IconButton(
+              key: const Key('bay_settings_button'),
+              tooltip: l10n.baySettingsTitle,
+              icon: const Icon(Icons.sensors_outlined),
+              onPressed: () => _openSensorSettings(context),
+            ),
           IconButton(
             tooltip: l10n.homeRefreshTooltip,
             icon: const Icon(Icons.refresh),
@@ -391,13 +415,19 @@ class _CellTarget extends StatelessWidget {
 
   Future<void> _edit(BuildContext context, ParkingSpot spot) {
     final cubit = context.read<SpotsCubit>();
+    BaySensorsCubit? sensors;
+    try {
+      sensors = context.read<BaySensorsCubit>();
+    } on ProviderNotFoundException {
+      // Isolated tests: the sheet opens without the sensor block.
+    }
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => BlocProvider<SpotsCubit>.value(
         value: cubit,
-        child: _EditSpotSheet(spot: spot),
+        child: _EditSpotSheet(spot: spot, sensors: sensors),
       ),
     );
   }
@@ -500,9 +530,12 @@ class _AddSpotDialogState extends State<_AddSpotDialog> {
 }
 
 class _EditSpotSheet extends StatefulWidget {
-  const _EditSpotSheet({required this.spot});
+  const _EditSpotSheet({required this.spot, this.sensors});
 
   final ParkingSpot spot;
+
+  /// Editor of the bay sensors; null when the page runs without them.
+  final BaySensorsCubit? sensors;
 
   @override
   State<_EditSpotSheet> createState() => _EditSpotSheetState();
@@ -636,6 +669,15 @@ class _EditSpotSheetState extends State<_EditSpotSheet> {
                   ),
                 ),
               ],
+              if (widget.sensors case final sensors?) ...[
+                const Divider(height: Space.lg),
+                BaySensorSection(
+                  spotId: widget.spot.id,
+                  cubit: sensors,
+                  canEdit: true,
+                ),
+              ],
+              const SizedBox(height: Space.sm),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(

@@ -156,6 +156,11 @@ Recommended crons:
   year of openings. The `firmware` bucket is private and served only by the
   gateway.
 
+- **Bay sensors**: `evaluate_bay_mismatches()` and `purge_bay_sensor_events()`
+  run in `jobs.sh` and the host cron; keep `JOBS_INTERVAL_SECONDS=60` so the
+  grace window and the discrepancy alerts stay meaningful. Sensors are
+  advisory and never touch capacity or sessions; see `bay-sensors.md`.
+
 ## 9. Scaling notes
 
 - The DB is the bottleneck for writes (capacity locks are per category).

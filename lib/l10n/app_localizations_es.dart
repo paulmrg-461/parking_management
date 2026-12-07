@@ -6531,4 +6531,208 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get barrierSaved => 'Configuración guardada';
+
+  @override
+  String get baySensorsTitle => 'Sensores de bahía';
+
+  @override
+  String get baySensorFree => 'Sensor: bahía libre';
+
+  @override
+  String get baySensorOccupied => 'Sensor: bahía ocupada';
+
+  @override
+  String get baySensorStale => 'Sensor: sin datos recientes';
+
+  @override
+  String get baySensorFault => 'Sensor: falla';
+
+  @override
+  String get baySensorFlapping => 'Sensor: lecturas inestables';
+
+  @override
+  String get baySensorUnmapped => 'Sensor: sin bahía asignada';
+
+  @override
+  String get baySensorUnknown => 'Sensor: sin lectura';
+
+  @override
+  String get bayAlertsTitle => 'Discrepancias de bahía';
+
+  @override
+  String get bayAlertsHint =>
+      'El sensor no coincide con el sistema. Es informativo: no cambia sesiones ni capacidad.';
+
+  @override
+  String get bayAlertsEmpty => 'Los sensores coinciden con el sistema.';
+
+  @override
+  String get bayAlertOccupiedUnassigned => 'Ocupada sin sesión';
+
+  @override
+  String get bayAlertAssignedEmpty => 'Sesión sin vehículo';
+
+  @override
+  String get bayAlertOutOfService => 'Ocupada fuera de servicio';
+
+  @override
+  String get bayAlertDismiss => 'Descartar';
+
+  @override
+  String get bayAlertDismissed => 'Discrepancia descartada';
+
+  @override
+  String get baySensorSection => 'Sensor de bahía';
+
+  @override
+  String get baySensorNone => 'Sin sensor mapeado';
+
+  @override
+  String get baySensorNoneHint =>
+      'Mapea un canal del hub para ver la ocupación real.';
+
+  @override
+  String get baySensorMap => 'Mapear';
+
+  @override
+  String get baySensorUnmap => 'Desmapear';
+
+  @override
+  String get baySensorUnmapTitle => 'Desmapear el sensor';
+
+  @override
+  String get baySensorSelectTitle => 'Sensores libres';
+
+  @override
+  String get baySensorSelectEmpty =>
+      'No hay sensores libres. Conecta un hub o desmapea otro canal.';
+
+  @override
+  String get baySensorThreshold => 'Umbral de ocupación';
+
+  @override
+  String get baySensorHysteresis => 'Histéresis';
+
+  @override
+  String get baySensorSaveThreshold => 'Guardar umbral';
+
+  @override
+  String get baySensorSaved => 'Sensor actualizado';
+
+  @override
+  String get baySensorNoReport => 'Sin lecturas todavía';
+
+  @override
+  String get baySensorTypeUltrasonic => 'Ultrasónico';
+
+  @override
+  String get baySensorTypeMagnetic => 'Magnético';
+
+  @override
+  String get baySensorTypeContact => 'Contacto';
+
+  @override
+  String get baySensorHealthOk => 'Saludable';
+
+  @override
+  String get baySensorHealthStale => 'Sin datos';
+
+  @override
+  String get baySensorHealthFault => 'Falla';
+
+  @override
+  String get baySensorHealthFlapping => 'Inestable';
+
+  @override
+  String get baySensorHealthUnmapped => 'Sin bahía';
+
+  @override
+  String get baySensorHealthNeverSeen => 'Nunca visto';
+
+  @override
+  String get baySettingsTitle => 'Ajustes de sensores';
+
+  @override
+  String get baySettingsDebounce => 'Antirrebote (s)';
+
+  @override
+  String get baySettingsStale => 'Sin datos tras (min)';
+
+  @override
+  String get baySettingsFlap => 'Cambios por hora para alertar';
+
+  @override
+  String get baySettingsGrace => 'Gracia de discrepancia (min)';
+
+  @override
+  String get baySettingsCooldown => 'Enfriamiento de alerta (min)';
+
+  @override
+  String get baySettingsHint =>
+      'Los sensores son informativos: nunca cambian la capacidad ni cierran sesiones.';
+
+  @override
+  String get baySettingsSaved => 'Ajustes guardados';
+
+  @override
+  String get baySensorAdminOnly =>
+      'Solo un administrador puede mapear sensores';
+
+  @override
+  String bayAlertSince(int minutes) {
+    return 'Abierta hace $minutes min';
+  }
+
+  @override
+  String baySensorUnmapBody(String code) {
+    return 'El sensor dejará de reportar la bahía $code. La bahía sigue funcionando sin sensor.';
+  }
+
+  @override
+  String baySensorChannel(int channel) {
+    return 'Canal $channel';
+  }
+
+  @override
+  String baySensorHub(String name) {
+    return 'Hub $name';
+  }
+
+  @override
+  String baySensorLastReport(String when) {
+    return 'Última lectura $when';
+  }
+
+  @override
+  String baySensorRaw(String value) {
+    return 'Último valor $value';
+  }
+
+  @override
+  String baySensorFlaps(int count) {
+    return '$count cambios en la última hora';
+  }
+
+  @override
+  String baySensorThresholdHint(String unit) {
+    return '$unit; 0 usa el valor por defecto';
+  }
+
+  @override
+  String get errorSensorNotFound => 'El sensor ya no existe';
+
+  @override
+  String get errorSensorAlreadyMapped => 'Ese sensor ya está en otra bahía';
+
+  @override
+  String get errorSpotHasSensor => 'La bahía ya tiene un sensor mapeado';
+
+  @override
+  String get errorMismatchNotFound => 'La discrepancia ya no existe';
+
+  @override
+  String get errorMismatchResolved => 'La discrepancia ya se resolvió';
+
+  @override
+  String get errorChannelLimit => 'El hub alcanzó el máximo de 64 canales';
 }

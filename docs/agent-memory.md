@@ -484,14 +484,29 @@ reservations never read them; the board merges `bay_occupancy()` separately.
   400. The live E2E registers a hub, reads the config and reports two
   channels, then `list_bay_sensors` shows the two unmapped sensors. Deno 188
   tests.
-- Flutter data layer shipped (`lib/features/bay_sensors/`): occupancy/
-  reading/mismatch/sensor/settings entities, commands, the repository and
-  Supabase data source (map/unmap/threshold re-read the list) and the editor
-  `BaySensorsCubit` (split mapped/unmapped, submissions, four states) plus the
-  DI module. 16 tests. The UI (dashboard marker and alerts card, bay editor
-  section and settings sheet) is next.
-- Next: the Flutter sensor UI, the hub firmware and the docs page. Tasks
-  1.1-4.4 are checked.
+- Flutter data layer (`lib/features/bay_sensors/`): occupancy/reading/
+  mismatch/sensor/settings entities, commands, the repository and Supabase
+  data source (map/unmap/threshold re-read the list), the editor
+  `BaySensorsCubit` (split mapped/unmapped, submissions, four states), the
+  board-side `BayOccupancyCubit` (live-only: `load`, `refresh` keeps the marks
+  on a failed reload, `dismiss`) and `BaySettingsCubit`, plus the DI module.
+- Flutter UI shipped: `SpotCellView` takes an optional `BayReading` and paints
+  an 8 px dot (tooltip + semantic label, theme tokens only); `SlotBoardCard`
+  reads `BayOccupancyCubit` when the page provides it and catches
+  `ProviderNotFoundException` for isolated tests; `BayAlertsCard` (above the
+  board) lists and dismisses discrepancies and hides on empty/off/failure;
+  `BaySensorSection` in the bay editor (map/unmap/threshold, operator
+  read-only); `BaySettingsSheet` behind the `/spots` app-bar action (admins).
+  `NumberStepper` (`core/widgets`) is shared with the barrier config sheet.
+- Why a separate cubit: the dashboard snapshot is cached in Hive and the sensor
+  layer must stay live-only; a sensor failure must not blank the board.
+- Gotchas: the edit sheet lives above the page provider, so the cubits are
+  passed explicitly (`_EditSpotSheet(sensors: ...)`); a `ListTile` key does not
+  make its trailing button tappable in widget tests — put the key on the
+  button. ARB keys `bay*`; domain errors `Sensor*`/`Mismatch*`/`ChannelLimit`
+  are in `_domainCodes` and `failure_messages`.
+- Next: the hub firmware (wave 6) and the physical pilot. Tasks 1.1-5.5 and
+  7.1-7.3 are done.
 
 ## Damage comparison backend (2026-11-18, `0127`)
 

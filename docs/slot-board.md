@@ -161,12 +161,29 @@ derived from the category name: `car/carro/auto/camioneta/suv` → car,
 - The live clock is text inside the sheet; screen readers announce the value
   when focus enters the cell, not once per tick.
 
-## 5. Known limits
+## 5. Physical occupancy (bay sensors)
+
+When a lot has bay sensors, the board paints an 8 px dot on each mapped bay:
+green free, primary occupied, amber stale or flapping, error fault, grey
+unknown/unmapped. The dot is a second, **advisory** signal: the cell colour
+still describes the session state, and the counters, the capacity and the
+check-in path ignore it. Tooltip and semantic label carry the text, so the
+signal is never colour-only. See [`bay-sensors.md`](bay-sensors.md).
+
+A discrepancy card above the board lists the bays where the sensor disagrees
+with the system (`occupied_unassigned`, `assigned_empty`,
+`occupied_out_of_service`); dismissing a row is the only write. The card hides
+itself when the lot has no sensors, the list is empty, or the read fails: the
+sensor layer never blocks the dashboard.
+
+## 6. Known limits
 
 - Bicycles are not modelled. Without a map, "out of service" is a count per
   group; with a map it is a per-bay state.
 - The map editor is a discrete grid (bay per cell, no arbitrary coordinates or
   zoom); `parking_spots` is unique per cell and code.
+- The sensor layer is live-only: it is not part of the cached dashboard
+  snapshot, so offline shows no dots.
 - The live amount refreshes every 60 s (and the clock every second) to avoid
   hammering the RPC; the authoritative amount is still the one computed at
   check-out.
@@ -177,7 +194,7 @@ derived from the category name: `car/carro/auto/camioneta/suv` → car,
   a flat list, so the operator assigns a bay by its real position; the default
   stays "Automatic" (first free bay).
 
-## 6. Tests
+## 7. Tests
 
 - `test/features/home/presentation/home_page_test.dart`: cell states, filters,
   empty/error states, detail sheet + direct exit, semantics labels, tap-target

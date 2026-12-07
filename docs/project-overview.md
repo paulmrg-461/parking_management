@@ -312,9 +312,12 @@ check-out for an unpaid exit. Admins configure mode and thresholds and assign
 each camera's direction in `/gate-settings`; auto mode asks for confirmation
 because a spoofed plate could open a session unattended. Snapshots become
 ordinary evidence photos once a session exists and are purged with the events.
-What remains is the Jetson reference service (`edge/lpr/`) and the physical
-validation; the protocol and the rest are covered by SQL, Deno, widget and
-end-to-end tests.
+The reference service (`edge/lpr/`) now runs the whole pipeline with a local
+vision model (detection plus OCR over an OpenAI-compatible server, a still or
+RTSP source, gateway reads and snapshot upload); the ONNX/TensorRT engines are
+still needed for a live frame rate, and the physical validation remains. The
+protocol and the rest are covered by SQL, Deno, pytest, widget and end-to-end
+tests.
 
 ## 7.13 Barrier control (software complete, firmware pending)
 
@@ -330,6 +333,22 @@ asks for a reason, notifies the admins, limits ten manual openings per user
 per hour and tracks the command until it executes. Admins configure the rules
 and timings; firmware releases are platform-admin only. What remains is the
 ESP32-S3 firmware and the physical commissioning.
+
+## 7.14 Bay sensors (software complete, hardware pending)
+
+A hub reports the physical state of each bay. The server keeps one sensor per
+hub channel, computes the effective state at read time (debounce, staleness,
+fault) and ranks the health (unmapped, never seen, stale, fault, flapping, ok).
+Sensors are **advisory**: they never change the capacity, never open or close a
+session and never block a check-in. A job compares the sensor with the sessions
+and the bay status and opens at most one discrepancy per bay and kind
+(occupied without a session, session without a vehicle, occupied while out of
+service), after a grace window and with a cooldown after a dismissal; the
+sensor layer resolves its own discrepancies when the system catches up or when
+it becomes unreliable. The board paints an advisory dot per bay and a
+discrepancy card that the operator can dismiss; admins map channels and tune
+the threshold in the bay editor and the debounce/alert limits in `/spots`. What
+remains is the ESP32-S3 hub firmware and the pilot.
 
 ## 7.10 Report assistant (implemented, inert without a key)
 

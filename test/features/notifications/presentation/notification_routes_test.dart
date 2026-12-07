@@ -29,6 +29,11 @@ void main() {
     }
   });
 
+  test('Success: bay sensor alerts open the board and the bay editor', () {
+    expect(routeForNotification(_n('bay_mismatch')), '/');
+    expect(routeForNotification(_n('bay_sensor_unhealthy')), '/spots');
+  });
+
   test('Success: shift and pass notifications open their screens', () {
     expect(routeForNotification(_n('shift_closed')), '/shift');
     expect(routeForNotification(_n('monthly_pass_renewed')), '/monthly-passes');

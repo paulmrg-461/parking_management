@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/auth/application/auth_cubit.dart';
+import 'package:parking_management/features/bay_sensors/application/bay_occupancy_cubit.dart';
+import 'package:parking_management/features/bay_sensors/domain/entities/bay_occupancy.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
 import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/dashboard_trend.dart';
@@ -26,6 +28,7 @@ import 'package:parking_management/features/reservations/domain/repositories/res
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
 
 import '../../../helpers/app_harness.dart';
+import '../../../helpers/fake_bay_repository.dart';
 import '../../../helpers/dashboard_fixtures.dart';
 import '../../../helpers/fake_auth_repository.dart';
 import '../../../helpers/fake_check_out_repository.dart';
@@ -49,6 +52,7 @@ Future<FakeCheckOutRepository> _pump(
   CapacitySnapshot? space,
   SlotBoard? board,
   ReservationRepository? reservations,
+  BayOccupancyCubit? sensors,
   Size size = const Size(800, 1600),
 }) async {
   // Tall viewport: the dashboard now stacks occupancy, capacity, the inside
@@ -85,8 +89,12 @@ Future<FakeCheckOutRepository> _pump(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) => BlocProvider(
-          create: (_) => DashboardCubit(sessions, cache: cache),
+        builder: (_, _) => MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => DashboardCubit(sessions, cache: cache)),
+            if (sensors != null)
+              BlocProvider<BayOccupancyCubit>.value(value: sensors),
+          ],
           child: HomePage(reservations: reservations),
         ),
         routes: [
@@ -986,5 +994,46 @@ void main() {
     );
     expect(text.style?.fontFamily, expected.fontFamily);
     expect(text.style?.fontFeatures, expected.fontFeatures);
+  });
+
+  testWidgets('Success: the board marks bays with their sensor', (
+    tester,
+  ) async {
+    final sensors = BayOccupancyCubit(
+      FakeBayRepository()
+        ..occupancyValue = fakeBayOccupancy(
+          bays: const [
+            BayReading(
+              spotId: 1,
+              code: 'A1',
+              state: BayState.free,
+              health: BayHealth.ok,
+            ),
+          ],
+          mismatches: [
+            BayMismatch(
+              id: 4,
+              spotId: 1,
+              code: 'A1',
+              kind: BayMismatchKind.occupiedUnassigned,
+              openedAt: DateTime(2026, 12, 7, 9),
+            ),
+          ],
+        ),
+    )..load();
+    await _pump(
+      tester,
+      sensors: sensors,
+      board: const SlotBoard(
+        carCapacity: 1,
+        spots: [
+          ParkingSpot(id: 1, code: 'A1', group: SlotGroup.car, row: 0, col: 0),
+        ],
+      ),
+    );
+
+    expect(find.byKey(const Key('bay_alerts_card')), findsOneWidget);
+    expect(find.text('A1 · Ocupada sin sesión'), findsOneWidget);
+    expect(find.byKey(const Key('spot_sensor_dot')), findsOneWidget);
   });
 }

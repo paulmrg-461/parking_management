@@ -51,6 +51,7 @@ class FakeBayRepository implements BayRepository {
   List<BaySensor> items = [fakeBaySensor()];
   BayOccupancy occupancyValue = fakeBayOccupancy();
   BaySensorSettings settingsValue = const BaySensorSettings();
+  Failure? occupancyError;
   Failure? sensorsError;
   Failure? mapError;
   Failure? unmapError;
@@ -64,7 +65,10 @@ class FakeBayRepository implements BayRepository {
   final List<BaySensorSettings> savedSettings = [];
 
   @override
-  Future<BayOccupancy> occupancy() async => occupancyValue;
+  Future<BayOccupancy> occupancy() async {
+    if (occupancyError case final error?) throw error;
+    return occupancyValue;
+  }
 
   @override
   Future<({List<BaySensor> mapped, List<BaySensor> unmapped})> sensors() async {

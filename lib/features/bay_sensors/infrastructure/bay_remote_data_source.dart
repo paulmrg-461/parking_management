@@ -62,7 +62,7 @@ class SupabaseBayRemoteDataSource implements BayRemoteDataSource {
         'p_sensor_id': command.sensorId,
         'p_spot_id': command.spotId,
       });
-      return _find(command.sensorId);
+      return await _find(command.sensorId);
     } catch (error) {
       throw mapSupabaseError(error);
     }
@@ -85,7 +85,7 @@ class SupabaseBayRemoteDataSource implements BayRemoteDataSource {
         'p_threshold': update.threshold,
         'p_hysteresis': update.hysteresis,
       });
-      return _find(update.sensorId);
+      return await _find(update.sensorId);
     } catch (error) {
       throw mapSupabaseError(error);
     }

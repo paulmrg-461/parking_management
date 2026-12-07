@@ -72,7 +72,9 @@ Plain `POST` batches from the hub; no long poll needed (the hub receives no comm
 
 ### D8. Flutter: a second signal on the same cell
 
-`SpotCellView` gains an optional `signal` (`BaySignal`: sensor state, health and mismatch kind). The cell keeps its colour for the **session** state (unchanged); the physical state is a small corner marker with icon and semantic text, and a mismatch adds an alert border using the existing anomaly colour (`StatusColors.error`-style token; no hardcoded `Color(0xFF...)`). A new filter chip "Alertas" shows only bays with an open mismatch. The dashboard loads `bay_occupancy()` in the same `.wait` tuple as the other extras with a `catchError` returning `BayOccupancy.empty`, so a sensor failure never blocks the board and lots without sensors get `sensorsEnabled = false` and render nothing new. The hive dashboard cache does not store sensor data (it is live-only; offline shows no sensor layer).
+`SpotCellView` gains an optional `BayReading? sensor`. The cell keeps its colour for the **session** state (unchanged): the physical state is a 8 px corner dot with a tooltip and a semantic label, tinted from the theme (`StatusColors.success` free, `colorScheme.primary` occupied, `StatusColors.warning` stale/flapping, `colorScheme.error` fault, `outline` unknown/unmapped). No hardcoded `Color(0xFF...)`, no border change and no new filter chip: the dot is the whole signal, so a sensor can never be confused with a session state.
+
+The sensor layer has its **own** `BayOccupancyCubit` instead of a 7th future in `DashboardCubit`. Two reasons: the dashboard snapshot is cached in Hive and the sensor layer must stay live-only (a cached occupancy would paint stale dots offline), and a sensor read failure must not degrade the dashboard state (the board keeps the last marks and the failure rides on the cubit's submission). `BayAlertsCard` reads the same cubit, renders nothing when `sensorsEnabled` is false or the list is empty, and stays silent on a read failure (advisory). Lots without sensors get `sensorsEnabled = false` and see no new widget.
 
 ## Data model
 
@@ -350,19 +352,22 @@ lib/features/bay_sensors/
 │   ├── commands/sensor_threshold_update.dart
 │   └── repositories/bay_repository.dart
 ├── application/
-│   └── bay_sensors_cubit.dart           # editor-side: BaySensorsCubit + sealed BaySensorsState
+│   ├── bay_sensors_cubit.dart           # editor-side: BaySensorsCubit + sealed BaySensorsState
+│   ├── bay_occupancy_cubit.dart         # board-side: live occupancy and mismatch dismissal
+│   └── bay_settings_cubit.dart          # debounce/staleness/alert limits
 ├── infrastructure/
 │   ├── bay_remote_data_source.dart
 │   └── bay_repository_impl.dart
-└── presentation/
-    ├── bay_signal_marker.dart           # corner marker for SpotCellView
+└── presentation/widgets/
     ├── bay_alerts_card.dart             # mismatch list on the dashboard
     ├── bay_sensor_section.dart          # inside the bay editor sheet
-    └── bay_sensor_settings_sheet.dart
+    └── bay_settings_sheet.dart
 lib/app/di/modules/bay_sensors_module.dart
 ```
 
-Modified: `lib/features/home/application/dashboard_cubit.dart` (new optional constructor parameter `BayRepository? bays` placed with the other named options; `_fetch()` gains a 7th future `_bays?.occupancy().catchError((_) => BayOccupancy.empty) ?? BayOccupancy.empty`; `DashboardLoaded` gains `final BayOccupancy bayOccupancy` default `BayOccupancy.empty` and includes it in `props`; `_fromCache`/cache writing unchanged), `lib/features/home/presentation/widgets/slot_board_card.dart` (reads `bayOccupancy` from `DashboardLoaded`, passes a `BaySignal` to `SpotCellView`, adds `SlotFilter.alerts` chip only when `sensorsEnabled`), `lib/features/home/presentation/home_page.dart` (places `BayAlertsCard` under the board), `lib/features/spots/presentation/widgets/spot_cell_view.dart` (optional `BaySignal? signal`), `lib/features/spots/presentation/spots_page.dart` (`_EditSpotSheet` embeds `BaySensorSection`; app bar action for the settings sheet, admins only), DI `injection.dart` and the dashboard registration in `lib/app/di/modules/check_out_module.dart` (pass `sl<BayRepository>()`), `notification_routes.dart` (`'bay_mismatch' || 'bay_sensor_unhealthy' => '/'`), `notifications_page.dart`, `failure_messages.dart`, `supabase_error_mapper.dart`, ARB files, test helpers (`test/helpers/dashboard_fixtures.dart`, new `fake_bay_repository.dart`).
+Modified: `lib/features/home/presentation/widgets/slot_board_card.dart` (reads the occupancy cubit when the page provides it — a `ProviderNotFoundException` is caught, so isolated board tests keep working — and passes `BayReading? sensor` to `SpotCellView`), `lib/features/home/presentation/home_page.dart` (loads `BayOccupancyCubit` and places `BayAlertsCard` above the board), `lib/app/router/app_router.dart` (provides `BayOccupancyCubit` next to `DashboardCubit` when registered), `lib/app/router/deferred/spots_entry.dart` (provides `BaySensorsCubit` and `BaySettingsCubit`), `lib/features/spots/presentation/widgets/spot_cell_view.dart` (optional `BayReading? sensor`), `lib/features/spots/presentation/spots_page.dart` (`_EditSpotSheet` embeds `BaySensorSection` with the cubit passed explicitly because the sheet lives above the page provider; app bar action for the settings sheet, admins only), `lib/core/widgets/number_stepper.dart` (shared by the barrier and sensor settings sheets), DI `bay_sensors_module.dart`, `failure_messages.dart`, `supabase_error_mapper.dart`, ARB files, test helpers (`fake_bay_repository.dart` gains `occupancyError`).
+
+The dashboard cubit, its cache and `dashboard_fixtures.dart` are untouched: sensor data is live-only and never enters the Hive snapshot.
 
 ### Entities and port
 

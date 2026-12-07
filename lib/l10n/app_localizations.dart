@@ -11407,6 +11407,372 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Configuración guardada'**
   String get barrierSaved;
+
+  /// No description provided for @baySensorsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensores de bahía'**
+  String get baySensorsTitle;
+
+  /// No description provided for @baySensorFree.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: bahía libre'**
+  String get baySensorFree;
+
+  /// No description provided for @baySensorOccupied.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: bahía ocupada'**
+  String get baySensorOccupied;
+
+  /// No description provided for @baySensorStale.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: sin datos recientes'**
+  String get baySensorStale;
+
+  /// No description provided for @baySensorFault.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: falla'**
+  String get baySensorFault;
+
+  /// No description provided for @baySensorFlapping.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: lecturas inestables'**
+  String get baySensorFlapping;
+
+  /// No description provided for @baySensorUnmapped.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: sin bahía asignada'**
+  String get baySensorUnmapped;
+
+  /// No description provided for @baySensorUnknown.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor: sin lectura'**
+  String get baySensorUnknown;
+
+  /// No description provided for @bayAlertsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Discrepancias de bahía'**
+  String get bayAlertsTitle;
+
+  /// No description provided for @bayAlertsHint.
+  ///
+  /// In es, this message translates to:
+  /// **'El sensor no coincide con el sistema. Es informativo: no cambia sesiones ni capacidad.'**
+  String get bayAlertsHint;
+
+  /// No description provided for @bayAlertsEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Los sensores coinciden con el sistema.'**
+  String get bayAlertsEmpty;
+
+  /// No description provided for @bayAlertOccupiedUnassigned.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocupada sin sesión'**
+  String get bayAlertOccupiedUnassigned;
+
+  /// No description provided for @bayAlertAssignedEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Sesión sin vehículo'**
+  String get bayAlertAssignedEmpty;
+
+  /// No description provided for @bayAlertOutOfService.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocupada fuera de servicio'**
+  String get bayAlertOutOfService;
+
+  /// No description provided for @bayAlertDismiss.
+  ///
+  /// In es, this message translates to:
+  /// **'Descartar'**
+  String get bayAlertDismiss;
+
+  /// No description provided for @bayAlertDismissed.
+  ///
+  /// In es, this message translates to:
+  /// **'Discrepancia descartada'**
+  String get bayAlertDismissed;
+
+  /// No description provided for @baySensorSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor de bahía'**
+  String get baySensorSection;
+
+  /// No description provided for @baySensorNone.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin sensor mapeado'**
+  String get baySensorNone;
+
+  /// No description provided for @baySensorNoneHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Mapea un canal del hub para ver la ocupación real.'**
+  String get baySensorNoneHint;
+
+  /// No description provided for @baySensorMap.
+  ///
+  /// In es, this message translates to:
+  /// **'Mapear'**
+  String get baySensorMap;
+
+  /// No description provided for @baySensorUnmap.
+  ///
+  /// In es, this message translates to:
+  /// **'Desmapear'**
+  String get baySensorUnmap;
+
+  /// No description provided for @baySensorUnmapTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Desmapear el sensor'**
+  String get baySensorUnmapTitle;
+
+  /// No description provided for @baySensorSelectTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensores libres'**
+  String get baySensorSelectTitle;
+
+  /// No description provided for @baySensorSelectEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay sensores libres. Conecta un hub o desmapea otro canal.'**
+  String get baySensorSelectEmpty;
+
+  /// No description provided for @baySensorThreshold.
+  ///
+  /// In es, this message translates to:
+  /// **'Umbral de ocupación'**
+  String get baySensorThreshold;
+
+  /// No description provided for @baySensorHysteresis.
+  ///
+  /// In es, this message translates to:
+  /// **'Histéresis'**
+  String get baySensorHysteresis;
+
+  /// No description provided for @baySensorSaveThreshold.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar umbral'**
+  String get baySensorSaveThreshold;
+
+  /// No description provided for @baySensorSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Sensor actualizado'**
+  String get baySensorSaved;
+
+  /// No description provided for @baySensorNoReport.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin lecturas todavía'**
+  String get baySensorNoReport;
+
+  /// No description provided for @baySensorTypeUltrasonic.
+  ///
+  /// In es, this message translates to:
+  /// **'Ultrasónico'**
+  String get baySensorTypeUltrasonic;
+
+  /// No description provided for @baySensorTypeMagnetic.
+  ///
+  /// In es, this message translates to:
+  /// **'Magnético'**
+  String get baySensorTypeMagnetic;
+
+  /// No description provided for @baySensorTypeContact.
+  ///
+  /// In es, this message translates to:
+  /// **'Contacto'**
+  String get baySensorTypeContact;
+
+  /// No description provided for @baySensorHealthOk.
+  ///
+  /// In es, this message translates to:
+  /// **'Saludable'**
+  String get baySensorHealthOk;
+
+  /// No description provided for @baySensorHealthStale.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin datos'**
+  String get baySensorHealthStale;
+
+  /// No description provided for @baySensorHealthFault.
+  ///
+  /// In es, this message translates to:
+  /// **'Falla'**
+  String get baySensorHealthFault;
+
+  /// No description provided for @baySensorHealthFlapping.
+  ///
+  /// In es, this message translates to:
+  /// **'Inestable'**
+  String get baySensorHealthFlapping;
+
+  /// No description provided for @baySensorHealthUnmapped.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin bahía'**
+  String get baySensorHealthUnmapped;
+
+  /// No description provided for @baySensorHealthNeverSeen.
+  ///
+  /// In es, this message translates to:
+  /// **'Nunca visto'**
+  String get baySensorHealthNeverSeen;
+
+  /// No description provided for @baySettingsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes de sensores'**
+  String get baySettingsTitle;
+
+  /// No description provided for @baySettingsDebounce.
+  ///
+  /// In es, this message translates to:
+  /// **'Antirrebote (s)'**
+  String get baySettingsDebounce;
+
+  /// No description provided for @baySettingsStale.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin datos tras (min)'**
+  String get baySettingsStale;
+
+  /// No description provided for @baySettingsFlap.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambios por hora para alertar'**
+  String get baySettingsFlap;
+
+  /// No description provided for @baySettingsGrace.
+  ///
+  /// In es, this message translates to:
+  /// **'Gracia de discrepancia (min)'**
+  String get baySettingsGrace;
+
+  /// No description provided for @baySettingsCooldown.
+  ///
+  /// In es, this message translates to:
+  /// **'Enfriamiento de alerta (min)'**
+  String get baySettingsCooldown;
+
+  /// No description provided for @baySettingsHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Los sensores son informativos: nunca cambian la capacidad ni cierran sesiones.'**
+  String get baySettingsHint;
+
+  /// No description provided for @baySettingsSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes guardados'**
+  String get baySettingsSaved;
+
+  /// No description provided for @baySensorAdminOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo un administrador puede mapear sensores'**
+  String get baySensorAdminOnly;
+
+  /// No description provided for @bayAlertSince.
+  ///
+  /// In es, this message translates to:
+  /// **'Abierta hace {minutes} min'**
+  String bayAlertSince(int minutes);
+
+  /// No description provided for @baySensorUnmapBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El sensor dejará de reportar la bahía {code}. La bahía sigue funcionando sin sensor.'**
+  String baySensorUnmapBody(String code);
+
+  /// No description provided for @baySensorChannel.
+  ///
+  /// In es, this message translates to:
+  /// **'Canal {channel}'**
+  String baySensorChannel(int channel);
+
+  /// No description provided for @baySensorHub.
+  ///
+  /// In es, this message translates to:
+  /// **'Hub {name}'**
+  String baySensorHub(String name);
+
+  /// No description provided for @baySensorLastReport.
+  ///
+  /// In es, this message translates to:
+  /// **'Última lectura {when}'**
+  String baySensorLastReport(String when);
+
+  /// No description provided for @baySensorRaw.
+  ///
+  /// In es, this message translates to:
+  /// **'Último valor {value}'**
+  String baySensorRaw(String value);
+
+  /// No description provided for @baySensorFlaps.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} cambios en la última hora'**
+  String baySensorFlaps(int count);
+
+  /// No description provided for @baySensorThresholdHint.
+  ///
+  /// In es, this message translates to:
+  /// **'{unit}; 0 usa el valor por defecto'**
+  String baySensorThresholdHint(String unit);
+
+  /// No description provided for @errorSensorNotFound.
+  ///
+  /// In es, this message translates to:
+  /// **'El sensor ya no existe'**
+  String get errorSensorNotFound;
+
+  /// No description provided for @errorSensorAlreadyMapped.
+  ///
+  /// In es, this message translates to:
+  /// **'Ese sensor ya está en otra bahía'**
+  String get errorSensorAlreadyMapped;
+
+  /// No description provided for @errorSpotHasSensor.
+  ///
+  /// In es, this message translates to:
+  /// **'La bahía ya tiene un sensor mapeado'**
+  String get errorSpotHasSensor;
+
+  /// No description provided for @errorMismatchNotFound.
+  ///
+  /// In es, this message translates to:
+  /// **'La discrepancia ya no existe'**
+  String get errorMismatchNotFound;
+
+  /// No description provided for @errorMismatchResolved.
+  ///
+  /// In es, this message translates to:
+  /// **'La discrepancia ya se resolvió'**
+  String get errorMismatchResolved;
+
+  /// No description provided for @errorChannelLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'El hub alcanzó el máximo de 64 canales'**
+  String get errorChannelLimit;
 }
 
 class _AppLocalizationsDelegate

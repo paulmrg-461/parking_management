@@ -395,10 +395,13 @@ flowchart LR
   db -->|snapshot| bucket[(evidence/lpr/...)]
 ```
 
-The reference implementation and the hardware validation are the only parts
-not shipped yet; the protocol, the schema, the gateway routes and the UI are
-in place and covered by SQL, Deno and widget tests plus a live end-to-end
-smoke that registers a camera and posts reads without any hardware.
+The reference service now runs the full loop with a local vision model
+(`lpr_edge/vlm.py`: detection and OCR over an OpenAI-compatible server) and a
+still or RTSP source, and posts real reads to the gateway; the ONNX/TensorRT
+engines remain the production path for frame rate, and the physical validation
+is still pending. The protocol, the schema, the gateway routes and the UI are
+covered by SQL, Deno, pytest and widget tests plus a live end-to-end smoke that
+registers a camera, reads a plate and votes a pending event with its snapshot.
 
 ## 5h. Barrier control
 
@@ -418,6 +421,27 @@ flowchart LR
   gw --> db
   ui[/barrier page/] -->|manual open + reason| db
   db -->|alerts| notif[Notifications]
+```
+
+## 5i. Bay sensors (physical occupancy)
+
+A hub reports the physical state of the bays. Sensors are **advisory**: they
+never change the capacity, never open or close a session and never block a
+check-in. The server computes the effective state at read time and ranks the
+sensor health; a job compares the physical state with the sessions and opens at
+most one discrepancy per bay and kind, after a grace window and with a cooldown
+after a dismissal. The app reads the layer with its own cubit (live-only, never
+cached) and paints an advisory dot on the board plus a dismissible discrepancy
+card. See [`bay-sensors.md`](bay-sensors.md).
+
+```mermaid
+flowchart LR
+  hub[ESP32 sensor hub] -->|POST /v1/bays/report| gw[device-gateway]
+  gw -->|service role| db[(bay_sensors / events / mismatches)]
+  db -->|job| ev[evaluate_bay_mismatches]
+  ev -->|alerts| notif[Notifications]
+  db -->|bay_occupancy| app[Board dot + alerts card]
+  app -->|dismiss| db
 ```
 
 ## 6. Shifts and cash

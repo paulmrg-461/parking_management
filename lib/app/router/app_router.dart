@@ -14,6 +14,7 @@ import '../../features/reservations/domain/repositories/reservation_repository.d
 import '../../features/vehicles/domain/repositories/vehicle_repository.dart';
 import '../../core/widgets/deferred_page.dart';
 import '../../features/anomalies/application/anomalies_cubit.dart';
+import '../../features/bay_sensors/application/bay_occupancy_cubit.dart';
 import '../../features/anomalies/presentation/anomalies_page.dart';
 import '../../features/audit/application/audit_cubit.dart';
 import '../../features/audit/presentation/audit_page.dart';
@@ -218,8 +219,16 @@ GoRouter buildRouter(
             unawaited(cubit.load(admin: isAdmin));
             return cubit;
           },
-          child: BlocProvider<DashboardCubit>(
-            create: (_) => serviceLocator<DashboardCubit>(),
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<DashboardCubit>(
+                create: (_) => serviceLocator<DashboardCubit>(),
+              ),
+              if (serviceLocator.isRegistered<BayOccupancyCubit>())
+                BlocProvider<BayOccupancyCubit>(
+                  create: (_) => serviceLocator<BayOccupancyCubit>(),
+                ),
+            ],
             child: AppShell(location: state.uri.path, child: child),
           ),
         ),
@@ -271,10 +280,8 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
     GoRoute(
       path: 'damage-comparison',
       builder: (context, state) {
-        final sessionId = int.tryParse(
-              state.uri.queryParameters['session'] ?? '',
-            ) ??
-            0;
+        final sessionId =
+            int.tryParse(state.uri.queryParameters['session'] ?? '') ?? 0;
         return BlocProvider<DamageComparisonCubit>(
           create: (_) =>
               serviceLocator<DamageComparisonCubit>(param1: sessionId),
@@ -354,7 +361,8 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
         child: Builder(
           builder: (context) {
             final auth = context.watch<AuthCubit>().state;
-            final admin = auth is AuthAuthenticated &&
+            final admin =
+                auth is AuthAuthenticated &&
                 auth.session.user.role == UserRole.admin;
             return GatePage(
               onSettings: admin ? () => context.push('/gate-settings') : null,
@@ -376,7 +384,8 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
         child: Builder(
           builder: (context) {
             final auth = context.watch<AuthCubit>().state;
-            final admin = auth is AuthAuthenticated &&
+            final admin =
+                auth is AuthAuthenticated &&
                 auth.session.user.role == UserRole.admin;
             return BarrierPage(isAdmin: admin);
           },

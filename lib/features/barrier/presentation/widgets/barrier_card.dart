@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
-import '../../../../core/widgets/date_time_text.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../devices/domain/entities/lot_device.dart';
 import '../../domain/entities/barrier.dart';

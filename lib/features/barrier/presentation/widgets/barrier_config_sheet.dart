@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/number_stepper.dart';
 import '../../application/barrier_cubit.dart';
 import '../../domain/commands/barrier_config_update.dart';
 import '../../domain/entities/barrier.dart';
@@ -96,7 +97,7 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
                 value: _pass,
                 onChanged: (value) => setState(() => _pass = value),
               ),
-              _Stepper(
+              NumberStepper(
                 label: l10n.barrierConfigHold,
                 value: _hold,
                 min: 200,
@@ -104,14 +105,14 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
                 step: 100,
                 onChanged: (value) => setState(() => _hold = value),
               ),
-              _Stepper(
+              NumberStepper(
                 label: l10n.barrierConfigMaxOpen,
                 value: _maxOpen,
                 min: 5,
                 max: 120,
                 onChanged: (value) => setState(() => _maxOpen = value),
               ),
-              _Stepper(
+              NumberStepper(
                 label: l10n.barrierConfigPostClear,
                 value: _postClear,
                 min: 500,
@@ -119,7 +120,7 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
                 step: 100,
                 onChanged: (value) => setState(() => _postClear = value),
               ),
-              _Stepper(
+              NumberStepper(
                 label: l10n.barrierConfigTtl,
                 value: _ttl,
                 min: 10,
@@ -184,50 +185,5 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
       ),
     );
     Navigator.of(context).pop();
-  }
-}
-
-class _Stepper extends StatelessWidget {
-  const _Stepper({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    this.step = 1,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int value;
-  final int min;
-  final int max;
-  final int step;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(label)),
-        IconButton(
-          tooltip: '−',
-          onPressed: value <= min
-              ? null
-              : () => onChanged(value - step < min ? min : value - step),
-          icon: const Icon(Icons.remove),
-        ),
-        SizedBox(
-          width: 64,
-          child: Text('$value', textAlign: TextAlign.center),
-        ),
-        IconButton(
-          tooltip: '+',
-          onPressed: value >= max
-              ? null
-              : () => onChanged(value + step > max ? max : value + step),
-          icon: const Icon(Icons.add),
-        ),
-      ],
-    );
   }
 }

@@ -3,7 +3,6 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/bay_sensors/application/bay_sensors_cubit.dart';
 import 'package:parking_management/features/bay_sensors/domain/commands/bay_commands.dart';
-import 'package:parking_management/features/bay_sensors/domain/entities/bay_sensor.dart';
 
 import '../../../helpers/fake_bay_repository.dart';
 

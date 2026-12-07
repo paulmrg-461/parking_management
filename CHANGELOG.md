@@ -10,6 +10,14 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
 
 ### Added
+- **Bay sensor UI**: the board paints an advisory dot on every mapped bay
+  (free/occupied/stale/fault, tooltip and semantic label), a discrepancy card
+  lists and dismisses the bays where the sensor disagrees with the system, the
+  bay editor maps/unmaps channels and tunes the threshold, and admins get the
+  debounce/staleness/alert limits from `/spots`. The sensor layer has its own
+  `BayOccupancyCubit`, so it stays live-only (never cached) and a read failure
+  never blanks the dashboard. `NumberStepper` is now shared with the barrier
+  settings sheet.
 - **LPR edge runs end to end without the production engines**: `edge/lpr`
   gained `vlm.py` (detector and OCR over an OpenAI-compatible vision model),
   a still source and `python -m lpr_edge`. A `qwen2.5vl:7b` server read a plate,
