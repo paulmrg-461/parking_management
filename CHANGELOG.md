@@ -10,6 +10,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
 
 ### Added
+- **Shared firmware core** (`edge/common/device_core`): the retry backoff and
+  the gateway request sequence (`seq = (boot << 32) | n`, boot persisted and
+  incremented before the first send, `adopt()` after a replay rejection) behind
+  three ports (`Clock`, `Storage`, `Rng`). Tested on the host with PlatformIO
+  (`pio test -e native`, 13 cases, warnings as errors).
 - **Bay sensor UI**: the board paints an advisory dot on every mapped bay
   (free/occupied/stale/fault, tooltip and semantic label), a discrepancy card
   lists and dismisses the bays where the sensor disagrees with the system, the

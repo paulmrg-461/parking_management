@@ -508,6 +508,24 @@ reservations never read them; the board merges `bay_occupancy()` separately.
 - Next: the hub firmware (wave 6) and the physical pilot. Tasks 1.1-5.5 and
   7.1-7.3 are done.
 
+## Firmware: `edge/common/device_core` (2026-12-07)
+
+- PlatformIO **is** installed now (`/usr/bin/pio`, `~/.platformio` with
+  `espressif32` and, added today, `platform-native`). `pio test -e native`
+  works offline; the ESP-IDF toolchain for a real build still needs the
+  `espressif32` + IDF packages for the S3 (`pio run -e esp32s3` untested).
+- `edge/common/device_core` is the first firmware slice: `ports.h` (`Clock`,
+  `Storage`, `Rng`), `backoff` (base 1 s, ×2, cap 30 s, ±20 % jitter, `reset()`
+  after a success) and `seq_counter` (`seq = (boot << 32) | n`, boot persisted
+  and incremented in `begin()` before the first send, 21-bit boot ceiling to
+  stay a JS safe integer, `adopt(last_seq)` after a `DeviceReplayError`).
+  13 host tests, `-Wall -Wextra -Werror`.
+- The barrier firmware does not exist yet, so nothing was "moved": both waves
+  (barrier and hub) will consume this core.
+- Next firmware slices: `edge/bay-hub/lib/hub_core` (channel filter with
+  hysteresis and `stable_ms`, report builder, change ring buffer, Modbus CRC,
+  config parsing, OTA policy), then the ESP-IDF drivers.
+
 ## Damage comparison backend (2026-11-18, `0127`)
 
 - Owner approved sending **vehicle photos** to DeepSeek for this advisory
