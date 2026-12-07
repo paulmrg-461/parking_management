@@ -33,9 +33,10 @@ configured number of votes inside the window.
 An exit event never closes, charges or edits a session. `has_pass` records
 whether the vehicle had an active monthly pass at decision time.
 
-The reference edge service lives in `edge/lpr/` (see its README); its
-hardware-free core is implemented and the capture/OCR adapters are the last
-piece.
+The reference edge service lives in `edge/lpr/` (see its README). The whole
+pipeline runs today: `python -m lpr_edge` reads a still or an RTSP stream with a
+local vision model (Ollama), posts the reads and uploads the snapshot. The
+ONNX/TensorRT engines remain the production path for frame rate.
 
 ## Operator flow (`/gate`)
 

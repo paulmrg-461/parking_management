@@ -20,12 +20,46 @@ This first slice is the hardware-free core, tested with `pytest`:
 | `lpr_edge/health.py` | heartbeat payload and the inference watchdog |
 | `lpr_edge/service.py` | the loop: frame → track → read → outbox → gateway, snapshot upload |
 | `lpr_edge/testing.py` | the localhost fake gateway used by the integration tests and `tools/fake_gateway.py` |
+| `lpr_edge/vlm.py` | reference detector/OCR through an OpenAI-compatible vision model (Ollama) |
+| `lpr_edge/still_source.py` | a still image as a one-frame source (PIL, no OpenCV) |
+| `lpr_edge/__main__.py` | the runnable service: `python -m lpr_edge --image ...` |
 
-The ONNX/TensorRT adapters, `__main__.py` and the recorded video fixtures are
-the next slice: they depend on the owner's exact model shapes and on OpenCV/
-TensorRT, which are not installed on this host. The protocol and the server
-side are already complete, so those adapters only need to implement
-`PlateDetector.detect` and `PlateOcr.read`.
+The ONNX/TensorRT engines are still the production path: they are the only way
+to reach a live frame rate, and they need the owner's exact model shapes. The
+reference `vlm.py` adapter closes the loop without them — it speaks the
+OpenAI-compatible chat API that Ollama exposes, so one GPU can run the whole
+pipeline end to end.
+
+## Run it with a local vision model
+
+```bash
+# 1. A model server on the host (Ollama):
+ollama pull qwen2.5vl:7b
+
+# 2. One still, no gateway (prints the plate):
+python -m lpr_edge --image plate.png --repeat 1 --dry-run
+
+# 3. The same still posted as a camera device:
+python -m lpr_edge --image plate.png --repeat 3 \
+    --gateway-url http://localhost:8017/functions/v1/device-gateway \
+    --api-key-file /tmp/camera.key \
+    --state-file /tmp/lpr-state.json --outbox /tmp/lpr-outbox.db
+```
+
+`--vlm-url` and `--vlm-model` choose the server and the model (defaults:
+`http://127.0.0.1:11434/v1` and `qwen2.5vl:7b`); `--verbose` logs the boxes.
+
+Measured on an RTX 5070 12 GB with `qwen2.5vl:7b`: ~20 s per read (detection
+plus OCR, `detail: high`). That is fine for a demo or an offline clip and too
+slow for a live lane — hence the engines. The model sometimes answers boxes in
+pixels of the resized image instead of fractions; `vlm.py` accepts either, keeps
+only a plate-shaped box inside the frame, and falls back to the whole frame when
+nothing is usable (the OCR score then carries the read).
+
+The default `vote_window_seconds` is 8 s, sized for a camera that reads at
+several frames per second. A slow model needs a wider window
+(`set_lpr_settings(p_vote_window_seconds => 60)`) before three reads can vote
+and produce an event.
 
 ## Install
 

@@ -9,7 +9,17 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
 
+### Added
+- **LPR edge runs end to end without the production engines**: `edge/lpr`
+  gained `vlm.py` (detector and OCR over an OpenAI-compatible vision model),
+  a still source and `python -m lpr_edge`. A `qwen2.5vl:7b` server read a plate,
+  the service posted three reads and the gateway voted a pending event with its
+  snapshot. Documented in the edge README.
+
 ### Fixed
+- **LPR snapshots were cut from the wrong coordinates**: the detector sees the
+  ROI crop but the snapshot used the same box on the full frame. Boxes are now
+  mapped out of the ROI (`Sampler.crop_with_origin`, `Box.translate`).
 - **Live AI eval could never reach a provider**: the `eval:live`,
   `eval:record` and `eval:damage` tasks ran without `--allow-net`, so every
   model call failed instantly as `AiTimeoutError`. The tasks now allow

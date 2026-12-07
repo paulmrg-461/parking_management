@@ -60,12 +60,22 @@ class Sampler:
     def is_stale(self, frame_timestamp: float, now: float) -> bool:
         return now - frame_timestamp > self.config.max_frame_age_s
 
-    def crop(self, frame: np.ndarray) -> np.ndarray:
-        """Crop the configured ROI (fractions of width/height)."""
+    def crop_with_origin(
+        self, frame: np.ndarray,
+    ) -> tuple[np.ndarray, tuple[int, int]]:
+        """Crop the configured ROI and report where it sits in the frame.
+
+        Detectors see the crop, so their boxes are in crop coordinates; the
+        caller needs the origin to map them back before cutting the snapshot.
+        """
         height, width = frame.shape[:2]
         x, y, w, h = self.config.roi
         left = int(x * width)
         top = int(y * height)
         right = max(left + 1, int((x + w) * width))
         bottom = max(top + 1, int((y + h) * height))
-        return frame[top:bottom, left:right]
+        return frame[top:bottom, left:right], (left, top)
+
+    def crop(self, frame: np.ndarray) -> np.ndarray:
+        """Crop the configured ROI (fractions of width/height)."""
+        return self.crop_with_origin(frame)[0]

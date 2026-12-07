@@ -396,6 +396,30 @@ barrier are untouched.
 - Remaining: the ESP32 firmware (`edge/barrier/`, tasks 6.x) and the physical
   validation (7.x). Tasks 1.1-5.4 and 8.1-8.3 are checked.
 
+## LPR edge: real inference end to end (2026-12-07)
+
+- `edge/lpr` now has a runnable service (`python -m lpr_edge`), a still source
+  (PIL) and `vlm.py`, a detector/OCR over any OpenAI-compatible vision model.
+  `qwen2.5vl:7b` on Ollama read a synthetic plate (`ABC123`) and the real loop
+  produced a `pending` `lpr_events` row with its snapshot in storage.
+- Fixed a real bug: the detector sees the ROI crop but the snapshot was cut
+  with the same coordinates from the full frame. `Sampler.crop_with_origin`
+  plus `Box.translate` map boxes back before cutting.
+- The model sometimes answers boxes in pixels of the resized image instead of
+  fractions. `box_from_item` tries both, keeps only a plate-shaped box inside
+  the frame, and the detector can fall back to the whole frame (score 1.0 so
+  the guess never caps the OCR confidence — a 0.3 cap made the gateway ignore
+  the read as `ignored_low_confidence`).
+- `__main__` must use the real clock: adding an index per still made frames
+  older than `max_frame_age_s` and the service silently skipped reads 2..n.
+- Latency: ~20 s per read on the 5070 with `detail: high`. `vote_window_seconds`
+  defaults to 8 s, so a slow model needs `set_lpr_settings(..., 60)` to reach
+  three votes; lot 1 is left at 60 for the demo. Production wants the ONNX/
+  TensorRT engines.
+- Registration for the demo used the admin login + `register_lot_device`
+  (`camera`), then `set_lpr_camera_direction(entry)`. The app DB is the
+  `parking` database inside `supabase-db` (not `postgres`).
+
 ## AI: local provider on the RTX 5070 (2026-12-07)
 
 - The dev server now has an **RTX 5070 12 GB** (driver 620.73.04, CUDA 13.0,

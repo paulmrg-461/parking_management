@@ -23,6 +23,10 @@ class Box:
     def area(self) -> float:
         return max(0.0, self.x2 - self.x1) * max(0.0, self.y2 - self.y1)
 
+    def translate(self, dx: float, dy: float) -> "Box":
+        """Move the box from ROI coordinates into frame coordinates."""
+        return Box(self.x1 + dx, self.y1 + dy, self.x2 + dx, self.y2 + dy, self.score)
+
     def iou(self, other: "Box") -> float:
         left = max(self.x1, other.x1)
         top = max(self.y1, other.y1)

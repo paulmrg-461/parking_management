@@ -67,8 +67,11 @@ class Service:
             return None
         self.counters.samples += 1
         self._frame_index += 1
-        crop = self.sampler.crop(frame.image)
-        boxes = self.detector.detect(crop)
+        crop, origin = self.sampler.crop_with_origin(frame.image)
+        boxes = [
+            box.translate(origin[0], origin[1])
+            for box in self.detector.detect(crop)
+        ]
         tracks = self.tracker.update(boxes, self._frame_index)
         plate = None
         for track in tracks:

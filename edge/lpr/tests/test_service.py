@@ -105,3 +105,19 @@ def test_network_outage_keeps_the_row_and_recovers(tmp_path):
         assert service.drain(now=row.next_try_at) == 1
         assert outbox.depth() == 0
         outbox.close()
+
+
+def test_boxes_are_mapped_out_of_the_roi_before_the_snapshot(tmp_path):
+    """The detector sees the ROI crop; the snapshot is cut from the frame."""
+    with FakeGateway() as gateway:
+        service, outbox, _ = build(tmp_path, gateway.url)
+        service.detector = FakeDetector([
+            ExpectedFrame(boxes=[Box(0, 0, 4, 2, score=0.9)], text="abc123", confidence=0.9),
+        ])
+        frame = Frame(image=np.full((50, 100, 3), 7, dtype=np.uint8), timestamp=0.0)
+        plate = service.process(frame, 0.0)
+        assert plate == "ABC123"
+        # default ROI starts at 10% x, 20% y -> (10, 10); a 4x2 box becomes
+        # 4x2 pixels of the frame, not of the crop.
+        assert service.tracker.tracks[0].snapshot is not None
+        assert len(service.tracker.tracks[0].snapshot) == len(b"\xff\xd8\xff") + 4 * 2 * 3
