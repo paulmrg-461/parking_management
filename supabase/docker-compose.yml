@@ -438,6 +438,10 @@ services:
     container_name: supabase-edge-functions
     image: supabase/edge-runtime:v1.77.4
     restart: unless-stopped
+    # Lets the functions reach a model server on the host (Ollama, llama.cpp)
+    # for local demos and evals; production points at DeepSeek instead.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./volumes/functions:/home/deno/functions:z
       - deno-cache:/root/.cache/deno

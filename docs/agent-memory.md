@@ -396,6 +396,33 @@ barrier are untouched.
 - Remaining: the ESP32 firmware (`edge/barrier/`, tasks 6.x) and the physical
   validation (7.x). Tasks 1.1-5.4 and 8.1-8.3 are checked.
 
+## AI: local provider on the RTX 5070 (2026-12-07)
+
+- The dev server now has an **RTX 5070 12 GB** (driver 620.73.04, CUDA 13.0,
+  torch 2.12+cu130) and **Ollama 0.40.18** with `qwen2.5vl:7b` (vision),
+  `qwen2.5:14b` (tools) and `gemma4:e4b`. The AI functions speak the
+  OpenAI-compatible API, so pointing `DEEPSEEK_BASE_URL` at
+  `http://host.docker.internal:11434/v1` (compose adds the host-gateway alias
+  to `functions`) with a placeholder key makes both report `configured:true`
+  without DeepSeek. `.env` has that block; `.env.example` documents it.
+- `deno task eval:live` (and `eval:record`/`eval:damage`) were missing
+  `--allow-net`: every real model call failed instantly with `AiTimeoutError`.
+  Fixed; the task now reaches the provider.
+- The live eval exposed two robustness gaps, fixed in `answer.ts`/`prompt.ts`:
+  a tool-name `call_id` is accepted when it is unambiguous (one call of that
+  tool, or several identical calls), and the prompt pins "copy the tool_use id
+  character by character, never build it from the name or dates". `qwen2.5:14b`
+  still fails case_01 (it invents ids and calls extra tools): keep DeepSeek for
+  the assistant or try a stronger local tool model.
+- `qwen2.5vl:7b` read a synthetic 640x220 plate (`ABC123`) correctly through
+  `/v1/chat/completions` with `response_format: json_object` (~22 s cold; the
+  Ollama process was split 86/14 CPU/GPU because other processes held ~11 GB
+  of VRAM: a speech service 2.2 GB, Chrome etc.). Free VRAM or raise the GPU
+  layers for local demos.
+- Next local work: a plate detector for `edge/lpr` + this VLM as OCR (proof of
+  concept), damage compare with a real photo pair, and the kamee_vision
+  server-offload items (AA27 embedder / Bonsai) on this GPU.
+
 ## Bay sensors (wave started 2026-11-23, `0139`-`0141`)
 
 The third hardware wave (`add-bay-sensors`) is being built software-first like

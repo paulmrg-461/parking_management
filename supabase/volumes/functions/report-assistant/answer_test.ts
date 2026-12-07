@@ -83,3 +83,46 @@ Deno.test('non-answered status requires no figures', () => {
   }), issued())
   assertEquals(clean.ok, true)
 })
+
+Deno.test('a unique tool name substitutes for the tool_use id', () => {
+  const check = validateAnswer(answer({
+    figures: [{
+      id: 'f1', label: 'Revenue', unit: 'money', op: 'value',
+      operands: [{ call_id: 'get_revenue_report', path: 'total' }],
+    }],
+  }), issued())
+  assertEquals(check.ok, true)
+  if (check.ok) assertEquals(check.answer.figures[0].value, 11900)
+})
+
+Deno.test('repeated identical calls of one tool are equivalent', () => {
+  const twice = issued()
+  const first = twice.get('call1')!
+  twice.set('call2', { ...first, callId: 'call2' })
+  const check = validateAnswer(answer({
+    figures: [{
+      id: 'f1', label: 'Revenue', unit: 'money', op: 'value',
+      operands: [{ call_id: 'get_revenue_report', path: 'total' }],
+    }],
+  }), twice)
+  assertEquals(check.ok, true)
+})
+
+Deno.test('an ambiguous tool name is still rejected', () => {
+  const two = issued()
+  two.set('call2', {
+    callId: 'call2',
+    rpc: 'report_revenue',
+    args: { p_start_date: '2026-09-01', p_end_date: '2026-09-30' },
+    projected: { total: 1 },
+    tool: revenueTool,
+  })
+  const check = validateAnswer(answer({
+    figures: [{
+      id: 'f1', label: 'Revenue', unit: 'money', op: 'value',
+      operands: [{ call_id: 'get_revenue_report', path: 'total' }],
+    }],
+  }), two)
+  assertEquals(check.ok, false)
+  if (!check.ok) assertEquals(check.problems.includes('UNKNOWN_CALL_ID'), true)
+})

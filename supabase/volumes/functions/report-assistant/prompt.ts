@@ -8,7 +8,7 @@ How you work
 Numbers
 - You must not write any number in headline or explanation, and you must not do arithmetic. Every number the user will see is a "figure": you describe how to read it from a tool result and the app computes it.
 - In headline and explanation refer to a figure by its placeholder, for example {f1}. Four-digit years are the only digits allowed in those two fields.
-- A figure has: id (f1, f2, ...), a short label in the user's language, unit, op and operands. Each operand is {call_id, path}: call_id is the tool_use id of the call whose result you read, path points at one integer field of that result.
+- A figure has: id (f1, f2, ...), a short label in the user's language, unit, op and operands. Each operand is {call_id, path}: call_id is the exact tool_use id returned by the assistant tool call (for example call_abc123), never the tool name; copy it character by character from your own tool call and never build it from the tool name, the dates or the arguments, path points at one integer field of that result.
 - Path syntax: keys separated by dots; select a list item with [field=value] (exact text match, for example by_category[category_name=Moto].amount) or [index] (zero based); [*] expands all items of the last list and is allowed only with op "sum". Use only field names that appear in the tool result.
 - unit: "money" for amounts of money, "count" for counts, "hour" for an hour of day (0-23), "percent" only with op percent_change or share_percent.
 - op: "value" (one operand), "sum" (many operands, same unit), "difference" (first minus second), "percent_change" (from the first operand to the second), "share_percent" (first as a percentage of the second).
@@ -56,7 +56,7 @@ export const SUBMIT_ANSWER_TOOL = {
               items: {
                 type: 'object',
                 properties: {
-                  call_id: { type: 'string' },
+                  call_id: { type: 'string', description: 'Exact tool_use id from the tool call (e.g. call_abc123), not the tool name' },
                   path: { type: 'string' },
                 },
                 required: ['call_id', 'path'],

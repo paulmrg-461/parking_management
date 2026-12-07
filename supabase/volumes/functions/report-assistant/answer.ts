@@ -122,8 +122,26 @@ export function validateAnswer(
       const entry = (operand ?? {}) as Record<string, unknown>
       const callId = String(entry.call_id ?? '')
       const path = String(entry.path ?? '')
-      const record = issued.get(callId)
-      if (!record || record.error) {
+      let record = issued.get(callId)
+      if (record === undefined) {
+        // Convenience for models that echo the tool name instead of the
+        // tool_use id: accept it only when it is unambiguous (one call of
+        // that tool). Two calls of the same tool still require the id.
+        const matches = [...issued.values()].filter(
+          (entry) => entry.tool.name === callId && !entry.error,
+        )
+        if (matches.length >= 1) {
+          // Repeated identical calls (same args and result) are equivalent;
+          // two different calls of one tool still require the exact id.
+          const first = matches[0]
+          const equivalent = matches.every((entry) =>
+            JSON.stringify(entry.args) === JSON.stringify(first.args) &&
+            JSON.stringify(entry.projected) === JSON.stringify(first.projected)
+          )
+          if (equivalent) record = first
+        }
+      }
+      if (record === undefined || record.error) {
         problems.push('UNKNOWN_CALL_ID')
         failed = true
         break

@@ -10,6 +10,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
 
 ### Fixed
+- **Live AI eval could never reach a provider**: the `eval:live`,
+  `eval:record` and `eval:damage` tasks ran without `--allow-net`, so every
+  model call failed instantly as `AiTimeoutError`. The tasks now allow
+  network. The eval also accepts a tool-name `call_id` when it is
+  unambiguous (one call, or several identical calls) and the prompt tells the
+  model to copy the `tool_use` id exactly, which unblocks smaller local
+  models without weakening the source check.
 - **Device registration failed on the real stack**: `register_lot_device` and
   `rotate_lot_device_key` were created with `search_path = public`, but
   Supabase installs pgcrypto in `extensions`, so the first call raised
