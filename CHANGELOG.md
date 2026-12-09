@@ -7,6 +7,58 @@ and the project aims at [Semantic Versioning](https://semver.org) once it
 publishes its first release. **The project is pre-1.0: there are no tagged
 releases yet; everything below is unreleased work on `feature/supabase`.**
 
+## [Unreleased] — 2026-12-09 (security and reliability hardening)
+
+### Security
+- **Function lockdown** (`0149`): every `SECURITY DEFINER` function in `public`
+  is closed to `anon` except a 29-entry allowlist; internal jobs/purges and
+  idempotency helpers run only as `postgres`/`service_role`; default
+  privileges are closed, so new functions need an explicit grant. A SQL test
+  fails on any anon-executable definer outside the allowlist.
+- Sign-up can no longer rebind an existing username (`0142`,
+  `UsernameTakenError`); `DISABLE_SIGNUP=true` by default and
+  `check-secrets.sh` fails when it is off.
+- Per-account PIN lockout hook (`0143`, 5 failures / 15 min); Envoy overwrites
+  `X-Forwarded-For` (`ENVOY_XFF_TRUSTED_HOPS`, set 1 behind a proxy).
+- Vehicles and `vehicle_history` are lot-scoped for non-admins (`0144`).
+- WhatsApp enqueue: template allowlist and per-user/per-recipient limits
+  (`0146`); public booking per-phone and per-category limits (`0147`).
+- Public evidence by random per-session token (`0148`, `/evidence?t=`), with
+  per-IP rate limit in `public-evidence`; legacy id+plate path kept.
+- Wompi: required signed properties and 10-minute timestamp window; VOIDED
+  only for the paying transaction, second approval recorded in
+  `payment_duplicate_charges` and notified to admins, atomic first approval
+  (`0150`).
+- `admin-users`: role validation, required `lot_id`, lot check on PIN reset;
+  service-key checks fail closed; staff CORS allowlist (`ALLOWED_ORIGINS`).
+- `migrate.sh` revokes `supabase_admin` from `postgres` after migrating; the
+  functions container no longer gets `SUPABASE_DB_URL`.
+
+### Fixed
+- Outbox: no hot retry loop on past due dates, rerun when flushed mid-drain,
+  FIFO per aggregate, entries scoped to the user who queued them; logout warns
+  about pending changes.
+- Lock screen: silent PIN check (no redirect to `/login`), offline unlock via
+  a local PBKDF2 verifier, user reset on session change; offline logout always
+  signs out; push token unregistered on logout and started after restore;
+  deep links survive login (`?from=`).
+- Idempotency keys for cash movements, shift close/adjust, desk merchant
+  validations and pass payments (`0151`, `0152`); double-submit guards in the
+  check-in, check-out and shift cubits.
+- `BuildContext` across async gaps, UTC `taken_at`, barrier save order and poll
+  overlap, Storage upload timeout, damage-comparison port.
+- LPR edge: real `--config` run loop with `sd_notify`, retryable 401/403/429,
+  bounded backoff, total VLM parsing, threaded capture, wall-clock outbox,
+  fallback boxes not tracked, seq adoption guards, redacted logging, hardened
+  unit.
+- Device core: no NVS write per request, fail-closed storage errors, monotonic
+  `adopt()`, barrier command verifier (Ed25519 port, replay high-water,
+  `max_open_s`, test key refused in release).
+
+### Changed
+- CI: `permissions: contents: read`, actions pinned by SHA, Flutter
+  3.51.0-0.1.pre, new `edge-lpr` and `device-core` jobs.
+
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
 
 ### Added

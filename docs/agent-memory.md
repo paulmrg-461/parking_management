@@ -4,7 +4,7 @@ Durable context for any agent working on this repo. Read this first, then
 `AGENTS.md` (rules) and `PROGRESS.md` (product history). Keep it short and
 current: append decisions and gotchas, delete what the code now explains.
 
-Last updated: 2026-11-19 (LPR settings slice).
+Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
 
 ## Where we are
 
@@ -29,6 +29,21 @@ Last updated: 2026-11-19 (LPR settings slice).
 
 
 
+
+
+## Hardening batch (2026-12-09)
+
+- Migrations now run to `0152`. `0149` closed default privileges: every new or
+  recreated function needs an explicit `grant execute`; the SQL suite fails on
+  any anon-executable definer outside its allowlist.
+- Money RPCs (`add_cash_movement`, `close_shift`, `adjust_shift`,
+  `add_merchant_validation`, `register_pass_payment`) take a trailing
+  `p_idempotency_key`; the client keeps one key per logical attempt.
+- Outbox entries carry `userKey` (normalized username); entries without it
+  (pre-batch) still replay for any signed-in user.
+- `e2e.sh` reuses the live stack's container names: run it only when the local
+  stack may be recreated. Lockout hook and LPR `--config` still need a real
+  GoTrue / camera smoke.
 
 ## Hardening batch (2026-11-18)
 

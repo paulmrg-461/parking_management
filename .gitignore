@@ -58,3 +58,6 @@ app.*.map.json
 
 # PlatformIO build artifacts
 .pio/
+
+# Stray local notes
+/sid2.txt
