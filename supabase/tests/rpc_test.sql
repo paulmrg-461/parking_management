@@ -20138,4 +20138,154 @@ begin
     end if;
 end $$;
 
+-- ===========================================================================
+-- Vehicle blacklist is platform-only (0158): vehicles are global, so a lot
+-- admin must not block or clear a plate for every other lot.
+-- ===========================================================================
+reset role;
+set local request.jwt.claim.sub = '';
+insert into public.vehicles (plate, category_id, color) values ('PBL001', 1, 'rojo');
+-- PLT1 has seen the plate (an old hold), so its lot admin reads it via RLS.
+insert into public.category_reservations (
+    plate, category_id, reserved_from, reserved_until, status, lot_id
+)
+values ('PBL001', 1, now() - interval '3 days', now() - interval '2 days',
+        'cancelled', current_setting('test.plt1')::integer);
+-- A fresh lot admin of PLT1 (the 0153 re-run above promoted pa_lotadmin).
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000015b1', 'bl_lotadmin@parking.local', '{"role": "admin"}'::jsonb);
+delete from public.lot_members
+ where user_id = (select id from public.users where username = 'bl_lotadmin');
+insert into public.lot_members (user_id, lot_id, role)
+select id, current_setting('test.plt1')::integer, 'admin' from public.users where username = 'bl_lotadmin';
+
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015b1';
+set local role authenticated;
+do $$
+declare
+    saved jsonb;
+begin
+    if not public.is_admin() or public.is_platform_admin() then
+        raise exception 'bl: fixture must be a lot admin, not a platform admin';
+    end if;
+    -- Success: lot staff keep the benign fields (notes, owner).
+    saved := public.update_vehicle_flags('PBL001', null, 'golpe trasero', '+57 300 000 1111', 'Ana Ruiz');
+    if saved ->> 'notes' is distinct from 'golpe trasero'
+       or saved ->> 'owner_name' is distinct from 'Ana Ruiz'
+       or (saved ->> 'is_blacklisted')::boolean then
+        raise exception 'bl: lot admin could not edit notes/owner: %', saved;
+    end if;
+    -- Success: the admin vehicle editor PATCH of other columns still works.
+    update public.vehicles set color = 'azul' where plate = 'PBL001';
+    if not found then
+        raise exception 'bl: lot admin lost the vehicle editor update';
+    end if;
+    -- Security: no blacklist change through the RPC, in either direction.
+    begin
+        perform public.update_vehicle_flags('PBL001', true);
+        raise exception 'bl: lot admin blacklisted a global vehicle';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.update_vehicle_flags('PBL001', false, 'x');
+        raise exception 'bl: lot admin sent a blacklist value';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    -- Security: nor around it through PostgREST (table UPDATE/INSERT grants).
+    begin
+        update public.vehicles set is_blacklisted = true where plate = 'PBL001';
+        raise exception 'bl: lot admin blacklisted through a direct UPDATE';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        insert into public.vehicles (plate, category_id, is_blacklisted) values ('PBL002', 1, true);
+        raise exception 'bl: lot admin inserted a blacklisted vehicle';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+end $$;
+
+-- Failure: an operator is refused as before.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt2'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015a2';
+do $$
+begin
+    begin
+        perform public.update_vehicle_flags('PBL001', true);
+        raise exception 'bl: operator blacklisted a vehicle';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+do $$
+begin
+    if (select is_blacklisted from public.vehicles where plate = 'PBL001') then
+        raise exception 'bl: the flag changed without a platform admin';
+    end if;
+    if (select color from public.vehicles where plate = 'PBL001') <> 'azul'
+       or (select notes from public.vehicles where plate = 'PBL001') <> 'golpe trasero' then
+        raise exception 'bl: benign lot admin edits were lost';
+    end if;
+    if exists (select 1 from public.vehicles where plate = 'PBL002') then
+        raise exception 'bl: the blacklisted insert left a row';
+    end if;
+end $$;
+
+-- Success: the platform admin blocks and clears, through the RPC only.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$
+declare
+    saved jsonb;
+begin
+    saved := public.update_vehicle_flags('PBL001', true);
+    if (saved ->> 'is_blacklisted')::boolean is not true
+       or saved ->> 'notes' is distinct from 'golpe trasero' then
+        raise exception 'bl: platform admin could not blacklist: %', saved;
+    end if;
+    -- One audited path: even the platform admin cannot PATCH the flag.
+    begin
+        update public.vehicles set is_blacklisted = false where plate = 'PBL001';
+        raise exception 'bl: the flag changed through a direct UPDATE';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    -- Writing the unchanged value (a full-row PATCH) is not a change.
+    update public.vehicles set is_blacklisted = true, color = 'verde' where plate = 'PBL001';
+    saved := public.update_vehicle_flags('PBL001', false);
+    if (saved ->> 'is_blacklisted')::boolean then
+        raise exception 'bl: platform admin could not clear the blacklist';
+    end if;
+end $$;
+reset role;
+
+do $$
+begin
+    if (select color from public.vehicles where plate = 'PBL001') <> 'verde' then
+        raise exception 'bl: an unchanged flag in a PATCH blocked the update';
+    end if;
+    if (select count(*) from public.audit_log a
+          join public.vehicles v on a.entity_id = v.id::text
+         where a.table_name = 'vehicles' and v.plate = 'PBL001'
+           and a.action = 'update' and a.after ? 'is_blacklisted') <> 2 then
+        raise exception 'bl: blacklist changes are not in the audit log';
+    end if;
+    if has_function_privilege('anon', 'public.update_vehicle_flags(text, boolean, text, text, text)', 'execute')
+       or not has_function_privilege('authenticated', 'public.update_vehicle_flags(text, boolean, text, text, text)', 'execute') then
+        raise exception 'bl: update_vehicle_flags grants are wrong';
+    end if;
+    if has_function_privilege('authenticated', 'public.guard_vehicle_blacklist()', 'execute')
+       or has_function_privilege('anon', 'public.guard_vehicle_blacklist()', 'execute') then
+        raise exception 'bl: the guard trigger function is executable by clients';
+    end if;
+end $$;
+set local request.jwt.claim.sub = '';
+
 rollback;

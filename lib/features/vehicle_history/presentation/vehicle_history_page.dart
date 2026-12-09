@@ -21,7 +21,6 @@ import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../auth/application/auth_cubit.dart';
-import '../../auth/domain/entities/user.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../settings/application/whatsapp_mode.dart';
 import '../../settings/domain/whatsapp_url.dart';
@@ -94,12 +93,12 @@ class _VehicleHistoryPageState extends State<VehicleHistoryPage> {
     }
   }
 
-  bool _canManage(BuildContext context) {
+  /// Vehicles are global: blocking one blocks it in every lot, so only a
+  /// platform admin may (the server enforces it too, 0158).
+  bool _canBlacklist(BuildContext context) {
     try {
-      final auth = context.read<AuthCubit>();
-      return switch (auth.state) {
-        AuthAuthenticated(:final session) =>
-          session.user.role == UserRole.admin,
+      return switch (context.read<AuthCubit>().state) {
+        AuthAuthenticated(:final session) => session.user.isPlatformAdmin,
         _ => false,
       };
     } on ProviderNotFoundException {
@@ -162,7 +161,7 @@ class _VehicleHistoryPageState extends State<VehicleHistoryPage> {
                   VehicleHistoryStatus.loaded => _HistoryBody(
                     key: ValueKey(state.history!.plate),
                     history: state.history!,
-                    canManage: _canManage(context),
+                    canBlacklist: _canBlacklist(context),
                     onCharge: widget.onCharge ?? _chargeInCheckOut,
                     onCheckIn: widget.onCheckIn ?? _checkInWithPlate,
                     evidenceRepository: widget.evidenceRepository,
@@ -214,14 +213,14 @@ class _HistoryBody extends StatefulWidget {
   const _HistoryBody({
     super.key,
     required this.history,
-    required this.canManage,
+    required this.canBlacklist,
     required this.onCharge,
     required this.onCheckIn,
     this.evidenceRepository,
   });
 
   final VehicleHistory history;
-  final bool canManage;
+  final bool canBlacklist;
   final void Function(BuildContext context, String plate) onCharge;
   final void Function(BuildContext context, String plate) onCheckIn;
   final SessionEvidenceRepository? evidenceRepository;
@@ -234,7 +233,7 @@ class _HistoryBodyState extends State<_HistoryBody> {
   int? _lotFilter;
 
   VehicleHistory get history => widget.history;
-  bool get canManage => widget.canManage;
+  bool get canBlacklist => widget.canBlacklist;
 
   List<VehicleHistorySession> get _sessions => _lotFilter == null
       ? history.sessions
@@ -457,7 +456,7 @@ class _HistoryBodyState extends State<_HistoryBody> {
                   icon: const Icon(Icons.login),
                   label: Text(l10n.vehicleCheckInAction),
                 ),
-              if (canManage)
+              if (canBlacklist)
                 TextButton.icon(
                   onPressed: () => _toggleBlacklist(context),
                   icon: Icon(

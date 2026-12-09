@@ -197,7 +197,9 @@ void main() {
     expect(find.text('rayon puerta'), findsOneWidget);
   });
 
-  testWidgets('Security: only admins see the blacklist action', (tester) async {
+  testWidgets('Security: without a session there is no blacklist action', (
+    tester,
+  ) async {
     final repository = FakeVehicleHistoryRepository(history: sampleHistory());
     final cubit = VehicleHistoryCubit(repository);
     addTearDown(cubit.close);
@@ -214,7 +216,7 @@ void main() {
     expect(find.text('Bloquear vehículo'), findsNothing);
   });
 
-  testWidgets('Success: an admin blocks the vehicle after confirming', (
+  testWidgets('Security: a lot admin cannot blacklist a global vehicle', (
     tester,
   ) async {
     final repository = FakeVehicleHistoryRepository(history: sampleHistory());
@@ -222,6 +224,36 @@ void main() {
     addTearDown(cubit.close);
     final auth = AuthCubit(
       FakeAuthRepository(sessionToRestore: sessionFor(UserRole.admin)),
+    );
+    addTearDown(auth.close);
+    await auth.restore();
+    await tester.pumpWidget(
+      testApp(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: auth),
+            BlocProvider.value(value: cubit),
+          ],
+          child: const VehicleHistoryPage(initialPlate: 'ABC123'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Agregar nota'), findsOneWidget);
+    expect(find.text('Bloquear vehículo'), findsNothing);
+  });
+
+  testWidgets('Success: a platform admin blocks the vehicle after confirming', (
+    tester,
+  ) async {
+    final repository = FakeVehicleHistoryRepository(history: sampleHistory());
+    final cubit = VehicleHistoryCubit(repository);
+    addTearDown(cubit.close);
+    final auth = AuthCubit(
+      FakeAuthRepository(
+        sessionToRestore: sessionFor(UserRole.operator, platformAdmin: true),
+      ),
     );
     addTearDown(auth.close);
     await auth.restore();
