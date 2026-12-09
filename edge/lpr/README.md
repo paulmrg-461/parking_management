@@ -22,7 +22,9 @@ This first slice is the hardware-free core, tested with `pytest`:
 | `lpr_edge/testing.py` | the localhost fake gateway used by the integration tests and `tools/fake_gateway.py` |
 | `lpr_edge/vlm.py` | reference detector/OCR through an OpenAI-compatible vision model (Ollama) |
 | `lpr_edge/still_source.py` | a still image as a one-frame source (PIL, no OpenCV) |
-| `lpr_edge/__main__.py` | the runnable service: `python -m lpr_edge --image ...` |
+| `lpr_edge/__main__.py` | entry point: `--config lpr.yaml` (the service) or `--image` (dev) |
+| `lpr_edge/runner.py` | the `--config` loop: cadence (drain/prune/heartbeat), sd_notify READY/WATCHDOG, log-and-continue |
+| `lpr_edge/logs.py` | logging setup (`log_level`), RTSP credentials redacted |
 
 The ONNX/TensorRT engines are still the production path: they are the only way
 to reach a live frame rate, and they need the owner's exact model shapes. The
@@ -60,6 +62,22 @@ The default `vote_window_seconds` is 8 s, sized for a camera that reads at
 several frames per second. A slow model needs a wider window
 (`set_lpr_settings(p_vote_window_seconds => 60)`) before three reads can vote
 and produce an event.
+
+## Run as a service (`--config`)
+
+`python -m lpr_edge --config /etc/lpr-edge/lpr.yaml` loads the strict config
+(https only, `0600` secrets, engine sha256), reads RTSP through a reader thread
+that keeps only the latest frame (`appsink drop=true max-buffers=1`, decoder
+`nvidia` = `nvv4l2decoder`, `software` = `avdec_h264`), and posts reads and
+heartbeats. It sends `READY=1`/`WATCHDOG=1` to `NOTIFY_SOCKET`. Queue rules:
+only 400/422 drop a read (logged with its `client_ref`); 401/403/408/409/429/5xx
+and network errors keep it queued with backoff, honouring `Retry-After`.
+`--insecure-dev` is the only way to use an `http://` gateway (`--image` mode).
+
+Limit: the TensorRT/ONNX adapters are not in this repo, so `--config` mode uses
+the vision-model adapters (`LPR_VLM_URL`, `LPR_VLM_MODEL`); the engine files in
+`models:` are only hash-verified. Secrets come from systemd `LoadCredential=`
+(`/run/credentials/lpr-edge.service/{api_key,rtsp_url}`).
 
 ## Install
 

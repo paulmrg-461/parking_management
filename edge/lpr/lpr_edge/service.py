@@ -9,6 +9,7 @@ adapters.
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -25,6 +26,9 @@ from .outbox import Outbox
 from .postprocess import PlateRules, normalize
 from .sampler import Sampler
 from .tracker import Box, Tracker
+
+log = logging.getLogger(__name__)
+MAX_RETRY_DELAY_S = 3600.0
 
 
 @dataclass
@@ -88,35 +92,45 @@ class Service:
                 score = confidence * max(track.box.area, 1.0)
                 jpeg = self.encoder(_crop(frame.image, track.box))
                 self.tracker.offer_snapshot(track, jpeg, score)
-            self._enqueue(track.id, candidate, confidence, now)
+            self._enqueue(track.id, candidate, confidence)
         return plate
 
     def drain(self, now: float) -> int:
-        """Send due rows oldest first; returns how many left the queue."""
+        """Send due rows oldest first; returns how many left the queue.
+
+        ``now`` is WALL time (the outbox stores wall time only).
+        """
         sent = 0
         for _ in range(20):
             row = self.outbox.next_due(now)
             if row is None:
                 break
-            payload = json.loads(row.payload)
-            try:
-                response = self.gateway.post_read(payload)
-            except NonRetryableError:
-                self.outbox.delete(row.id)
-                self.counters.failed += 1
-                continue
-            except RetryableError:
-                self.outbox.mark_attempt(
-                    row.id,
-                    next_try_at=now + self.gateway.backoff(row.attempts),
-                )
-                self.counters.failed += 1
+            outcome = self._send_row(row, now)
+            if outcome == "stop":
                 break
-            self._maybe_snapshot(response, row.snapshot)
-            self.outbox.delete(row.id)
-            self.counters.sent += 1
-            sent += 1
+            sent += outcome == "sent"
         return sent
+
+    def _send_row(self, row, now: float) -> str:
+        try:
+            response = self.gateway.post_read(json.loads(row.payload))
+        except NonRetryableError as error:
+            log.warning("dropping read client_ref=%s: %s", row.client_ref, error)
+            self.outbox.delete(row.id)
+            self.counters.failed += 1
+            return "dropped"
+        except RetryableError as error:
+            delay = self.gateway.backoff(row.attempts)
+            hinted = getattr(error, "retry_after", None)
+            if hinted:
+                delay = max(delay, min(float(hinted), MAX_RETRY_DELAY_S))
+            self.outbox.mark_attempt(row.id, next_try_at=now + delay)
+            self.counters.failed += 1
+            return "stop"
+        self._maybe_snapshot(response, row.snapshot)
+        self.outbox.delete(row.id)
+        self.counters.sent += 1
+        return "sent"
 
     def heartbeat(self, *, now: float, camera_up: bool, fps: float) -> dict:
         return heartbeat_payload(
@@ -138,13 +152,13 @@ class Service:
         self.counters.dropped += dropped
         return dropped
 
-    def _enqueue(self, track_id: str, plate: str, confidence: float, now: float) -> None:
+    def _enqueue(self, track_id: str, plate: str, confidence: float) -> None:
         payload = {
             "client_ref": str(uuid.uuid4()),
             "plate": plate,
             "confidence": round(float(confidence), 3),
             "captured_at": datetime.fromtimestamp(
-                self.wall(), tz=timezone.utc
+                self._clock_now(), tz=timezone.utc
             ).isoformat(),
             "track_id": track_id,
         }
@@ -159,8 +173,14 @@ class Service:
             json.dumps(payload),
             snapshot=snapshot,
             client_ref=payload["client_ref"],
-            now=now,
+            now=self.wall(),
         )
+
+    def _clock_now(self) -> float:
+        """Gateway-synchronised wall time (plain wall time in dry-run)."""
+        if self.gateway is None:
+            return self.wall()
+        return float(self.gateway.timestamp())
 
     def _maybe_snapshot(self, response, snapshot: bytes | None) -> None:
         body = response.body if isinstance(response.body, dict) else {}

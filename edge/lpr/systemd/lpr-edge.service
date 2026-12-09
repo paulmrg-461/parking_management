@@ -2,22 +2,46 @@
 Description=LPR edge service
 After=network-online.target nvargus-daemon.service
 Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
 
 [Service]
 Type=notify
+NotifyAccess=main
 User=lpr
 Group=lpr
 EnvironmentFile=-/etc/lpr-edge/lpr-edge.env
+# Secrets are delivered as credentials (0400, owned by the service user) under
+# /run/credentials/lpr-edge.service/; lpr.yaml points api_key_file and
+# rtsp_url_file there.
+LoadCredential=api_key:/etc/lpr-edge/api_key
+LoadCredential=rtsp_url:/etc/lpr-edge/rtsp_url
 ExecStart=/opt/lpr-edge/venv/bin/python -m lpr_edge --config /etc/lpr-edge/lpr.yaml
 Restart=always
 RestartSec=3
 WatchdogSec=60
+TimeoutStartSec=120
 StateDirectory=lpr-edge
+MemoryMax=2G
+UMask=0077
+
 NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
 ProtectSystem=strict
 ReadWritePaths=/var/lib/lpr-edge
 ProtectHome=true
 PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SupplementaryGroups=video
 
 [Install]

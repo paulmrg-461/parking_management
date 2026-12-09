@@ -10,3 +10,18 @@ EnvironmentFile=-/opt/parking/.env
 # Optional: BACKUP_REMOTE=rclone-remote:parking/backups and BACKUP_KEEP=14
 Environment=BACKUP_KEEP=14
 ExecStart=/bin/sh /opt/parking/supabase/backup.sh
+TimeoutStartSec=2h
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+# Hardening: the scripts only need docker (socket, root) and /opt/parking.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/parking -/root/.config/rclone -/root/.docker
+PrivateTmp=true
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

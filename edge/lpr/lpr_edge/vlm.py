@@ -14,6 +14,8 @@ from __future__ import annotations
 import base64
 import io
 import json
+import http.client
+import logging
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -25,6 +27,9 @@ from numpy.typing import NDArray
 from .tracker import Box
 
 Transport = Callable[[str, dict, dict], dict]
+
+log = logging.getLogger(__name__)
+FALLBACK_SCORE = 0.5
 
 
 @dataclass(frozen=True)
@@ -48,8 +53,8 @@ def urllib_transport(config: VlmConfig) -> Transport:
                 return json.loads(response.read())
         except urllib.error.HTTPError as error:
             raise RuntimeError(f"VLM HTTP {error.code}") from error
-        except urllib.error.URLError as error:
-            raise RuntimeError(f"VLM unreachable: {error.reason}") from error
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            raise RuntimeError(f"VLM unreachable: {error}") from error
 
     return send
 
@@ -88,16 +93,33 @@ class VlmClient:
             "max_tokens": self.config.max_tokens,
             "response_format": {"type": "json_object"},
         }
-        response = self._transport(
-            f"{self.config.base_url.rstrip('/')}/chat/completions",
-            body,
-            {"Content-Type": "application/json"},
-        )
-        content = response["choices"][0]["message"].get("content") or "{}"
         try:
-            return json.loads(content)
-        except json.JSONDecodeError:
+            response = self._transport(
+                f"{self.config.base_url.rstrip('/')}/chat/completions",
+                body,
+                {"Content-Type": "application/json"},
+            )
+            return _parse_answer(response)
+        except Exception as error:  # adapters are total: a bad answer is "nothing"
+            log.warning("vision model call failed: %s", error)
             return {}
+
+
+def _parse_answer(response: object) -> dict:
+    content = response["choices"][0]["message"].get("content") or "{}"  # type: ignore[index]
+    try:
+        parsed = json.loads(content)
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _number(value: object, default: float) -> float:
+    try:
+        result = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    return result if result == result else default  # NaN
 
 
 DETECT_SYSTEM = "You find vehicle licence plates in images. Reply with JSON only."
@@ -145,11 +167,7 @@ def box_from_item(item: dict, width: int, height: int) -> Box | None:
     x1, y1, x2, y2 = values
     x1, x2 = sorted((x1, x2))
     y1, y2 = sorted((y1, y2))
-    try:
-        score = float(item.get("confidence", 0.9))
-    except (TypeError, ValueError):
-        score = 0.9
-    score = max(0.0, min(score, 1.0))
+    score = max(0.0, min(_number(item.get("confidence", 0.9), 0.9), 1.0))
     candidates = [
         (x1 * width, y1 * height, x2 * width, y2 * height),
         (x1, y1, x2, y2),
@@ -171,7 +189,8 @@ class VlmPlateDetector:
         answer = self._client._chat(DETECT_SYSTEM, DETECT_PROMPT, frame)
         height, width = frame.shape[:2]
         boxes: list[Box] = []
-        for item in answer.get("plates", [])[:8]:
+        plates = answer.get("plates")
+        for item in (plates if isinstance(plates, list) else [])[:8]:
             if not isinstance(item, dict):
                 continue
             box = box_from_item(item, width, height)
@@ -179,10 +198,11 @@ class VlmPlateDetector:
                 boxes.append(box)
         if not boxes and self._fallback_full_frame:
             # One vehicle in the frame: read the whole image instead of
-            # dropping the frame because the box was not usable. The box is a
-            # guess, so it must not cap the read confidence: the OCR score is
-            # the only evidence in that case.
-            return [Box(0.0, 0.0, float(width), float(height), 1.0)]
+            # dropping the frame. The box is a guess: it is flagged so the
+            # tracker never merges it (IoU would be 1 forever) and its
+            # confidence is capped.
+            return [Box(0.0, 0.0, float(width), float(height),
+                        FALLBACK_SCORE, fallback=True)]
         return boxes
 
 
@@ -192,6 +212,7 @@ class VlmPlateOcr:
 
     def read(self, crop: NDArray[np.uint8]) -> tuple[str, float]:
         answer = self._client._chat(OCR_SYSTEM, OCR_PROMPT, crop)
-        text = str(answer.get("plate", ""))
-        confidence = float(answer.get("confidence", 0.0) or 0.0)
+        plate = answer.get("plate", "")
+        text = plate if isinstance(plate, str) else ""
+        confidence = _number(answer.get("confidence", 0.0), 0.0)
         return text, max(0.0, min(confidence, 1.0))

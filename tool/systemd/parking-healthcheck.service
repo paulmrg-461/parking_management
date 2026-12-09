@@ -10,3 +10,15 @@ EnvironmentFile=-/opt/parking/.env
 # Set the alert webhook here (Slack/Teams compatible) or in the unit override.
 Environment=HEALTHCHECK_WEBHOOK=
 ExecStart=/bin/sh /opt/parking/supabase/healthcheck.sh
+TimeoutStartSec=5min
+# Hardening: the scripts only need docker (socket, root) and /opt/parking.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/parking
+PrivateTmp=true
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

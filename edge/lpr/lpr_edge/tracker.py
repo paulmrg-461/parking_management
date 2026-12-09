@@ -18,6 +18,7 @@ class Box:
     x2: float
     y2: float
     score: float = 0.0
+    fallback: bool = False  # a guessed box, never tracked
 
     @property
     def area(self) -> float:
@@ -25,7 +26,10 @@ class Box:
 
     def translate(self, dx: float, dy: float) -> "Box":
         """Move the box from ROI coordinates into frame coordinates."""
-        return Box(self.x1 + dx, self.y1 + dy, self.x2 + dx, self.y2 + dy, self.score)
+        return Box(
+            self.x1 + dx, self.y1 + dy, self.x2 + dx, self.y2 + dy,
+            self.score, self.fallback,
+        )
 
     def iou(self, other: "Box") -> float:
         left = max(self.x1, other.x1)
@@ -74,13 +78,7 @@ class Tracker:
         unmatched = list(self._tracks.values())
         updated: list[Track] = []
         for box in boxes:
-            best = None
-            best_iou = 0.0
-            for track in unmatched:
-                overlap = track.box.iou(box)
-                if overlap >= self.config.iou_threshold and overlap > best_iou:
-                    best = track
-                    best_iou = overlap
+            best = None if box.fallback else self._best_match(unmatched, box)
             if best is None:
                 self._counter += 1
                 best = Track(id=f"t-{self._counter}", box=box, last_frame=frame)
@@ -95,6 +93,16 @@ class Tracker:
                 self._tracks.pop(track.id, None)
         self._last_boxes = boxes
         return updated
+
+    def _best_match(self, candidates: list[Track], box: Box) -> Track | None:
+        best = None
+        best_iou = 0.0
+        for track in candidates:
+            overlap = track.box.iou(box)
+            if overlap >= self.config.iou_threshold and overlap > best_iou:
+                best = track
+                best_iou = overlap
+        return best
 
     def should_read(self, track: Track, now_ms: float) -> bool:
         if track.reads >= self.config.max_reads_per_track:

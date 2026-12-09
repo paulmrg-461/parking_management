@@ -96,4 +96,36 @@ def test_the_full_frame_fallback_only_when_nothing_is_usable():
     boxes = VlmPlateDetector(client_empty, fallback_full_frame=True).detect(frame())
     assert len(boxes) == 1
     assert (boxes[0].x1, boxes[0].y1, boxes[0].x2, boxes[0].y2) == (0, 0, 100, 50)
-    assert boxes[0].score == 1.0  # a guess must not cap the OCR confidence
+    assert boxes[0].score == 0.5  # a guess is capped and flagged
+    assert boxes[0].fallback
+
+
+def test_vlm_adapters_are_total():
+    import numpy as np
+    from lpr_edge.vlm import VlmClient, VlmPlateDetector, VlmPlateOcr
+    img = np.zeros((100, 200, 3), dtype=np.uint8)
+    bad = [
+        {}, {"choices": []}, {"choices": [{"message": {"content": "[1,2]"}}]},
+        {"choices": [{"message": {"content": '{"plates": "x", "plate": 5, "confidence": "high"}'}}]},
+        {"choices": [{"message": {"content": '{"plates": [{"x1":0.1,"y1":0.1,"x2":0.5,"y2":0.2,"confidence":"high"}]}'}}]},
+    ]
+    for response in bad:
+        client = VlmClient(transport=lambda u, b, h, r=response: r)
+        VlmPlateDetector(client).detect(img)
+        text, conf = VlmPlateOcr(client).read(img)
+        assert isinstance(text, str) and 0.0 <= conf <= 1.0
+
+    def raising(url, body, headers):
+        raise ConnectionResetError()
+    client = VlmClient(transport=raising)
+    assert VlmPlateDetector(client).detect(img) == []
+    assert VlmPlateOcr(client).read(img) == ("", 0.0)
+
+
+def test_fallback_box_is_capped_and_marked():
+    import numpy as np
+    from lpr_edge.vlm import VlmClient, VlmPlateDetector
+    client = VlmClient(transport=lambda u, b, h: {"choices": [{"message": {"content": "{}"}}]})
+    box = VlmPlateDetector(client, fallback_full_frame=True).detect(
+        np.zeros((100, 200, 3), dtype=np.uint8))[0]
+    assert box.score <= 0.5 and box.fallback

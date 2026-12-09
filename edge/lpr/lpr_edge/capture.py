@@ -1,20 +1,26 @@
 """Frame sources and the reconnecting wrapper.
 
 The RTSP reader is ``cv2.VideoCapture`` (GStreamer pipeline on the Jetson) and
-is imported lazily so the hardware-free tests never need OpenCV. The wrapper
-detects a stalled stream (no frame for ``stall_seconds``), tears it down and
-reconnects with exponential backoff; the backoff resets after 30 s of healthy
-frames.
+is imported lazily so the hardware-free tests never need OpenCV. A reader
+thread keeps only the latest frame, so ``read()`` never blocks and a dead
+socket cannot hide from the wrapper, which detects a stalled stream (no new
+frame for ``stall_seconds``), tears it down and reconnects with exponential
+backoff; the backoff resets after 30 s of healthy frames.
 """
 
 from __future__ import annotations
 
+import logging
+import threading
 import time
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
+
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -29,30 +35,72 @@ class FrameSource(Protocol):
     def close(self) -> None: ...
 
 
-class OpenCvSource:
-    """A file or RTSP stream through OpenCV (GStreamer on the Jetson)."""
+def gstreamer_pipeline(url: str, decoder: str = "nvidia") -> str:
+    """RTSP -> BGR appsink that drops stale buffers (latest frame only)."""
+    if decoder == "nvidia":
+        decode = "nvv4l2decoder ! nvvidconv ! video/x-raw,format=BGRx"
+    else:
+        decode = "avdec_h264"
+    location = url.replace("\\", "\\\\").replace('"', '\\"')
+    return (
+        f'rtspsrc location="{location}" latency=200 ! rtph264depay ! h264parse ! '
+        f"{decode} ! videoconvert ! video/x-raw,format=BGR ! "
+        "appsink drop=true max-buffers=1 sync=false"
+    )
 
-    def __init__(self, target: str | int, *, gstreamer: bool = False) -> None:
-        import cv2
 
-        api = cv2.CAP_GSTREAMER if gstreamer else cv2.CAP_ANY
-        if isinstance(target, str) and gstreamer:
-            pipeline = (
-                "rtspsrc location=%s latency=200 ! rtph264depay ! h264parse ! "
-                "nvh264dec ! videoconvert ! appsink sync=false" % target
-            )
-            self._capture = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
-        else:
-            self._capture = cv2.VideoCapture(target, api)
+class ThreadedCapture:
+    """Reads a capture object on a thread and serves only the newest frame."""
+
+    def __init__(self, capture, *, clock: Callable[[], float] = time.monotonic) -> None:
+        self._capture = capture
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._latest: Frame | None = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._pump, daemon=True, name="rtsp-reader")
+        self._thread.start()
+
+    def _pump(self) -> None:
+        try:
+            while not self._stop.is_set():
+                ok, image = self._capture.read()
+                if not ok or image is None:
+                    time.sleep(0.02)
+                    continue
+                frame = Frame(image=image, timestamp=self._clock())
+                with self._lock:
+                    self._latest = frame
+        except Exception:
+            pass
+        finally:
+            self._capture.release()
 
     def read(self) -> Frame | None:
-        ok, image = self._capture.read()
-        if not ok or image is None:
-            return None
-        return Frame(image=image, timestamp=time.monotonic())
+        with self._lock:
+            frame, self._latest = self._latest, None
+        return frame
 
     def close(self) -> None:
-        self._capture.release()
+        self._stop.set()
+        # A read blocked in the driver cannot be interrupted; the daemon
+        # thread releases the capture when it returns.
+        self._thread.join(timeout=1.0)
+
+
+class OpenCvSource(ThreadedCapture):
+    """A file or RTSP stream through OpenCV (GStreamer on the Jetson)."""
+
+    def __init__(
+        self, target: str | int, *, gstreamer: bool = False, decoder: str = "nvidia",
+    ) -> None:
+        import cv2
+
+        if isinstance(target, str) and gstreamer:
+            capture = cv2.VideoCapture(gstreamer_pipeline(target, decoder), cv2.CAP_GSTREAMER)
+        else:
+            capture = cv2.VideoCapture(target, cv2.CAP_ANY)
+        super().__init__(capture)
 
 
 class FileSource(OpenCvSource):
@@ -61,8 +109,8 @@ class FileSource(OpenCvSource):
 
 
 class RtspSource(OpenCvSource):
-    def __init__(self, url: str, *, gstreamer: bool = True) -> None:
-        super().__init__(url, gstreamer=gstreamer)
+    def __init__(self, url: str, *, gstreamer: bool = True, decoder: str = "nvidia") -> None:
+        super().__init__(url, gstreamer=gstreamer, decoder=decoder)
 
 
 class ReconnectingSource:
@@ -100,7 +148,8 @@ class ReconnectingSource:
                 self._connected_at = now
                 self._last_frame = now
                 self.reconnects += 1
-            except Exception:
+            except Exception as error:
+                log.warning("camera connect failed: %s", error)
                 self._schedule(now)
                 return None
         frame = self._source.read()
@@ -123,6 +172,6 @@ class ReconnectingSource:
         self._schedule(now)
 
     def _schedule(self, now: float) -> None:
-        delay = min(float(2 ** self._attempt), 30.0)
+        delay = min(float(2 ** min(self._attempt, 16)), 30.0)
         self._attempt += 1
         self._next_connect = now + max(0.0, delay)
