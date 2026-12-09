@@ -1213,7 +1213,7 @@
   "errorInvalidEmergencyPhone": "Enter a valid number (3 to 15 digits)",
   "settingsSectionPreferences": "Preferences",
   "settingsCurrency": "Currency",
-  "settingsCurrencyHint": "Amounts are stored in the currency minor unit (COP pesos, USD cents). Review tariffs and prices after changing it.",
+  "settingsCurrencyHint": "Amounts are stored in the currency minor unit (COP pesos, USD and BRL cents). It can only change while the site has no activity or tariffs.",
   "currencyCop": "Colombian peso (COP)",
   "currencyUsd": "US dollar (USD)",
   "languageTooltip": "Language",
@@ -2470,7 +2470,7 @@
   "settingsOnlinePaymentsHint": "Lets customers pay from the receipt QR. Requires Wompi credentials on the server.",
   "settingsOnlineGraceMinutes": "Minutes to leave after paying",
   "settingsOnlineMinAmount": "Minimum online amount",
-  "settingsOnlineCopOnly": "Only available for COP sites",
+  "settingsOnlineCopOnly": "Only available for sites in Colombia using pesos (COP)",
   "notifTypeOnlinePayment": "Online payment",
   "notifTypeOnlinePaymentReview": "Online payment to review",
   "reportOnlinePayments": "Online payments",
@@ -3519,5 +3519,46 @@
   "evidenceViewerHint": "Pinch to zoom",
   "evidenceOpenOriginal": "Open original",
   "feedbackPickRating": "Pick 1 to 5 stars to send your rating.",
-  "historySearchAction": "Search plate"
+  "historySearchAction": "Search plate",
+  "countryCo": "Colombia",
+  "countryUs": "United States",
+  "countryBr": "Brazil",
+  "currencyBrl": "Brazilian real (BRL)",
+  "settingsCountry": "Country",
+  "settingsCountryHint": "Sets the phone dialling code, plate formats and default time zone. Changing it proposes its currency.",
+  "settingsCurrencyLocked": "The currency cannot change: this site already has {reasons}. Stored amounts would lose their meaning.",
+  "@settingsCurrencyLocked": {
+    "placeholders": {
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "regionLockSessions": "charges",
+  "regionLockShifts": "cash shifts",
+  "regionLockPasses": "monthly passes",
+  "regionLockTariffs": "tariffs",
+  "regionLockPricingRules": "pricing rules",
+  "regionLockMerchants": "merchant agreements",
+  "regionLockLoyaltyRewards": "loyalty rewards",
+  "settingsRegionOffline": "Connect to change the country or currency.",
+  "settingsRegionFiscalOn": "Electronic invoicing is on: turn it off to change the country or currency.",
+  "errorCurrencyLocked": "The currency cannot change because this site already has activity or tariffs.",
+  "errorOnlinePaymentsUnavailable": "Online payments are only available for sites in Colombia using pesos (COP).",
+  "errorFiscalUnavailable": "Electronic invoicing (DIAN) is only available for sites in Colombia using pesos (COP).",
+  "errorInvalidCountry": "Unsupported country.",
+  "errorInvalidCurrency": "Unsupported currency.",
+  "invoicingColombiaOnly": "Electronic invoicing (DIAN) is only available for sites in Colombia using pesos (COP).",
+  "plateUnusualForCountry": "Unusual plate for {country}. Double-check it; you can continue.",
+  "@plateUnusualForCountry": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingPhoneHintUs": "212 555 1234",
+  "bookingPhoneHintBr": "11 98765 4321",
+  "bookingErrorPhoneUs": "Enter a valid US phone number (10 digits).",
+  "bookingErrorPhoneBr": "Enter a valid Brazilian mobile: area code + 9 digits."
 }

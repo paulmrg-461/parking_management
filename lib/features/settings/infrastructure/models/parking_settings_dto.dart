@@ -26,6 +26,7 @@ class ParkingSettingsDto {
     this.motoOutOfService = 0,
     this.legalPolicy = '',
     this.currency = 'COP',
+    this.country = 'CO',
     this.minAppVersion = '',
     this.policePhone = '',
     this.onlinePaymentsEnabled = false,
@@ -61,6 +62,9 @@ class ParkingSettingsDto {
   final int motoOutOfService;
   final String legalPolicy;
   final String currency;
+
+  @JsonKey(defaultValue: 'CO')
+  final String country;
   final String minAppVersion;
   final String policePhone;
 
@@ -105,6 +109,7 @@ class ParkingSettingsDto {
     motoOutOfService: motoOutOfService,
     legalPolicy: legalPolicy,
     currency: currency,
+    country: country,
     minAppVersion: minAppVersion,
     policePhone: policePhone,
     onlinePaymentsEnabled: onlinePaymentsEnabled,

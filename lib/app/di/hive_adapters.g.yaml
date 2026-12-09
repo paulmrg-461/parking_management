@@ -129,7 +129,7 @@ types:
         index: 7
   ParkingSettings:
     typeId: 9
-    nextIndex: 28
+    nextIndex: 29
     fields:
       name:
         index: 0
@@ -187,3 +187,5 @@ types:
         index: 26
       passRenewalCadence:
         index: 27
+      country:
+        index: 28

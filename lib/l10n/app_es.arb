@@ -1261,7 +1261,7 @@
   "errorInvalidEmergencyPhone": "Escribe un número válido (3 a 15 dígitos)",
   "settingsSectionPreferences": "Preferencias",
   "settingsCurrency": "Moneda",
-  "settingsCurrencyHint": "Los montos se guardan en la unidad menor de la moneda (COP pesos, USD centavos). Al cambiarla, revisa las tarifas y precios.",
+  "settingsCurrencyHint": "Los montos se guardan en la unidad menor de la moneda (COP pesos, USD y BRL centavos). Solo se puede cambiar mientras la sede no tenga movimientos ni tarifas.",
   "currencyCop": "Peso colombiano (COP)",
   "currencyUsd": "Dólar estadounidense (USD)",
   "languageTooltip": "Idioma",
@@ -2946,7 +2946,7 @@
   "settingsOnlinePaymentsHint": "Permite que el cliente pague desde el QR del recibo. Requiere credenciales Wompi en el servidor.",
   "settingsOnlineGraceMinutes": "Minutos para salir después de pagar",
   "settingsOnlineMinAmount": "Valor mínimo en línea",
-  "settingsOnlineCopOnly": "Solo disponible para sedes en COP",
+  "settingsOnlineCopOnly": "Solo disponible para sedes en Colombia con pesos (COP)",
   "notifTypeOnlinePayment": "Pago en línea",
   "notifTypeOnlinePaymentReview": "Pago en línea por revisar",
   "reportOnlinePayments": "Pagos en línea",
@@ -4044,5 +4044,51 @@
   "evidenceViewerHint": "Pellizca para acercar",
   "evidenceOpenOriginal": "Abrir original",
   "feedbackPickRating": "Elige de 1 a 5 estrellas para poder enviar.",
-  "historySearchAction": "Buscar placa"
+  "historySearchAction": "Buscar placa",
+  "countryCo": "Colombia",
+  "countryUs": "Estados Unidos",
+  "countryBr": "Brasil",
+  "currencyBrl": "Real brasileño (BRL)",
+  "settingsCountry": "País",
+  "settingsCountryHint": "Define el indicativo telefónico, los formatos de placa y la zona horaria por defecto. Al cambiarlo se propone su moneda.",
+  "settingsCurrencyLocked": "La moneda no se puede cambiar: la sede ya tiene {reasons}. Los montos guardados perderían su valor.",
+  "@settingsCurrencyLocked": {
+    "description": "Shown under the disabled currency picker. reasons = comma-joined list of the kinds of records that lock it (e.g. 'tariffs, cash shifts').",
+    "placeholders": {
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "regionLockSessions": "cobros",
+  "@regionLockSessions": {
+    "description": "Lock reason noun phrase inserted into settingsCurrencyLocked."
+  },
+  "regionLockShifts": "turnos de caja",
+  "regionLockPasses": "mensualidades",
+  "regionLockTariffs": "tarifas",
+  "regionLockPricingRules": "reglas de precio",
+  "regionLockMerchants": "convenios",
+  "regionLockLoyaltyRewards": "premios de fidelización",
+  "settingsRegionOffline": "Conéctate para cambiar el país o la moneda.",
+  "settingsRegionFiscalOn": "La facturación electrónica está activa: desactívala para cambiar de país o de moneda.",
+  "errorCurrencyLocked": "La moneda no se puede cambiar porque la sede ya tiene movimientos o tarifas.",
+  "errorOnlinePaymentsUnavailable": "Los pagos en línea solo están disponibles para sedes en Colombia con pesos (COP).",
+  "errorFiscalUnavailable": "La facturación electrónica (DIAN) solo está disponible para sedes en Colombia con pesos (COP).",
+  "errorInvalidCountry": "País no soportado.",
+  "errorInvalidCurrency": "Moneda no soportada.",
+  "invoicingColombiaOnly": "La facturación electrónica (DIAN) solo está disponible para sedes en Colombia con pesos (COP).",
+  "plateUnusualForCountry": "Placa poco común en {country}. Verifícala; puedes continuar.",
+  "@plateUnusualForCountry": {
+    "description": "Non-blocking helper under the plate field. country = localized country name.",
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingPhoneHintUs": "212 555 1234",
+  "bookingPhoneHintBr": "11 98765 4321",
+  "bookingErrorPhoneUs": "Ingresa un número válido de EE. UU. (10 dígitos).",
+  "bookingErrorPhoneBr": "Ingresa un celular brasileño válido: DDD + 9 dígitos."
 }

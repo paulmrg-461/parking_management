@@ -42,7 +42,7 @@ class PriceQuoteChip extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: Space.sm),
           child: Semantics(
             label: l10n.priceQuoteNow(
-              Money.formatAs('COP', quote.hourlyCurrent),
+              Money.format(quote.hourlyCurrent),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,7 +54,7 @@ class PriceQuoteChip extends StatelessWidget {
                   children: [
                     Text(
                       l10n.priceQuoteNow(
-                        Money.formatAs('COP', quote.hourlyCurrent),
+                        Money.format(quote.hourlyCurrent),
                       ),
                       style: theme.textTheme.titleSmall,
                     ),
@@ -73,7 +73,7 @@ class PriceQuoteChip extends StatelessWidget {
                 if (quote.tier != PriceTier.base)
                   Text(
                     l10n.priceQuoteUsually(
-                      Money.formatAs('COP', quote.hourlyBase),
+                      Money.format(quote.hourlyBase),
                     ),
                     style: theme.textTheme.bodySmall,
                   ),

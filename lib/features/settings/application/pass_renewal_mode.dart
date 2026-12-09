@@ -11,7 +11,8 @@ bool passRenewalLinksEnabled(BuildContext context) {
     return (settings?.passRenewalEnabled ?? false) &&
         (settings?.passRenewalPaymentLinks ?? false) &&
         (settings?.onlinePaymentsEnabled ?? false) &&
-        (settings?.currency ?? 'COP') == 'COP';
+        (settings?.currency ?? 'COP') == 'COP' &&
+        (settings?.country ?? 'CO') == 'CO';
   } on ProviderNotFoundException {
     return false;
   }

@@ -3917,7 +3917,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCurrencyHint.
   ///
   /// In es, this message translates to:
-  /// **'Los montos se guardan en la unidad menor de la moneda (COP pesos, USD centavos). Al cambiarla, revisa las tarifas y precios.'**
+  /// **'Los montos se guardan en la unidad menor de la moneda (COP pesos, USD y BRL centavos). Solo se puede cambiar mientras la sede no tenga movimientos ni tarifas.'**
   String get settingsCurrencyHint;
 
   /// No description provided for @currencyCop.
@@ -8273,7 +8273,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsOnlineCopOnly.
   ///
   /// In es, this message translates to:
-  /// **'Solo disponible para sedes en COP'**
+  /// **'Solo disponible para sedes en Colombia con pesos (COP)'**
   String get settingsOnlineCopOnly;
 
   /// No description provided for @notifTypeOnlinePayment.
@@ -12019,6 +12019,168 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Buscar placa'**
   String get historySearchAction;
+
+  /// No description provided for @countryCo.
+  ///
+  /// In es, this message translates to:
+  /// **'Colombia'**
+  String get countryCo;
+
+  /// No description provided for @countryUs.
+  ///
+  /// In es, this message translates to:
+  /// **'Estados Unidos'**
+  String get countryUs;
+
+  /// No description provided for @countryBr.
+  ///
+  /// In es, this message translates to:
+  /// **'Brasil'**
+  String get countryBr;
+
+  /// No description provided for @currencyBrl.
+  ///
+  /// In es, this message translates to:
+  /// **'Real brasileño (BRL)'**
+  String get currencyBrl;
+
+  /// No description provided for @settingsCountry.
+  ///
+  /// In es, this message translates to:
+  /// **'País'**
+  String get settingsCountry;
+
+  /// No description provided for @settingsCountryHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Define el indicativo telefónico, los formatos de placa y la zona horaria por defecto. Al cambiarlo se propone su moneda.'**
+  String get settingsCountryHint;
+
+  /// Shown under the disabled currency picker. reasons = comma-joined list of the kinds of records that lock it (e.g. 'tariffs, cash shifts').
+  ///
+  /// In es, this message translates to:
+  /// **'La moneda no se puede cambiar: la sede ya tiene {reasons}. Los montos guardados perderían su valor.'**
+  String settingsCurrencyLocked(String reasons);
+
+  /// Lock reason noun phrase inserted into settingsCurrencyLocked.
+  ///
+  /// In es, this message translates to:
+  /// **'cobros'**
+  String get regionLockSessions;
+
+  /// No description provided for @regionLockShifts.
+  ///
+  /// In es, this message translates to:
+  /// **'turnos de caja'**
+  String get regionLockShifts;
+
+  /// No description provided for @regionLockPasses.
+  ///
+  /// In es, this message translates to:
+  /// **'mensualidades'**
+  String get regionLockPasses;
+
+  /// No description provided for @regionLockTariffs.
+  ///
+  /// In es, this message translates to:
+  /// **'tarifas'**
+  String get regionLockTariffs;
+
+  /// No description provided for @regionLockPricingRules.
+  ///
+  /// In es, this message translates to:
+  /// **'reglas de precio'**
+  String get regionLockPricingRules;
+
+  /// No description provided for @regionLockMerchants.
+  ///
+  /// In es, this message translates to:
+  /// **'convenios'**
+  String get regionLockMerchants;
+
+  /// No description provided for @regionLockLoyaltyRewards.
+  ///
+  /// In es, this message translates to:
+  /// **'premios de fidelización'**
+  String get regionLockLoyaltyRewards;
+
+  /// No description provided for @settingsRegionOffline.
+  ///
+  /// In es, this message translates to:
+  /// **'Conéctate para cambiar el país o la moneda.'**
+  String get settingsRegionOffline;
+
+  /// No description provided for @settingsRegionFiscalOn.
+  ///
+  /// In es, this message translates to:
+  /// **'La facturación electrónica está activa: desactívala para cambiar de país o de moneda.'**
+  String get settingsRegionFiscalOn;
+
+  /// No description provided for @errorCurrencyLocked.
+  ///
+  /// In es, this message translates to:
+  /// **'La moneda no se puede cambiar porque la sede ya tiene movimientos o tarifas.'**
+  String get errorCurrencyLocked;
+
+  /// No description provided for @errorOnlinePaymentsUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'Los pagos en línea solo están disponibles para sedes en Colombia con pesos (COP).'**
+  String get errorOnlinePaymentsUnavailable;
+
+  /// No description provided for @errorFiscalUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'La facturación electrónica (DIAN) solo está disponible para sedes en Colombia con pesos (COP).'**
+  String get errorFiscalUnavailable;
+
+  /// No description provided for @errorInvalidCountry.
+  ///
+  /// In es, this message translates to:
+  /// **'País no soportado.'**
+  String get errorInvalidCountry;
+
+  /// No description provided for @errorInvalidCurrency.
+  ///
+  /// In es, this message translates to:
+  /// **'Moneda no soportada.'**
+  String get errorInvalidCurrency;
+
+  /// No description provided for @invoicingColombiaOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'La facturación electrónica (DIAN) solo está disponible para sedes en Colombia con pesos (COP).'**
+  String get invoicingColombiaOnly;
+
+  /// Non-blocking helper under the plate field. country = localized country name.
+  ///
+  /// In es, this message translates to:
+  /// **'Placa poco común en {country}. Verifícala; puedes continuar.'**
+  String plateUnusualForCountry(String country);
+
+  /// No description provided for @bookingPhoneHintUs.
+  ///
+  /// In es, this message translates to:
+  /// **'212 555 1234'**
+  String get bookingPhoneHintUs;
+
+  /// No description provided for @bookingPhoneHintBr.
+  ///
+  /// In es, this message translates to:
+  /// **'11 98765 4321'**
+  String get bookingPhoneHintBr;
+
+  /// No description provided for @bookingErrorPhoneUs.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingresa un número válido de EE. UU. (10 dígitos).'**
+  String get bookingErrorPhoneUs;
+
+  /// No description provided for @bookingErrorPhoneBr.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingresa un celular brasileño válido: DDD + 9 dígitos.'**
+  String get bookingErrorPhoneBr;
 }
 
 class _AppLocalizationsDelegate

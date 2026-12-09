@@ -6,6 +6,7 @@ import '../../../core/lot/lot_session.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../domain/entities/parking_settings.dart';
+import '../domain/entities/region_status.dart';
 import '../domain/repositories/parking_settings_repository.dart';
 import 'parking_settings_local_data_source.dart';
 import 'parking_settings_remote_data_source.dart';
@@ -157,6 +158,9 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
 
   @override
   Future<String> resetLegalPolicy() => _remote.resetLegalPolicy();
+
+  @override
+  Future<RegionStatus> regionStatus() => _remote.regionStatus();
 
   @override
   Future<ParkingSettings> uploadCover(Uint8List bytes) async {

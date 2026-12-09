@@ -2327,6 +2327,9 @@ end $$;
 
 -- Currency: integer amounts in COP pesos or USD cents; only supported codes.
 set local request.headers = '{"x-lot-id":"1"}';
+-- 0161 locks the currency of a lot with history; this fixture flips it on
+-- purpose to check formatting, so the region trigger is paused around it.
+alter table public.parking_settings disable trigger trg_parking_settings_region;
 reset role;
 do $$
 declare
@@ -2360,6 +2363,7 @@ end $$;
 
 reset role;
 update public.parking_settings set currency = 'COP' where lot_id = 1;
+alter table public.parking_settings enable trigger trg_parking_settings_region;
 
 -- Scale hardening (0069): search indexes exist and invariants hold.
 do $$
@@ -2901,6 +2905,9 @@ begin
     end;
 end $$;
 
+-- 0161 locks the currency of a lot with history; this fixture flips it on
+-- purpose to check formatting, so the region trigger is paused around it.
+alter table public.parking_settings disable trigger trg_parking_settings_region;
 -- Fix 12: notification amounts follow the lot currency.
 do $$
 declare
@@ -2930,6 +2937,7 @@ begin
     end if;
     update public.parking_settings set currency = 'COP' where lot_id = 1;
 end $$;
+alter table public.parking_settings enable trigger trg_parking_settings_region;
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 select public.open_shift(1000);
@@ -8103,6 +8111,9 @@ begin
      where id = closed;
 end $$;
 
+-- 0161 locks the currency of a lot with history; this fixture flips it on
+-- purpose to check formatting, so the region trigger is paused around it.
+alter table public.parking_settings disable trigger trg_parking_settings_region;
 -- online-payments: settings constraints
 do $$
 begin
@@ -8131,6 +8142,7 @@ begin
     end;
     update public.parking_settings set currency = 'COP' where lot_id = 2;
 end $$;
+alter table public.parking_settings enable trigger trg_parking_settings_region;
 
 -- online-payments: unknown intent status rejected
 do $$
@@ -20476,5 +20488,358 @@ exception when others then
 end $$;
 reset role;
 set local request.jwt.claim.sub = '';
+
+-- ---------------------------------------------------------------------------
+-- 0161/0162: lot country and currency (add-country-currency).
+-- ---------------------------------------------------------------------------
+reset role;
+set local request.jwt.claim.sub = '';
+insert into public.parking_lots (code, name) values
+    ('CCY1', 'Country lot 1'), ('CCY2', 'Country lot 2'), ('CCY3', 'Country lot 3');
+select set_config('test.ccy1', (select id::text from public.parking_lots where code = 'CCY1'), true);
+select set_config('test.ccy2', (select id::text from public.parking_lots where code = 'CCY2'), true);
+select set_config('test.ccy3', (select id::text from public.parking_lots where code = 'CCY3'), true);
+insert into public.parking_settings (lot_id, name)
+select id, name from public.parking_lots where code in ('CCY1', 'CCY2', 'CCY3');
+
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000161a1', 'ccy_admin@parking.local', '{"role": "admin"}'::jsonb),
+    ('00000000-0000-0000-0000-0000000161a2', 'ccy_op@parking.local', '{"role": "operator"}'::jsonb);
+delete from public.lot_members
+ where user_id in (select id from public.users where username in ('ccy_admin', 'ccy_op'));
+insert into public.lot_members (user_id, lot_id, role)
+select id, current_setting('test.ccy1')::integer, 'admin' from public.users where username = 'ccy_admin'
+union all
+select id, current_setting('test.ccy1')::integer, 'operator' from public.users where username = 'ccy_op';
+
+-- Success: defaults, money text and phone rules (pure helpers).
+do $$
+declare
+    lot1 integer := current_setting('test.ccy1')::integer;
+begin
+    if (select country || '/' || currency || '/' || business_timezone
+          from public.parking_settings where lot_id = lot1)
+       is distinct from 'CO/COP/America/Bogota' then
+        raise exception 'ccy: new settings are not CO/COP/Bogota';
+    end if;
+    if public.format_money(123456, 'BRL') <> 'R$ 1.234,56'
+       or public.format_money(123456789, 'BRL') <> 'R$ 1.234.567,89'
+       or public.format_money(-1250, 'BRL') <> '-R$ 12,50'
+       or public.format_money(0, 'BRL') <> 'R$ 0,00'
+       or public.format_money(5, 'brl') <> 'R$ 0,05'
+       or public.format_money(5000, 'COP') <> '$5.000'
+       or public.format_money(123450, 'USD') <> 'US$1,234.50' then
+        raise exception 'ccy: format_money does not match Money.format for BRL/COP/USD';
+    end if;
+    if public.country_default_currency('BR') <> 'BRL'
+       or public.country_default_currency('US') <> 'USD'
+       or public.country_default_currency('CO') <> 'COP'
+       or public.country_default_timezone('BR') <> 'America/Sao_Paulo'
+       or public.country_default_timezone('US') <> 'America/New_York' then
+        raise exception 'ccy: country defaults are wrong';
+    end if;
+    if public.phone_local_for_country('+57 300 111 2233', 'CO') is distinct from '3001112233'
+       or public.phone_local_for_country('3001112233', 'CO') is distinct from '3001112233'
+       or public.phone_local_for_country('6011234567', 'CO') is not null
+       or public.phone_local_for_country('+1 (212) 555-1234', 'US') is distinct from '2125551234'
+       or public.phone_local_for_country('3001112233', 'US') is not null
+       or public.phone_local_for_country('+55 11 98765-4321', 'BR') is distinct from '11987654321'
+       or public.phone_local_for_country('1133334444', 'BR') is not null
+       or public.phone_local_for_country('', 'BR') is not null
+       or public.phone_e164_for_country('11987654321', 'BR') is distinct from '5511987654321'
+       or public.phone_e164_for_country('2125551234', 'US') is distinct from '12125551234' then
+        raise exception 'ccy: phone rules per country are wrong';
+    end if;
+end $$;
+
+-- Security: the lock and status helpers are not public.
+do $$
+begin
+    if has_function_privilege('anon', 'public.lot_region_status()', 'execute')
+       or has_function_privilege('anon', 'public.lot_money_history(integer)', 'execute')
+       or has_function_privilege('authenticated', 'public.lot_money_history(integer)', 'execute') then
+        raise exception 'ccy: region helpers are executable by clients';
+    end if;
+    if not has_function_privilege('authenticated', 'public.lot_region_status()', 'execute') then
+        raise exception 'ccy: lot admins cannot read the region status';
+    end if;
+end $$;
+
+-- Lot admin of CCY1 (empty lot: no monetary history).
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.ccy1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000161a1';
+set local role authenticated;
+do $$
+declare
+    lot1 integer := current_setting('test.ccy1')::integer;
+    lot2 integer := current_setting('test.ccy2')::integer;
+    status jsonb;
+    row_count integer;
+begin
+    -- Failure: unknown codes.
+    begin
+        update public.parking_settings set country = 'AR' where lot_id = lot1;
+        raise exception 'ccy: unknown country accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidCountryError%' then raise; end if;
+    end;
+    begin
+        update public.parking_settings set currency = 'EUR' where lot_id = lot1;
+        raise exception 'ccy: unknown currency accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidCurrencyError%' then raise; end if;
+    end;
+
+    status := public.lot_region_status();
+    if status ->> 'country' <> 'CO' or status ->> 'currency' <> 'COP'
+       or (status ->> 'currency_locked')::boolean
+       or jsonb_array_length(status -> 'lock_reasons') <> 0
+       or not (status ->> 'online_payments_available')::boolean then
+        raise exception 'ccy: empty lot status is wrong: %', status;
+    end if;
+
+    -- Success: an empty lot changes currency; amounts of the old unit reset.
+    update public.parking_settings set lost_ticket_fee = 20000 where lot_id = lot1;
+    update public.parking_settings set currency = 'USD' where lot_id = lot1;
+    if (select currency || '/' || coalesce(lost_ticket_fee::text, 'null') || '/' || online_payment_min_amount
+          from public.parking_settings where lot_id = lot1) <> 'USD/null/0' then
+        raise exception 'ccy: currency change did not reset the settings amounts';
+    end if;
+
+    -- Brazil: timezone follows the default; online payments refused.
+    update public.parking_settings set country = 'BR', currency = 'BRL' where lot_id = lot1;
+    if (select business_timezone from public.parking_settings where lot_id = lot1) <> 'America/Sao_Paulo' then
+        raise exception 'ccy: timezone did not follow the country default';
+    end if;
+    status := public.lot_region_status();
+    if (status ->> 'online_payments_available')::boolean then
+        raise exception 'ccy: online payments offered outside Colombia: %', status;
+    end if;
+    begin
+        update public.parking_settings set online_payments_enabled = true where lot_id = lot1;
+        raise exception 'ccy: online payments enabled in a BR lot';
+    exception when others then
+        if sqlerrm not like '%OnlinePaymentsUnavailableError%' then raise; end if;
+    end;
+
+    -- Failure: Colombia with USD cannot use the gateway either.
+    update public.parking_settings set country = 'CO', currency = 'USD' where lot_id = lot1;
+    if (select business_timezone from public.parking_settings where lot_id = lot1) <> 'America/Bogota' then
+        raise exception 'ccy: timezone did not come back to Bogota';
+    end if;
+    begin
+        update public.parking_settings set online_payments_enabled = true where lot_id = lot1;
+        raise exception 'ccy: online payments enabled for CO/USD';
+    exception when others then
+        if sqlerrm not like '%OnlinePaymentsUnavailableError%' then raise; end if;
+    end;
+
+    -- Failure: leaving CO/COP while the gateway is on.
+    update public.parking_settings set currency = 'COP' where lot_id = lot1;
+    if (select online_payment_min_amount from public.parking_settings where lot_id = lot1) <> 1500 then
+        raise exception 'ccy: COP did not restore the online minimum';
+    end if;
+    update public.parking_settings set online_payments_enabled = true where lot_id = lot1;
+    begin
+        update public.parking_settings set country = 'US' where lot_id = lot1;
+        raise exception 'ccy: country left Colombia with online payments on';
+    exception when others then
+        if sqlerrm not like '%OnlinePaymentsUnavailableError%' then raise; end if;
+    end;
+    update public.parking_settings set online_payments_enabled = false where lot_id = lot1;
+
+    -- Success: a custom timezone is kept on a country change.
+    update public.parking_settings set business_timezone = 'America/Los_Angeles' where lot_id = lot1;
+    update public.parking_settings set country = 'US' where lot_id = lot1;
+    if (select business_timezone from public.parking_settings where lot_id = lot1) <> 'America/Los_Angeles' then
+        raise exception 'ccy: a custom timezone was overwritten';
+    end if;
+    update public.parking_settings
+       set country = 'CO', business_timezone = 'America/Bogota'
+     where lot_id = lot1;
+
+    -- Security: the admin of CCY1 cannot touch CCY2's settings.
+    update public.parking_settings set country = 'BR' where lot_id = lot2;
+    get diagnostics row_count = row_count;
+    if row_count <> 0 then
+        raise exception 'ccy: lot admin changed another lot''s country';
+    end if;
+end $$;
+reset role;
+
+-- Monetary history locks the currency; country can still change.
+insert into public.categories (name, capacity, lot_id)
+values ('ccycar', 10, current_setting('test.ccy1')::integer);
+insert into public.tariffs (category_id, type, amount, lot_id)
+select id, 'hourly', 3000, lot_id from public.categories where name = 'ccycar';
+set local role authenticated;
+do $$
+declare
+    lot1 integer := current_setting('test.ccy1')::integer;
+    status jsonb := public.lot_region_status();
+begin
+    if not (status ->> 'currency_locked')::boolean
+       or not (status -> 'lock_reasons') ? 'tariffs' then
+        raise exception 'ccy: tariffs did not lock the currency: %', status;
+    end if;
+    begin
+        update public.parking_settings set currency = 'BRL' where lot_id = lot1;
+        raise exception 'ccy: currency changed on a lot with tariffs';
+    exception when others then
+        if sqlerrm not like '%CurrencyLockedError%' then raise; end if;
+    end;
+    update public.parking_settings set country = 'US' where lot_id = lot1;
+    if (select country || '/' || currency from public.parking_settings where lot_id = lot1) <> 'US/COP' then
+        raise exception 'ccy: country change with history was blocked';
+    end if;
+    update public.parking_settings set country = 'CO' where lot_id = lot1;
+end $$;
+reset role;
+delete from public.tariffs where category_id = (select id from public.categories where name = 'ccycar');
+insert into public.shifts (operator_id, lot_id)
+select id, current_setting('test.ccy1')::integer from public.users where username = 'ccy_op';
+set local role authenticated;
+do $$
+declare
+    status jsonb := public.lot_region_status();
+begin
+    if not (status -> 'lock_reasons') ? 'shifts' or (status -> 'lock_reasons') ? 'tariffs' then
+        raise exception 'ccy: shift lock reasons are wrong: %', status;
+    end if;
+    begin
+        update public.parking_settings set currency = 'USD'
+         where lot_id = current_setting('test.ccy1')::integer;
+        raise exception 'ccy: currency changed on a lot with shifts';
+    exception when others then
+        if sqlerrm not like '%CurrencyLockedError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+-- Security: an operator cannot read the region status nor edit settings.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000161a2';
+set local role authenticated;
+do $$
+declare
+    row_count integer;
+begin
+    begin
+        perform public.lot_region_status();
+        raise exception 'ccy: operator read the region status';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    update public.parking_settings set country = 'BR'
+     where lot_id = current_setting('test.ccy1')::integer;
+    get diagnostics row_count = row_count;
+    if row_count <> 0 then
+        raise exception 'ccy: operator changed the country';
+    end if;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
+select set_config('request.headers', '{"x-lot-id":"1"}', true);
+
+-- Electronic invoicing is Colombia-only.
+update public.parking_settings set country = 'US', currency = 'USD'
+ where lot_id = current_setting('test.ccy2')::integer;
+do $$
+begin
+    insert into public.fiscal_settings (lot_id, mode, issuer_nit, issuer_legal_name, municipality_code)
+    values (current_setting('test.ccy2')::integer, 'always', '900123456', 'Parqueo SAS', '11001');
+    raise exception 'ccy: invoicing turned on in a US lot';
+exception when others then
+    if sqlerrm not like '%FiscalUnavailableError%' then raise; end if;
+end $$;
+insert into public.fiscal_settings (lot_id, mode, issuer_nit, issuer_legal_name, municipality_code)
+values (current_setting('test.ccy3')::integer, 'on_request', '900123456', 'Parqueo SAS', '11001');
+do $$
+begin
+    update public.parking_settings set country = 'BR'
+     where lot_id = current_setting('test.ccy3')::integer;
+    raise exception 'ccy: country left Colombia with invoicing on';
+exception when others then
+    if sqlerrm not like '%FiscalUnavailableError%' then raise; end if;
+end $$;
+
+-- 0162: public booking and waitlist follow the lot country's phone rule.
+update public.parking_settings
+   set country = 'BR', currency = 'BRL', public_booking_captcha = false,
+       public_booking_hourly_limit = 1000, whatsapp_auto = false
+ where lot_id = current_setting('test.ccy2')::integer;
+insert into public.categories (name, capacity, lot_id)
+values ('carro', 10, current_setting('test.ccy2')::integer);
+do $$
+declare
+    lot2 integer := current_setting('test.ccy2')::integer;
+    category integer := (select id from public.categories where lot_id = lot2 and name = 'carro');
+    booked jsonb;
+    found jsonb;
+begin
+    if public.public_availability(lot2) -> 'lot' ->> 'country' is distinct from 'BR'
+       or public.public_availability(lot2) -> 'lot' ->> 'currency' is distinct from 'BRL' then
+        raise exception 'ccy: public availability does not expose the lot country';
+    end if;
+    booked := public.public_create_reservation_verified(
+        lot2, 'abc1d23', category, now() + interval '2 hours', 'Ana', '+55 11 98765-4321');
+    if (select customer_phone from public.category_reservations
+         where id = (booked ->> 'id')::bigint) <> '11987654321' then
+        raise exception 'ccy: BR phone not stored in national form: %', booked;
+    end if;
+    found := public.public_reservation_lookup(lot2, (booked ->> 'id')::bigint, '5511987654321');
+    if found is null then
+        raise exception 'ccy: lookup with the +55 form found nothing';
+    end if;
+    -- Security: a Colombian-looking number does not match the BR hold.
+    if public.public_reservation_lookup(lot2, (booked ->> 'id')::bigint, '3001112233') is not null then
+        raise exception 'ccy: lookup matched another number';
+    end if;
+    begin
+        perform public.public_create_reservation_verified(
+            lot2, 'XYZ1234', category, now() + interval '2 hours', 'Luis', '+57 300 111 2233');
+        raise exception 'ccy: Colombian mobile accepted in a BR lot';
+    exception when others then
+        if sqlerrm not like '%InvalidPhoneError%' then raise; end if;
+    end;
+    begin
+        perform public.public_create_reservation_verified(
+            lot2, 'XYZ1235', category, now() + interval '2 hours', 'Luis', '1133334444');
+        raise exception 'ccy: BR landline accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidPhoneError%' then raise; end if;
+    end;
+end $$;
+
+-- Waitlist in a US lot: a CO mobile is refused, a NANP number passes the
+-- phone rule (and stops later at the disabled waitlist).
+update public.parking_settings set country = 'US', currency = 'USD'
+ where lot_id = current_setting('test.ccy2')::integer;
+do $$
+declare
+    lot2 integer := current_setting('test.ccy2')::integer;
+    category integer := (select id from public.categories where lot_id = lot2 and name = 'carro');
+begin
+    begin
+        perform public.public_join_waitlist_verified(
+            lot2, 'ABC123', category, now() + interval '2 hours', 30, 'Ana', '3001112233');
+        raise exception 'ccy: CO mobile accepted by a US waitlist';
+    exception when others then
+        if sqlerrm not like '%InvalidPhoneError%' then raise; end if;
+    end;
+    begin
+        perform public.public_join_waitlist_verified(
+            lot2, 'ABC123', category, now() + interval '2 hours', 30, 'Ana', '+1 212 555 1234');
+        raise exception 'ccy: waitlist join did not stop at the disabled switch';
+    exception when others then
+        if sqlerrm not like '%WaitlistDisabledError%' then raise; end if;
+    end;
+    -- WhatsApp numbers for pass renewal get the lot's dial code.
+    if public.lot_phone_e164(lot2, '2125551234') <> '12125551234'
+       or public.lot_phone_e164(lot2, '3001112233') <> '3001112233'
+       or public.lot_phone_e164(current_setting('test.ccy3')::integer, '3001112233') <> '573001112233'
+       or public.lot_phone_e164(current_setting('test.ccy3')::integer, '573001112233') <> '573001112233' then
+        raise exception 'ccy: lot_phone_e164 is wrong';
+    end if;
+end $$;
 
 rollback;

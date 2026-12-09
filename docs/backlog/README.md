@@ -157,7 +157,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-10](ARC-10-settings-page-split.md) | Split `settings_page.dart` | flutter | L | none | todo |
 | [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | todo |
 | [ARC-13](ARC-13-check-in-form-controller.md) | `CheckInFormController` | flutter | M | none | todo |
-| [UI-01](UI-01-money-text-uses-money.md) | `MoneyText` -> `Money.format` | ui-kit | S | none | todo |
+| [UI-01](UI-01-money-text-uses-money.md) | `MoneyText` -> `Money.format` | ui-kit | S | none | done (country/currency change) |
 | [UI-02](UI-02-search-field-icon-buttons.md) | SearchField buttons -> `AppIconButton` | ui-kit | S | none | todo |
 | [UI-03](UI-03-desktop-autofocus-enter-contract.md) | `isDesktopLike` to core + Enter/autofocus contract | ui-kit | M | UI-02 | todo |
 | [UI-04](UI-04-shared-plate-gate.md) | Shared `PlateGate` card | ui-kit | M | none | todo |
@@ -172,6 +172,9 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | todo |
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | todo |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | todo |
+| [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | todo |
+| [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | todo |
+| [I18N-03](I18N-03-business-timezone-editor.md) | Edit `business_timezone` from the settings page | flutter | M | none | todo |
 | [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | todo |
 | [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | todo |
 | [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | todo |
@@ -182,7 +185,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 
 | ID | Title | Area | Size | Depends on | Status |
 |---|---|---|---|---|---|
-| [ARC-08](ARC-08-money-injection.md) | Remove the mutable `Money` singleton | flutter | L | currency work merged | blocked: wait for currency work, then re-read `money.dart` |
+| [ARC-08](ARC-08-money-injection.md) | Remove the mutable `Money` singleton | flutter | L | none (country/currency merged: `0161`/`0162`, `lib/core/region/`) | todo (re-read `money.dart` first) |
 | [ARC-09](ARC-09-material-ui-migration.md) | Migrate `flutter/material.dart` to `material_ui` | flutter | L | SDK check | blocked: package not a dependency; needs spike |
 | [ARC-12](ARC-12-flutter-stable-channel.md) | Move from Flutter beta to stable | build | M | SDK constraint | blocked: waits for stable to reach the SDK constraint |
 | [UI-08](UI-08-shared-kpi-header.md) | `KpiHeader` to `core/widgets` | ui-kit | S | none | todo |

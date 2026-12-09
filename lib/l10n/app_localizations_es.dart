@@ -2211,7 +2211,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsCurrencyHint =>
-      'Los montos se guardan en la unidad menor de la moneda (COP pesos, USD centavos). Al cambiarla, revisa las tarifas y precios.';
+      'Los montos se guardan en la unidad menor de la moneda (COP pesos, USD y BRL centavos). Solo se puede cambiar mientras la sede no tenga movimientos ni tarifas.';
 
   @override
   String get currencyCop => 'Peso colombiano (COP)';
@@ -4760,7 +4760,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsOnlineMinAmount => 'Valor mínimo en línea';
 
   @override
-  String get settingsOnlineCopOnly => 'Solo disponible para sedes en COP';
+  String get settingsOnlineCopOnly =>
+      'Solo disponible para sedes en Colombia con pesos (COP)';
 
   @override
   String get notifTypeOnlinePayment => 'Pago en línea';
@@ -6888,4 +6889,98 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get historySearchAction => 'Buscar placa';
+
+  @override
+  String get countryCo => 'Colombia';
+
+  @override
+  String get countryUs => 'Estados Unidos';
+
+  @override
+  String get countryBr => 'Brasil';
+
+  @override
+  String get currencyBrl => 'Real brasileño (BRL)';
+
+  @override
+  String get settingsCountry => 'País';
+
+  @override
+  String get settingsCountryHint =>
+      'Define el indicativo telefónico, los formatos de placa y la zona horaria por defecto. Al cambiarlo se propone su moneda.';
+
+  @override
+  String settingsCurrencyLocked(String reasons) {
+    return 'La moneda no se puede cambiar: la sede ya tiene $reasons. Los montos guardados perderían su valor.';
+  }
+
+  @override
+  String get regionLockSessions => 'cobros';
+
+  @override
+  String get regionLockShifts => 'turnos de caja';
+
+  @override
+  String get regionLockPasses => 'mensualidades';
+
+  @override
+  String get regionLockTariffs => 'tarifas';
+
+  @override
+  String get regionLockPricingRules => 'reglas de precio';
+
+  @override
+  String get regionLockMerchants => 'convenios';
+
+  @override
+  String get regionLockLoyaltyRewards => 'premios de fidelización';
+
+  @override
+  String get settingsRegionOffline =>
+      'Conéctate para cambiar el país o la moneda.';
+
+  @override
+  String get settingsRegionFiscalOn =>
+      'La facturación electrónica está activa: desactívala para cambiar de país o de moneda.';
+
+  @override
+  String get errorCurrencyLocked =>
+      'La moneda no se puede cambiar porque la sede ya tiene movimientos o tarifas.';
+
+  @override
+  String get errorOnlinePaymentsUnavailable =>
+      'Los pagos en línea solo están disponibles para sedes en Colombia con pesos (COP).';
+
+  @override
+  String get errorFiscalUnavailable =>
+      'La facturación electrónica (DIAN) solo está disponible para sedes en Colombia con pesos (COP).';
+
+  @override
+  String get errorInvalidCountry => 'País no soportado.';
+
+  @override
+  String get errorInvalidCurrency => 'Moneda no soportada.';
+
+  @override
+  String get invoicingColombiaOnly =>
+      'La facturación electrónica (DIAN) solo está disponible para sedes en Colombia con pesos (COP).';
+
+  @override
+  String plateUnusualForCountry(String country) {
+    return 'Placa poco común en $country. Verifícala; puedes continuar.';
+  }
+
+  @override
+  String get bookingPhoneHintUs => '212 555 1234';
+
+  @override
+  String get bookingPhoneHintBr => '11 98765 4321';
+
+  @override
+  String get bookingErrorPhoneUs =>
+      'Ingresa un número válido de EE. UU. (10 dígitos).';
+
+  @override
+  String get bookingErrorPhoneBr =>
+      'Ingresa un celular brasileño válido: DDD + 9 dígitos.';
 }

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../utils/formatters.dart';
+import '../money/money.dart';
 
-/// A COP amount formatted for es_CO (`$150.000`).
+/// An amount in the active lot currency (`$150.000`, `US$12.50`,
+/// `R$ 12,50`), with tabular figures so columns line up.
 class MoneyText extends StatelessWidget {
   const MoneyText(this.amount, {super.key, this.style});
 
@@ -11,7 +12,7 @@ class MoneyText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    Formatters.money(amount),
+    Money.format(amount),
     style: (style ?? const TextStyle()).copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
     ),

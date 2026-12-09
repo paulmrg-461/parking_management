@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/network/connectivity_cubit.dart';
 import 'package:parking_management/core/network/connectivity_service.dart';
+import 'package:parking_management/core/region/country.dart';
+import 'package:parking_management/core/region/lot_region.dart';
 import 'package:parking_management/core/widgets/empty_state.dart';
 import 'package:parking_management/core/widgets/error_state.dart';
 import 'package:parking_management/core/widgets/skeleton.dart';
@@ -78,6 +80,32 @@ Future<InvoicingCubit> _pump(
 }
 
 void main() {
+  testWidgets('Security: outside Colombia the mode cannot be turned on', (
+    tester,
+  ) async {
+    LotRegion.configure(Country.br);
+    addTearDown(() => LotRegion.configure(Country.co));
+    await _pump(tester, FakeInvoicingRepository());
+
+    expect(find.byKey(const Key('invoicing_colombia_only')), findsOneWidget);
+    final mode = tester.widget<DropdownButtonFormField<FiscalMode>>(
+      find.byKey(const Key('invoicing_mode')),
+    );
+    expect(mode.onChanged, isNull);
+  });
+
+  testWidgets('Success: a Colombian lot can pick the invoicing mode', (
+    tester,
+  ) async {
+    await _pump(tester, FakeInvoicingRepository());
+
+    expect(find.byKey(const Key('invoicing_colombia_only')), findsNothing);
+    final mode = tester.widget<DropdownButtonFormField<FiscalMode>>(
+      find.byKey(const Key('invoicing_mode')),
+    );
+    expect(mode.onChanged, isNotNull);
+  });
+
   testWidgets('skeleton while loading', (tester) async {
     final repository = _SlowRepository();
     tester.view.physicalSize = const Size(900, 1600);
@@ -211,11 +239,7 @@ void main() {
     final connectivity = ConnectivityCubit(_OfflineService());
     addTearDown(connectivity.close);
     await connectivity.start();
-    await _pump(
-      tester,
-      FakeInvoicingRepository(),
-      connectivity: connectivity,
-    );
+    await _pump(tester, FakeInvoicingRepository(), connectivity: connectivity);
 
     expect(find.byKey(const Key('invoicing_offline')), findsOneWidget);
     expect(find.text('Requiere conexión'), findsOneWidget);
@@ -228,11 +252,7 @@ void main() {
   });
 
   testWidgets('renders at 400 px without overflow', (tester) async {
-    await _pump(
-      tester,
-      FakeInvoicingRepository(),
-      size: const Size(400, 900),
-    );
+    await _pump(tester, FakeInvoicingRepository(), size: const Size(400, 900));
     expect(tester.takeException(), isNull);
   });
 
@@ -259,10 +279,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.saveResolutionCalls, 1);
-    expect(
-      repository.resolutionRows.last.resolutionNumber,
-      '18760000009',
-    );
+    expect(repository.resolutionRows.last.resolutionNumber, '18760000009');
   });
 
   testWidgets('the filter asks the repository and shows the filter', (

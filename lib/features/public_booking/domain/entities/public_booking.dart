@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/region/country.dart';
 import '../../../check_out/domain/entities/occupancy_forecast.dart';
 
 /// One vehicle category with its public availability (`rpc/public_availability`).
@@ -175,6 +176,7 @@ class PublicBookingAvailability extends Equatable {
     this.coverUrl,
     this.timezone = 'America/Bogota',
     this.currency = 'COP',
+    this.country = Country.co,
     this.maxReservationHours = 24,
     this.categories = const [],
     this.forecast = PublicForecast.hidden,
@@ -192,6 +194,9 @@ class PublicBookingAvailability extends Equatable {
   final String? coverUrl;
   final String timezone;
   final String currency;
+
+  /// Lot country: the phone rule of the form (Colombia on older backends).
+  final Country country;
   final int maxReservationHours;
   final List<PublicCategoryAvailability> categories;
 
@@ -220,6 +225,7 @@ class PublicBookingAvailability extends Equatable {
       coverUrl: coverUrl,
       timezone: lot['timezone'] as String? ?? 'America/Bogota',
       currency: lot['currency'] as String? ?? 'COP',
+      country: Country.fromCode(lot['country'] as String?),
       maxReservationHours: value(json['max_reservation_hours']),
       categories: [
         for (final item in (json['categories'] as List<dynamic>? ?? const []))
@@ -243,6 +249,7 @@ class PublicBookingAvailability extends Equatable {
     coverUrl,
     timezone,
     currency,
+    country,
     maxReservationHours,
     categories,
     forecast,

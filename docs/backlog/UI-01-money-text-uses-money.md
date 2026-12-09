@@ -1,6 +1,6 @@
 # UI-01: `MoneyText` must format through `Money`
 
-Priority P2 | Size S | Depends on: none | Status: todo (verify first, see Step 1)
+Priority P2 | Size S | Depends on: none | Status: done (MoneyText now calls Money.format since the country/currency change)
 
 ## Goal
 `MoneyText` shows amounts in the site currency (`Money.format`) instead of the

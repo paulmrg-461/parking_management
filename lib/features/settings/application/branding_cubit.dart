@@ -6,6 +6,8 @@ import '../../../core/error/failure.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/money/currency.dart';
 import '../../../core/money/money.dart';
+import '../../../core/region/country.dart';
+import '../../../core/region/lot_region.dart';
 import '../domain/entities/parking_settings.dart';
 import '../domain/repositories/parking_settings_repository.dart';
 import '../../../core/state/resilient_cubit.dart';
@@ -84,6 +86,7 @@ class BrandingCubit extends ResilientCubit<BrandingState> {
 
   Future<void> _show(ParkingSettings settings) async {
     Money.configure(Currency.fromCode(settings.currency));
+    LotRegion.configure(Country.fromCode(settings.country));
     final logo = await _repository.loadLogo(settings.logoVersion);
     emit(BrandingLoaded(settings, logo: logo));
   }
@@ -92,6 +95,7 @@ class BrandingCubit extends ResilientCubit<BrandingState> {
   /// keep the previous lot's name, logo or currency on screen.
   void _reset() {
     Money.configure(Currency.cop);
+    LotRegion.configure(Country.co);
     emit(const BrandingInitial());
   }
 }

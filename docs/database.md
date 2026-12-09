@@ -98,7 +98,7 @@ erDiagram
 | `category_reservations` | Capacity hold for a plate (`active`/`used`/`cancelled`/`expired`), with the public customer name/phone and `source` when created from `/reserve`. | yes |
 | `parking_spots` | Physical bay per site: code, group (`car`/`moto`/`heavy`), grid cell and `active`/`out_of_service`; unique code and cell per lot. | yes |
 | `parking_spot_events` | Maintenance history of a bay: status transition, optional reason, actor and timestamp; written by `save_parking_spot`, lot-scoped RLS. | yes |
-| `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | Per-site branding (name, address, schedule, contacts, police quadrant, logo version/path) + `business_timezone`, `overstay_hours`, `lost_ticket_fee`, `evidence_retention_days`, online-payment switch/window/minimum. | yes |
+| `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | Per-site branding (name, address, schedule, contacts, police quadrant, logo version/path) + `country` (`CO`/`US`/`BR`), `currency` (`COP`/`USD`/`BRL`), `business_timezone`, `overstay_hours`, `lost_ticket_fee`, `evidence_retention_days`, online-payment switch/window/minimum. | yes |
 | `payment_intents` | Frozen amount for a gateway checkout: `reference` (random `PM-…`), `amount`, `currency` (COP only), `gateway` (`wompi`), `status` (`pending`/`approved`/`declined`/`voided`/`error`/`expired`), transaction id/method, `expires_at`. Written only by the service RPCs. | yes |
 | `lot_devices` | Per-lot hardware: kind, name, key prefix + SHA-256 hash, enabled, last seen/sequence/status, firmware, rate window, offline marker. No API grant (the hash never leaves the definer RPCs). | yes |
 | `device_events` | Device audit trail: registration, rotation, rename, enable/disable, delete, online/offline, auth failures and rejected requests. Admin-read only; no audit trigger on `lot_devices`. | yes |
@@ -129,7 +129,7 @@ erDiagram
 | `idempotency_keys` | Replay cache for write RPCs keyed by `Idempotency-Key`. | — |
 | `schema_migrations` | Applied migration files. | — |
 
-Conventions: money is `integer` minor units of the lot currency (COP pesos, USD cents); timestamps are
+Conventions: money is `integer` minor units of the lot currency (COP pesos, USD/BRL cents); timestamps are
 `timestamptz` with the display timezone from `parking_settings.business_timezone`;
 statuses are `text` with a `check` constraint; `lot_id` is `not null` everywhere
 except `notifications` (global alerts).
@@ -659,7 +659,24 @@ Upload the files **before** calling (or replaying) `check_in`.
 
 **Currency in notifications.** `format_money(amount, currency)` mirrors
 `Money.format`: COP `$5.000` (no decimals), USD `US$1,234.50` (minor units
-/ 100), negative `-$1.000`.
+/ 100), BRL `R$ 1.234,56`, negative `-$1.000`.
+
+**Country and currency (`0161`/`0162`).** `parking_settings.country` (`CO`
+default, `US`, `BR`) is independent of `currency` (`COP`, `USD`, `BRL`); the
+app proposes the country's currency. Trigger `trg_parking_settings_region`:
+unknown codes -> `InvalidCountryError`/`InvalidCurrencyError`; a currency
+change on a lot with monetary history (`lot_money_history`: charged sessions,
+shifts, passes, tariffs, pricing rules, merchants, loyalty rewards) ->
+`CurrencyLockedError` (an empty lot may change it; `lost_ticket_fee` and
+`online_payment_min_amount` reset); online payments need `CO` + `COP`
+(`OnlinePaymentsUnavailableError`) and so does electronic invoicing
+(`FiscalUnavailableError`, also from `trg_fiscal_settings_region`); a country
+change moves `business_timezone` only while it is the old country's default.
+`lot_region_status()` (lot admins) returns country, currency, lock and its
+reasons, and whether invoicing is on. Public booking/waitlist phones follow
+`phone_local_for_country` (CO `3XXXXXXXXX`, US NANP, BR `DDD9XXXXXXXX`; stored
+national, checks relaxed to 10-11 digits); `public_availability` exposes
+`lot.country`; pass renewal WhatsApp numbers use `lot_phone_e164`.
 
 **LPR gate (`0131`-`0134`).** `lpr_settings` (one row per lot; mode, thresholds,
 default category, system operator) with a member read policy and the audit

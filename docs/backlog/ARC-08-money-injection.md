@@ -1,6 +1,6 @@
 # ARC-08: Remove the mutable `Money` singleton
 
-Priority P3 | Size L | Depends on: the currency/country work being merged | Status: blocked: wait for currency work, then re-read `lib/core/money/money.dart`
+Priority P3 | Size L | Depends on: none | Status: todo (country/currency merged in 0161/0162 and lib/core/region/; re-read lib/core/money/money.dart first)
 
 ## Goal
 Currency reaches formatting code through context/cubit instead of the global

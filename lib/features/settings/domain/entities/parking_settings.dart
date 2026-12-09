@@ -24,6 +24,7 @@ class ParkingSettings extends Equatable {
     this.motoOutOfService = 0,
     this.legalPolicy = '',
     this.currency = 'COP',
+    this.country = 'CO',
     this.minAppVersion = '',
     this.policePhone = '',
     this.onlinePaymentsEnabled = false,
@@ -82,8 +83,13 @@ class ParkingSettings extends Equatable {
   /// Service contract / legal policy shown to customers (editable template).
   final String legalPolicy;
 
-  /// Site currency code (`COP` or `USD`); amounts are minor units of it.
+  /// Site currency code (`COP`, `USD` or `BRL`); amounts are minor units of
+  /// it. Locked server-side once the lot has monetary history.
   final String currency;
+
+  /// Lot country (`CO`, `US`, `BR`): phone/plate rules, the default
+  /// currency and timezone, and whether Colombia-only integrations apply.
+  final String country;
 
   /// Oldest app build allowed for this site ('' = no minimum).
   final String minAppVersion;
@@ -136,6 +142,7 @@ class ParkingSettings extends Equatable {
     int? motoOutOfService,
     String? legalPolicy,
     String? currency,
+    String? country,
     String? minAppVersion,
     String? policePhone,
     bool? onlinePaymentsEnabled,
@@ -166,10 +173,10 @@ class ParkingSettings extends Equatable {
     motoOutOfService: motoOutOfService ?? this.motoOutOfService,
     legalPolicy: legalPolicy ?? this.legalPolicy,
     currency: currency ?? this.currency,
+    country: country ?? this.country,
     minAppVersion: minAppVersion ?? this.minAppVersion,
     policePhone: policePhone ?? this.policePhone,
-    onlinePaymentsEnabled:
-        onlinePaymentsEnabled ?? this.onlinePaymentsEnabled,
+    onlinePaymentsEnabled: onlinePaymentsEnabled ?? this.onlinePaymentsEnabled,
     onlinePaymentGraceMinutes:
         onlinePaymentGraceMinutes ?? this.onlinePaymentGraceMinutes,
     onlinePaymentMinAmount:
@@ -199,6 +206,7 @@ class ParkingSettings extends Equatable {
     'moto_out_of_service': motoOutOfService,
     'legal_policy': legalPolicy,
     'currency': currency,
+    'country': country,
     'min_app_version': minAppVersion,
     'police_phone': policePhone,
     'online_payments_enabled': onlinePaymentsEnabled,
@@ -230,6 +238,7 @@ class ParkingSettings extends Equatable {
     motoOutOfService,
     legalPolicy,
     currency,
+    country,
     minAppVersion,
     policePhone,
     onlinePaymentsEnabled,

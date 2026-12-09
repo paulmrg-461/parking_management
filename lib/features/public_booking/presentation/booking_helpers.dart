@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/region/country.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 
@@ -18,6 +19,22 @@ String categoryLabel(String name) {
   }
   return trimmed[0].toUpperCase() + trimmed.substring(1);
 }
+
+/// Example number in the lot country's national format.
+String bookingPhoneHint(AppLocalizations l10n, Country country) =>
+    switch (country) {
+      Country.co => l10n.bookingPhoneHint,
+      Country.us => l10n.bookingPhoneHintUs,
+      Country.br => l10n.bookingPhoneHintBr,
+    };
+
+/// What a valid mobile looks like in the lot country.
+String bookingPhoneError(AppLocalizations l10n, Country country) =>
+    switch (country) {
+      Country.co => l10n.bookingErrorPhone,
+      Country.us => l10n.bookingErrorPhoneUs,
+      Country.br => l10n.bookingErrorPhoneBr,
+    };
 
 Future<void> callPhone(String phone) async {
   final digits = phone.replaceAll(RegExp(r'[^\d+]'), '');

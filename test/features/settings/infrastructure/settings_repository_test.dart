@@ -9,6 +9,7 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/sync/conflict/three_way_merge.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
+import 'package:parking_management/features/settings/domain/entities/region_status.dart';
 import 'package:parking_management/features/settings/infrastructure/parking_settings_local_data_source.dart';
 import 'package:parking_management/features/settings/infrastructure/parking_settings_mutation_replayer.dart';
 import 'package:parking_management/features/settings/infrastructure/parking_settings_remote_data_source.dart';
@@ -104,6 +105,17 @@ class _FakeRemote implements ParkingSettingsRemoteDataSource {
   Future<String> resetLegalPolicy() async {
     _ensureOnline();
     return 'POLITICAS {{parking}}';
+  }
+
+  @override
+  Future<RegionStatus> regionStatus() async {
+    _ensureOnline();
+    return const RegionStatus(
+      country: 'CO',
+      currency: 'COP',
+      currencyLocked: true,
+      lockReasons: ['tariffs'],
+    );
   }
 }
 

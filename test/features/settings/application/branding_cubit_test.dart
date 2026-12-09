@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/money/currency.dart';
 import 'package:parking_management/core/money/money.dart';
+import 'package:parking_management/core/region/country.dart';
+import 'package:parking_management/core/region/lot_region.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
 
@@ -56,6 +58,25 @@ void main() {
     await cubit.load();
 
     expect(Money.currency, Currency.usd);
+  });
+
+  test('Success: a Brazilian lot configures BRL and the BR region', () async {
+    addTearDown(() {
+      Money.configure(Currency.cop);
+      LotRegion.configure(Country.co);
+    });
+    repository
+      ..cached = const ParkingSettings(
+        name: 'Estacionamento',
+        currency: 'BRL',
+        country: 'BR',
+      )
+      ..settings = _configured.copyWith(currency: 'BRL', country: 'BR');
+
+    await cubit.load();
+
+    expect(Money.currency, Currency.brl);
+    expect(LotRegion.country, Country.br);
   });
 
   test('Security: an unknown currency code falls back to COP', () async {

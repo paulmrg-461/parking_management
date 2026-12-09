@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/state/submission.dart';
 import '../domain/entities/parking_settings.dart';
+import '../domain/entities/region_status.dart';
 import '../domain/repositories/parking_settings_repository.dart';
 import '../../../core/state/resilient_cubit.dart';
 
@@ -27,13 +28,18 @@ final class SettingsLoaded extends SettingsState {
   const SettingsLoaded(
     this.settings, {
     this.submission = const SubmissionIdle(),
+    this.region,
   });
 
   final ParkingSettings settings;
   final Submission submission;
 
+  /// Currency lock / invoicing state; `null` when unknown (offline or not an
+  /// admin): the page then keeps the region pickers disabled.
+  final RegionStatus? region;
+
   @override
-  List<Object?> get props => [settings, submission];
+  List<Object?> get props => [settings, submission, region];
 }
 
 /// The record itself could not be loaded (action errors never land here).
@@ -57,9 +63,20 @@ class SettingsCubit extends ResilientCubit<SettingsState> {
   Future<void> load() async {
     emit(const SettingsLoading());
     try {
-      emit(SettingsLoaded(await _repository.load()));
+      final region = _region();
+      final settings = await _repository.load();
+      emit(SettingsLoaded(settings, region: await region));
     } on Failure catch (failure) {
       emit(SettingsFailure.of(failure));
+    }
+  }
+
+  /// Best effort: the form works without it, only the region pickers wait.
+  Future<RegionStatus?> _region() async {
+    try {
+      return await _repository.regionStatus();
+    } on Failure {
+      return null;
     }
   }
 
@@ -82,12 +99,32 @@ class SettingsCubit extends ResilientCubit<SettingsState> {
     final settings = current is SettingsLoaded
         ? current.settings
         : ParkingSettings.defaults();
-    emit(SettingsLoaded(settings, submission: const SubmissionInProgress()));
+    final region = current is SettingsLoaded ? current.region : null;
+    emit(
+      SettingsLoaded(
+        settings,
+        submission: const SubmissionInProgress(),
+        region: region,
+      ),
+    );
     try {
       final updated = await action();
-      emit(SettingsLoaded(updated, submission: SubmissionSucceeded(updated)));
+      final fresh = await _region() ?? region;
+      emit(
+        SettingsLoaded(
+          updated,
+          submission: SubmissionSucceeded(updated),
+          region: fresh,
+        ),
+      );
     } on Failure catch (failure) {
-      emit(SettingsLoaded(settings, submission: SubmissionFailed.of(failure)));
+      emit(
+        SettingsLoaded(
+          settings,
+          submission: SubmissionFailed.of(failure),
+          region: region,
+        ),
+      );
     }
   }
 }

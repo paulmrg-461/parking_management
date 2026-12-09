@@ -5,6 +5,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/plate_input_field.dart';
+import '../../../../core/region/country.dart';
 import '../../domain/phone_rules.dart';
 import '../booking_helpers.dart';
 import 'booking_error_banner.dart';
@@ -25,6 +26,7 @@ class BookingFormCard extends StatelessWidget {
     required this.onHours,
     required this.onSubmit,
     required this.onPolicies,
+    this.country = Country.co,
     this.categoryName,
     this.categoryError,
     this.captcha,
@@ -40,6 +42,9 @@ class BookingFormCard extends StatelessWidget {
   final ValueChanged<int> onHours;
   final VoidCallback onSubmit;
   final VoidCallback onPolicies;
+
+  /// Lot country: phone hint and rule.
+  final Country country;
 
   /// Name of the category picked above (null until the customer picks one).
   final String? categoryName;
@@ -62,7 +67,7 @@ class BookingFormCard extends StatelessWidget {
             children: [
               _FormTitle(categoryName: categoryName, error: categoryError),
               const SizedBox(height: Space.md),
-              _Fields(plate: plate, phone: phone, name: name),
+              _Fields(plate: plate, phone: phone, name: name, country: country),
               const SizedBox(height: Space.xs),
               _DurationPicker(hours: hours, onHours: onHours),
               if (captcha != null) ...[
@@ -143,11 +148,17 @@ class _FormTitle extends StatelessWidget {
 }
 
 class _Fields extends StatelessWidget {
-  const _Fields({required this.plate, required this.phone, required this.name});
+  const _Fields({
+    required this.plate,
+    required this.phone,
+    required this.name,
+    required this.country,
+  });
 
   final TextEditingController plate;
   final TextEditingController phone;
   final TextEditingController name;
+  final Country country;
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +169,8 @@ class _Fields extends StatelessWidget {
         PlateInputField(
           controller: plate,
           label: l10n.plateLabel,
+          country: country,
+          formatHint: true,
           validator: (value) =>
               (value ?? '').trim().length < 3 ? l10n.bookingErrorPlate : null,
         ),
@@ -169,15 +182,16 @@ class _Fields extends StatelessWidget {
           autofillHints: const [AutofillHints.telephoneNumberNational],
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(12),
+            LengthLimitingTextInputFormatter(13),
           ],
           decoration: InputDecoration(
             labelText: l10n.bookingPhone,
-            hintText: l10n.bookingPhoneHint,
+            hintText: bookingPhoneHint(l10n, country),
             helperText: l10n.publicBookingPhoneHelper,
           ),
-          validator: (value) => normalizeMobilePhone(value ?? '') == null
-              ? l10n.bookingErrorPhone
+          validator: (value) =>
+              normalizeMobilePhone(value ?? '', country) == null
+              ? bookingPhoneError(l10n, country)
               : null,
         ),
         const SizedBox(height: Space.sm),

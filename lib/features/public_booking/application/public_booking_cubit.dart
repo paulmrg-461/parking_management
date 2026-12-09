@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/region/country.dart';
 import '../../../core/state/resilient_cubit.dart';
 import '../domain/entities/public_booking.dart';
 import '../domain/phone_rules.dart';
@@ -238,7 +239,8 @@ class PublicBookingCubit extends ResilientCubit<PublicBookingState> {
     if (state.lookupLoading) {
       return;
     }
-    final normalized = normalizeMobilePhone(phone) ?? phone.trim();
+    final country = state.availability?.country ?? Country.co;
+    final normalized = normalizeMobilePhone(phone, country) ?? phone.trim();
     emit(
       state.copyWith(
         lookupLoading: true,

@@ -45,6 +45,39 @@ _harness(int activeLot, {List<Map<String, dynamic>>? rows}) {
 }
 
 void main() {
+  test('Success: country round-trips and defaults to CO', () {
+    final dto = ParkingSettingsDto.fromJson({..._row, 'country': 'BR'});
+    final legacy = ParkingSettingsDto.fromJson(_row);
+
+    expect(dto.toDomain().country, 'BR');
+    expect(dto.toJson()['country'], 'BR');
+    expect(legacy.toDomain().country, 'CO');
+    expect(legacy.toDomain().toPayload()['country'], 'CO');
+  });
+
+  test('Success: region status maps the lock reasons', () {
+    final status = regionStatusFromJson({
+      'country': 'US',
+      'currency': 'USD',
+      'currency_locked': true,
+      'lock_reasons': ['sessions', 'tariffs'],
+      'fiscal_enabled': false,
+    });
+
+    expect(status.country, 'US');
+    expect(status.currencyLocked, isTrue);
+    expect(status.lockReasons, ['sessions', 'tariffs']);
+  });
+
+  test('Failure: a partial region payload means "not locked"', () {
+    final status = regionStatusFromJson(const {});
+
+    expect(status.country, 'CO');
+    expect(status.currency, 'COP');
+    expect(status.currencyLocked, isFalse);
+    expect(status.lockReasons, isEmpty);
+  });
+
   test('Success: the grace window round-trips through the DTO', () {
     final dto = ParkingSettingsDto.fromJson({
       'name': 'Parqueadero',

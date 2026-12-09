@@ -666,6 +666,7 @@ class _CheckInPageState extends State<CheckInPage> {
     autofocus: isDesktopLike,
     onChanged: _onPlateChanged,
     onSubmitted: _onPlateSubmitted,
+    formatHint: true,
     onKeypad: () => showPlateKeypad(
       context,
       controller: _plateController,

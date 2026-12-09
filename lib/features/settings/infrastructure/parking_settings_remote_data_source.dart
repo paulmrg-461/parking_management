@@ -7,6 +7,7 @@ import '../../../core/lot/lot_session.dart';
 import '../../../core/network/supabase_error_mapper.dart';
 import '../../../core/network/versioned_write.dart';
 import '../domain/entities/parking_settings.dart';
+import '../domain/entities/region_status.dart';
 import 'models/parking_settings_dto.dart';
 
 abstract class ParkingSettingsRemoteDataSource {
@@ -29,6 +30,9 @@ abstract class ParkingSettingsRemoteDataSource {
   Future<Uint8List> fetchLogo();
 
   Future<String> resetLegalPolicy();
+
+  /// `rpc/lot_region_status` for the active lot (lot admins).
+  Future<RegionStatus> regionStatus();
 }
 
 class SupabaseParkingSettingsRemoteDataSource
@@ -150,6 +154,16 @@ class SupabaseParkingSettingsRemoteDataSource
   }
 
   @override
+  Future<RegionStatus> regionStatus() async {
+    try {
+      final row = await _client.rpc('lot_region_status');
+      return regionStatusFromJson(Map<String, dynamic>.from(row as Map));
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
   Future<Uint8List> fetchLogo() async {
     try {
       return await _client.storage
@@ -166,6 +180,18 @@ class SupabaseParkingSettingsRemoteDataSource
       ? 'image/jpeg'
       : 'image/png';
 }
+
+/// Maps `lot_region_status()`; unknown or missing keys mean "not locked".
+RegionStatus regionStatusFromJson(Map<String, dynamic> json) => RegionStatus(
+  country: json['country'] as String? ?? 'CO',
+  currency: json['currency'] as String? ?? 'COP',
+  currencyLocked: json['currency_locked'] as bool? ?? false,
+  lockReasons: [
+    for (final reason in (json['lock_reasons'] as List<dynamic>? ?? const []))
+      '$reason',
+  ],
+  fiscalEnabled: json['fiscal_enabled'] as bool? ?? false,
+);
 
 /// One logo object per lot, so uploading a site's logo never overwrites the
 /// other site's branding.

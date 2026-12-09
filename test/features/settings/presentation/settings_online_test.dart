@@ -95,7 +95,10 @@ void main() {
       find.byKey(const Key('settings_online_enabled')),
     );
     expect(tile.onChanged, isNull);
-    expect(find.text('Solo disponible para sedes en COP'), findsOneWidget);
+    expect(
+      find.text('Solo disponible para sedes en Colombia con pesos (COP)'),
+      findsOneWidget,
+    );
   });
 
   test('Failure: the DTO defaults the online fields on an old payload', () {

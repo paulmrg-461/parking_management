@@ -448,6 +448,7 @@ class ParkingSettingsAdapter extends TypeAdapter<ParkingSettings> {
       motoOutOfService: fields[13] == null ? 0 : (fields[13] as num).toInt(),
       legalPolicy: fields[14] == null ? '' : fields[14] as String,
       currency: fields[15] == null ? 'COP' : fields[15] as String,
+      country: fields[28] == null ? 'CO' : fields[28] as String,
       minAppVersion: fields[16] == null ? '' : fields[16] as String,
       policePhone: fields[17] == null ? '' : fields[17] as String,
       onlinePaymentsEnabled: fields[22] == null ? false : fields[22] as bool,
@@ -467,7 +468,7 @@ class ParkingSettingsAdapter extends TypeAdapter<ParkingSettings> {
   @override
   void write(BinaryWriter writer, ParkingSettings obj) {
     writer
-      ..writeByte(28)
+      ..writeByte(29)
       ..writeByte(0)
       ..write(obj.name)
       ..writeByte(1)
@@ -523,7 +524,9 @@ class ParkingSettingsAdapter extends TypeAdapter<ParkingSettings> {
       ..writeByte(26)
       ..write(obj.passRenewalPaymentLinks)
       ..writeByte(27)
-      ..write(obj.passRenewalCadence);
+      ..write(obj.passRenewalCadence)
+      ..writeByte(28)
+      ..write(obj.country);
   }
 
   @override

@@ -75,6 +75,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   role-gated widgets; switching lot re-runs the redirect and leaves admin-only
   routes. The role is cached with the lot selection per user for an offline
   cold start; before the lots load the UI is the operator one.
+- **Country and currency per lot** (`0161`, `0162`): country `CO`/`US`/`BR`
+  and currency `COP`/`USD`/`BRL` (`R$ 1.234,56`); the currency is locked
+  once the lot has monetary history (`CurrencyLockedError`); Wompi and DIAN
+  invoicing only for Colombia/COP; phone and plate rules follow the country.
 - Platform admins see every active lot in the lot switcher and can work in
   lots they are not a member of (`0160`).
 - Public feedback links use the per-session token (`/feedback?t=`, `0157`);

@@ -2191,7 +2191,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCurrencyHint =>
-      'Amounts are stored in the currency minor unit (COP pesos, USD cents). Review tariffs and prices after changing it.';
+      'Amounts are stored in the currency minor unit (COP pesos, USD and BRL cents). It can only change while the site has no activity or tariffs.';
 
   @override
   String get currencyCop => 'Colombian peso (COP)';
@@ -4717,7 +4717,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsOnlineMinAmount => 'Minimum online amount';
 
   @override
-  String get settingsOnlineCopOnly => 'Only available for COP sites';
+  String get settingsOnlineCopOnly =>
+      'Only available for sites in Colombia using pesos (COP)';
 
   @override
   String get notifTypeOnlinePayment => 'Online payment';
@@ -6828,4 +6829,98 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historySearchAction => 'Search plate';
+
+  @override
+  String get countryCo => 'Colombia';
+
+  @override
+  String get countryUs => 'United States';
+
+  @override
+  String get countryBr => 'Brazil';
+
+  @override
+  String get currencyBrl => 'Brazilian real (BRL)';
+
+  @override
+  String get settingsCountry => 'Country';
+
+  @override
+  String get settingsCountryHint =>
+      'Sets the phone dialling code, plate formats and default time zone. Changing it proposes its currency.';
+
+  @override
+  String settingsCurrencyLocked(String reasons) {
+    return 'The currency cannot change: this site already has $reasons. Stored amounts would lose their meaning.';
+  }
+
+  @override
+  String get regionLockSessions => 'charges';
+
+  @override
+  String get regionLockShifts => 'cash shifts';
+
+  @override
+  String get regionLockPasses => 'monthly passes';
+
+  @override
+  String get regionLockTariffs => 'tariffs';
+
+  @override
+  String get regionLockPricingRules => 'pricing rules';
+
+  @override
+  String get regionLockMerchants => 'merchant agreements';
+
+  @override
+  String get regionLockLoyaltyRewards => 'loyalty rewards';
+
+  @override
+  String get settingsRegionOffline =>
+      'Connect to change the country or currency.';
+
+  @override
+  String get settingsRegionFiscalOn =>
+      'Electronic invoicing is on: turn it off to change the country or currency.';
+
+  @override
+  String get errorCurrencyLocked =>
+      'The currency cannot change because this site already has activity or tariffs.';
+
+  @override
+  String get errorOnlinePaymentsUnavailable =>
+      'Online payments are only available for sites in Colombia using pesos (COP).';
+
+  @override
+  String get errorFiscalUnavailable =>
+      'Electronic invoicing (DIAN) is only available for sites in Colombia using pesos (COP).';
+
+  @override
+  String get errorInvalidCountry => 'Unsupported country.';
+
+  @override
+  String get errorInvalidCurrency => 'Unsupported currency.';
+
+  @override
+  String get invoicingColombiaOnly =>
+      'Electronic invoicing (DIAN) is only available for sites in Colombia using pesos (COP).';
+
+  @override
+  String plateUnusualForCountry(String country) {
+    return 'Unusual plate for $country. Double-check it; you can continue.';
+  }
+
+  @override
+  String get bookingPhoneHintUs => '212 555 1234';
+
+  @override
+  String get bookingPhoneHintBr => '11 98765 4321';
+
+  @override
+  String get bookingErrorPhoneUs =>
+      'Enter a valid US phone number (10 digits).';
+
+  @override
+  String get bookingErrorPhoneBr =>
+      'Enter a valid Brazilian mobile: area code + 9 digits.';
 }

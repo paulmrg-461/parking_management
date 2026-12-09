@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/region/country.dart';
+import '../../../core/region/plate_rules.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/section_header.dart';
@@ -129,6 +131,11 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
     }
   }
 
+  /// Lot country from the availability (Colombia until it loads).
+  Country get _country =>
+      context.read<PublicBookingCubit>().state.availability?.country ??
+      Country.co;
+
   Future<void> _submit() async {
     final l10n = context.l10n;
     final valid = _formKey.currentState?.validate() ?? false;
@@ -144,10 +151,10 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
       return;
     }
     await context.read<PublicBookingCubit>().submit(
-      plate: _plate.text.trim().toUpperCase(),
+      plate: PlateRules.normalize(_plate.text, _country),
       categoryId: _categoryId!,
       hours: _hours,
-      phone: normalizeMobilePhone(_phone.text) ?? _phone.text.trim(),
+      phone: normalizeMobilePhone(_phone.text, _country) ?? _phone.text.trim(),
       name: _name.text.trim(),
       captchaToken: _captchaOn ? token : null,
     );
@@ -354,6 +361,7 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
                 phone: _phone,
                 name: _name,
                 hours: _hours,
+                country: availability.country,
                 categoryName: _categoryName(availability),
                 categoryError: _categoryError,
                 submitting: state.submitting,
@@ -368,6 +376,7 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
             ],
             const SizedBox(height: Space.lg),
             BookingLookupCard(
+              country: availability.country,
               loading: state.lookupLoading,
               done: state.lookupDone,
               result: state.lookupResult,

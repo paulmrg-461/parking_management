@@ -33,6 +33,12 @@ Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
 
 ## Hardening batch (2026-12-09)
 
+- Country/currency (`0161`/`0162`, `openspec/changes/add-country-currency`):
+  `parking_settings.country` CO/US/BR + currency COP/USD/BRL; the currency of a
+  lot with money rows is locked by trigger (`CurrencyLockedError`; SQL fixtures
+  that flip it pause `trg_parking_settings_region`); Wompi and DIAN need CO+COP.
+  Flutter: `Currency` carries its separators (BRL `R$ 1.234,56`), ambient
+  `LotRegion` (`core/region`) next to `Money`, `PhoneRules`/`PlateRules`.
 - Migrations now run to `0160` (`0160`: platform admins see every active
   lot in my_lots and pass current_lot_id for any lot; `0159`: update_vehicle_flags is
   lot-scoped via vehicle_in_current_lot; `0158`: blacklist is platform-only, guard

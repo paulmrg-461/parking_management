@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/region/country.dart';
+import '../../../core/money/currency.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_input.dart';
 import '../../../core/theme/tokens.dart';
@@ -26,9 +28,11 @@ import '../application/settings_cubit.dart';
 import '../../check_out/domain/entities/slot_board.dart';
 import '../../spots/domain/repositories/spot_repository.dart';
 import '../domain/entities/parking_settings.dart';
+import '../domain/entities/region_status.dart';
 import 'settings_validators.dart';
 import 'widgets/map_maintenance_note.dart';
 import 'widgets/settings_branding_cards.dart';
+import 'widgets/settings_region_fields.dart';
 import 'widgets/settings_save_bar.dart';
 import 'widgets/settings_section_index.dart';
 
@@ -72,6 +76,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _onlineMin;
   late final TextEditingController _passCadence;
   String _currency = 'COP';
+  String _country = 'CO';
   bool _onlineEnabled = false;
   bool _passRenewalEnabled = false;
   bool _passRenewalLinks = false;
@@ -171,7 +176,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 message: context.l10n.errorText(message, failure),
                 onRetry: cubit.load,
               ),
-              SettingsLoaded() => _form(context, state.settings),
+              SettingsLoaded() => _form(context, state),
             },
           ),
         ),
@@ -243,6 +248,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _motoOutOfService.text,
     _legalPolicy.text,
     _currency,
+    _country,
     _minVersion.text,
     '$_whatsappAuto',
     _onlineGrace.text,
@@ -303,6 +309,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _passRenewalEnabled = settings.passRenewalEnabled;
     _passRenewalLinks = settings.passRenewalPaymentLinks;
     _currency = settings.currency;
+    _country = settings.country;
     _whatsappAuto = settings.whatsappAuto;
     _baseline = _snapshot();
   }
@@ -313,8 +320,9 @@ class _SettingsPageState extends State<SettingsPage> {
     unawaited(context.read<BrandingCubit>().load());
   }
 
-  Widget _form(BuildContext context, ParkingSettings settings) {
+  Widget _form(BuildContext context, SettingsLoaded state) {
     final l10n = context.l10n;
+    final settings = state.settings;
     return Form(
       key: _formKey,
       child: ListView(
@@ -567,12 +575,12 @@ class _SettingsPageState extends State<SettingsPage> {
             key: const Key('settings_online_enabled'),
             contentPadding: EdgeInsets.zero,
             value: _onlineEnabled,
-            onChanged: _currency == 'COP'
+            onChanged: _colombian
                 ? (value) => setState(() => _onlineEnabled = value)
                 : null,
             title: Text(l10n.settingsOnlinePayments),
             subtitle: Text(
-              _currency == 'COP'
+              _colombian
                   ? l10n.settingsOnlinePaymentsHint
                   : l10n.settingsOnlineCopOnly,
             ),
@@ -585,7 +593,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: TextFormField(
                   key: const Key('settings_online_grace'),
                   controller: _onlineGrace,
-                  enabled: _onlineEnabled && _currency == 'COP',
+                  enabled: _onlineEnabled && _colombian,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
@@ -604,7 +612,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: TextFormField(
                   key: const Key('settings_online_min_amount'),
                   controller: _onlineMin,
-                  enabled: _onlineEnabled && _currency == 'COP',
+                  enabled: _onlineEnabled && _colombian,
                   keyboardType: TextInputType.number,
                   inputFormatters: moneyInputFormatters(),
                   decoration: InputDecoration(
@@ -643,8 +651,7 @@ class _SettingsPageState extends State<SettingsPage> {
             key: const Key('settings_pass_renewal_links'),
             contentPadding: EdgeInsets.zero,
             value: _passRenewalLinks,
-            onChanged:
-                _passRenewalEnabled && _onlineEnabled && _currency == 'COP'
+            onChanged: _passRenewalEnabled && _onlineEnabled && _colombian
                 ? (value) => setState(() => _passRenewalLinks = value)
                 : null,
             title: Text(l10n.settingsPassRenewalLinks),
@@ -668,24 +675,12 @@ class _SettingsPageState extends State<SettingsPage> {
             title: l10n.settingsSectionPreferences,
           ),
           const SizedBox(height: Space.sm),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            key: const Key('settings_currency'),
-            initialValue: _currency,
-            decoration: InputDecoration(
-              labelText: l10n.settingsCurrency,
-              helperText: l10n.settingsCurrencyHint,
-              helperMaxLines: 3,
-            ),
-            items: [
-              DropdownMenuItem(value: 'COP', child: Text(l10n.currencyCop)),
-              DropdownMenuItem(value: 'USD', child: Text(l10n.currencyUsd)),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() => _currency = value);
-              }
-            },
+          SettingsRegionFields(
+            country: _country,
+            currency: _currency,
+            region: state.region,
+            onCountry: _pickCountry,
+            onCurrency: _pickCurrency,
           ),
           const SizedBox(height: Space.md),
           TextFormField(
@@ -881,6 +876,7 @@ class _SettingsPageState extends State<SettingsPage> {
         motoOutOfService: int.tryParse(_motoOutOfService.text.trim()) ?? 0,
         legalPolicy: _legalPolicy.text.trim(),
         currency: _currency,
+        country: _country,
         minAppVersion: _minVersion.text.trim(),
         onlinePaymentsEnabled: _onlineEnabled,
         onlinePaymentGraceMinutes: int.tryParse(_onlineGrace.text.trim()) ?? 15,
@@ -890,6 +886,41 @@ class _SettingsPageState extends State<SettingsPage> {
         passRenewalCadence: _passCadence.text.trim(),
       ),
     );
+  }
+
+  /// Wompi and DIAN exist only for Colombian lots billing in pesos.
+  bool get _colombian => _country == 'CO' && _currency == 'COP';
+
+  /// A new country proposes its currency (unless locked) and switches off
+  /// what only works in Colombia.
+  void _pickCountry(Country country) {
+    final region = _region;
+    setState(() {
+      _country = country.code;
+      if (region != null && !region.currencyLocked) {
+        _currency = country.defaultCurrency.code;
+      }
+      _dropColombianOnly();
+    });
+  }
+
+  void _pickCurrency(Currency currency) {
+    setState(() {
+      _currency = currency.code;
+      _dropColombianOnly();
+    });
+  }
+
+  void _dropColombianOnly() {
+    if (!_colombian) {
+      _onlineEnabled = false;
+      _passRenewalLinks = false;
+    }
+  }
+
+  RegionStatus? get _region {
+    final state = context.read<SettingsCubit>().state;
+    return state is SettingsLoaded ? state.region : null;
   }
 
   String? _outOfService(String? value, String capacity) =>

@@ -6,6 +6,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../domain/entities/public_booking.dart';
+import '../../../../core/region/country.dart';
 import '../../domain/phone_rules.dart';
 import '../booking_helpers.dart';
 
@@ -23,6 +24,7 @@ class BookingLookupCard extends StatefulWidget {
     required this.cancelling,
     required this.onLookup,
     required this.onCancel,
+    this.country = Country.co,
   });
 
   final bool loading;
@@ -32,6 +34,9 @@ class BookingLookupCard extends StatefulWidget {
   final bool cancelling;
   final void Function(int code, String phone) onLookup;
   final VoidCallback onCancel;
+
+  /// Lot country: the phone is matched in its national form.
+  final Country country;
 
   @override
   State<BookingLookupCard> createState() => BookingLookupCardState();
@@ -52,7 +57,7 @@ class BookingLookupCardState extends State<BookingLookupCard> {
   void _submit() {
     final l10n = context.l10n;
     final code = int.tryParse(_code.text.trim());
-    final phone = normalizeMobilePhone(_phone.text);
+    final phone = normalizeMobilePhone(_phone.text, widget.country);
     if (code == null || code <= 0 || phone == null) {
       setState(() => _invalid = l10n.bookingLookupInvalid);
       return;
@@ -129,11 +134,11 @@ class BookingLookupCardState extends State<BookingLookupCard> {
                     ],
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(12),
+                      LengthLimitingTextInputFormatter(13),
                     ],
                     decoration: InputDecoration(
                       labelText: l10n.bookingLookupPhone,
-                      hintText: l10n.bookingPhoneHint,
+                      hintText: bookingPhoneHint(l10n, widget.country),
                     ),
                   ),
                 ),

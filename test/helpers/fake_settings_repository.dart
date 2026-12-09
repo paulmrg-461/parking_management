@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:parking_management/core/error/failure.dart';
 
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
+import 'package:parking_management/features/settings/domain/entities/region_status.dart';
 import 'package:parking_management/features/settings/domain/repositories/parking_settings_repository.dart';
 
 /// In-memory port fake for [SettingsCubit] tests.
@@ -16,6 +17,17 @@ class FakeParkingSettingsRepository implements ParkingSettingsRepository {
   Failure? loadError;
   Failure? saveError;
   Failure? logoError;
+  RegionStatus region = const RegionStatus(country: 'CO', currency: 'COP');
+  Failure? regionError;
+
+  @override
+  Future<RegionStatus> regionStatus() async {
+    final error = regionError;
+    if (error != null) {
+      throw error;
+    }
+    return region;
+  }
 
   @override
   Future<ParkingSettings> load() async {

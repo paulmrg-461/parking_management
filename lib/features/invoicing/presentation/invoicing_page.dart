@@ -5,8 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/money/currency.dart';
 import '../../../core/money/money.dart';
 import '../../../core/network/connectivity_cubit.dart';
+import '../../../core/region/lot_region.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -255,7 +257,14 @@ class _SettingsCardState extends State<_SettingsCard> {
   late final _municipality = TextEditingController(
     text: widget.settings.municipalityCode,
   );
-  late final _rate = TextEditingController(text: '${widget.settings.taxRateBps}');
+  late final _rate = TextEditingController(
+    text: '${widget.settings.taxRateBps}',
+  );
+
+  /// DIAN invoicing exists only for Colombian lots billing in pesos; the
+  /// server refuses it elsewhere (`FiscalUnavailableError`).
+  bool get _available =>
+      LotRegion.country.isColombia && Money.currency == Currency.cop;
 
   @override
   void dispose() {
@@ -277,8 +286,9 @@ class _SettingsCardState extends State<_SettingsCard> {
         FiscalSettings(
           mode: _mode,
           issuerNit: _nit.text.trim().isEmpty ? null : _nit.text.trim(),
-          issuerLegalName:
-              _legal.text.trim().isEmpty ? null : _legal.text.trim(),
+          issuerLegalName: _legal.text.trim().isEmpty
+              ? null
+              : _legal.text.trim(),
           taxRegime: widget.settings.taxRegime,
           taxRateBps: rate,
           municipalityCode: _municipality.text.trim().isEmpty
@@ -299,6 +309,14 @@ class _SettingsCardState extends State<_SettingsCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!_available) ...[
+              Text(
+                l10n.invoicingColombiaOnly,
+                key: const Key('invoicing_colombia_only'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: Space.sm),
+            ],
             DropdownButtonFormField<FiscalMode>(
               key: const Key('invoicing_mode'),
               isExpanded: true,
@@ -318,7 +336,9 @@ class _SettingsCardState extends State<_SettingsCard> {
                   child: Text(l10n.invoicingModeAlways),
                 ),
               ],
-              onChanged: (value) => setState(() => _mode = value ?? _mode),
+              onChanged: _available
+                  ? (value) => setState(() => _mode = value ?? _mode)
+                  : null,
             ),
             const SizedBox(height: Space.sm),
             TextField(
