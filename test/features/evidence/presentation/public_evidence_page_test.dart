@@ -13,6 +13,7 @@ Future<void> pumpPage(
   FakeEvidenceRepository repository, {
   int? sessionId = 43,
   String? plate = 'ABC123',
+  String? token,
 }) async {
   tester.view.physicalSize = const Size(800, 1200);
   tester.view.devicePixelRatio = 1;
@@ -23,7 +24,11 @@ Future<void> pumpPage(
     testApp(
       BlocProvider<EvidenceCubit>.value(
         value: cubit,
-        child: PublicEvidencePage(sessionId: sessionId, plate: plate),
+        child: PublicEvidencePage(
+          sessionId: sessionId,
+          plate: plate,
+          token: token,
+        ),
       ),
     ),
   );
@@ -171,6 +176,22 @@ void main() {
 
     expect(repository.lastPlate, 'ABC123');
     expect(find.text('Clave de acceso: ABC123'), findsOneWidget);
+  });
+
+  testWidgets('Success: a receipt token opens the page without the plate', (
+    tester,
+  ) async {
+    final repository = FakeEvidenceRepository();
+    await pumpPage(
+      tester,
+      repository,
+      sessionId: null,
+      plate: null,
+      token: 'a' * 32,
+    );
+
+    expect(repository.lastToken, 'a' * 32);
+    expect(find.byKey(const Key('evidence_plate')), findsNothing);
   });
 
   testWidgets('Security: an invalid session id never unlocks the page', (

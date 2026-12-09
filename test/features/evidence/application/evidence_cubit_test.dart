@@ -52,4 +52,39 @@ void main() {
     expect(cubit.state.status, EvidenceStatus.failure);
     expect(cubit.state.failure?.code, 'EvidenceNotFoundError');
   });
+
+  test('Success: loads by receipt token without session or plate', () async {
+    final repository = FakeEvidenceRepository();
+    final cubit = EvidenceCubit(repository);
+    addTearDown(cubit.close);
+
+    await cubit.loadByToken(' abc ');
+
+    expect(cubit.state.status, EvidenceStatus.loaded);
+    expect(repository.lastToken, 'abc');
+  });
+
+  test('Failure: an empty token never calls the server', () async {
+    final repository = FakeEvidenceRepository();
+    final cubit = EvidenceCubit(repository);
+    addTearDown(cubit.close);
+
+    await cubit.loadByToken('  ');
+
+    expect(cubit.state.status, EvidenceStatus.failure);
+    expect(repository.calls, 0);
+  });
+
+  test('Security: an unknown token surfaces the failure state', () async {
+    final repository = FakeEvidenceRepository(
+      error: const ValidationFailure('nope', 'EvidenceNotFoundError'),
+    );
+    final cubit = EvidenceCubit(repository);
+    addTearDown(cubit.close);
+
+    await cubit.loadByToken('f' * 32);
+
+    expect(cubit.state.status, EvidenceStatus.failure);
+    expect(cubit.state.evidence, isNull);
+  });
 }

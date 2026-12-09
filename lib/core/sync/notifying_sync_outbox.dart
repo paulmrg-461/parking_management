@@ -25,6 +25,9 @@ class NotifyingSyncOutbox implements SyncOutbox {
   }
 
   @override
+  Future<OutboxSnapshot> snapshot() => _inner.snapshot();
+
+  @override
   Future<List<OutboxEntry>> listPending() => _inner.listPending();
 
   @override

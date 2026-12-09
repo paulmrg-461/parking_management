@@ -6684,4 +6684,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bayStateUnknown => 'No reading';
+
+  @override
+  String get errorInvalidTemplate => 'That message template is not valid';
+
+  @override
+  String get errorWhatsappRateLimit =>
+      'The WhatsApp message limit was reached. Try again later';
+
+  @override
+  String get errorUsernameTaken => 'That username is already taken';
+
+  @override
+  String get errorLotRequired => 'Select a parking lot to continue';
+
+  @override
+  String get errorInvalidRole => 'The selected role is not valid';
+
+  @override
+  String get errorLotAccessDenied =>
+      'You do not have access to this parking lot';
+
+  @override
+  String get errorReservationLimit =>
+      'The reservation limit was reached. Try again later';
 }

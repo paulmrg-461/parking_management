@@ -45,8 +45,11 @@ class MonthlyPassRepositoryImpl implements MonthlyPassRepository {
       _remote.pendingPayments();
 
   @override
-  Future<MonthlyPassPayment> registerPayment(int id, String method) =>
-      _remote.registerPayment(id, method);
+  Future<MonthlyPassPayment> registerPayment(
+    int id,
+    String method, {
+    String? idempotencyKey,
+  }) => _remote.registerPayment(id, method, idempotencyKey: idempotencyKey);
 
   @override
   Future<List<PassRenewalOfferSummary>> renewalOffers() async {

@@ -6,6 +6,7 @@ import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/create_monthly_pass_command.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/update_monthly_pass_command.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass_payment.dart';
 import 'package:parking_management/features/monthly_passes/domain/entities/pass_renewal_offer_summary.dart';
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 
@@ -99,6 +100,66 @@ void main() {
 
     expect(repository.paid, [samplePayment.id]);
     expect(loaded().pendingPayments, isEmpty);
+  });
+
+  test('Success: a retried pass payment reuses its idempotency key', () async {
+    repository.pending = [samplePayment];
+    await cubit.load();
+    repository.writeError = const NetworkFailure('timeout');
+
+    await cubit.registerPayment(samplePayment.id, 'cash');
+    repository.writeError = null;
+    await cubit.registerPayment(samplePayment.id, 'cash');
+
+    expect(repository.paymentKeys, hasLength(2));
+    expect(repository.paymentKeys.first, isNotNull);
+    expect(repository.paymentKeys.last, repository.paymentKeys.first);
+    expect(repository.paid, [samplePayment.id]);
+  });
+
+  test('Failure: another payment or method is a new attempt', () async {
+    final second = MonthlyPassPayment(
+      id: 8,
+      monthlyPassId: 2,
+      vehicleId: 1,
+      plate: 'ABC123',
+      startDate: DateTime(2026, 2, 1),
+      endDate: DateTime(2026, 2, 28),
+      amount: 100000,
+      paymentMethod: 'cash',
+      status: 'pending',
+      dueDate: DateTime(2026, 2, 1),
+    );
+    repository.pending = [samplePayment, second];
+    await cubit.load();
+    repository.writeError = const NetworkFailure('timeout');
+
+    await cubit.registerPayment(samplePayment.id, 'cash');
+    await cubit.registerPayment(samplePayment.id, 'card');
+    repository.writeError = null;
+    await cubit.registerPayment(samplePayment.id, 'card');
+    await cubit.registerPayment(second.id, 'card');
+
+    final keys = repository.paymentKeys;
+    expect(keys[1], isNot(keys[0]));
+    expect(keys[2], keys[1]);
+    expect(keys[3], isNot(keys[2]));
+  });
+
+  test('Security: a double tap on collect registers the payment once', () async {
+    final gate = Completer<void>();
+    repository.pending = [samplePayment];
+    await cubit.load();
+    repository.paymentGate = gate.future;
+
+    final first = cubit.registerPayment(samplePayment.id, 'cash');
+    await pumpEventQueue();
+    await cubit.registerPayment(samplePayment.id, 'cash');
+    gate.complete();
+    await first;
+
+    expect(repository.paymentKeys, hasLength(1));
+    expect(repository.paid, [samplePayment.id]);
   });
 
   test('Security: unknown vehicles fall back to the id label', () async {

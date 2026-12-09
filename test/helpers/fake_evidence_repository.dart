@@ -10,6 +10,7 @@ class FakeEvidenceRepository implements EvidenceRepository {
   int calls = 0;
   int? lastSession;
   String? lastPlate;
+  String? lastToken;
 
   @override
   Future<PublicEvidence> fetch({
@@ -25,5 +26,17 @@ class FakeEvidenceRepository implements EvidenceRepository {
     }
     return evidence ??
         PublicEvidence(plate: plate, entryTime: DateTime(2026, 10, 28, 8));
+  }
+
+  @override
+  Future<PublicEvidence> fetchByToken(String token) async {
+    calls++;
+    lastToken = token;
+    final failure = error;
+    if (failure != null) {
+      throw failure;
+    }
+    return evidence ??
+        PublicEvidence(plate: 'ABC123', entryTime: DateTime(2026, 10, 28, 8));
   }
 }

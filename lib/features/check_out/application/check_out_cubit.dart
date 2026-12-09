@@ -227,7 +227,7 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     int? cashReceived,
   }) async {
     final current = state;
-    if (current is! CheckOutLoaded) {
+    if (current is! CheckOutLoaded || current.submission.isInProgress) {
       return;
     }
     emit(current.copyWith(submission: const SubmissionInProgress()));

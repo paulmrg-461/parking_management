@@ -12,4 +12,8 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
     required int sessionId,
     required String plate,
   }) => _remote.fetch(sessionId: sessionId, plate: plate);
+
+  @override
+  Future<PublicEvidence> fetchByToken(String token) =>
+      _remote.fetchByToken(token);
 }

@@ -107,7 +107,8 @@ GoRouter buildRouter(
 }) => GoRouter(
   initialLocation: initialLocation,
   refreshListenable: refresh,
-  redirect: (_, state) => authRedirect(auth.state, state.uri.path),
+  // The full URI (not just the path) so `?from=` survives the login.
+  redirect: (_, state) => authRedirect(auth.state, state.uri.toString()),
   errorBuilder: (context, state) => RouteErrorPage(error: state.error),
   routes: [
     GoRoute(path: loginPath, builder: (context, state) => const LoginPage()),
@@ -160,6 +161,7 @@ GoRouter buildRouter(
         child: PublicEvidencePage(
           sessionId: int.tryParse(state.uri.queryParameters['session'] ?? ''),
           plate: state.uri.queryParameters['plate'],
+          token: state.uri.queryParameters['t'],
           payReference: state.uri.queryParameters['pay'],
         ),
       ),
@@ -168,9 +170,7 @@ GoRouter buildRouter(
       path: validatePath,
       builder: (context, state) => BlocProvider<MerchantValidationCubit>(
         create: (_) => serviceLocator<MerchantValidationCubit>(),
-        child: PublicValidationPage(
-          token: state.uri.queryParameters['m'],
-        ),
+        child: PublicValidationPage(token: state.uri.queryParameters['m']),
       ),
     ),
     GoRoute(

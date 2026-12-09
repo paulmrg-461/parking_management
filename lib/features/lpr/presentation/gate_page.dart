@@ -69,14 +69,17 @@ class _GatePageState extends State<GatePage> {
   }
 
   Future<void> _confirm(LprEvent event) async {
-    if (!await _isOnline()) {
-      if (mounted) showErrorSnack(context, context.l10n.gateNeedsConnection);
+    final online = await _isOnline();
+    if (!mounted) return;
+    if (!online) {
+      showErrorSnack(context, context.l10n.gateNeedsConnection);
       return;
     }
+    final cubit = context.read<LprInboxCubit>();
     final plate = await showLprConfirmDialog(context, event);
     if (plate == null || !mounted) return;
     _lastAction = 'confirm';
-    await context.read<LprInboxCubit>().confirm(
+    await cubit.confirm(
       ConfirmLprEntry(
         eventId: event.id,
         plate: plate == event.plate ? null : plate,

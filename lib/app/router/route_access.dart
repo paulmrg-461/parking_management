@@ -55,28 +55,83 @@ String initialRouteFrom(Uri base, {bool web = kIsWeb}) {
 bool canAccess(UserRole role, String location) =>
     role == UserRole.admin || operatorRoutes.contains(_normalize(location));
 
+/// Query parameter carrying the page a signed-out user asked for.
+const fromParam = 'from';
+
+/// Pages reachable without a session. The evidence page is public: the
+/// receipt QR carries the key (the plate).
+const _publicPaths = {
+  evidencePath,
+  policiesPath,
+  aboutPath,
+  reservePath,
+  renewPath,
+  validatePath,
+  feedbackPath,
+};
+
 /// Pure redirect policy for `GoRouter.redirect` (unit-testable).
+///
+/// [location] is the full location (path + query). A signed-out user is
+/// sent to `/login?from=<location>` and, once signed in, back to that page
+/// if their role may open it (home otherwise): a deep link survives the
+/// login and an expired session.
 String? authRedirect(AuthState auth, String location) {
   final path = _normalize(location);
-  // The evidence page is public: the receipt QR carries the key (the plate).
-  if (path == evidencePath ||
-      path == policiesPath ||
-      path == aboutPath ||
-      path == reservePath ||
-      path == renewPath ||
-      path == validatePath ||
-      path == feedbackPath) {
+  if (_publicPaths.contains(path)) {
     return null;
   }
-  final atLogin = path == loginPath;
   return switch (auth) {
-    AuthAuthenticated() when atLogin => homePath,
-    AuthAuthenticated(:final session)
-        when !canAccess(session.user.role, location) =>
-      homePath,
-    AuthAuthenticated() => null,
-    _ => atLogin ? null : loginPath,
+    AuthAuthenticated(:final session) => _signedInRedirect(
+      session.user.role,
+      location,
+    ),
+    _ => path == loginPath ? null : _loginFor(location),
   };
+}
+
+String? _signedInRedirect(UserRole role, String location) {
+  if (_normalize(location) == loginPath) {
+    return _returnTarget(role, location);
+  }
+  return canAccess(role, location) ? null : homePath;
+}
+
+String _loginFor(String location) {
+  final target = _relative(location);
+  if (target == homePath) {
+    return loginPath;
+  }
+  return Uri(path: loginPath, queryParameters: {fromParam: target}).toString();
+}
+
+/// The `from` target only if it is a local page this role may open; anything
+/// else (external URL, `//host`, admin page for an operator) goes home.
+String _returnTarget(UserRole role, String location) {
+  final from = Uri.parse(location).queryParameters[fromParam];
+  final safe =
+      from != null &&
+      _isLocal(from) &&
+      _normalize(from) != loginPath &&
+      canAccess(role, from);
+  return safe ? from : homePath;
+}
+
+bool _isLocal(String target) {
+  final uri = Uri.tryParse(target);
+  return uri != null &&
+      target.startsWith('/') &&
+      !target.startsWith('//') &&
+      !target.contains(r'\') &&
+      !uri.hasScheme &&
+      !uri.hasAuthority;
+}
+
+/// Path + query of [location], without scheme, host or fragment.
+String _relative(String location) {
+  final uri = Uri.parse(location);
+  final path = _normalize(location);
+  return uri.hasQuery ? '$path?${uri.query}' : path;
 }
 
 String _normalize(String location) {

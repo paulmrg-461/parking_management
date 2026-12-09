@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
 import '../../../core/state/submission.dart';
+import '../../../core/sync/client_ref.dart';
 import '../domain/entities/shift_summary.dart';
 import '../domain/repositories/shift_repository.dart';
 
@@ -116,13 +117,20 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
     }
   }
 
-  Future<void> open(int openingFloat) =>
-      _submit(() => _repository.open(openingFloat), action: ShiftAction.opened);
+  Future<void> open(int openingFloat) => _submit(
+    (_) => _repository.open(openingFloat),
+    action: ShiftAction.opened,
+  );
 
   Future<void> closeShift({required int countedCash, String? notes}) async {
     await _submit(
-      () => _repository.close(countedCash: countedCash, notes: notes),
+      (key) => _repository.close(
+        countedCash: countedCash,
+        notes: notes,
+        idempotencyKey: key,
+      ),
       action: ShiftAction.closed,
+      attempt: 'close|$countedCash|$notes',
       onSuccess: (shift) => emit(
         state.copyWith(current: null, clearCurrent: true, lastClosed: shift),
       ),
@@ -135,12 +143,14 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
     required String reason,
   }) async {
     await _submit(
-      () => _repository.adjust(
+      (key) => _repository.adjust(
         shiftId: shiftId,
         countedCash: countedCash,
         reason: reason,
+        idempotencyKey: key,
       ),
       action: ShiftAction.adjusted,
+      attempt: 'adjust|$shiftId|$countedCash|$reason',
     );
     await load(admin: true);
   }
@@ -150,26 +160,49 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
     required int amount,
     required String reason,
   }) => _submit(
-    () => _repository.addMovement(type: type, amount: amount, reason: reason),
+    (key) => _repository.addMovement(
+      type: type,
+      amount: amount,
+      reason: reason,
+      idempotencyKey: key,
+    ),
     action: ShiftAction.movement,
+    attempt: 'movement|$type|$amount|$reason',
   );
 
+  /// The pending money write: its key is reused while the same operation is
+  /// retried (error, timeout), replaced when the operation changes and
+  /// dropped after a success, so a lost response never writes twice.
+  ({String attempt, String key})? _pending;
+
+  String? _keyFor(String? attempt) {
+    if (attempt == null) {
+      return null;
+    }
+    final pending = _pending;
+    if (pending != null && pending.attempt == attempt) {
+      return pending.key;
+    }
+    final key = newClientRef();
+    _pending = (attempt: attempt, key: key);
+    return key;
+  }
+
   Future<void> _submit(
-    Future<ShiftSummary> Function() perform, {
+    Future<ShiftSummary> Function(String? idempotencyKey) perform, {
     required ShiftAction action,
+    String? attempt,
     void Function(ShiftSummary)? onSuccess,
   }) async {
+    if (state.submission.isInProgress) {
+      return; // A double tap must not start a second write.
+    }
+    final key = _keyFor(attempt);
     emit(state.copyWith(submission: const SubmissionInProgress(), error: null));
     try {
-      final shift = await perform();
-      emit(
-        state.copyWith(
-          submission: SubmissionSucceeded(shift),
-          lastAction: action,
-          current: shift.isOpen ? shift : null,
-          clearCurrent: !shift.isOpen,
-        ),
-      );
+      final shift = await perform(key);
+      if (attempt != null) _pending = null;
+      _emitSuccess(shift, action);
       onSuccess?.call(shift);
     } on Failure catch (failure) {
       emit(
@@ -180,4 +213,13 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
       );
     }
   }
+
+  void _emitSuccess(ShiftSummary shift, ShiftAction action) => emit(
+    state.copyWith(
+      submission: SubmissionSucceeded(shift),
+      lastAction: action,
+      current: shift.isOpen ? shift : null,
+      clearCurrent: !shift.isOpen,
+    ),
+  );
 }

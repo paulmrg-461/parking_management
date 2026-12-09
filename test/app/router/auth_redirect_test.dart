@@ -42,8 +42,14 @@ void main() {
 
     test('Failure: unauthenticated/loading/failed states go to /login', () {
       expect(authRedirect(const AuthUnauthenticated(), '/'), '/login');
-      expect(authRedirect(const AuthInitial(), '/check-in'), '/login');
-      expect(authRedirect(const AuthLoading(), '/users'), '/login');
+      expect(
+        authRedirect(const AuthInitial(), '/check-in'),
+        '/login?from=%2Fcheck-in',
+      );
+      expect(
+        authRedirect(const AuthLoading(), '/users'),
+        '/login?from=%2Fusers',
+      );
       expect(authRedirect(const AuthFailure('x'), '/login'), isNull);
       expect(authRedirect(const AuthUnauthenticated(), '/login'), isNull);
     });
@@ -99,28 +105,19 @@ void main() {
 
     test('Security: invoicing is admin only', () {
       expect(canAccess(UserRole.operator, '/invoicing'), isFalse);
-      expect(
-        authRedirect(_as(UserRole.operator), '/invoicing'),
-        homePath,
-      );
+      expect(authRedirect(_as(UserRole.operator), '/invoicing'), homePath);
       expect(canAccess(UserRole.admin, '/invoicing'), isTrue);
     });
 
     test('Security: loyalty is admin only', () {
       expect(canAccess(UserRole.operator, '/loyalty'), isFalse);
-      expect(
-        authRedirect(_as(UserRole.operator), '/loyalty'),
-        homePath,
-      );
+      expect(authRedirect(_as(UserRole.operator), '/loyalty'), homePath);
       expect(canAccess(UserRole.admin, '/loyalty'), isTrue);
     });
 
     test('Security: dynamic pricing is admin only', () {
       expect(canAccess(UserRole.operator, '/pricing'), isFalse);
-      expect(
-        authRedirect(_as(UserRole.operator), '/pricing'),
-        homePath,
-      );
+      expect(authRedirect(_as(UserRole.operator), '/pricing'), homePath);
       expect(canAccess(UserRole.admin, '/pricing'), isTrue);
     });
 
@@ -134,14 +131,17 @@ void main() {
       expect(canAccess(UserRole.operator, '/merchants'), isFalse);
     });
 
-    test('Success: the renewal page needs no session and is not an operator route', () {
-      expect(authRedirect(const AuthUnauthenticated(), renewPath), isNull);
-      expect(
-        authRedirect(const AuthUnauthenticated(), '/renew?t=${'a' * 48}'),
-        isNull,
-      );
-      expect(canAccess(UserRole.operator, renewPath), isFalse);
-    });
+    test(
+      'Success: the renewal page needs no session and is not an operator route',
+      () {
+        expect(authRedirect(const AuthUnauthenticated(), renewPath), isNull);
+        expect(
+          authRedirect(const AuthUnauthenticated(), '/renew?t=${'a' * 48}'),
+          isNull,
+        );
+        expect(canAccess(UserRole.operator, renewPath), isFalse);
+      },
+    );
 
     test('Security: the survey page is public (plate-keyed link)', () {
       expect(authRedirect(const AuthUnauthenticated(), feedbackPath), isNull);
@@ -244,6 +244,58 @@ void main() {
         initialRouteFrom(Uri.parse('http://host/reserve?lot=1')),
         '/',
         reason: 'kIsWeb is false outside a browser',
+      );
+    });
+  });
+
+  group('deep link across login', () {
+    test('Success: a signed-out deep link comes back after login', () {
+      final login = authRedirect(
+        const AuthUnauthenticated(expired: true),
+        '/check-out?session=42',
+      );
+      expect(login, '/login?from=%2Fcheck-out%3Fsession%3D42');
+
+      expect(
+        authRedirect(_as(UserRole.operator), login!),
+        '/check-out?session=42',
+      );
+    });
+
+    test('Failure: no or a broken from param lands home', () {
+      expect(authRedirect(_as(UserRole.operator), '/login'), '/');
+      expect(authRedirect(_as(UserRole.operator), '/login?from='), '/');
+      expect(authRedirect(_as(UserRole.operator), '/login?from=%2Flogin'), '/');
+    });
+
+    test('Security: from never escapes the app nor the role allowlist', () {
+      for (final target in [
+        'https://evil.example/x',
+        '//evil.example/x',
+        r'/\evil.example',
+        'javascript:alert(1)',
+      ]) {
+        final location = Uri(
+          path: '/login',
+          queryParameters: {'from': target},
+        ).toString();
+        expect(
+          authRedirect(_as(UserRole.admin), location),
+          '/',
+          reason: target,
+        );
+      }
+      expect(authRedirect(_as(UserRole.operator), '/login?from=%2Fusers'), '/');
+      expect(
+        authRedirect(_as(UserRole.admin), '/login?from=%2Fusers'),
+        '/users',
+      );
+    });
+
+    test('Success: the login page itself keeps its from param', () {
+      expect(
+        authRedirect(const AuthLoading(), '/login?from=%2Fcheck-in'),
+        isNull,
       );
     });
   });

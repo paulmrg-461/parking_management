@@ -29,11 +29,15 @@ class PublicEvidencePage extends StatefulWidget {
     super.key,
     this.sessionId,
     this.plate,
+    this.token,
     this.payReference,
   });
 
   final int? sessionId;
   final String? plate;
+
+  /// `t` query parameter of the receipt QR; replaces session + plate.
+  final String? token;
 
   /// `pay` query parameter: the customer is back from the gateway and the
   /// page polls this reference until it is decided.
@@ -50,7 +54,7 @@ class _PublicEvidencePageState extends State<PublicEvidencePage> {
   @override
   void initState() {
     super.initState();
-    _key = widget.plate;
+    _key = _hasToken ? widget.token : widget.plate;
     if ((_key ?? '').trim().isNotEmpty) {
       unawaited(_load());
     }
@@ -62,10 +66,14 @@ class _PublicEvidencePageState extends State<PublicEvidencePage> {
     super.dispose();
   }
 
-  Future<void> _load() => context.read<EvidenceCubit>().load(
-    sessionId: widget.sessionId,
-    plate: _key,
-  );
+  bool get _hasToken => (widget.token ?? '').trim().isNotEmpty;
+
+  Future<void> _load() {
+    final cubit = context.read<EvidenceCubit>();
+    return _hasToken
+        ? cubit.loadByToken(widget.token)
+        : cubit.load(sessionId: widget.sessionId, plate: _key);
+  }
 
   void _unlock() {
     final plate = _plate.text.trim().toUpperCase();
@@ -401,7 +409,9 @@ class _EvidenceBody extends StatelessWidget {
                             context.l10n.fareAdjustmentMerchant(line.label),
                           ),
                         ),
-                        Text('-${Money.formatAs(summary.currency, line.amount)}'),
+                        Text(
+                          '-${Money.formatAs(summary.currency, line.amount)}',
+                        ),
                       ],
                     ),
                 ],

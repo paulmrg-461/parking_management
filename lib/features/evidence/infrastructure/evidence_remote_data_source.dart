@@ -6,6 +6,8 @@ import '../domain/entities/public_evidence.dart';
 
 abstract class EvidenceRemoteDataSource {
   Future<PublicEvidence> fetch({required int sessionId, required String plate});
+
+  Future<PublicEvidence> fetchByToken(String token);
 }
 
 class SupabaseEvidenceRemoteDataSource implements EvidenceRemoteDataSource {
@@ -17,11 +19,16 @@ class SupabaseEvidenceRemoteDataSource implements EvidenceRemoteDataSource {
   Future<PublicEvidence> fetch({
     required int sessionId,
     required String plate,
-  }) async {
+  }) => _invoke({'session': sessionId, 'plate': plate});
+
+  @override
+  Future<PublicEvidence> fetchByToken(String token) => _invoke({'t': token});
+
+  Future<PublicEvidence> _invoke(Map<String, Object> body) async {
     try {
       final response = await _client.functions.invoke(
         'public-evidence',
-        body: {'session': sessionId, 'plate': plate},
+        body: body,
       );
       final data = response.data;
       if (data is! Map) {

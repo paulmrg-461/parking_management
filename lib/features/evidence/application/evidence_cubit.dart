@@ -33,30 +33,38 @@ class EvidenceState extends Equatable {
 }
 
 /// Public evidence loader (no session: the plate is the key).
+const _bad = ValidationFailure(
+  'Invalid evidence link',
+  'EvidenceNotFoundError',
+);
+
 class EvidenceCubit extends ResilientCubit<EvidenceState> {
   EvidenceCubit(this._repository) : super(const EvidenceState());
 
   final EvidenceRepository _repository;
 
-  Future<void> load({required int? sessionId, required String? plate}) async {
-    if (sessionId == null || sessionId <= 0 || (plate ?? '').trim().isEmpty) {
-      emit(
-        const EvidenceState(
-          status: EvidenceStatus.failure,
-          failure: ValidationFailure(
-            'Invalid evidence link',
-            'EvidenceNotFoundError',
-          ),
-        ),
-      );
+  /// Receipt QR link: the token alone identifies the session.
+  Future<void> loadByToken(String? token) async {
+    final key = (token ?? '').trim();
+    if (key.isEmpty) {
+      emit(const EvidenceState(status: EvidenceStatus.failure, failure: _bad));
       return;
     }
+    await _run(() => _repository.fetchByToken(key));
+  }
+
+  Future<void> load({required int? sessionId, required String? plate}) async {
+    if (sessionId == null || sessionId <= 0 || (plate ?? '').trim().isEmpty) {
+      emit(const EvidenceState(status: EvidenceStatus.failure, failure: _bad));
+      return;
+    }
+    await _run(() => _repository.fetch(sessionId: sessionId, plate: plate!));
+  }
+
+  Future<void> _run(Future<PublicEvidence> Function() fetch) async {
     emit(state.copyWith(status: EvidenceStatus.loading, failure: null));
     try {
-      final evidence = await _repository.fetch(
-        sessionId: sessionId,
-        plate: plate!,
-      );
+      final evidence = await fetch();
       if (!isClosed) {
         emit(EvidenceState(status: EvidenceStatus.loaded, evidence: evidence));
       }

@@ -34,6 +34,7 @@ class PendingMutation extends Equatable {
     this.needsResolution = false,
     this.conflictKind,
     this.serverJson,
+    this.userKey,
   });
 
   final MutationEntity entityType;
@@ -69,6 +70,21 @@ class PendingMutation extends Equatable {
 
   /// The row the server had when the conflict was detected.
   final String? serverJson;
+
+  /// Who queued the entry: the normalized username of the signed-in user
+  /// (`public.users.id` is missing on the fallback profile, the username is
+  /// always there). Only that user's session replays it. `null` for entries
+  /// written by builds older than the per-user outbox (see
+  /// `UserScopedSyncOutbox`).
+  final String? userKey;
+
+  /// Stamps the owner unless one is already recorded.
+  PendingMutation ownedBy(String user) =>
+      userKey != null ? this : _copyWithOwner(user);
+
+  /// Whether [user]'s session may replay this entry: their own entries plus
+  /// legacy, unowned ones.
+  bool replayableBy(String user) => userKey == null || userKey == user;
 
   /// `pending`, `conflict` or `deadLetter` (the only three shapes a queue
   /// entry can have).
@@ -116,6 +132,7 @@ class PendingMutation extends Equatable {
     enqueuedAt: enqueuedAt,
     baseVersion: baseVersion,
     baseSnapshotJson: baseSnapshotJson,
+    userKey: userKey,
   );
 
   /// The decoded payload map (empty for payload-less mutations).
@@ -171,7 +188,11 @@ class PendingMutation extends Equatable {
     needsResolution: needsResolution ?? this.needsResolution,
     conflictKind: conflictKind ?? this.conflictKind,
     serverJson: serverJson ?? this.serverJson,
+    userKey: userKey,
   );
+
+  PendingMutation _copyWithOwner(String owner) =>
+      PendingMutation.fromJson({...toJson(), 'userKey': owner});
 
   Map<String, dynamic> toJson() => {
     'entityType': entityType.name,
@@ -190,6 +211,7 @@ class PendingMutation extends Equatable {
     'needsResolution': needsResolution,
     'conflictKind': conflictKind,
     'serverJson': serverJson,
+    'userKey': userKey,
   };
 
   factory PendingMutation.fromJson(Map<String, dynamic> json) =>
@@ -212,6 +234,7 @@ class PendingMutation extends Equatable {
         needsResolution: json['needsResolution'] as bool? ?? false,
         conflictKind: json['conflictKind'] as String?,
         serverJson: json['serverJson'] as String?,
+        userKey: json['userKey'] as String?,
       );
 
   static T _parse<T extends Enum>(List<T> values, Object? raw) {
@@ -241,5 +264,6 @@ class PendingMutation extends Equatable {
     needsResolution,
     conflictKind,
     serverJson,
+    userKey,
   ];
 }

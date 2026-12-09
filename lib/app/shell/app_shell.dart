@@ -17,6 +17,7 @@ import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/version_banner.dart';
 import '../../core/widgets/submission_feedback.dart';
 import '../../features/auth/application/auth_cubit.dart';
+import '../../features/auth/presentation/logout_guard.dart';
 import '../../features/auth/domain/entities/user.dart';
 import '../../features/home/application/dashboard_cubit.dart';
 import '../../features/lots/application/lots_cubit.dart';
@@ -243,7 +244,7 @@ class _NarrowShellState extends State<_NarrowShell> {
         onEmergency: _showEmergency,
         onLogout: () {
           _scaffoldKey.currentState?.closeDrawer();
-          context.read<AuthCubit>().logout();
+          confirmLogout(context);
         },
       ),
       body: widget.content,

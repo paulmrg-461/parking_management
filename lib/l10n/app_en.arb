@@ -3405,5 +3405,12 @@
   "errorChannelLimit": "The hub reached its limit of 64 channels",
   "bayStateFree": "Free",
   "bayStateOccupied": "Occupied",
-  "bayStateUnknown": "No reading"
+  "bayStateUnknown": "No reading",
+  "errorInvalidTemplate": "That message template is not valid",
+  "errorWhatsappRateLimit": "The WhatsApp message limit was reached. Try again later",
+  "errorUsernameTaken": "That username is already taken",
+  "errorLotRequired": "Select a parking lot to continue",
+  "errorInvalidRole": "The selected role is not valid",
+  "errorLotAccessDenied": "You do not have access to this parking lot",
+  "errorReservationLimit": "The reservation limit was reached. Try again later"
 }

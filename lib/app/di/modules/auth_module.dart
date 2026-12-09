@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/storage/session_cache_cleaner.dart';
 import '../../../core/storage/token_store.dart';
+import '../../../core/sync/sync_outbox.dart';
 import '../../../core/sync/sync_service.dart';
 import '../../../features/lots/application/lots_cubit.dart';
 import '../../../features/settings/application/branding_cubit.dart';
@@ -13,6 +14,7 @@ import '../../../features/auth/infrastructure/auth_local_data_source.dart';
 import '../../../features/auth/infrastructure/auth_remote_data_source.dart';
 import '../../../features/auth/infrastructure/auth_repository_impl.dart';
 import '../../../features/auth/infrastructure/caching_auth_local_data_source.dart';
+import '../../../features/auth/infrastructure/local_pin_verifier.dart';
 import '../../../features/auth/infrastructure/supabase_auth_remote_data_source.dart';
 
 void registerAuthModule(GetIt sl) {
@@ -29,26 +31,39 @@ void registerAuthModule(GetIt sl) {
     ..registerLazySingleton<AuthRemoteDataSource>(
       () => SupabaseAuthRemoteDataSource(sl<SupabaseClient>()),
     )
+    ..registerLazySingleton<LocalPinVerifier>(
+      () => LocalPinVerifier(SecurePinVerifierStore()),
+    )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepositoryImpl(
         sl<AuthRemoteDataSource>(),
         sl<AuthLocalDataSource>(),
-        sl<SessionCacheCleaner>(),
-        () => sl<SupabaseClient>().auth.signOut(scope: SignOutScope.local),
+        caches: sl<SessionCacheCleaner>(),
+        signOut: () =>
+            sl<SupabaseClient>().auth.signOut(scope: SignOutScope.local),
+        pins: sl<LocalPinVerifier>(),
       ),
     )
     ..registerLazySingleton<AuthCubit>(
       () => AuthCubit(
         sl<AuthRepository>(),
-        // Resolved on login to avoid a DI cycle through SyncService.
-        () async {
-          await sl<SyncService>().flush();
-          await sl<PushService>().start();
-          await sl<BrandingCubit>().load();
-        },
-        // Awaited before the session is exposed: selects the active lot so the
-        // first request carries the mandatory x-lot-id header.
-        () => sl<LotsCubit>().load(),
+        // Every hook resolves lazily to avoid a DI cycle through SyncService.
+        AuthHooks(
+          // Awaited before the session is exposed: selects the active lot so
+          // the first request carries the mandatory x-lot-id header.
+          sessionReady: () => sl<LotsCubit>().load(),
+          // After login AND cold-start restore; each step runs even if an
+          // earlier one fails.
+          signedIn: {
+            'sync flush': () => sl<SyncService>().flush(),
+            'push start': () => sl<PushService>().start(),
+            'branding': () => sl<BrandingCubit>().load(),
+          },
+          signingOut: {'push stop': () => sl<PushService>().stop()},
+          // The outbox is user-scoped: this is the signed-in user's backlog.
+          pendingWork: () async =>
+              (await sl<SyncOutbox>().listPending()).length,
+        ),
       ),
     );
 }

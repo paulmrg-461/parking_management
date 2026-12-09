@@ -134,7 +134,7 @@ class _DevicesPageState extends State<DevicesPage> {
         ],
       ),
     );
-    if (name == null || name == device.name) return;
+    if (name == null || name == device.name || !mounted) return;
     await context.read<DevicesCubit>().rename(device, name);
   }
 

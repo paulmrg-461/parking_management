@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -17,6 +19,8 @@ class _FakeCheckInRepository implements CheckInRepository {
   Failure? listError;
   List<ParkingSession> open = const [];
   bool createCheckInCalled = false;
+  int createCalls = 0;
+  Completer<void>? gate;
   NewVehicleInfo? lastNewVehicle;
 
   @override
@@ -29,6 +33,8 @@ class _FakeCheckInRepository implements CheckInRepository {
     XFile? video,
   }) async {
     createCheckInCalled = true;
+    createCalls++;
+    await gate?.future;
     lastNewVehicle = newVehicle;
     final error = this.error;
     if (error != null) {
@@ -174,4 +180,19 @@ void main() {
       expect(repository.createCheckInCalled, isFalse);
     },
   );
+
+  test('Security: a second submit while one is in progress is ignored',
+      () async {
+    final repository = _FakeCheckInRepository(sessionToReturn: session)
+      ..gate = Completer<void>();
+    final cubit = _cubit(repository);
+
+    final first = cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+    await Future<void>.delayed(Duration.zero);
+    await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+    repository.gate!.complete();
+    await first;
+
+    expect(repository.createCalls, 1);
+  });
 }

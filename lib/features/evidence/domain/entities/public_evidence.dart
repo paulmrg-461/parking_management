@@ -129,7 +129,8 @@ class PublicSessionSummary extends Equatable {
         currency: json['currency'] as String? ?? 'COP',
         amount: (json['amount'] as num?)?.toInt() ?? 0,
         hasPass: json['has_pass'] as bool? ?? false,
-        onlinePaymentsEnabled: json['online_payments_enabled'] as bool? ?? false,
+        onlinePaymentsEnabled:
+            json['online_payments_enabled'] as bool? ?? false,
         onlinePaidAmount: (json['online_paid_amount'] as num?)?.toInt() ?? 0,
         amountDue: (json['amount_due'] as num?)?.toInt() ?? 0,
         graceUntil: DateTime.tryParse(json['grace_until'] as String? ?? ''),

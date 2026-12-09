@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,7 +28,7 @@ import '../../../core/widgets/photo_strip.dart';
 import '../../../core/widgets/plate_input_field.dart';
 import '../../../core/widgets/plate_keypad.dart';
 import '../../../core/widgets/plate_text.dart';
-import '../../../core/receipt/evidence_link.dart';
+import '../../evidence/presentation/receipt_evidence_url.dart';
 import '../../../core/widgets/receipt_card.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -591,6 +590,12 @@ class _CheckInPageState extends State<CheckInPage> {
   /// The ticket the customer keeps: it carries the exit QR and can be printed
   /// right away.
   Future<void> _showReceipt(BuildContext context, ParkingSession result) async {
+    final evidenceUrl = result.status == ParkingSessionStatus.pendingSync
+        ? null
+        : await receiptEvidenceUrl(result.id);
+    if (!context.mounted) {
+      return;
+    }
     final data = ReceiptData(
       kind: ReceiptKind.checkIn,
       plate: result.plate,
@@ -599,9 +604,7 @@ class _CheckInPageState extends State<CheckInPage> {
       pendingSync: result.status == ParkingSessionStatus.pendingSync,
       loyaltyVisits: _loyaltyStatus?.visits,
       loyaltyRequired: _loyaltyStatus?.required,
-      evidenceUrl: result.status == ParkingSessionStatus.pendingSync
-          ? null
-          : publicEvidenceUrl(result.id),
+      evidenceUrl: evidenceUrl,
     );
     await showReceipt(
       context,
@@ -1514,18 +1517,22 @@ class _SessionTile extends StatelessWidget {
     );
   }
 
-  void _viewReceipt(BuildContext context) {
+  Future<void> _viewReceipt(BuildContext context) async {
+    final evidenceUrl = session.status == ParkingSessionStatus.pendingSync
+        ? null
+        : await receiptEvidenceUrl(session.id);
+    if (!context.mounted) {
+      return;
+    }
     final data = ReceiptData(
       kind: ReceiptKind.checkIn,
       plate: session.plate,
       entryTime: session.entryTime,
       photoCount: session.photoCount,
       pendingSync: session.status == ParkingSessionStatus.pendingSync,
-      evidenceUrl: session.status == ParkingSessionStatus.pendingSync
-          ? null
-          : publicEvidenceUrl(session.id),
+      evidenceUrl: evidenceUrl,
     );
-    showReceipt(
+    await showReceipt(
       context,
       data,
       onPrint: () => showReceiptPrintSheet(context, data),

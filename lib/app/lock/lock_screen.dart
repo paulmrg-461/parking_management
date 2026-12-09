@@ -5,10 +5,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/l10n/failure_messages.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/error/failure.dart';
 import '../../features/auth/application/auth_cubit.dart';
+import '../../features/auth/domain/entities/pin_check.dart';
+import '../../features/auth/presentation/logout_guard.dart';
 
-/// Full-screen PIN gate shown after the idle timeout. Verifying the PIN uses
-/// the regular GoTrue login, so no extra secret is stored on the device.
+/// Full-screen PIN gate shown after the idle timeout.
+///
+/// The PIN is checked through [AuthCubit.verifyPin], which never emits an
+/// auth state: the router keeps the current page underneath. Online it asks
+/// the backend; offline it uses the salted verifier stored at the last
+/// login. Only a WRONG PIN counts as an attempt: an unreachable backend
+/// never burns the operator's attempts.
 class LockScreen extends StatefulWidget {
   const LockScreen({
     super.key,
@@ -49,31 +57,35 @@ class _LockScreenState extends State<LockScreen> {
       _error = null;
     });
     final auth = context.read<AuthCubit>();
-    await auth.login(widget.username, _pin.text.trim());
+    final check = await auth.verifyPin(_pin.text.trim());
     if (!mounted) {
       return;
     }
-    if (auth.state is AuthAuthenticated) {
+    if (check.status == PinCheckStatus.valid) {
       _pin.clear();
       widget.onUnlocked();
       return;
     }
-    final failure = auth.state is AuthFailure
-        ? (auth.state as AuthFailure).failure
-        : null;
+    await _rejected(check);
+  }
+
+  Future<void> _rejected(PinCheck check) async {
+    final wrong = check.status == PinCheckStatus.invalid;
     setState(() {
       _submitting = false;
-      _attempts++;
-      _error = failure == null
-          ? context.l10n.lockWrongPin
-          : context.l10n.failure(failure);
+      _attempts += wrong ? 1 : 0;
+      _error = _message(check.failure);
     });
     _pin.clear();
     _focus.requestFocus();
     if (_attempts >= _maxAttempts) {
-      await auth.logout();
+      await context.read<AuthCubit>().logout();
     }
   }
+
+  String _message(Failure? failure) => failure == null
+      ? context.l10n.lockWrongPin
+      : context.l10n.failure(failure);
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +216,7 @@ class _LockScreenState extends State<LockScreen> {
                           TextButton(
                             onPressed: _submitting
                                 ? null
-                                : () => context.read<AuthCubit>().logout(),
+                                : () => confirmLogout(context),
                             child: Text(l10n.lockLogout),
                           ),
                         ],

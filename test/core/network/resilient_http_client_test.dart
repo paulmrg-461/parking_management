@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -75,5 +76,33 @@ void main() {
     );
     expect(NetworkMetrics.timeouts, 2);
     expect(NetworkMetrics.failed, greaterThanOrEqualTo(1));
+  });
+
+  test('Failure: a stalled storage upload times out as TimeoutException', () {
+    fakeAsync((async) {
+      final client = ResilientHttpClient(
+        MockClient((_) => Completer<http.Response>().future),
+        uploadBaseTimeout: const Duration(seconds: 10),
+        uploadTimeoutPerMb: const Duration(seconds: 5),
+      );
+      Object? error;
+      client
+          .post(Uri.parse('https://example.test/storage/v1/object/evidence/a'))
+          .catchError((Object e) {
+        error = e;
+        return http.Response('', 500);
+      });
+      async.elapse(const Duration(seconds: 11));
+      expect(error, isA<TimeoutException>());
+    });
+  });
+
+  test('Success: upload timeout grows with the body size', () {
+    final client = ResilientHttpClient(MockClient((_) async => http.Response('', 200)));
+    expect(client.uploadTimeoutFor(null), const Duration(seconds: 120));
+    expect(
+      client.uploadTimeoutFor(10 * 1024 * 1024),
+      const Duration(seconds: 170),
+    );
   });
 }

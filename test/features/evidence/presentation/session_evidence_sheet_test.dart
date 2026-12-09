@@ -81,7 +81,9 @@ void main() {
     expect(repository.calls, 2);
   });
 
-  testWidgets('groups photos by phase and offers the comparison', (tester) async {
+  testWidgets('groups photos by phase and offers the comparison', (
+    tester,
+  ) async {
     await _pump(
       tester,
       items: [

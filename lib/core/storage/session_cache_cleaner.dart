@@ -2,8 +2,10 @@ import 'package:hive_ce/hive_ce.dart';
 
 /// Drops reference data cached for the previous user on logout.
 ///
-/// The outbox is intentionally NOT cleared: queued work belongs to the device
-/// and must still be replayed (a 403 is dead-lettered, not retried forever).
+/// The outbox is intentionally NOT cleared: queued work must still be
+/// replayed. Each entry is stamped with the user who queued it and only that
+/// user's session replays it (`UserScopedSyncOutbox`), so it waits on disk
+/// until they sign in again; the next user never sends it with their token.
 class SessionCacheCleaner {
   const SessionCacheCleaner();
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
@@ -27,6 +29,8 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   final List<int> offsets = [];
   String? lastPlate;
   String? checkedOutPlate;
+  int checkOutCalls = 0;
+  Completer<void>? checkOutGate;
   DateTime? checkedOutEntry;
 
   @override
@@ -94,6 +98,8 @@ class _FakeCheckOutRepository implements CheckOutRepository {
     String? plate,
     DateTime? entryTime,
   }) async {
+    checkOutCalls++;
+    await checkOutGate?.future;
     checkedOutPlate = plate;
     checkedOutEntry = entryTime;
     lastPaymentMethod = paymentMethod;
@@ -167,6 +173,20 @@ void main() {
     expect(repository.lastPlate, 'xyz');
     expect(loaded().visible.map((s) => s.id), [2]);
     expect(loaded().sessions, hasLength(2));
+  });
+
+  test('Security: a second check-out while one is in progress is ignored',
+      () async {
+    await cubit.loadOpenSessions();
+    repository.checkOutGate = Completer<void>();
+
+    final first = cubit.checkOut(1);
+    await Future<void>.delayed(Duration.zero);
+    await cubit.checkOut(1);
+    repository.checkOutGate!.complete();
+    await first;
+
+    expect(repository.checkOutCalls, 1);
   });
 
   test('Success: a paid session still sends a normal method', () async {

@@ -6,8 +6,9 @@ import 'network_metrics.dart';
 
 /// HTTP client used by Supabase.
 ///
-/// * every request gets a timeout (storage uploads are exempt: a 50 MB video
-///   may legitimately take minutes);
+/// * every request gets a timeout; storage uploads get a generous one that
+///   grows with the body ([uploadTimeoutFor]) so a stalled upload surfaces as
+///   a network failure and the check-in is queued offline;
 /// * idempotent GET/HEAD requests are retried on timeouts, connection errors
 ///   and 502/503/504 with a small linear backoff;
 /// * writes are never retried here — the RPC/outbox layer owns idempotency;
@@ -18,12 +19,25 @@ class ResilientHttpClient extends http.BaseClient {
     this.timeout = const Duration(seconds: 20),
     this.maxRetries = 2,
     this.retryDelay = const Duration(milliseconds: 300),
+    this.uploadBaseTimeout = const Duration(seconds: 120),
+    this.uploadTimeoutPerMb = const Duration(seconds: 5),
   });
 
   final http.Client _inner;
   final Duration timeout;
   final int maxRetries;
   final Duration retryDelay;
+  final Duration uploadBaseTimeout;
+  final Duration uploadTimeoutPerMb;
+
+  /// Base allowance plus a per-MB allowance for the request body.
+  Duration uploadTimeoutFor(int? contentLength) {
+    final megabytes = (contentLength ?? 0) / (1024 * 1024);
+    return uploadBaseTimeout +
+        Duration(
+          microseconds: (uploadTimeoutPerMb.inMicroseconds * megabytes).ceil(),
+        );
+  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -38,9 +52,8 @@ class ResilientHttpClient extends http.BaseClient {
       try {
         final outgoing = idempotent ? _clone(request) : request;
         final responseFuture = _inner.send(outgoing);
-        final response = upload
-            ? await responseFuture
-            : await responseFuture.timeout(timeout);
+        final limit = upload ? uploadTimeoutFor(request.contentLength) : timeout;
+        final response = await responseFuture.timeout(limit);
 
         if (idempotent &&
             _retryableStatus(response.statusCode) &&

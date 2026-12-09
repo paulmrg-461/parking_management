@@ -54,7 +54,7 @@ class _DeskMerchantSectionState extends State<DeskMerchantSection> {
   bool _busy = false;
 
   List<FareAdjustment> get _lines => [
-    for (final line in widget.preview?.quote?.adjustments ?? const [])
+    for (final line in widget.preview?.quote?.adjustments ?? const <FareAdjustment>[])
       if (line.type == FareAdjustmentType.merchant) line,
   ];
 

@@ -1,14 +1,14 @@
 import 'package:cross_file/cross_file.dart';
 
 import '../../../core/error/failure.dart';
-import '../infrastructure/exit_evidence_remote_data_source.dart';
+import '../domain/repositories/exit_evidence_repository.dart';
 
 /// Uploads the optional exit photos after a successful online check-out.
 /// It never blocks or fails the check-out; the caller gets null on error.
 class AttachExitEvidence {
   const AttachExitEvidence(this._repository);
 
-  final ExitEvidenceRemoteDataSource _repository;
+  final ExitEvidenceRepository _repository;
 
   Future<int?> call({
     required int sessionId,

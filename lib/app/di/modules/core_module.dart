@@ -12,6 +12,8 @@ import '../../../core/theme/theme_cubit.dart';
 import '../../../core/sync/notifying_sync_outbox.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../../core/sync/user_scoped_sync_outbox.dart';
+import '../../../features/auth/infrastructure/auth_local_data_source.dart';
 
 void registerCoreModule(GetIt sl, AppConfig config) {
   sl
@@ -27,10 +29,15 @@ void registerCoreModule(GetIt sl, AppConfig config) {
       () => ConnectivityCubit(sl<ConnectivityService>()),
     )
     // Every enqueue kicks a drain; SyncService is resolved lazily because it
-    // depends on this outbox.
+    // depends on this outbox. Entries are stamped with, and replayed only
+    // for, the signed-in user.
     ..registerLazySingleton<SyncOutbox>(
       () => NotifyingSyncOutbox(
-        HiveSyncOutbox(),
+        UserScopedSyncOutbox(
+          HiveSyncOutbox(),
+          () async =>
+              (await sl<AuthLocalDataSource>().readSession())?.user.username,
+        ),
         () => sl<SyncService>().onEnqueued(),
       ),
     )

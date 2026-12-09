@@ -61,6 +61,10 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   Failure _failure(supabase.AuthException error) {
+    // The SDK's "could not reach the server" error: offline, not a wrong PIN.
+    if (error is supabase.AuthRetryableFetchException) {
+      return NetworkFailure(error.message);
+    }
     final status = int.tryParse(error.statusCode ?? '');
     if (status == 429) {
       return RateLimitedFailure(error.message);

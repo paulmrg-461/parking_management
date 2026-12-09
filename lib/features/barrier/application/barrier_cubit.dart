@@ -65,6 +65,7 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
   final BarrierRepository _repository;
   Timer? _timer;
   int _polls = 0;
+  bool _polling = false;
 
   @visibleForTesting
   bool get isTracking => _timer != null;
@@ -97,14 +98,13 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
     if (current.submission.isInProgress) return;
     emit(current.copyWith(submission: const SubmissionInProgress()));
     try {
+      await _repository.saveConfig(update);
       final barriers = await _repository.list();
       emit(BarrierLoaded(
         barriers,
         submission: const SubmissionSucceeded<void>(null),
-        tracking: current.tracking,
+        tracking: _trackingOf(state) ?? current.tracking,
       ));
-      await _repository.saveConfig(update);
-      await _fetch(silent: true);
     } on Failure catch (failure) {
       emit(current.copyWith(submission: SubmissionFailed.of(failure)));
     }
@@ -116,12 +116,13 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
   void _startTracking(String commandId) {
     _timer?.cancel();
     _polls = 0;
+    _polling = false;
     _timer = Timer.periodic(pollInterval, (_) => _poll(commandId));
   }
 
   Future<void> _poll(String commandId) async {
-    final current = state;
-    if (current is! BarrierLoaded) {
+    if (_polling) return;
+    if (state is! BarrierLoaded) {
       _stopTracking();
       return;
     }
@@ -130,18 +131,34 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
       _stopTracking();
       return;
     }
+    _polling = true;
+    try {
+      await _pollOnce(commandId);
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _pollOnce(String commandId) async {
     try {
       final command = await _repository.command(commandId);
+      final current = state;
+      if (_timer == null || current is! BarrierLoaded) return;
       emit(current.copyWith(tracking: command));
       if (command.status.isTerminal) {
         _stopTracking();
         await _fetch(silent: true);
       }
     } on Failure catch (failure) {
+      final current = state;
+      if (_timer == null || current is! BarrierLoaded) return;
       _stopTracking();
       emit(current.copyWith(submission: SubmissionFailed.of(failure)));
     }
   }
+
+  BarrierCommand? _trackingOf(BarrierState value) =>
+      value is BarrierLoaded ? value.tracking : null;
 
   void _stopTracking() {
     _timer?.cancel();

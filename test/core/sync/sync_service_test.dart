@@ -697,4 +697,139 @@ void main() {
       expect(h.connectivity.changes.hasListener, isFalse);
     });
   });
+
+  group('SyncService scheduling', () {
+    test(
+      'Failure: an overdue entry failing on the network arms the stall delay, '
+      'never a hot retry loop',
+      () async {
+        final vehicles = _FakeReplayer(MutationEntity.vehicle, [
+          const NetworkFailure('flaky'),
+        ]);
+        final h = _Harness(replayers: [vehicles]);
+        await h.outbox.enqueue(
+          _vehicleUpdate(1).recordFailure(
+            'down',
+            nextAttemptAt: h.now.subtract(const Duration(minutes: 3)),
+          ),
+        );
+
+        await h.service.flush();
+
+        expect(h.service.nextRetryIn, const Duration(seconds: 15));
+        await h.service.dispose();
+      },
+    );
+
+    test('Security: a 401 arms no timer; only a login flushes again', () async {
+      final vehicles = _FakeReplayer(MutationEntity.vehicle, [
+        const AuthenticationFailure('expired'),
+      ]);
+      final h = _Harness(replayers: [vehicles]);
+      await h.outbox.enqueue(
+        _vehicleUpdate(2).recordFailure(
+          'down',
+          nextAttemptAt: h.now.add(const Duration(seconds: 30)),
+        ),
+      );
+      await h.outbox.enqueue(_vehicleUpdate(1));
+
+      await h.service.flush();
+
+      expect(h.service.nextRetryIn, isNull);
+      await h.service.dispose();
+    });
+
+    test(
+      'Success: a flush joining an in-flight drain also sends entries queued '
+      'after the drain started',
+      () async {
+        final vehicles = _FakeReplayer(MutationEntity.vehicle)
+          ..gate = Completer<void>();
+        final h = _Harness(replayers: [vehicles]);
+        await h.outbox.enqueue(_vehicleUpdate(1));
+
+        final first = h.service.flush();
+        await Future<void>.delayed(Duration.zero);
+        await h.outbox.enqueue(_vehicleUpdate(2));
+        final second = h.service.flush();
+        vehicles.gate!.complete();
+        await Future.wait([first, second]);
+
+        expect(vehicles.replayed.map((m) => m.entityId), [1, 2]);
+        expect(h.outbox.all, isEmpty);
+      },
+    );
+  });
+
+  group('SyncService causal order', () {
+    test('Failure: a backing-off entry holds later entries of its aggregate; '
+        'other aggregates continue', () async {
+      final vehicles = _FakeReplayer(MutationEntity.vehicle, [
+        const ServerFailure(),
+      ]);
+      final h = _Harness(replayers: [vehicles]);
+      await h.outbox.enqueue(_vehicleUpdate(1));
+      await h.outbox.enqueue(_vehicleUpdate(1).withPayload('{"km":2}'));
+      await h.outbox.enqueue(_vehicleUpdate(2));
+
+      await h.service.flush();
+
+      expect(vehicles.replayed.map((m) => m.entityId), [1, 2]);
+      expect(await h.outbox.listDeadLetters(), isEmpty);
+      expect(await h.outbox.listPending(), hasLength(2));
+
+      h.now = h.now.add(SyncService.maxBackoff);
+      await h.service.flush();
+
+      expect(vehicles.replayed.map((m) => m.payloadJson).skip(2), [
+        '{"color":"red"}',
+        '{"km":2}',
+      ]);
+      expect(h.outbox.all, isEmpty);
+      await h.service.dispose();
+    });
+
+    test(
+      'Security: an entry parked as a conflict holds later edits of the row',
+      () async {
+        final vehicles = _FakeReplayer(MutationEntity.vehicle);
+        final h = _Harness(replayers: [vehicles]);
+        await h.outbox.enqueue(
+          _versionedUpdate(1).asConflict(kind: 'edited', serverRow: {'id': 1}),
+        );
+        await h.outbox.enqueue(_vehicleUpdate(1));
+
+        await h.service.flush();
+
+        expect(vehicles.replayed, isEmpty);
+        expect(await h.outbox.listPending(), hasLength(1));
+      },
+    );
+
+    test(
+      'Success: queued check-ins (no id yet) never block each other',
+      () async {
+        final checkIns = _FakeReplayer(MutationEntity.checkIn, [
+          const ServerFailure(),
+        ]);
+        final h = _Harness(replayers: [checkIns]);
+        PendingMutation checkIn(String ref) => PendingMutation(
+          entityType: MutationEntity.checkIn,
+          operation: MutationOperation.create,
+          entityId: null,
+          payloadJson: '{"client_ref":"$ref"}',
+          enqueuedAt: DateTime.utc(2026),
+        );
+        await h.outbox.enqueue(checkIn('a'));
+        await h.outbox.enqueue(checkIn('b'));
+
+        await h.service.flush();
+
+        expect(checkIns.replayed, hasLength(2));
+        expect(h.outbox.all, hasLength(1));
+        await h.service.dispose();
+      },
+    );
+  });
 }

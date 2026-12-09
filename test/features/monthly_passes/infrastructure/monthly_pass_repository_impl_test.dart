@@ -52,9 +52,28 @@ class _FakeRemote implements MonthlyPassRemoteDataSource {
   @override
   Future<List<MonthlyPassPayment>> pendingPayments() async => const [];
 
+  String? lastPaymentKey;
+
   @override
-  Future<MonthlyPassPayment> registerPayment(int id, String method) async =>
-      throw UnimplementedError();
+  Future<MonthlyPassPayment> registerPayment(
+    int id,
+    String method, {
+    String? idempotencyKey,
+  }) async {
+    lastPaymentKey = idempotencyKey;
+    return MonthlyPassPayment(
+      id: id,
+      monthlyPassId: 1,
+      vehicleId: 1,
+      plate: 'ABC123',
+      startDate: DateTime(2026, 1, 1),
+      endDate: DateTime(2026, 1, 31),
+      amount: 100000,
+      paymentMethod: method,
+      status: 'paid',
+      dueDate: DateTime(2026, 1, 1),
+    );
+  }
 
   Failure? linkError;
 
@@ -194,5 +213,16 @@ void main() {
     );
 
     expect(await repository.sendRenewalLink(1), isTrue);
+  });
+
+  test('Success: registerPayment forwards the idempotency key', () async {
+    final remote = _FakeRemote();
+
+    final payment = await repository(
+      remote,
+    ).registerPayment(7, 'card', idempotencyKey: 'pay-key-1');
+
+    expect(payment.status, 'paid');
+    expect(remote.lastPaymentKey, 'pay-key-1');
   });
 }

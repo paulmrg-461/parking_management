@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-/// Public page that shows a session's evidence. The plate is the key, so the
-/// link is only useful to whoever holds the receipt.
+/// Public page that shows a session's evidence. The link carries an
+/// unguessable per-session token (`?t=`), so it is only useful to whoever
+/// holds the receipt. The legacy `?session=<id>` form (plate typed by the
+/// customer) is kept as the offline fallback.
 const evidencePath = '/evidence';
 const policiesPath = '/policies';
 
@@ -10,7 +12,7 @@ const policiesPath = '/policies';
 /// reachable link.
 const _appUrl = String.fromEnvironment('APP_URL');
 
-Uri? publicEvidenceUri(int sessionId, {String? base}) {
+Uri? publicEvidenceUri(int sessionId, {String? base, String? token}) {
   final raw = (base ?? _appUrl).trim();
   final fallback = raw.isEmpty && kIsWeb ? Uri.base.origin : '';
   final root = raw.isNotEmpty ? raw : fallback;
@@ -20,11 +22,14 @@ Uri? publicEvidenceUri(int sessionId, {String? base}) {
   final parsed = Uri.parse(root);
   return parsed.replace(
     path: evidencePath,
-    queryParameters: {'session': '$sessionId'},
+    queryParameters: token == null || token.isEmpty
+        ? {'session': '$sessionId'}
+        : {'t': token},
   );
 }
 
-/// Printable evidence URL, or null when the app URL is not configured. The
-/// plate is intentionally absent: it is the access key the customer types.
-String? publicEvidenceUrl(int sessionId, {String? base}) =>
-    publicEvidenceUri(sessionId, base: base)?.toString();
+/// Printable evidence URL, or null when the app URL is not configured. With a
+/// [token] the link is `/evidence?t=<token>`; without it, the legacy session
+/// link whose plate the customer types.
+String? publicEvidenceUrl(int sessionId, {String? base, String? token}) =>
+    publicEvidenceUri(sessionId, base: base, token: token)?.toString();

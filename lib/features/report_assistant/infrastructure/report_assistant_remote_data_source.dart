@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
+
 import '../../../../core/error/failure.dart';
 import '../../../core/network/supabase_error_mapper.dart';
 import '../domain/entities/assistant_answer.dart';
@@ -83,9 +85,8 @@ class SupabaseReportAssistantRemoteDataSource
 
   Failure _mapFunctionError(Object error) {
     try {
-      final dynamic dynamicError = error;
-      final status = dynamicError.status as int?;
-      final details = dynamicError.details;
+      final status = error is FunctionException ? error.status : null;
+      final details = error is FunctionException ? error.details : null;
       final message = details is Map ? details['message'] : null;
       if (message is String && RegExp(r'^[A-Za-z]+Error$').hasMatch(message)) {
         return ValidationFailure(message, message);

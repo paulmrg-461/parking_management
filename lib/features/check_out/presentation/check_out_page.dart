@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../../../app/di/injection.dart';
 import '../../../core/error/failure.dart';
@@ -24,7 +23,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/filter_bar.dart';
 import '../../../core/widgets/error_state.dart';
-import '../../../core/receipt/evidence_link.dart';
+import '../../evidence/presentation/receipt_evidence_url.dart';
 import '../../../core/receipt/feedback_link.dart';
 import '../../../core/widgets/receipt_card.dart';
 import '../../../core/widgets/plate_keypad.dart';
@@ -358,7 +357,15 @@ class _CheckOutPageState extends State<CheckOutPage> {
     final cubit = context.read<CheckOutCubit>();
     _setOpening(session.id);
     final preview = await cubit.preview(session.id);
+    if (!context.mounted) {
+      _setOpening(null);
+      return;
+    }
     final merchants = await _merchantOptions(context, session.id);
+    if (!context.mounted) {
+      _setOpening(null);
+      return;
+    }
     final loyalty = _loyaltyOptions(context, session.id, preview);
     _fiscalConfig = await _fiscalConfigFor();
     _setOpening(null);
@@ -547,7 +554,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
   ) async {
     await _attachExitEvidence(context, receipt);
     final fiscal = await _issueFiscal(receipt);
-    if (!mounted) {
+    if (!context.mounted) {
       return;
     }
     await _showReceipt(context, receipt, fiscal: fiscal);
@@ -565,7 +572,8 @@ class _CheckOutPageState extends State<CheckOutPage> {
       return;
     }
     if (receipt.pendingSync) {
-      if (context.mounted) showInfoSnack(context, context.l10n.damageExitSkippedOffline);
+      if (context.mounted)
+        showInfoSnack(context, context.l10n.damageExitSkippedOffline);
       return;
     }
     if (!serviceLocator.isRegistered<AttachExitEvidence>()) {
@@ -591,7 +599,8 @@ class _CheckOutPageState extends State<CheckOutPage> {
     final customer = _pendingFiscalCustomer;
     _pendingFiscalCustomer = null;
     final config = _fiscalConfig;
-    if (config == null || !config.enabled ||
+    if (config == null ||
+        !config.enabled ||
         !serviceLocator.isRegistered<IssueFiscalDocument>()) {
       return null;
     }
@@ -629,10 +638,16 @@ class _CheckOutPageState extends State<CheckOutPage> {
     FiscalDocSummary? fiscal,
   }) async {
     await _loadLoyalty(receipt.plate);
-    if (!mounted) {
+    if (!context.mounted) {
       return;
     }
-    final data = _receiptData(receipt, fiscal: fiscal);
+    final evidenceUrl = receipt.pendingSync
+        ? null
+        : await receiptEvidenceUrl(receipt.id);
+    if (!context.mounted) {
+      return;
+    }
+    final data = _receiptData(receipt, evidenceUrl, fiscal: fiscal);
     return showReceiptSummary(
       context,
       data,
@@ -682,7 +697,8 @@ class _CheckOutPageState extends State<CheckOutPage> {
   }
 
   ReceiptData _receiptData(
-    CheckOutReceipt receipt, {
+    CheckOutReceipt receipt,
+    String? evidenceUrl, {
     FiscalDocSummary? fiscal,
   }) => ReceiptData(
     kind: ReceiptKind.checkOut,
@@ -712,7 +728,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     cufe: fiscal?.status.isAccepted ?? false ? fiscal?.cufe : null,
     fiscalQr: fiscal?.status.isAccepted ?? false ? fiscal?.qrData : null,
     fiscalPending: fiscal != null && !fiscal.status.isAccepted,
-    evidenceUrl: receipt.pendingSync ? null : publicEvidenceUrl(receipt.id),
+    evidenceUrl: evidenceUrl,
     feedbackUrl: receipt.pendingSync
         ? null
         : publicFeedbackUrl(receipt.id, plate: receipt.plate),
@@ -977,13 +993,17 @@ class _SessionTile extends StatelessWidget {
   );
 
   /// Reprints the entry ticket (with its exit QR) for a car still inside.
-  Future<void> _reprintTicket(BuildContext context) {
+  Future<void> _reprintTicket(BuildContext context) async {
+    final evidenceUrl = await receiptEvidenceUrl(session.id);
+    if (!context.mounted) {
+      return;
+    }
     final data = ReceiptData(
       kind: ReceiptKind.checkIn,
       plate: plate,
       entryTime: session.entryTime,
       photoCount: session.photoCount,
-      evidenceUrl: publicEvidenceUrl(session.id),
+      evidenceUrl: evidenceUrl,
     );
     return showReceipt(
       context,

@@ -120,4 +120,40 @@ void main() {
     await outbox.settle(entry.key, coalesced);
     expect(await outbox.listPending(), isEmpty);
   });
+
+  test('Success: snapshot partitions the queue in one pass', () async {
+    final outbox = HiveSyncOutbox();
+    await outbox.enqueue(_mutation(1));
+    await outbox.enqueue(_mutation(2).recordFailure('x', deadLettered: true));
+    await outbox.enqueue(_mutation(3).asConflict(kind: 'edited'));
+
+    final queue = await outbox.snapshot();
+
+    expect(queue.pending.single.value.entityId, 1);
+    expect(queue.deadLetters.single.value.entityId, 2);
+    expect(queue.conflicts.single.value.entityId, 3);
+  });
+
+  test(
+    'Failure: a memoized entry is re-decoded once its JSON changes',
+    () async {
+      final outbox = HiveSyncOutbox();
+      await outbox.enqueue(_mutation(1));
+      final entry = (await outbox.snapshot()).pending.single;
+
+      await outbox.replace(entry.key, entry.value.recordFailure('down'));
+
+      expect((await outbox.snapshot()).pending.single.value.lastError, 'down');
+    },
+  );
+
+  test('Security: a removed key is not served from the memo', () async {
+    final outbox = HiveSyncOutbox();
+    await outbox.enqueue(_mutation(1));
+    final entry = (await outbox.snapshot()).pending.single;
+
+    await outbox.remove(entry.key);
+
+    expect((await outbox.snapshot()).pending, isEmpty);
+  });
 }

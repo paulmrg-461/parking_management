@@ -9,6 +9,7 @@ import '../../core/storage/key_value_store.dart';
 import '../../core/theme/status_colors.dart';
 import '../../core/theme/tokens.dart';
 import '../../features/auth/application/auth_cubit.dart';
+import '../../features/auth/presentation/logout_guard.dart';
 import '../../features/auth/domain/entities/auth_session.dart';
 import '../../features/auth/domain/entities/user.dart';
 import '../../features/emergency/presentation/emergency_dialog.dart';
@@ -386,7 +387,7 @@ class _AppSidebarState extends State<AppSidebar> {
                   ? l10n.roleAdmin
                   : l10n.roleOperator,
               initials: _initials(session.user.displayName),
-              onLogout: () => context.read<AuthCubit>().logout(),
+              onLogout: () => confirmLogout(context),
             ),
           ],
         ],

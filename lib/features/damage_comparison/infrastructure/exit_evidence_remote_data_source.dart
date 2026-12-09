@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/network/supabase_error_mapper.dart';
 import '../../../core/sync/pending_photo_storage.dart';
+import '../domain/repositories/exit_evidence_repository.dart';
 
 abstract class ExitEvidenceRemoteDataSource {
   Future<int> attach({
@@ -42,7 +43,7 @@ class SupabaseExitEvidenceRemoteDataSource
             rethrow;
           }
         }
-        paths.add({'path': path, 'taken_at': DateTime.now().toIso8601String()});
+        paths.add({'path': path, 'taken_at': DateTime.now().toUtc().toIso8601String()});
       }
       final result = await _client.rpc(
         'add_exit_evidence',
@@ -56,7 +57,7 @@ class SupabaseExitEvidenceRemoteDataSource
   }
 }
 
-class ExitEvidenceRepositoryImpl implements ExitEvidenceRemoteDataSource {
+class ExitEvidenceRepositoryImpl implements ExitEvidenceRepository {
   ExitEvidenceRepositoryImpl(this._remote);
 
   final ExitEvidenceRemoteDataSource _remote;

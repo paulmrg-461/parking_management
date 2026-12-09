@@ -11791,6 +11791,48 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Sin lectura'**
   String get bayStateUnknown;
+
+  /// No description provided for @errorInvalidTemplate.
+  ///
+  /// In es, this message translates to:
+  /// **'La plantilla de mensaje no es válida'**
+  String get errorInvalidTemplate;
+
+  /// No description provided for @errorWhatsappRateLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Se alcanzó el límite de mensajes de WhatsApp. Intenta más tarde'**
+  String get errorWhatsappRateLimit;
+
+  /// No description provided for @errorUsernameTaken.
+  ///
+  /// In es, this message translates to:
+  /// **'Ese nombre de usuario ya está en uso'**
+  String get errorUsernameTaken;
+
+  /// No description provided for @errorLotRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona un parqueadero para continuar'**
+  String get errorLotRequired;
+
+  /// No description provided for @errorInvalidRole.
+  ///
+  /// In es, this message translates to:
+  /// **'El rol indicado no es válido'**
+  String get errorInvalidRole;
+
+  /// No description provided for @errorLotAccessDenied.
+  ///
+  /// In es, this message translates to:
+  /// **'No tienes acceso a este parqueadero'**
+  String get errorLotAccessDenied;
+
+  /// No description provided for @errorReservationLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Se alcanzó el límite de reservas. Intenta más tarde'**
+  String get errorReservationLimit;
 }
 
 class _AppLocalizationsDelegate

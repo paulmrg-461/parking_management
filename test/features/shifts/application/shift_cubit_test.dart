@@ -126,4 +126,108 @@ void main() {
     await pending;
     expect(cubit.state.history, hasLength(1));
   });
+
+  group('money writes are idempotent per logical attempt', () {
+    Future<ShiftCubit> openCubit(FakeShiftRepository repository) async {
+      final cubit = ShiftCubit(repository);
+      addTearDown(cubit.close);
+      await cubit.load();
+      return cubit;
+    }
+
+    test('Success: a retry after a timeout reuses the same key', () async {
+      final repository = FakeShiftRepository(currentShift: sampleShift())
+        ..nextWriteError = const NetworkFailure('timeout');
+      final cubit = await openCubit(repository);
+
+      await cubit.addMovement(type: 'deposit', amount: 5000, reason: 'cambio');
+      expect(cubit.state.submission, isA<SubmissionFailed>());
+      await cubit.addMovement(type: 'deposit', amount: 5000, reason: 'cambio');
+
+      expect(cubit.state.submission, isA<SubmissionSucceeded>());
+      expect(repository.writeKeys, hasLength(2));
+      expect(repository.writeKeys.first, isNotNull);
+      expect(repository.writeKeys.last, repository.writeKeys.first);
+    });
+
+    test(
+      'Success: the next operation after a success gets a new key',
+      () async {
+        final repository = FakeShiftRepository(currentShift: sampleShift());
+        final cubit = await openCubit(repository);
+
+        await cubit.addMovement(
+          type: 'deposit',
+          amount: 5000,
+          reason: 'cambio',
+        );
+        await cubit.addMovement(
+          type: 'deposit',
+          amount: 5000,
+          reason: 'cambio',
+        );
+
+        expect(repository.writeKeys.toSet(), hasLength(2));
+      },
+    );
+
+    test(
+      'Failure: a changed operation after an error gets a new key',
+      () async {
+        final repository = FakeShiftRepository(currentShift: sampleShift())
+          ..nextWriteError = const NetworkFailure('timeout');
+        final cubit = await openCubit(repository);
+
+        await cubit.addMovement(
+          type: 'deposit',
+          amount: 5000,
+          reason: 'cambio',
+        );
+        await cubit.addMovement(
+          type: 'deposit',
+          amount: 7000,
+          reason: 'cambio',
+        );
+
+        expect(repository.writeKeys.toSet(), hasLength(2));
+      },
+    );
+
+    test('Success: close and adjust send their attempt key', () async {
+      final repository = FakeShiftRepository(currentShift: sampleShift())
+        ..nextWriteError = const NetworkFailure('timeout');
+      final cubit = await openCubit(repository);
+
+      await cubit.closeShift(countedCash: 15000);
+      await cubit.closeShift(countedCash: 15000);
+      await cubit.adjust(shiftId: 1, countedCash: 13900, reason: 'conteo');
+
+      final keys = repository.writeKeys;
+      expect(keys, hasLength(3));
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[0]));
+      expect(keys.every((key) => key != null && key.isNotEmpty), isTrue);
+    });
+
+    test('Security: a double submit while in progress writes once', () async {
+      final gate = Completer<void>();
+      final repository = FakeShiftRepository(currentShift: sampleShift());
+      final cubit = await openCubit(repository);
+      repository.writeGate = gate.future;
+
+      final first = cubit.addMovement(
+        type: 'withdrawal',
+        amount: 2000,
+        reason: 'pago',
+      );
+      await pumpEventQueue();
+      await cubit.addMovement(type: 'withdrawal', amount: 2000, reason: 'pago');
+      await cubit.closeShift(countedCash: 1);
+      gate.complete();
+      await first;
+
+      expect(repository.writeKeys, hasLength(1));
+      expect(cubit.state.submission, isA<SubmissionSucceeded>());
+    });
+  });
 }

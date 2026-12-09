@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
+import 'package:parking_management/core/sync/sync_outbox.dart';
 import 'package:parking_management/core/sync/sync_status_cubit.dart';
 
 import '../../helpers/fake_sync_outbox.dart';
@@ -15,6 +16,7 @@ PendingMutation _mutation({bool dead = false}) => PendingMutation(
 );
 
 void main() {
+  _coalescingTests();
   test(
     'Success: reports pending count and dead letters, refreshing on changes',
     () async {
@@ -81,4 +83,47 @@ void main() {
 
     expect(outbox.hasWatchers, isFalse);
   });
+}
+
+/// Counts full reads so the coalescing can be asserted.
+class _CountingOutbox extends FakeSyncOutbox {
+  int reads = 0;
+
+  /// Like Hive, a read yields to the event loop (disk I/O).
+  @override
+  Future<OutboxSnapshot> snapshot() async {
+    reads++;
+    await Future<void>.delayed(Duration.zero);
+    return super.snapshot();
+  }
+}
+
+void _coalescingTests() {
+  test('Success: load reads the outbox once for all three lists', () async {
+    final outbox = _CountingOutbox();
+    final cubit = SyncStatusCubit(outbox, outbox.remove);
+    addTearDown(cubit.close);
+
+    await cubit.load();
+
+    expect(outbox.reads, 1);
+  });
+
+  test(
+    'Failure: a burst of outbox events collapses into one trailing read',
+    () async {
+      final outbox = _CountingOutbox();
+      final cubit = SyncStatusCubit(outbox, outbox.remove);
+      addTearDown(cubit.close);
+
+      // A drain writes back to back, without yielding between entries.
+      await Future.wait([
+        for (var i = 0; i < 10; i++) outbox.enqueue(_mutation()),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(outbox.reads, lessThanOrEqualTo(2));
+      expect(cubit.state.pendingCount, 10);
+    },
+  );
 }

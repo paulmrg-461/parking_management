@@ -86,6 +86,7 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
     int? spotId,
     XFile? video,
   }) async {
+    if (state.submission.isInProgress) return;
     emit(state.copyWith(submission: const SubmissionInProgress()));
     try {
       final session = await _createCheckIn(

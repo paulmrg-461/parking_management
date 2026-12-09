@@ -20,6 +20,10 @@ class FakeSyncOutbox implements SyncOutbox {
   }
 
   @override
+  Future<OutboxSnapshot> snapshot() async =>
+      OutboxSnapshot.partition(_entries.entries.toList());
+
+  @override
   Future<List<OutboxEntry>> listPending() async => _entries.entries
       .where(
         (entry) => !entry.value.deadLettered && !entry.value.needsResolution,

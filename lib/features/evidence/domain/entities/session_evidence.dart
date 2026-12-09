@@ -58,6 +58,12 @@ class SessionEvidence extends Equatable {
 
   @override
   List<Object?> get props => [
-    id, path, kind, takenAt, phase, durationSeconds, url,
+    id,
+    path,
+    kind,
+    takenAt,
+    phase,
+    durationSeconds,
+    url,
   ];
 }

@@ -3937,5 +3937,12 @@
   "errorChannelLimit": "El hub alcanzó el máximo de 64 canales",
   "bayStateFree": "Libre",
   "bayStateOccupied": "Ocupada",
-  "bayStateUnknown": "Sin lectura"
+  "bayStateUnknown": "Sin lectura",
+  "errorInvalidTemplate": "La plantilla de mensaje no es válida",
+  "errorWhatsappRateLimit": "Se alcanzó el límite de mensajes de WhatsApp. Intenta más tarde",
+  "errorUsernameTaken": "Ese nombre de usuario ya está en uso",
+  "errorLotRequired": "Selecciona un parqueadero para continuar",
+  "errorInvalidRole": "El rol indicado no es válido",
+  "errorLotAccessDenied": "No tienes acceso a este parqueadero",
+  "errorReservationLimit": "Se alcanzó el límite de reservas. Intenta más tarde"
 }

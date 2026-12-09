@@ -39,7 +39,7 @@ class SyncStatus extends Equatable {
 class SyncStatusCubit extends ResilientCubit<SyncStatus> {
   SyncStatusCubit(this._outbox, this._discard, [this._flush, this._resolve])
     : super(const SyncStatus()) {
-    _subscription = _outbox.watch().listen((_) => load());
+    _subscription = _outbox.watch().listen((_) => _reload());
   }
 
   final SyncOutbox _outbox;
@@ -47,20 +47,40 @@ class SyncStatusCubit extends ResilientCubit<SyncStatus> {
   final Future<void> Function()? _flush;
   final ConflictResolver? _resolve;
   late final StreamSubscription<void> _subscription;
+  Future<void>? _loading;
+  bool _stale = false;
 
+  /// One outbox read per call (pending, dead letters and conflicts are
+  /// partitioned in a single pass).
   Future<void> load() async {
-    final pending = await _outbox.listPending();
-    final dead = await _outbox.listDeadLetters();
-    final conflicts = await _outbox.listConflicts();
+    final queue = await _outbox.snapshot();
     if (!isClosed) {
       emit(
         SyncStatus(
-          pendingCount: pending.length,
-          deadLetters: dead,
-          conflicts: conflicts,
+          pendingCount: queue.pending.length,
+          deadLetters: queue.deadLetters,
+          conflicts: queue.conflicts,
         ),
       );
     }
+  }
+
+  /// Coalesces a burst of outbox events (a drain writes once per entry):
+  /// while a read is running, further events collapse into one trailing
+  /// read instead of one full read each.
+  Future<void> _reload() {
+    if (_loading != null) {
+      _stale = true;
+      return _loading!;
+    }
+    return _loading = _loadUntilFresh().whenComplete(() => _loading = null);
+  }
+
+  Future<void> _loadUntilFresh() async {
+    do {
+      _stale = false;
+      await load();
+    } while (_stale && !isClosed);
   }
 
   /// Applies the operator's choice to a parked conflict and reloads.

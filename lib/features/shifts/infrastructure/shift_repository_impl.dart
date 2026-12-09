@@ -14,15 +14,28 @@ class ShiftRepositoryImpl implements ShiftRepository {
   Future<ShiftSummary> open(int openingFloat) => _remote.open(openingFloat);
 
   @override
-  Future<ShiftSummary> close({required int countedCash, String? notes}) =>
-      _remote.close(countedCash: countedCash, notes: notes);
+  Future<ShiftSummary> close({
+    required int countedCash,
+    String? notes,
+    String? idempotencyKey,
+  }) => _remote.close(
+    countedCash: countedCash,
+    notes: notes,
+    idempotencyKey: idempotencyKey,
+  );
 
   @override
   Future<ShiftSummary> addMovement({
     required String type,
     required int amount,
     required String reason,
-  }) => _remote.addMovement(type: type, amount: amount, reason: reason);
+    String? idempotencyKey,
+  }) => _remote.addMovement(
+    type: type,
+    amount: amount,
+    reason: reason,
+    idempotencyKey: idempotencyKey,
+  );
 
   @override
   Future<List<ShiftSummary>> history({
@@ -36,9 +49,11 @@ class ShiftRepositoryImpl implements ShiftRepository {
     required int shiftId,
     required int countedCash,
     required String reason,
+    String? idempotencyKey,
   }) => _remote.adjust(
     shiftId: shiftId,
     countedCash: countedCash,
     reason: reason,
+    idempotencyKey: idempotencyKey,
   );
 }

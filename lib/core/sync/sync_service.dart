@@ -10,6 +10,7 @@ import 'client_ref.dart';
 import 'conflict/conflict_resolution.dart';
 import 'conflict/three_way_merge.dart';
 import 'mutation_replayer.dart';
+import 'outbox_scheduler.dart';
 import 'pending_mutation.dart';
 import 'sync_outbox.dart';
 
@@ -26,11 +27,19 @@ import 'sync_outbox.dart';
 /// - [NetworkFailure] → drain stops, entry untouched, and a retry timer is
 ///   armed ([stallBackoffFor]: 15s → 30s → 60s) because a flaky link may not
 ///   emit a connectivity event
-/// - [AuthenticationFailure] → drain stops, entry untouched; the next login
-///   or manual retry flushes again
+/// - [AuthenticationFailure] → drain stops, entry untouched, no timer: the
+///   next login or manual retry flushes again
+///
+/// Causal order: entries of one aggregate (entity type + id) replay FIFO. A
+/// later entry is skipped while an earlier one of the same aggregate is
+/// still queued (backing off, rebased after a merge, or parked as a
+/// conflict), so it can never overtake it and be dead-lettered against a
+/// row state the server has not seen yet.
 ///
 /// A dead letter never blocks the queue: the loop continues with the next
-/// entry. Concurrent [flush] calls share a single in-flight drain.
+/// entry. Concurrent [flush] calls share a single in-flight drain; a call
+/// that joins one asks for another pass, so entries queued after the drain
+/// took its snapshot are still sent before the returned future completes.
 class SyncService {
   SyncService(
     this._outbox,
@@ -38,7 +47,8 @@ class SyncService {
     List<MutationReplayer> replayers, {
     DateTime Function()? clock,
   }) : _replayers = {for (final r in replayers) r.entity: r},
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _scheduler = OutboxScheduler(clock);
 
   static const maxAttempts = 5;
 
@@ -46,21 +56,21 @@ class SyncService {
   /// operator instead of looping.
   static const maxMergeRounds = 3;
   static const maxBackoff = Duration(minutes: 5);
-  static const stallBase = Duration(seconds: 15);
-  static const maxStallBackoff = Duration(seconds: 60);
+  static const stallBase = OutboxScheduler.stallBase;
+  static const maxStallBackoff = OutboxScheduler.maxStallBackoff;
   static const _idempotent = {MutationEntity.checkIn, MutationEntity.checkOut};
 
   final SyncOutbox _outbox;
   final ConnectivityService _connectivity;
   final Map<MutationEntity, MutationReplayer> _replayers;
   final DateTime Function() _clock;
+  final OutboxScheduler _scheduler;
   StreamSubscription<bool>? _subscription;
   Timer? _retryTimer;
   Future<void>? _inFlight;
+  bool _rerun = false;
   Duration? _retryDelay;
   final Map<int, int> _mergeRounds = {};
-  int _stalls = 0;
-  bool _stalled = false;
 
   /// Delay of the armed retry timer, `null` when none is armed.
   @visibleForTesting
@@ -87,8 +97,17 @@ class SyncService {
     _subscription = null;
   }
 
-  Future<void> flush() =>
-      _inFlight ??= _drain().whenComplete(() => _inFlight = null);
+  /// Drains the queue; joining an in-flight drain schedules one more pass.
+  Future<void> flush() {
+    final running = _inFlight;
+    if (running != null) {
+      _rerun = true;
+      return running;
+    }
+    return _inFlight = _drainUntilSettled().whenComplete(
+      () => _inFlight = null,
+    );
+  }
 
   /// Fire-and-forget flush (connectivity events, retry timer): errors are
   /// dropped here, entries stay queued for the next trigger.
@@ -110,24 +129,64 @@ class SyncService {
     return Duration(seconds: min(seconds, maxBackoff.inSeconds));
   }
 
-  /// [stallBase] doubled per consecutive network stall, capped at
-  /// [maxStallBackoff].
-  static Duration stallBackoffFor(int stalls) {
-    final seconds = stallBase.inSeconds * pow(2, min(stalls, 8)).toInt();
-    return Duration(seconds: min(seconds, maxStallBackoff.inSeconds));
+  /// See [OutboxScheduler.stallBackoffFor].
+  static Duration stallBackoffFor(int stalls) =>
+      OutboxScheduler.stallBackoffFor(stalls);
+
+  /// Repeats the drain while [flush] calls joined it, then arms the timer.
+  Future<void> _drainUntilSettled() async {
+    DrainOutcome? outcome;
+    do {
+      _rerun = false;
+      outcome = await _drain();
+    } while (_rerun && outcome == DrainOutcome.completed);
+    if (outcome != null) {
+      await _scheduleRetry(outcome);
+    }
   }
 
-  Future<void> _drain() async {
+  /// `null` when offline (nothing attempted, timer left as is).
+  Future<DrainOutcome?> _drain() async {
     if (!await _connectivity.isOnline()) {
-      return;
+      return null;
     }
-    _stalled = false;
-    for (final entry in await _outbox.listPending()) {
-      if (_isDue(entry.value) && !await _attempt(await _withKey(entry))) {
-        break;
+    final queue = await _outbox.snapshot();
+    final blocked = {
+      for (final entry in queue.conflicts) ?_aggregateOf(entry.value),
+    };
+    for (final entry in queue.pending) {
+      final outcome = await _visit(entry, blocked);
+      if (outcome != null) {
+        return outcome;
       }
     }
-    await _scheduleRetry();
+    return DrainOutcome.completed;
+  }
+
+  /// Attempts [entry] unless its aggregate is [blocked]; returns the outcome
+  /// that stops the drain, if any.
+  Future<DrainOutcome?> _visit(OutboxEntry entry, Set<String> blocked) async {
+    final aggregate = _aggregateOf(entry.value);
+    if (blocked.contains(aggregate)) {
+      return null;
+    }
+    final step = _isDue(entry.value)
+        ? await _attempt(await _withKey(entry))
+        : _Step.retained;
+    if (step == _Step.retained && aggregate != null) {
+      blocked.add(aggregate);
+    }
+    return step.stop;
+  }
+
+  /// FIFO key of the row the mutation targets. Check-in creates have no id
+  /// yet: each one is its own aggregate.
+  static String? _aggregateOf(PendingMutation mutation) {
+    final id = mutation.entityId;
+    if (id == null && mutation.entityType != MutationEntity.settings) {
+      return null;
+    }
+    return '${mutation.entityType.name}:$id';
   }
 
   bool _isDue(PendingMutation mutation) {
@@ -135,20 +194,19 @@ class SyncService {
     return next == null || !next.isAfter(_clock());
   }
 
-  /// Returns `false` when the whole drain must stop.
-  Future<bool> _attempt(OutboxEntry entry) async {
+  Future<_Step> _attempt(OutboxEntry entry) async {
     try {
       await _replay(entry.value);
       // Settle, not remove: an edit coalesced while the replay was in flight
       // must survive.
       await _outbox.settle(entry.key, entry.value);
       _mergeRounds.remove(entry.key);
-      return true;
+      return _Step.done;
     } on Failure catch (failure) {
       return _onFailure(entry, failure);
     } catch (error) {
       await _park(entry, 'Unexpected error: ${error.runtimeType}');
-      return true;
+      return _Step.done;
     }
   }
 
@@ -160,26 +218,28 @@ class SyncService {
     return replayer.replay(mutation);
   }
 
-  Future<bool> _onFailure(OutboxEntry entry, Failure failure) async {
+  Future<_Step> _onFailure(OutboxEntry entry, Failure failure) async {
     switch (failure) {
       case ServerFailure():
         await _backOff(entry, failure.message);
+        return _Step.retained;
       case NetworkFailure():
-        _stalled = true;
-        return false;
+        return _Step.networkStall;
       case AuthenticationFailure():
-        return false;
+        return _Step.unauthenticated;
       case VersionConflictFailure():
         return _onConflict(entry, failure);
       case ValidationFailure():
         await _park(entry, failure.message);
+        return _Step.done;
       default:
-        await _retryLater(entry, failure.message);
+        return _retryLater(entry, failure.message);
     }
-    return true;
   }
 
-  Future<bool> _onConflict(
+  /// A settled entry is done; a rebased or parked one still holds its
+  /// aggregate.
+  Future<_Step> _onConflict(
     OutboxEntry entry,
     VersionConflictFailure failure,
   ) async {
@@ -190,7 +250,7 @@ class SyncService {
       if (server == null) {
         // Already gone: the intent holds.
         await _outbox.settle(entry.key, mutation);
-        return true;
+        return _Step.done;
       }
       return _parkConflict(entry, 'edited', server);
     }
@@ -207,7 +267,7 @@ class SyncService {
     if (plan.serverAlreadyHasMine) {
       await _adopt(mutation, server);
       await _outbox.settle(entry.key, mutation);
-      return true;
+      return _Step.done;
     }
 
     final rounds = _mergeRounds[entry.key] ?? 0;
@@ -222,13 +282,13 @@ class SyncService {
             baseSnapshotJson: jsonEncode(server),
           ),
         );
-        return true;
+        return _Step.retained;
       }
     }
     return _parkConflict(entry, 'edited', server);
   }
 
-  Future<bool> _parkConflict(
+  Future<_Step> _parkConflict(
     OutboxEntry entry,
     String kind,
     Map<String, dynamic>? server,
@@ -237,7 +297,7 @@ class SyncService {
       entry.key,
       entry.value.asConflict(kind: kind, serverRow: server),
     );
-    return true;
+    return _Step.retained;
   }
 
   Future<void> _adopt(
@@ -265,17 +325,24 @@ class SyncService {
     if (entry == null) {
       return;
     }
-    final mutation = entry.value;
-    final server = mutation.decodeServerRow();
     _mergeRounds.remove(key);
+    await _applyResolution(entry, resolution);
+    // Later entries of the same aggregate were waiting on this one.
+    _kick();
+  }
 
+  Future<void> _applyResolution(
+    OutboxEntry entry,
+    ConflictResolution resolution,
+  ) {
+    final mutation = entry.value;
     if (mutation.conflictKind == 'deleted') {
       return _resolveDeletion(entry, resolution);
     }
     if (mutation.operation == MutationOperation.delete) {
       return _resolveDelete(entry, resolution);
     }
-    return _resolveEdit(entry, resolution, server);
+    return _resolveEdit(entry, resolution, mutation.decodeServerRow());
   }
 
   /// Mine: edit. Theirs: deleted. Only accepting the deletion is valid.
@@ -367,14 +434,15 @@ class SyncService {
         baseSnapshotJson: jsonEncode(server),
       ),
     );
-    _kick();
   }
 
-  Future<void> _retryLater(OutboxEntry entry, String message) async {
+  Future<_Step> _retryLater(OutboxEntry entry, String message) async {
     if (entry.value.attempts + 1 >= maxAttempts) {
-      return _park(entry, message);
+      await _park(entry, message);
+      return _Step.done;
     }
     await _backOff(entry, message);
+    return _Step.retained;
   }
 
   Future<void> _backOff(OutboxEntry entry, String message) async {
@@ -406,36 +474,33 @@ class SyncService {
     return MapEntry(entry.key, keyed);
   }
 
-  Future<void> _scheduleRetry() async {
+  Future<void> _scheduleRetry(DrainOutcome outcome) async {
     _retryTimer?.cancel();
-    final delay = _shorter(_stallDelay(), await _dueDelay());
+    final pending = outcome == DrainOutcome.completed
+        ? (await _outbox.listPending()).map((entry) => entry.value)
+        : const <PendingMutation>[];
+    final delay = _scheduler.nextDelay(outcome, pending);
     _retryDelay = delay;
     if (delay != null) {
       _retryTimer = Timer(delay, _kick);
     }
   }
+}
 
-  /// Consecutive network stalls grow the delay; a clean drain resets it.
-  Duration? _stallDelay() {
-    if (!_stalled) {
-      _stalls = 0;
-      return null;
-    }
-    return stallBackoffFor(_stalls++);
-  }
+/// Result of one replay attempt, from the drain's point of view.
+enum _Step {
+  /// Gone from the pending queue (sent, settled or dead-lettered).
+  done,
 
-  Future<Duration?> _dueDelay() async {
-    final due = (await _outbox.listPending())
-        .map((entry) => entry.value.nextAttemptAt)
-        .whereType<DateTime>()
-        .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
-    return due?.difference(_clock());
-  }
+  /// Still pending for its aggregate (backing off, rebased or parked).
+  retained,
+  networkStall,
+  unauthenticated;
 
-  static Duration? _shorter(Duration? a, Duration? b) {
-    if (a == null || b == null) {
-      return a ?? b;
-    }
-    return a < b ? a : b;
-  }
+  /// The drain outcome when this step stops the loop.
+  DrainOutcome? get stop => switch (this) {
+    networkStall => DrainOutcome.networkStall,
+    unauthenticated => DrainOutcome.unauthenticated,
+    _ => null,
+  };
 }

@@ -153,10 +153,17 @@ void main() {
     final quote = await harness.remote.addValidation(
       merchantId: 1,
       sessionId: 3,
+      idempotencyKey: 'val-key-1',
     );
 
     expect(quote.amountDue, 4500);
     expect(quote.adjustments.single.refId, 5);
+    expect(_rpcName(harness.sent.single), 'add_merchant_validation');
+    expect(jsonDecode(harness.sent.single.body), {
+      'p_merchant_id': 1,
+      'p_session_id': 3,
+      'p_idempotency_key': 'val-key-1',
+    });
   });
 
   test('Success: settlement sends ISO dates and parses totals', () async {

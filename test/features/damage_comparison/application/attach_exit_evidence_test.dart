@@ -4,9 +4,9 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/damage_comparison/application/attach_exit_evidence.dart';
-import 'package:parking_management/features/damage_comparison/infrastructure/exit_evidence_remote_data_source.dart';
+import 'package:parking_management/features/damage_comparison/domain/repositories/exit_evidence_repository.dart';
 
-class _FakeRemote implements ExitEvidenceRemoteDataSource {
+class _FakeRemote implements ExitEvidenceRepository {
   int calls = 0;
   int? count = 2;
   Failure? error;

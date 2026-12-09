@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../domain/entities/auth_session.dart';
+import '../domain/entities/pin_check.dart';
 import '../domain/repositories/auth_repository.dart';
 import '../../../core/state/resilient_cubit.dart';
+import 'auth_hooks.dart';
+
+export 'auth_hooks.dart';
 
 sealed class AuthState extends Equatable {
   const AuthState();
@@ -54,59 +59,35 @@ class AuthFailure extends AuthState {
 }
 
 class AuthCubit extends ResilientCubit<AuthState> {
-  AuthCubit(this._repository, [this._onAuthenticated, this._onSessionReady])
+  AuthCubit(this._repository, [this._hooks = const AuthHooks()])
     : super(const AuthInitial());
 
+  /// Upper bound per sign-out hook: an offline device must not hang on a
+  /// push unregister before reaching the login screen.
+  static const signingOutTimeout = Duration(seconds: 5);
+
   final AuthRepository _repository;
-
-  /// Lets the composition root kick the offline outbox once a token exists.
-  final Future<void> Function()? _onAuthenticated;
-
-  /// Awaited BEFORE the app sees an authenticated session: it selects the
-  /// active lot, so the very first request already carries `x-lot-id` (the
-  /// database rejects lot-scoped requests without it).
-  final Future<void> Function()? _onSessionReady;
+  final AuthHooks _hooks;
 
   Future<void> restore() async {
     emit(const AuthLoading());
     try {
       final session = await _repository.restoreSession();
-      if (session != null) {
-        await _sessionReady();
+      if (session == null) {
+        emit(const AuthUnauthenticated());
+        return;
       }
-      emit(
-        session == null
-            ? const AuthUnauthenticated()
-            : AuthAuthenticated(session),
-      );
+      await _signedIn(session);
     } on Object {
       // Corrupt local storage must never leave the app on the splash forever.
       emit(const AuthUnauthenticated());
     }
   }
 
-  /// A broken lot lookup must not block sign-in: requests then fail closed
-  /// with `LotRequiredError` until the next refresh.
-  Future<void> _sessionReady() async {
-    try {
-      await _onSessionReady?.call();
-    } on Object {
-      // Handled by the lot cubit (it keeps its failure state).
-    }
-  }
-
   Future<void> login(String username, String pin) async {
     emit(const AuthLoading());
     try {
-      final session = await _repository.login(username, pin);
-      await _sessionReady();
-      emit(AuthAuthenticated(session));
-      // The queue may have been waiting on a 401; now that there is a token,
-      // replay it without waiting for another connectivity event.
-      final kick = _onAuthenticated;
-      if (kick != null) {
-        unawaited(kick());
-      }
+      await _signedIn(await _repository.login(username, pin));
     } on Failure catch (failure) {
       emit(AuthFailure.of(failure));
     } on Exception {
@@ -114,10 +95,52 @@ class AuthCubit extends ResilientCubit<AuthState> {
     }
   }
 
-  Future<void> logout() async {
-    await _repository.logout();
-    emit(const AuthUnauthenticated());
+  /// Lot first (the first request needs `x-lot-id`), then the session is
+  /// exposed, then the follow-up work runs in the background: the queue may
+  /// have been waiting on a 401, push needs a token, branding is per lot.
+  Future<void> _signedIn(AuthSession session) async {
+    await _sessionReady();
+    emit(AuthAuthenticated(session));
+    unawaited(_runAll(_hooks.signedIn));
   }
+
+  /// A broken lot lookup must not block sign-in: requests then fail closed
+  /// with `LotRequiredError` until the next refresh.
+  Future<void> _sessionReady() async {
+    try {
+      await _hooks.sessionReady?.call();
+    } on Object catch (error, stack) {
+      _log('session ready', (error, stack));
+    }
+  }
+
+  /// Checks the PIN of the signed-in user for the lock screen WITHOUT
+  /// emitting: the router must not see a loading/failed session and leave
+  /// the current page.
+  Future<PinCheck> verifyPin(String pin) async {
+    final current = state;
+    if (current is! AuthAuthenticated) {
+      return PinCheck.invalid;
+    }
+    try {
+      return await _repository.verifyPin(current.session.user.username, pin);
+    } on Failure catch (failure) {
+      return PinCheck.unavailable(failure);
+    }
+  }
+
+  /// Queued offline changes of the signed-in user that have not synced yet;
+  /// the UI warns before a sign-out strands them until this user returns.
+  Future<int> pendingSyncCount() async {
+    try {
+      return await _hooks.pendingWork?.call() ?? 0;
+    } on Object {
+      return 0;
+    }
+  }
+
+  /// Always ends signed out, even offline or when a step throws.
+  Future<void> logout() => _signOut(const AuthUnauthenticated());
 
   /// Called by the network layer on a 401 for an authenticated request.
   /// Ignored unless a user is signed in (avoids loops on the login screen).
@@ -125,7 +148,43 @@ class AuthCubit extends ResilientCubit<AuthState> {
     if (state is! AuthAuthenticated) {
       return;
     }
-    await _repository.logout();
-    emit(const AuthUnauthenticated(expired: true));
+    await _signOut(const AuthUnauthenticated(expired: true));
+  }
+
+  Future<void> _signOut(AuthUnauthenticated next) async {
+    try {
+      await _runAll(_hooks.signingOut, timeout: signingOutTimeout);
+      await _repository.logout();
+    } on Object catch (error, stack) {
+      _log('logout', (error, stack));
+    } finally {
+      emit(next);
+    }
+  }
+
+  /// Runs every hook in order; one failing (or timing out) never skips the
+  /// next one.
+  static Future<void> _runAll(
+    Map<String, AuthHook> hooks, {
+    Duration? timeout,
+  }) async {
+    for (final MapEntry(key: name, value: hook) in hooks.entries) {
+      try {
+        final run = hook();
+        await (timeout == null ? run : run.timeout(timeout));
+      } on Object catch (error, stack) {
+        _log(name, (error, stack));
+      }
+    }
+  }
+
+  static void _log(String step, (Object, StackTrace) failure) {
+    final (error, stack) = failure;
+    developer.log(
+      'auth hook "$step" failed',
+      name: 'auth',
+      error: error,
+      stackTrace: stack,
+    );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/barrier/domain/commands/barrier_config_update.dart';
 import 'package:parking_management/features/barrier/domain/commands/open_barrier_request.dart';
@@ -61,6 +63,8 @@ class FakeBarrierRepository implements BarrierRepository {
   /// Statuses returned by [command] in order (the last one repeats).
   List<BarrierCommandStatus> pollStatuses = const [BarrierCommandStatus.executed];
   int commandCalls = 0;
+  final List<String> calls = [];
+  Completer<void>? commandGate;
   int listCalls = 0;
   final List<OpenBarrierRequest> opened = [];
   final List<BarrierConfigUpdate> saved = [];
@@ -68,6 +72,7 @@ class FakeBarrierRepository implements BarrierRepository {
   @override
   Future<List<Barrier>> list() async {
     listCalls += 1;
+    calls.add('list');
     if (listError case final error?) throw error;
     return List.of(barriers);
   }
@@ -82,6 +87,7 @@ class FakeBarrierRepository implements BarrierRepository {
   @override
   Future<BarrierCommand> command(String id) async {
     if (commandError case final error?) throw error;
+    await commandGate?.future;
     final index = commandCalls < pollStatuses.length
         ? commandCalls
         : pollStatuses.length - 1;
@@ -96,6 +102,7 @@ class FakeBarrierRepository implements BarrierRepository {
   @override
   Future<Barrier> saveConfig(BarrierConfigUpdate update) async {
     if (saveError case final error?) throw error;
+    calls.add('save');
     saved.add(update);
     return barriers.first;
   }

@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:parking_management/app/di/hive_registrar.g.dart';
+import 'package:parking_management/core/error/failure.dart';
+import 'package:parking_management/features/auth/domain/entities/pin_check.dart';
 import 'package:parking_management/features/auth/domain/entities/auth_session.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
 import 'package:parking_management/features/auth/infrastructure/auth_local_data_source.dart';
 import 'package:parking_management/features/auth/infrastructure/auth_remote_data_source.dart';
 import 'package:parking_management/features/auth/infrastructure/auth_repository_impl.dart';
+import 'package:parking_management/features/auth/infrastructure/local_pin_verifier.dart';
+import 'package:parking_management/features/auth/infrastructure/pin_hasher.dart';
 
 import '../../../helpers/fake_token_store.dart';
 
@@ -16,8 +20,30 @@ class _FakeRemote implements AuthRemoteDataSource {
 
   final AuthSession _session;
 
+  /// Thrown by the next logins (offline, wrong PIN…).
+  Object? error;
+
   @override
-  Future<AuthSession> login(String username, String pin) async => _session;
+  Future<AuthSession> login(String username, String pin) async {
+    final failure = error;
+    if (failure != null) {
+      throw failure;
+    }
+    return _session;
+  }
+}
+
+class _MemoryPinStore implements PinVerifierStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async => this.value = value;
+
+  @override
+  Future<void> delete() async => value = null;
 }
 
 AuthSession _session() => const AuthSession(
@@ -124,4 +150,81 @@ void main() {
       expect(Hive.box<AuthSession>('auth').get('session'), isNull);
     },
   );
+
+  group('verifyPin (lock screen)', () {
+    late _FakeRemote remote;
+    late _MemoryPinStore pinStore;
+    late AuthRepositoryImpl repo;
+
+    setUp(() {
+      tokens = FakeTokenStore();
+      remote = _FakeRemote(_session());
+      pinStore = _MemoryPinStore();
+      repo = AuthRepositoryImpl(
+        remote,
+        HiveAuthLocalDataSource(tokens),
+        pins: LocalPinVerifier(pinStore, const PinHasher(iterations: 100)),
+      );
+    });
+
+    test('Success: online, the backend accepts the PIN', () async {
+      expect(await repo.verifyPin('juan', '123456'), PinCheck.valid);
+      expect(pinStore.value, isNotNull, reason: 'verifier refreshed');
+    });
+
+    test(
+      'Success: offline, the verifier from the last login unlocks',
+      () async {
+        await repo.login('juan', '123456');
+        remote.error = const NetworkFailure('offline');
+
+        expect(await repo.verifyPin('juan', '123456'), PinCheck.valid);
+        expect(await repo.verifyPin('juan', '000000'), PinCheck.invalid);
+      },
+    );
+
+    test(
+      'Failure: offline with no verifier is unavailable, not wrong',
+      () async {
+        remote.error = const NetworkFailure('offline');
+
+        final check = await repo.verifyPin('juan', '123456');
+
+        expect(check.status, PinCheckStatus.unavailable);
+        expect(check.failure, const NetworkFailure('offline'));
+      },
+    );
+
+    test('Failure: a raw transport error falls back to the verifier', () async {
+      await repo.login('juan', '123456');
+      remote.error = const SocketException('no route');
+
+      expect(await repo.verifyPin('juan', '123456'), PinCheck.valid);
+    });
+
+    test('Security: the backend rejecting the PIN is invalid even if a '
+        'verifier exists', () async {
+      await repo.login('juan', '123456');
+      remote.error = const AuthenticationFailure('Invalid credentials');
+
+      expect(await repo.verifyPin('juan', '123456'), PinCheck.invalid);
+    });
+
+    test('Security: sign-out forgets the verifier, even when the remote '
+        'sign-out fails offline', () async {
+      repo = AuthRepositoryImpl(
+        remote,
+        HiveAuthLocalDataSource(tokens),
+        pins: LocalPinVerifier(pinStore, const PinHasher(iterations: 100)),
+        signOut: () async => throw const NetworkFailure('offline'),
+      );
+      await repo.login('juan', '123456');
+
+      await expectLater(repo.logout(), completes);
+
+      expect(pinStore.value, isNull);
+      expect(await repo.restoreSession(), isNull);
+      expect(tokens.token, isNull);
+    });
+  });
 }

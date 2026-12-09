@@ -12,6 +12,15 @@ class FakeShiftRepository implements ShiftRepository {
   Future<void>? historyGate;
   int historyCalls = 0;
 
+  /// Holds every money write (close/movement/adjust) until completed.
+  Future<void>? writeGate;
+
+  /// Fails only the next money write, then behaves normally.
+  Failure? nextWriteError;
+
+  /// Idempotency keys received by the money writes, in call order.
+  final List<String?> writeKeys = [];
+
   @override
   Future<ShiftSummary?> current() async {
     _throwIfNeeded();
@@ -30,8 +39,12 @@ class FakeShiftRepository implements ShiftRepository {
   int? lastCountedCash;
 
   @override
-  Future<ShiftSummary> close({required int countedCash, String? notes}) async {
-    _throwIfNeeded();
+  Future<ShiftSummary> close({
+    required int countedCash,
+    String? notes,
+    String? idempotencyKey,
+  }) async {
+    await _write(idempotencyKey);
     lastCountedCash = countedCash;
     final closed = sampleShift(
       openingFloat: currentShift?.openingFloat ?? 0,
@@ -49,8 +62,9 @@ class FakeShiftRepository implements ShiftRepository {
     required String type,
     required int amount,
     required String reason,
+    String? idempotencyKey,
   }) async {
-    _throwIfNeeded();
+    await _write(idempotencyKey);
     final shift = currentShift!;
     currentShift = sampleShift(
       openingFloat: shift.openingFloat,
@@ -65,8 +79,9 @@ class FakeShiftRepository implements ShiftRepository {
     required int shiftId,
     required int countedCash,
     required String reason,
+    String? idempotencyKey,
   }) async {
-    _throwIfNeeded();
+    await _write(idempotencyKey);
     final closed = sampleShift(
       id: shiftId,
       countedCash: countedCash,
@@ -93,6 +108,17 @@ class FakeShiftRepository implements ShiftRepository {
     _throwIfNeeded();
     await historyGate;
     return historyShifts;
+  }
+
+  Future<void> _write(String? idempotencyKey) async {
+    writeKeys.add(idempotencyKey);
+    _throwIfNeeded();
+    await writeGate;
+    final failure = nextWriteError;
+    if (failure != null) {
+      nextWriteError = null;
+      throw failure;
+    }
   }
 
   void _throwIfNeeded() {

@@ -23,6 +23,7 @@ PendingMutation _update({
 );
 
 void main() {
+  _userKeyTests();
   test('Success: the new fields round-trip', () {
     final entry = _update();
 
@@ -103,5 +104,42 @@ void main() {
     expect(rebased.baseVersion, 9);
     expect(rebased.conflictKind, isNull);
     expect(rebased.attempts, 0);
+  });
+}
+
+void _userKeyTests() {
+  group('userKey', () {
+    test('Success: the owner round-trips and survives every copy', () {
+      final owned = _update().ownedBy('ana');
+
+      expect(PendingMutation.fromJson(owned.toJson()), owned);
+      expect(owned.recordFailure('x').userKey, 'ana');
+      expect(owned.withPayload('{}').userKey, 'ana');
+      expect(owned.asConflict(kind: 'edited').userKey, 'ana');
+      expect(
+        owned
+            .asConflict(kind: 'edited')
+            .rebased(baseVersion: 9, payloadJson: null, baseSnapshotJson: '{}')
+            .userKey,
+        'ana',
+      );
+    });
+
+    test('Failure: a legacy entry has no owner and any user may replay it', () {
+      final legacy = PendingMutation.fromJson(
+        _update().toJson()..remove('userKey'),
+      );
+
+      expect(legacy.userKey, isNull);
+      expect(legacy.replayableBy('beto'), isTrue);
+    });
+
+    test('Security: an owned entry is replayable only by its owner', () {
+      final owned = _update().ownedBy('ana');
+
+      expect(owned.replayableBy('ana'), isTrue);
+      expect(owned.replayableBy('beto'), isFalse);
+      expect(owned.ownedBy('beto').userKey, 'ana');
+    });
   });
 }

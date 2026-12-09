@@ -17,7 +17,11 @@ abstract class MonthlyPassRemoteDataSource {
 
   Future<List<MonthlyPassPayment>> pendingPayments();
 
-  Future<MonthlyPassPayment> registerPayment(int id, String method);
+  Future<MonthlyPassPayment> registerPayment(
+    int id,
+    String method, {
+    String? idempotencyKey,
+  });
 
   Future<List<PassRenewalOfferSummary>> renewalOffers();
 
@@ -96,11 +100,19 @@ class SupabaseMonthlyPassRemoteDataSource
   }
 
   @override
-  Future<MonthlyPassPayment> registerPayment(int id, String method) async {
+  Future<MonthlyPassPayment> registerPayment(
+    int id,
+    String method, {
+    String? idempotencyKey,
+  }) async {
     try {
       final result = await _client.rpc(
         'register_pass_payment',
-        params: {'p_payment_id': id, 'p_payment_method': method},
+        params: {
+          'p_payment_id': id,
+          'p_payment_method': method,
+          'p_idempotency_key': ?idempotencyKey,
+        },
       );
       // The RPC returns a compact payment row; pendingPayments() has the full
       // pass/vehicle context, so use a synthetic date-only shape here.

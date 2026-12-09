@@ -36,6 +36,12 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
   CreateMonthlyPassCommand? created;
   List<MonthlyPassPayment> pending = const [];
   final List<int> paid = [];
+
+  /// Idempotency keys received by [registerPayment], in call order.
+  final List<String?> paymentKeys = [];
+
+  /// Holds [registerPayment] until completed.
+  Future<void>? paymentGate;
   Future<void>? listGate;
   Future<void>? pendingGate;
   int listCalls = 0;
@@ -91,7 +97,13 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
   }
 
   @override
-  Future<MonthlyPassPayment> registerPayment(int id, String method) async {
+  Future<MonthlyPassPayment> registerPayment(
+    int id,
+    String method, {
+    String? idempotencyKey,
+  }) async {
+    paymentKeys.add(idempotencyKey);
+    await paymentGate;
     _throwIfWriteFails();
     paid.add(id);
     final payment = pending.firstWhere((p) => p.id == id);

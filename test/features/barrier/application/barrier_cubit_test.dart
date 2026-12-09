@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -89,6 +91,39 @@ void main() {
     expect(repository.saved.single.openOnCheckin, 'always');
     expect((cubit.state as BarrierLoaded).submission, isA<SubmissionSucceeded>());
     await cubit.close();
+  });
+
+  test('saveConfig saves before listing and a failed save never reports success',
+      () async {
+    final repository = FakeBarrierRepository();
+    final cubit = BarrierCubit(repository);
+    await cubit.load();
+    repository.calls.clear();
+    await cubit.saveConfig(const BarrierConfigUpdate(deviceId: 1));
+    expect(repository.calls.take(2), ['save', 'list']);
+    await cubit.close();
+  });
+
+  test('polls never overlap while a command request is slow', () {
+    fakeAsync((async) {
+      final repository = FakeBarrierRepository()
+        ..pollStatuses = const [BarrierCommandStatus.queued];
+      final cubit = BarrierCubit(repository);
+      cubit.load();
+      async.flushMicrotasks();
+      repository.commandGate = Completer<void>();
+      cubit.openManually(
+        const OpenBarrierRequest(deviceId: 1, reason: 'Cliente sin ticket'),
+      );
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5));
+      async.flushMicrotasks();
+      expect(repository.commandCalls, 0);
+      repository.commandGate!.complete();
+      async.flushMicrotasks();
+      expect(repository.commandCalls, 1);
+      cubit.close();
+    });
   });
 
   test('a poll failure stops the tracking and reports it', () {

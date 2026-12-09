@@ -54,34 +54,43 @@ void main() {
     },
   );
 
-  test('Success: every loyalty code has a localized text in es and en', () async {
-    final en = await AppLocalizations.delegate.load(const Locale('en'));
-    const codes = [
-      'LoyaltyDisabledError',
-      'InvalidLoyaltySettingsError',
-      'InvalidLoyaltyChoiceError',
-      'NoRewardAvailableError',
-      'LoyaltyReasonRequiredError',
-      'LoyaltyAdjustRangeError',
-      'LoyaltyAccountNotFoundError',
-    ];
-    for (final code in codes) {
-      final failure = ValidationFailure(code, code);
-      expect(es.failure(failure), isNot(code), reason: code);
-      expect(en.failure(failure), isNot(code), reason: code);
-    }
-    expect(
-      codes.map((code) => es.failure(ValidationFailure(code, code))).toSet(),
-      hasLength(codes.length),
-    );
-  });
+  test(
+    'Success: every loyalty code has a localized text in es and en',
+    () async {
+      final en = await AppLocalizations.delegate.load(const Locale('en'));
+      const codes = [
+        'LoyaltyDisabledError',
+        'InvalidLoyaltySettingsError',
+        'InvalidLoyaltyChoiceError',
+        'NoRewardAvailableError',
+        'LoyaltyReasonRequiredError',
+        'LoyaltyAdjustRangeError',
+        'LoyaltyAccountNotFoundError',
+      ];
+      for (final code in codes) {
+        final failure = ValidationFailure(code, code);
+        expect(es.failure(failure), isNot(code), reason: code);
+        expect(en.failure(failure), isNot(code), reason: code);
+      }
+      expect(
+        codes.map((code) => es.failure(ValidationFailure(code, code))).toSet(),
+        hasLength(codes.length),
+      );
+    },
+  );
 
   test('Success: every AI code is localized in es and en', () async {
     final en = await AppLocalizations.delegate.load(const Locale('en'));
     const codes = [
-      'AiBudgetExceededError', 'AiUnavailableError', 'AiBusyError',
-      'AiTimeoutError', 'AiUpstreamError', 'AiRefusedError',
-      'AiAnswerInvalidError', 'AiIterationLimitError', 'AiTokenLimitError',
+      'AiBudgetExceededError',
+      'AiUnavailableError',
+      'AiBusyError',
+      'AiTimeoutError',
+      'AiUpstreamError',
+      'AiRefusedError',
+      'AiAnswerInvalidError',
+      'AiIterationLimitError',
+      'AiTokenLimitError',
       'AiQuestionInvalidError',
     ];
     for (final code in codes) {
@@ -164,5 +173,28 @@ void main() {
         en.errorLostTicketPassMethod,
       );
     });
+  });
+
+  test('Success: the user, lot and WhatsApp codes are localized', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const codes = [
+      'InvalidTemplateError',
+      'WhatsappRateLimitError',
+      'UsernameTakenError',
+      'LotRequiredError',
+      'InvalidRoleError',
+      'LotAccessDeniedError',
+      'ReservationLimitError',
+    ];
+    for (final code in codes) {
+      final failure = ValidationFailure('raw', code);
+      expect(es.failure(failure), isNot('raw'), reason: code);
+      expect(en.failure(failure), isNot('raw'), reason: code);
+      expect(en.failure(failure), isNot(es.failure(failure)), reason: code);
+    }
+    expect(
+      en.failure(const ValidationFailure('x', 'LotAccessDeniedError')),
+      'You do not have access to this parking lot',
+    );
   });
 }

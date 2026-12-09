@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/submission.dart';
+import '../../../core/sync/client_ref.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
 import '../../vehicles/domain/repositories/vehicle_repository.dart';
 import '../../tariffs/domain/entities/tariff.dart';
@@ -254,10 +255,38 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
   Future<void> delete(int id) =>
       _submit(() => _repository.delete(id), action: MonthlyPassAction.deleted);
 
-  Future<void> registerPayment(int id, String method) => _submit(
-    () => _repository.registerPayment(id, method),
-    action: MonthlyPassAction.payment,
-  );
+  /// Desk collection of a pending charge. A double tap is dropped while the
+  /// first call is in flight, and a retry of the same charge + method after
+  /// an error/timeout reuses its idempotency key, so a lost response never
+  /// registers the money twice.
+  Future<void> registerPayment(int id, String method) async {
+    final current = state;
+    if (current is MonthlyPassesLoaded && current.submission.isInProgress) {
+      return;
+    }
+    final attempt = 'payment|$id|$method';
+    final key = _paymentKeyFor(attempt);
+    final committed = await _submit(
+      () => _repository.registerPayment(id, method, idempotencyKey: key),
+      action: MonthlyPassAction.payment,
+    );
+    if (committed) {
+      _pendingPayment = null;
+    }
+  }
+
+  /// The pending desk collection and its key (one per logical attempt).
+  ({String attempt, String key})? _pendingPayment;
+
+  String _paymentKeyFor(String attempt) {
+    final pending = _pendingPayment;
+    if (pending != null && pending.attempt == attempt) {
+      return pending.key;
+    }
+    final key = newClientRef();
+    _pendingPayment = (attempt: attempt, key: key);
+    return key;
+  }
 
   /// Queues the token-keyed renewal link for [pass]. Online only: offline the
   /// submission fails with the localized `NetworkFailure` and nothing is
@@ -275,14 +304,15 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
 
   /// Reports the outcome as soon as the mutation is committed; the list
   /// refresh is separate so its failure can never turn a saved change into
-  /// an error (the previous lists stay on screen).
-  Future<void> _submit(
+  /// an error (the previous lists stay on screen). Answers whether the
+  /// mutation was committed.
+  Future<bool> _submit(
     Future<Object?> Function() perform, {
     MonthlyPassAction? action,
   }) async {
     final current = state;
     if (current is! MonthlyPassesLoaded) {
-      return;
+      return false;
     }
     emit(current.copyWith(submission: const SubmissionInProgress()));
     final Object? result;
@@ -290,7 +320,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
       result = await perform();
     } on Failure catch (failure) {
       emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-      return;
+      return false;
     }
     emit(
       current.copyWith(
@@ -301,6 +331,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
       ),
     );
     await _refreshLists();
+    return true;
   }
 
   Future<void> _refreshLists() async {

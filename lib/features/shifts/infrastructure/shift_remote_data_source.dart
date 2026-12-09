@@ -8,12 +8,17 @@ abstract class ShiftRemoteDataSource {
 
   Future<ShiftSummary> open(int openingFloat);
 
-  Future<ShiftSummary> close({required int countedCash, String? notes});
+  Future<ShiftSummary> close({
+    required int countedCash,
+    String? notes,
+    String? idempotencyKey,
+  });
 
   Future<ShiftSummary> addMovement({
     required String type,
     required int amount,
     required String reason,
+    String? idempotencyKey,
   });
 
   Future<List<ShiftSummary>> history({int limit, DateTime? from, DateTime? to});
@@ -22,6 +27,7 @@ abstract class ShiftRemoteDataSource {
     required int shiftId,
     required int countedCash,
     required String reason,
+    String? idempotencyKey,
   });
 }
 
@@ -56,11 +62,19 @@ class SupabaseShiftRemoteDataSource implements ShiftRemoteDataSource {
   }
 
   @override
-  Future<ShiftSummary> close({required int countedCash, String? notes}) async {
+  Future<ShiftSummary> close({
+    required int countedCash,
+    String? notes,
+    String? idempotencyKey,
+  }) async {
     try {
       final result = await _client.rpc(
         'close_shift',
-        params: {'p_counted_cash': countedCash, 'p_notes': ?notes},
+        params: {
+          'p_counted_cash': countedCash,
+          'p_notes': ?notes,
+          'p_idempotency_key': ?idempotencyKey,
+        },
       );
       return ShiftSummary.fromJson(Map<String, dynamic>.from(result as Map));
     } catch (error) {
@@ -73,11 +87,17 @@ class SupabaseShiftRemoteDataSource implements ShiftRemoteDataSource {
     required String type,
     required int amount,
     required String reason,
+    String? idempotencyKey,
   }) async {
     try {
       final result = await _client.rpc(
         'add_cash_movement',
-        params: {'p_type': type, 'p_amount': amount, 'p_reason': reason},
+        params: {
+          'p_type': type,
+          'p_amount': amount,
+          'p_reason': reason,
+          'p_idempotency_key': ?idempotencyKey,
+        },
       );
       return ShiftSummary.fromJson(Map<String, dynamic>.from(result as Map));
     } catch (error) {
@@ -90,6 +110,7 @@ class SupabaseShiftRemoteDataSource implements ShiftRemoteDataSource {
     required int shiftId,
     required int countedCash,
     required String reason,
+    String? idempotencyKey,
   }) async {
     try {
       final result = await _client.rpc(
@@ -98,6 +119,7 @@ class SupabaseShiftRemoteDataSource implements ShiftRemoteDataSource {
           'p_shift_id': shiftId,
           'p_counted_cash': countedCash,
           'p_reason': reason,
+          'p_idempotency_key': ?idempotencyKey,
         },
       );
       return ShiftSummary.fromJson(Map<String, dynamic>.from(result as Map));

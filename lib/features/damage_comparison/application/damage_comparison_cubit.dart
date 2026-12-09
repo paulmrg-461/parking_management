@@ -118,7 +118,7 @@ class DamageComparisonCubit extends ResilientCubit<DamageState> {
         note: note.trim(),
       );
       final findings = <DamageFinding>[
-        for (final finding in current.view.comparison?.findings ?? const [])
+        for (final finding in current.view.comparison?.findings ?? const <DamageFinding>[])
           if (finding.id == findingId)
             finding.copyWith(
               reviewStatus: updated.reviewStatus,

@@ -1,4 +1,5 @@
 import '../../../core/fare/fare_quote.dart';
+import '../../../core/sync/client_ref.dart';
 import '../domain/entities/merchant.dart';
 import '../domain/entities/merchant_settlement.dart';
 import '../domain/repositories/merchant_repository.dart';
@@ -35,17 +36,45 @@ class MerchantRepositoryImpl implements MerchantRepository {
   @override
   Future<int> savePolicy(int maxPerSession) => _remote.savePolicy(maxPerSession);
 
+  /// The pending desk validation (merchant + session) and its idempotency
+  /// key: reused when the desk retries after an error/timeout, dropped after
+  /// a success or a revoke, so a lost response never validates twice and a
+  /// later re-validation is never answered with a stale replay.
+  ({String attempt, String key})? _pendingValidation;
+
   @override
   Future<FareQuote> addValidation({
     required int merchantId,
     required int sessionId,
-  }) => _remote.addValidation(merchantId: merchantId, sessionId: sessionId);
+  }) async {
+    final key = _validationKeyFor('$merchantId|$sessionId');
+    final quote = await _remote.addValidation(
+      merchantId: merchantId,
+      sessionId: sessionId,
+      idempotencyKey: key,
+    );
+    _pendingValidation = null;
+    return quote;
+  }
+
+  String _validationKeyFor(String attempt) {
+    final pending = _pendingValidation;
+    if (pending != null && pending.attempt == attempt) {
+      return pending.key;
+    }
+    final key = newClientRef();
+    _pendingValidation = (attempt: attempt, key: key);
+    return key;
+  }
 
   @override
   Future<void> revokeValidation({
     required int validationId,
     required String reason,
-  }) => _remote.revokeValidation(validationId: validationId, reason: reason);
+  }) async {
+    _pendingValidation = null;
+    await _remote.revokeValidation(validationId: validationId, reason: reason);
+  }
 
   @override
   Future<MerchantSettlement> settlement({

@@ -102,7 +102,9 @@ void main() {
     expect(repository.lastReference, 'PM-1A2B3C4D5E6F');
     expect(repository.lastPlate, 'ABC123');
     expect(
-      find.text('Aún no confirmamos tu pago. Si ya pagaste, espera un momento.'),
+      find.text(
+        'Aún no confirmamos tu pago. Si ya pagaste, espera un momento.',
+      ),
       findsOneWidget,
     );
   });

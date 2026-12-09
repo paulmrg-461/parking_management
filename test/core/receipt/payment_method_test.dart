@@ -31,24 +31,27 @@ void main() {
     expect(paymentMethodLabel(es, null), es.paymentUnknown);
   });
 
-  test('Success: the new payment error codes are localized in both locales', () {
-    const codes = [
-      'OnlinePaymentsDisabledError',
-      'NothingToPayError',
-      'AmountTooLowError',
-      'PaymentsNotConfiguredError',
-      'PaymentThrottledError',
-      'PaymentEventFailedError',
-      'InvalidLinkError',
-    ];
-    for (final code in codes) {
-      final failure = mapSupabaseError(
-        sb.PostgrestException(message: code, code: 'P0001'),
-      );
-      expect(es.failure(failure), isNot(es.errorUnknown), reason: code);
-      expect(en.failure(failure), isNot(en.errorUnknown), reason: code);
-    }
-  });
+  test(
+    'Success: the new payment error codes are localized in both locales',
+    () {
+      const codes = [
+        'OnlinePaymentsDisabledError',
+        'NothingToPayError',
+        'AmountTooLowError',
+        'PaymentsNotConfiguredError',
+        'PaymentThrottledError',
+        'PaymentEventFailedError',
+        'InvalidLinkError',
+      ];
+      for (final code in codes) {
+        final failure = mapSupabaseError(
+          sb.PostgrestException(message: code, code: 'P0001'),
+        );
+        expect(es.failure(failure), isNot(es.errorUnknown), reason: code);
+        expect(en.failure(failure), isNot(en.errorUnknown), reason: code);
+      }
+    },
+  );
 
   test('Success: the pass renewal codes are localized in both locales', () {
     const codes = [

@@ -663,18 +663,26 @@ class _PendingPaymentTile extends StatelessWidget {
     }
   }
 
+  bool _readOnline(BuildContext context) {
+    try {
+      return context.read<ConnectivityCubit>().state;
+    } on ProviderNotFoundException {
+      return true;
+    }
+  }
+
   Future<void> _pay(BuildContext context) async {
+    final cubit = context.read<MonthlyPassesCubit>();
+    final online = _readOnline(context);
     final fiscal = await _fiscalConfig();
+    if (!context.mounted) return;
     final choice = await showDialog<({PaymentMethod method, FiscalCustomer? customer})>(
       context: context,
       builder: (_) => _PaymentMethodDialog(fiscal: fiscal),
     );
     if (choice != null && context.mounted) {
-      await context.read<MonthlyPassesCubit>().registerPayment(
-        payment.id,
-        choice.method.wire,
-      );
-      await _issueFiscal(payment.id, fiscal, choice.customer, context);
+      await cubit.registerPayment(payment.id, choice.method.wire);
+      await _issueFiscal(payment.id, fiscal, choice.customer, online);
     }
   }
 
@@ -694,7 +702,7 @@ class _PendingPaymentTile extends StatelessWidget {
     int paymentId,
     FiscalConfig? config,
     FiscalCustomer? customer,
-    BuildContext context,
+    bool online,
   ) async {
     if (config == null || !serviceLocator.isRegistered<IssueFiscalDocument>()) {
       return;
@@ -703,7 +711,7 @@ class _PendingPaymentTile extends StatelessWidget {
       paymentId,
       config: config,
       customer: customer,
-      online: _online(context),
+      online: online,
     );
   }
 }
