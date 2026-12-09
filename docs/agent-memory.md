@@ -33,7 +33,7 @@ Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
 
 ## Hardening batch (2026-12-09)
 
-- Migrations now run to `0156`. Platform admin (`users.is_platform_admin`,
+- Migrations now run to `0157` (`0157`: feedback by access token). Platform admin (`users.is_platform_admin`,
   `is_platform_admin()`, `require_platform_admin()`) is separate from lot
   admin (`lot_members.role`); `is_admin()` = platform or admin of the
   `x-lot-id` lot; `users.role` grants nothing.

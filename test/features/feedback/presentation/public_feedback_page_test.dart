@@ -21,6 +21,7 @@ Future<FakeFeedbackRepository> _pump(
   FakeFeedbackRepository? repository,
   int? sessionId = 7,
   String? plate = 'ABC123',
+  String? token,
   Size size = const Size(400, 900),
   double textScale = 1,
 }) async {
@@ -39,7 +40,11 @@ Future<FakeFeedbackRepository> _pump(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: PublicFeedbackPage(sessionId: sessionId, plate: plate),
+            child: PublicFeedbackPage(
+              sessionId: sessionId,
+              plate: plate,
+              token: token,
+            ),
           ),
         ),
       ),
@@ -197,5 +202,21 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
+  });
+
+  testWidgets('Success: a token link opens the survey without the plate gate', (
+    tester,
+  ) async {
+    final repository = await _pump(
+      tester,
+      sessionId: null,
+      plate: null,
+      token: 'a' * 32,
+    );
+
+    expect(find.byKey(const Key('feedback_plate')), findsNothing);
+    expect(find.text('¿Cómo fue tu visita a Parqueadero Central?'), findsOne);
+    expect(repository.lastInviteToken, 'a' * 32);
+    expect(repository.inviteCalls, 0);
   });
 }

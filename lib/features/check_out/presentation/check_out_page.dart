@@ -24,7 +24,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/filter_bar.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../evidence/presentation/receipt_evidence_url.dart';
-import '../../../core/receipt/feedback_link.dart';
+import '../../feedback/presentation/receipt_feedback_url.dart';
 import '../../../core/widgets/receipt_card.dart';
 import '../../../core/widgets/plate_keypad.dart';
 import '../../../core/widgets/search_field.dart';
@@ -647,7 +647,18 @@ class _CheckOutPageState extends State<CheckOutPage> {
     if (!context.mounted) {
       return;
     }
-    final data = _receiptData(receipt, evidenceUrl, fiscal: fiscal);
+    final feedbackUrl = receipt.pendingSync
+        ? null
+        : await receiptFeedbackUrl(receipt.id, plate: receipt.plate);
+    if (!context.mounted) {
+      return;
+    }
+    final data = _receiptData(
+      receipt,
+      evidenceUrl,
+      feedbackUrl: feedbackUrl,
+      fiscal: fiscal,
+    );
     return showReceiptSummary(
       context,
       data,
@@ -699,6 +710,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
   ReceiptData _receiptData(
     CheckOutReceipt receipt,
     String? evidenceUrl, {
+    String? feedbackUrl,
     FiscalDocSummary? fiscal,
   }) => ReceiptData(
     kind: ReceiptKind.checkOut,
@@ -729,9 +741,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     fiscalQr: fiscal?.status.isAccepted ?? false ? fiscal?.qrData : null,
     fiscalPending: fiscal != null && !fiscal.status.isAccepted,
     evidenceUrl: evidenceUrl,
-    feedbackUrl: receipt.pendingSync
-        ? null
-        : publicFeedbackUrl(receipt.id, plate: receipt.plate),
+    feedbackUrl: receipt.pendingSync ? null : feedbackUrl,
   );
 }
 

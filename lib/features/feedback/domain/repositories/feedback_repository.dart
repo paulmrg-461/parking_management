@@ -10,10 +10,20 @@ abstract class FeedbackRepository {
     required String plate,
   });
 
+  /// Same as [invite], keyed by the session access token (`/feedback?t=`).
+  Future<FeedbackInvite?> inviteByToken(String token);
+
   /// Stores the answer and returns the stored rating.
   Future<int> submit({
     required int sessionId,
     required String plate,
+    required int rating,
+    String comment = '',
+  });
+
+  /// Same as [submit], keyed by the session access token.
+  Future<int> submitByToken({
+    required String token,
     required int rating,
     String comment = '',
   });

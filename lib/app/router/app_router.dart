@@ -187,6 +187,7 @@ GoRouter buildRouter(
         child: PublicFeedbackPage(
           sessionId: int.tryParse(state.uri.queryParameters['session'] ?? ''),
           plate: state.uri.queryParameters['plate'],
+          token: state.uri.queryParameters['t'],
         ),
       ),
     ),

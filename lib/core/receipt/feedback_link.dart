@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-/// Public survey page. The session and the plate travel in the link because the
-/// receipt already carries both (the plate is the access key, as on
-/// `/evidence`).
+/// Public survey page. The link carries the unguessable per-session token
+/// (`?t=`, the same one as `/evidence`). The legacy `?session=<id>&plate=<p>`
+/// form (plate is the access key) is kept as the offline fallback.
 const feedbackPath = '/feedback';
 
 /// Base URL of the deployed app (set with `--dart-define=APP_URL=...`). On web
@@ -10,7 +10,12 @@ const feedbackPath = '/feedback';
 /// reachable link.
 const _appUrl = String.fromEnvironment('APP_URL');
 
-Uri? publicFeedbackUri(int sessionId, {required String plate, String? base}) {
+Uri? publicFeedbackUri(
+  int sessionId, {
+  required String plate,
+  String? base,
+  String? token,
+}) {
   if (sessionId <= 0) {
     return null;
   }
@@ -19,6 +24,10 @@ Uri? publicFeedbackUri(int sessionId, {required String plate, String? base}) {
   final root = raw.isNotEmpty ? raw : fallback;
   if (root.isEmpty) {
     return null;
+  }
+  if (token != null && token.isNotEmpty) {
+    return Uri.parse(root)
+        .replace(path: feedbackPath, queryParameters: {'t': token});
   }
   final normalized = plate.trim().toUpperCase();
   return Uri.parse(root).replace(
@@ -35,4 +44,10 @@ String? publicFeedbackUrl(
   int sessionId, {
   required String plate,
   String? base,
-}) => publicFeedbackUri(sessionId, plate: plate, base: base)?.toString();
+  String? token,
+}) => publicFeedbackUri(
+  sessionId,
+  plate: plate,
+  base: base,
+  token: token,
+)?.toString();

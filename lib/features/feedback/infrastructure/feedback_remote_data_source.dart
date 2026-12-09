@@ -17,6 +17,14 @@ abstract class FeedbackRemoteDataSource {
     required String comment,
   });
 
+  Future<FeedbackInvite?> inviteByToken(String token);
+
+  Future<int> submitByToken({
+    required String token,
+    required int rating,
+    required String comment,
+  });
+
   Future<FeedbackSummary> summary(int days);
 }
 
@@ -63,6 +71,42 @@ class SupabaseFeedbackRemoteDataSource implements FeedbackRemoteDataSource {
       );
       if (result is Map) {
         return ((result)['rating'] as num?)?.toInt() ?? rating;
+      }
+      return rating;
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Future<FeedbackInvite?> inviteByToken(String token) async {
+    try {
+      final result = await _client.rpc(
+        'public_feedback_session_by_token',
+        params: {'p_token': token},
+      );
+      if (result is! Map) {
+        return null;
+      }
+      return FeedbackInvite.fromJson(Map<String, dynamic>.from(result));
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Future<int> submitByToken({
+    required String token,
+    required int rating,
+    required String comment,
+  }) async {
+    try {
+      final result = await _client.rpc(
+        'public_submit_feedback_by_token',
+        params: {'p_token': token, 'p_rating': rating, 'p_comment': comment},
+      );
+      if (result is Map) {
+        return (result['rating'] as num?)?.toInt() ?? rating;
       }
       return rating;
     } catch (error) {

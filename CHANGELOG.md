@@ -64,6 +64,8 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   Audit log and WhatsApp lists are lot-filtered for lot admins. Deploy the
   migrations before the app; platform admins must sign in again to see
   `/lots` and `/diagnostics`.
+- Public feedback links use the per-session token (`/feedback?t=`, `0157`);
+  the id+plate path stays for printed receipts.
 - Outbox entries without an owner (pre-2026-12-09) go to dead letter
   (`LegacyOwnerUnknown`); the sheet has a Retry action.
 - CI: `permissions: contents: read`, actions pinned by SHA, Flutter

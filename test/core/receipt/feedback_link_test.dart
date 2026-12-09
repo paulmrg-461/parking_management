@@ -28,4 +28,26 @@ void main() {
       isNull,
     );
   });
+
+  test('Success: a token link carries only the token (no plate, no id)', () {
+    final url = publicFeedbackUrl(
+      7,
+      plate: 'ABC123',
+      base: 'https://app.test',
+      token: 'a' * 32,
+    );
+
+    expect(url, 'https://app.test/feedback?t=${'a' * 32}');
+  });
+
+  test('Security: an empty token falls back to the legacy link', () {
+    final url = publicFeedbackUrl(
+      7,
+      plate: 'ABC123',
+      base: 'https://app.test',
+      token: '',
+    );
+
+    expect(url, 'https://app.test/feedback?session=7&plate=ABC123');
+  });
 }

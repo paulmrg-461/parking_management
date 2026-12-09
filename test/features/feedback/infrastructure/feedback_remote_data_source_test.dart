@@ -43,9 +43,12 @@ const _summary = {
     httpClient: MockClient((request) async {
       sent.add(request);
       final path = request.url.path;
-      final payload = path.endsWith('/public_feedback_session')
+      final payload =
+          path.endsWith('/public_feedback_session') ||
+              path.endsWith('/public_feedback_session_by_token')
           ? _invite
-          : path.endsWith('/public_submit_feedback')
+          : path.endsWith('/public_submit_feedback') ||
+                path.endsWith('/public_submit_feedback_by_token')
           ? _submitted
           : _summary;
       return http.Response(
@@ -103,6 +106,52 @@ void main() {
       'p_rating': 4,
       'p_comment': 'Buen servicio',
     });
+  });
+
+  test('Success: the token lookup sends only the token', () async {
+    final h = _harness();
+
+    final invite = await h.remote.inviteByToken('a' * 32);
+
+    expect(invite!.lotName, 'Parqueadero Central');
+    final request = h.sent.single;
+    expect(request.url.path, endsWith('/rpc/public_feedback_session_by_token'));
+    expect(jsonDecode(request.body), {'p_token': 'a' * 32});
+  });
+
+  test('Failure: an unknown token returns null (no error)', () async {
+    final h = _harness(nullBody: true);
+
+    expect(await h.remote.inviteByToken('0' * 32), isNull);
+  });
+
+  test('Success: the token submit sends token, rating and comment', () async {
+    final h = _harness();
+
+    final rating = await h.remote.submitByToken(
+      token: 'a' * 32,
+      rating: 4,
+      comment: 'Bien',
+    );
+
+    expect(rating, 4);
+    final request = h.sent.single;
+    expect(request.url.path, endsWith('/rpc/public_submit_feedback_by_token'));
+    expect(jsonDecode(request.body), {
+      'p_token': 'a' * 32,
+      'p_rating': 4,
+      'p_comment': 'Bien',
+    });
+  });
+
+  test('Security: a token submit never sends session id or plate', () async {
+    final h = _harness();
+
+    await h.remote.submitByToken(token: 'a' * 32, rating: 5, comment: '');
+
+    final body = jsonDecode(h.sent.single.body) as Map<String, dynamic>;
+    expect(body.keys, isNot(contains('p_session_id')));
+    expect(body.keys, isNot(contains('p_plate')));
   });
 
   test('Failure: a duplicate submission is a typed failure', () async {

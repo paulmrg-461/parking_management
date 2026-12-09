@@ -84,27 +84,31 @@ final class FeedbackFailure extends PublicFeedbackState {
   List<Object?> get props => [failure];
 }
 
-/// Public survey flow: load the invite by session + plate, then submit once.
+/// Public survey flow: load the invite by access token (or the legacy
+/// session + plate), then submit once.
 class PublicFeedbackCubit extends ResilientCubit<PublicFeedbackState> {
   PublicFeedbackCubit(this._repository) : super(const FeedbackLoading());
 
   final FeedbackRepository _repository;
   int? _sessionId;
   String _plate = '';
+  String _token = '';
 
-  Future<void> load({required int? sessionId, required String? plate}) async {
-    if (sessionId == null || sessionId <= 0 || (plate ?? '').trim().isEmpty) {
+  Future<void> load({int? sessionId, String? plate, String? token}) async {
+    _token = (token ?? '').trim();
+    final legacyValid =
+        sessionId != null && sessionId > 0 && (plate ?? '').trim().isNotEmpty;
+    if (_token.isEmpty && !legacyValid) {
       emit(const FeedbackInvalidLink());
       return;
     }
     _sessionId = sessionId;
-    _plate = plate!.trim();
+    _plate = (plate ?? '').trim();
     emit(const FeedbackLoading());
     try {
-      final invite = await _repository.invite(
-        sessionId: sessionId,
-        plate: _plate,
-      );
+      final invite = _token.isNotEmpty
+          ? await _repository.inviteByToken(_token)
+          : await _repository.invite(sessionId: sessionId!, plate: _plate);
       if (invite == null) {
         emit(const FeedbackInvalidLink());
       } else if (invite.rated) {
@@ -122,17 +126,23 @@ class PublicFeedbackCubit extends ResilientCubit<PublicFeedbackState> {
   Future<void> submit({required int rating, String comment = ''}) async {
     final current = state;
     final sessionId = _sessionId;
-    if (current is! FeedbackReady || sessionId == null) {
+    if (current is! FeedbackReady || (_token.isEmpty && sessionId == null)) {
       return;
     }
     emit(current.copyWith(submitting: true, clearFailure: true));
     try {
-      final stored = await _repository.submit(
-        sessionId: sessionId,
-        plate: _plate,
-        rating: rating,
-        comment: comment.trim(),
-      );
+      final stored = _token.isNotEmpty
+          ? await _repository.submitByToken(
+              token: _token,
+              rating: rating,
+              comment: comment.trim(),
+            )
+          : await _repository.submit(
+              sessionId: sessionId!,
+              plate: _plate,
+              rating: rating,
+              comment: comment.trim(),
+            );
       emit(FeedbackSubmitted(stored));
     } on Failure catch (failure) {
       if (failure.code == 'FeedbackAlreadyError') {

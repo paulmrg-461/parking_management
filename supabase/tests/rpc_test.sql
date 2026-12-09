@@ -18702,11 +18702,13 @@ begin
        and p.proname <> all (array[
            'public_availability', 'public_cancel_reservation',
            'public_claim_waitlist', 'public_create_reservation',
-           'public_feedback_session', 'public_join_waitlist',
+           'public_feedback_session', 'public_feedback_session_by_token',
+        'public_join_waitlist',
            'public_leave_waitlist', 'public_lot_profile',
            'public_pass_renewal', 'public_reservation_lookup',
            'public_reservation_pricing', 'public_session_summary',
            'public_session_summary_by_token', 'public_submit_feedback',
+        'public_submit_feedback_by_token',
            'public_waitlist_info', 'public_waitlist_lookup',
            'merchant_portal', 'merchant_validate', 'payment_intent_status',
            'can_read_evidence', 'can_read_lot', 'can_read_lpr_snapshot',
@@ -20012,5 +20014,128 @@ end $$;
 set local request.headers = '{"x-lot-id":"1"}';
 set local request.jwt.claim.sub = '';
 
+
+
+-- Feedback by token: the access token alone identifies the visit.
+reset role;
+insert into public.vehicles (plate, category_id)
+values ('FBTK01', (select id from public.categories where lot_id = 1 order by id limit 1)),
+       ('FBTK02', (select id from public.categories where lot_id = 1 order by id limit 1)),
+       ('FBTK03', (select id from public.categories where lot_id = 1 order by id limit 1));
+insert into public.parking_sessions
+    (vehicle_id, operator_id, lot_id, entry_time, exit_time, status, amount_charged)
+select v.id, 1, 1, now() - interval '3 hours', now() - interval '1 hour', 'closed', 5000
+  from public.vehicles v where v.plate in ('FBTK01', 'FBTK02');
+insert into public.parking_sessions
+    (vehicle_id, operator_id, lot_id, entry_time, status)
+select v.id, 1, 1, now() - interval '1 hour', 'open'
+  from public.vehicles v where v.plate = 'FBTK03';
+do $$
+begin
+    perform set_config('test.fbt_a', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'FBTK01'), true);
+    perform set_config('test.fbt_b', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'FBTK02'), true);
+    perform set_config('test.fbt_open', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'FBTK03'), true);
+end $$;
+
+set local role anon;
+do $$
+declare
+    found jsonb;
+    saved jsonb;
+begin
+    found := public.public_feedback_session_by_token(current_setting('test.fbt_a'));
+    if found is null
+       or (found ->> 'rateable')::boolean is not true
+       or (found ->> 'rated')::boolean is not false
+       or (found ? 'plate') then
+        raise exception 'fbt: the token lookup is wrong: %', found;
+    end if;
+    found := public.public_feedback_session_by_token(
+        upper(' ' || current_setting('test.fbt_a') || ' '));
+    if found is null then
+        raise exception 'fbt: the token was not normalised';
+    end if;
+    if public.public_feedback_session_by_token(repeat('0', 32)) is not null
+       or public.public_feedback_session_by_token('nonsense') is not null
+       or public.public_feedback_session_by_token(null) is not null then
+        raise exception 'fbt: an unknown token resolved a session';
+    end if;
+    found := public.public_feedback_session_by_token(current_setting('test.fbt_open'));
+    if found is null or (found ->> 'rateable')::boolean is not false then
+        raise exception 'fbt: an open session was reported rateable: %', found;
+    end if;
+
+    -- Unknown token and open session cannot be rated.
+    begin
+        perform public.public_submit_feedback_by_token(repeat('0', 32), 5, null);
+        raise exception 'fbt: an unknown token was accepted';
+    exception when others then
+        if sqlerrm not like '%SessionNotFoundError%' then raise; end if;
+    end;
+    begin
+        perform public.public_submit_feedback_by_token(current_setting('test.fbt_open'), 5, null);
+        raise exception 'fbt: an open session was rated';
+    exception when others then
+        if sqlerrm not like '%SessionNotFoundError%' then raise; end if;
+    end;
+    -- Same validation as the original.
+    begin
+        perform public.public_submit_feedback_by_token(current_setting('test.fbt_a'), 0, null);
+        raise exception 'fbt: rating 0 was accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidDataError%' then raise; end if;
+    end;
+    begin
+        perform public.public_submit_feedback_by_token(
+            current_setting('test.fbt_a'), 5, repeat('x', 501));
+        raise exception 'fbt: a 501-character comment was accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidDataError%' then raise; end if;
+    end;
+
+    saved := public.public_submit_feedback_by_token(
+        current_setting('test.fbt_a'), 4, '  Bien  ');
+    if (saved ->> 'rating')::integer <> 4 then
+        raise exception 'fbt: the submit response is wrong: %', saved;
+    end if;
+    found := public.public_feedback_session_by_token(current_setting('test.fbt_a'));
+    if (found ->> 'rated')::boolean is not true or (found ->> 'rating')::integer <> 4 then
+        raise exception 'fbt: the lookup did not report the rating: %', found;
+    end if;
+
+    -- Cannot submit twice.
+    begin
+        perform public.public_submit_feedback_by_token(current_setting('test.fbt_a'), 5, null);
+        raise exception 'fbt: a duplicate submission was accepted';
+    exception when others then
+        if sqlerrm not like '%FeedbackAlreadyError%' then raise; end if;
+    end;
+
+    -- The other session is untouched by the first token.
+    found := public.public_feedback_session_by_token(current_setting('test.fbt_b'));
+    if (found ->> 'rated')::boolean is not false then
+        raise exception 'fbt: another session was affected: %', found;
+    end if;
+end $$;
+reset role;
+do $$
+begin
+    if (select count(*) from public.session_feedback f
+          join public.parking_sessions s on s.id = f.session_id
+         where s.access_token = current_setting('test.fbt_a')
+           and f.comment = 'Bien') <> 1
+       or exists (select 1 from public.session_feedback f
+                    join public.parking_sessions s on s.id = f.session_id
+                   where s.access_token = current_setting('test.fbt_b')) then
+        raise exception 'fbt: rows do not match the token that submitted';
+    end if;
+    if not has_function_privilege('anon', 'public.public_submit_feedback_by_token(text, integer, text)', 'execute')
+       or not has_function_privilege('anon', 'public.public_feedback_session_by_token(text)', 'execute') then
+        raise exception 'fbt: anon lost execute on the token functions';
+    end if;
+end $$;
 
 rollback;

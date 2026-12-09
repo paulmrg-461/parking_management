@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/receipt/feedback_link.dart';
 import '../../../core/receipt/payment_method.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/formatters.dart';
@@ -15,6 +14,7 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../app/di/injection.dart';
+import '../../feedback/presentation/receipt_feedback_url.dart';
 import '../../invoicing/domain/entities/fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_resolution.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
@@ -595,31 +595,36 @@ class _SessionTile extends StatelessWidget {
   final String? phone;
   final SessionEvidenceRepository? evidenceRepository;
 
-  ReceiptData _receiptFor(FiscalDocSummary? fiscal) => ReceiptData(
-    kind: ReceiptKind.checkOut,
-    plate: plate,
-    entryTime: session.entryTime,
-    exitTime: session.exitTime,
-    amountCharged: session.amountCharged,
-    ticketNumber: session.ticketNumber,
-    paymentMethod: session.paymentMethod,
-    discountAmount: session.discountAmount,
-    discountReason: session.discountReason,
-    grossAmount: session.grossAmount,
-    adjustments: session.adjustments,
-    feedbackUrl: publicFeedbackUrl(session.id, plate: plate),
-    fiscalNumber: fiscal?.fullNumber,
-    fiscalType: fiscal == null
-        ? null
-        : (fiscal.docType == FiscalDocType.invoice ? 'invoice' : 'pos'),
-    cufe: fiscal?.status.isAccepted ?? false ? fiscal?.cufe : null,
-    fiscalQr: fiscal?.status.isAccepted ?? false ? fiscal?.qrData : null,
-    fiscalPending: fiscal != null && !fiscal.status.isAccepted,
-  );
+  ReceiptData _receiptFor(FiscalDocSummary? fiscal, String? feedbackUrl) =>
+      ReceiptData(
+        kind: ReceiptKind.checkOut,
+        plate: plate,
+        entryTime: session.entryTime,
+        exitTime: session.exitTime,
+        amountCharged: session.amountCharged,
+        ticketNumber: session.ticketNumber,
+        paymentMethod: session.paymentMethod,
+        discountAmount: session.discountAmount,
+        discountReason: session.discountReason,
+        grossAmount: session.grossAmount,
+        adjustments: session.adjustments,
+        feedbackUrl: feedbackUrl,
+        fiscalNumber: fiscal?.fullNumber,
+        fiscalType: fiscal == null
+            ? null
+            : (fiscal.docType == FiscalDocType.invoice ? 'invoice' : 'pos'),
+        cufe: fiscal?.status.isAccepted ?? false ? fiscal?.cufe : null,
+        fiscalQr: fiscal?.status.isAccepted ?? false ? fiscal?.qrData : null,
+        fiscalPending: fiscal != null && !fiscal.status.isAccepted,
+      );
 
   Future<void> _sendWhatsapp(BuildContext context) async {
     if (whatsappAutoEnabled(context)) {
       await _queueReceipt(context);
+      return;
+    }
+    final feedbackUrl = await receiptFeedbackUrl(session.id, plate: plate);
+    if (!context.mounted) {
       return;
     }
     final url = whatsappUrl(
@@ -628,7 +633,7 @@ class _SessionTile extends StatelessWidget {
         l10n: context.l10n,
         plate: plate,
         session: session,
-        feedbackUrl: publicFeedbackUrl(session.id, plate: plate),
+        feedbackUrl: feedbackUrl,
       ),
     );
     await openWhatsapp(context, url);
@@ -698,7 +703,11 @@ class _SessionTile extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
-    final data = _receiptFor(fiscal);
+    final feedbackUrl = await receiptFeedbackUrl(session.id, plate: plate);
+    if (!context.mounted) {
+      return;
+    }
+    final data = _receiptFor(fiscal, feedbackUrl);
     await showReceiptSummary(
       context,
       data,

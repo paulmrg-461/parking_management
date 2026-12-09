@@ -16,13 +16,16 @@ import '../../../core/widgets/skeleton.dart';
 import '../application/public_feedback_cubit.dart';
 import '../domain/entities/feedback_invite.dart';
 
-/// Public, plate-keyed survey opened by the link/QR on the check-out receipt.
-/// No login: the link carries the session and the plate is the access key.
+/// Public survey opened by the link/QR on the check-out receipt. No login: the
+/// link carries an unguessable token; old receipts carry session + plate.
 class PublicFeedbackPage extends StatefulWidget {
-  const PublicFeedbackPage({super.key, this.sessionId, this.plate});
+  const PublicFeedbackPage({super.key, this.sessionId, this.plate, this.token});
 
   final int? sessionId;
   final String? plate;
+
+  /// Unguessable access token (`?t=`); when present it replaces session+plate.
+  final String? token;
 
   @override
   State<PublicFeedbackPage> createState() => _PublicFeedbackPageState();
@@ -34,13 +37,14 @@ class _PublicFeedbackPageState extends State<PublicFeedbackPage> {
   String? _key;
   int _rating = 0;
 
-  bool get _sessionInvalid => (widget.sessionId ?? 0) <= 0;
+  bool get _hasToken => (widget.token ?? '').trim().isNotEmpty;
+  bool get _sessionInvalid => !_hasToken && (widget.sessionId ?? 0) <= 0;
 
   @override
   void initState() {
     super.initState();
     _key = widget.plate;
-    if (_sessionInvalid || (_key ?? '').trim().isEmpty) {
+    if (!_hasToken && (_sessionInvalid || (_key ?? '').trim().isEmpty)) {
       if (_sessionInvalid) {
         unawaited(_load());
       }
@@ -59,6 +63,7 @@ class _PublicFeedbackPageState extends State<PublicFeedbackPage> {
   Future<void> _load() => context.read<PublicFeedbackCubit>().load(
     sessionId: widget.sessionId,
     plate: _key,
+    token: widget.token,
   );
 
   void _unlock() {
@@ -85,7 +90,7 @@ class _PublicFeedbackPageState extends State<PublicFeedbackPage> {
       body: SafeArea(
         child: BlocBuilder<PublicFeedbackCubit, PublicFeedbackState>(
           builder: (context, state) {
-            if (!_sessionInvalid && (_key ?? '').trim().isEmpty) {
+            if (!_hasToken && !_sessionInvalid && (_key ?? '').trim().isEmpty) {
               return _PlateGate(controller: _plate, onUnlock: _unlock);
             }
             return switch (state) {

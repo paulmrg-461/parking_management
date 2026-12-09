@@ -47,6 +47,53 @@ void main() {
       expect(repository.lastInvitePlate, 'ABC123');
     });
 
+    test('Success: a token link loads and submits by token only', () async {
+      final repository = FakeFeedbackRepository()
+        ..inviteToReturn = _readyInvite;
+      final cubit = PublicFeedbackCubit(repository);
+
+      await cubit.load(token: ' ${'a' * 32} ');
+      await cubit.submit(rating: 5, comment: ' Genial ');
+
+      expect(cubit.state, isA<FeedbackSubmitted>());
+      expect(repository.inviteCalls, 0);
+      expect(repository.submitCalls, 0);
+      expect(repository.lastInviteToken, 'a' * 32);
+      expect(repository.lastSubmitToken, 'a' * 32);
+      expect(repository.lastComment, 'Genial');
+    });
+
+    test('Failure: an unknown token is an invalid link', () async {
+      final repository = FakeFeedbackRepository();
+      final cubit = PublicFeedbackCubit(repository);
+
+      await cubit.load(token: '0' * 32);
+
+      expect(cubit.state, isA<FeedbackInvalidLink>());
+    });
+
+    test('Failure: no token and no legacy key is an invalid link', () async {
+      final repository = FakeFeedbackRepository();
+      final cubit = PublicFeedbackCubit(repository);
+
+      await cubit.load(token: '  ');
+
+      expect(cubit.state, isA<FeedbackInvalidLink>());
+      expect(repository.inviteByTokenCalls, 0);
+    });
+
+    test('Failure: a duplicate token submit shows the already state', () async {
+      final repository = FakeFeedbackRepository()
+        ..inviteToReturn = _readyInvite
+        ..submitError = const ValidationFailure('ya', 'FeedbackAlreadyError');
+      final cubit = PublicFeedbackCubit(repository);
+      await cubit.load(token: 'a' * 32);
+
+      await cubit.submit(rating: 4);
+
+      expect(cubit.state, isA<FeedbackAlready>());
+    });
+
     test('Success: a rated invite reports the previous answer', () async {
       final repository = FakeFeedbackRepository()
         ..inviteToReturn = const FeedbackInvite(

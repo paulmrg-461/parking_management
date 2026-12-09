@@ -28,5 +28,16 @@ class FeedbackRepositoryImpl implements FeedbackRepository {
   );
 
   @override
+  Future<FeedbackInvite?> inviteByToken(String token) =>
+      _remote.inviteByToken(token);
+
+  @override
+  Future<int> submitByToken({
+    required String token,
+    required int rating,
+    String comment = '',
+  }) => _remote.submitByToken(token: token, rating: rating, comment: comment);
+
+  @override
   Future<FeedbackSummary> summary(int days) => _remote.summary(days);
 }
