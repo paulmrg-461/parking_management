@@ -19,6 +19,10 @@ resources:
               merge_slashes: true
               path_with_escaped_slashes_action: REJECT_REQUEST
               use_remote_address: true
+              # Only this many proxy hops in X-Forwarded-For are trusted when
+              # resolving the client address; anything a client prepends is
+              # ignored (docker-entrypoint.sh fills it, default 0).
+              xff_num_trusted_hops: ${ENVOY_XFF_TRUSTED_HOPS}
               common_http_protocol_options:
                 headers_with_underscores_action: REJECT_REQUEST
               upgrade_configs:
@@ -47,6 +51,14 @@ resources:
                       expose_headers: "*"
                       max_age: "3600"
                     request_headers_to_add:
+                      # GoTrue rate-limits /token by X-Forwarded-For. Replace
+                      # whatever the client sent with the single address Envoy
+                      # resolved (peer IP, or the trusted proxy's entry), so a
+                      # forged header cannot mint a fresh rate-limit bucket.
+                      - header:
+                          key: X-Forwarded-For
+                          value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+                        append_action: OVERWRITE_IF_EXISTS_OR_ADD
                       - header:
                           key: X-Forwarded-Host
                           value: "%REQ(:AUTHORITY)%"

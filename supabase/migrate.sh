@@ -23,8 +23,19 @@ psql -U "$ADMIN_USER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 <<SQL
 grant create, usage on schema public to ${PGUSER};
 grant all on database ${PGDATABASE} to ${PGUSER};
 -- The runner owns and replaces functions created by earlier admin sessions.
+-- Only for this run: supabase_admin is a superuser, and postgres is the role
+-- jobs, backups and scripts connect as, so the membership is revoked again
+-- on exit (success or failure) below.
 grant ${ADMIN_USER} to ${PGUSER};
 SQL
+
+revoke_admin() {
+  echo "revoking ${ADMIN_USER} from ${PGUSER}..."
+  psql -U "$ADMIN_USER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 \
+    -c "revoke ${ADMIN_USER} from ${PGUSER};" ||
+    echo "WARN: could not revoke ${ADMIN_USER} from ${PGUSER}" >&2
+}
+trap revoke_admin EXIT
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 create table if not exists public.schema_migrations (

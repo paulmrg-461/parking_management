@@ -7,6 +7,15 @@ DASHBOARD_BASIC_AUTH="${DASHBOARD_USERNAME}:{SHA}${PASSWORD_HASH}"
 
 echo "Generating Envoy configuration..."
 
+# Trusted reverse-proxy hops for X-Forwarded-For (non-negative integer).
+ENVOY_XFF_TRUSTED_HOPS="${ENVOY_XFF_TRUSTED_HOPS:-0}"
+case "$ENVOY_XFF_TRUSTED_HOPS" in
+  ''|*[!0-9]*)
+    echo "ENVOY_XFF_TRUSTED_HOPS must be a non-negative integer" >&2
+    exit 1
+    ;;
+esac
+
 # Process the lds.yaml template with environment variables using sed
 # Using | as delimiter since JWT tokens contain /
 sed -e "s|\${ANON_KEY}|${ANON_KEY}|g" \
@@ -17,6 +26,7 @@ sed -e "s|\${ANON_KEY}|${ANON_KEY}|g" \
     -e "s|\${SUPABASE_SECRET_KEY}|${SUPABASE_SECRET_KEY}|g" \
     -e "s|\${SUPABASE_PUBLIC_URL}|${SUPABASE_PUBLIC_URL}|g" \
     -e "s|\${DASHBOARD_BASIC_AUTH}|${DASHBOARD_BASIC_AUTH}|g" \
+    -e "s|\${ENVOY_XFF_TRUSTED_HOPS}|${ENVOY_XFF_TRUSTED_HOPS}|g" \
     /etc/envoy/lds.template.yaml > /etc/envoy/lds.yaml
 
 if [ -n "$SUPABASE_SECRET_KEY" ] && \

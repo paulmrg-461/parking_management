@@ -103,6 +103,12 @@ services:
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
+      # Reverse proxies in front of the gateway whose X-Forwarded-For entries
+      # are trusted (0 = clients connect directly; 1 = one proxy such as
+      # Caddy/nginx/Cloudflare Tunnel). Envoy rewrites X-Forwarded-For to the
+      # resolved client IP, so GoTrue's per-IP rate limit cannot be dodged by
+      # sending a fake header.
+      ENVOY_XFF_TRUSTED_HOPS: ${ENVOY_XFF_TRUSTED_HOPS:-0}
     entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
 
   auth:
@@ -238,8 +244,11 @@ services:
       # GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_ENABLED: "true"
       # GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/mfa_verification_attempt"
 
-      # GOTRUE_HOOK_PASSWORD_VERIFICATION_ATTEMPT_ENABLED: "true"
-      # GOTRUE_HOOK_PASSWORD_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/password_verification_attempt"
+      # Per-account lockout after repeated wrong PINs (migration 0143). The
+      # function exists once supabase-migrate has run; set the variable to
+      # false only to recover from a broken migration.
+      GOTRUE_HOOK_PASSWORD_VERIFICATION_ATTEMPT_ENABLED: ${PASSWORD_LOCKOUT_HOOK_ENABLED:-true}
+      GOTRUE_HOOK_PASSWORD_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/password_verification_attempt"
 
       # GOTRUE_HOOK_SEND_SMS_ENABLED: "false"
       # GOTRUE_HOOK_SEND_SMS_URI: "pg-functions://postgres/public/custom_access_token_hook"
@@ -468,7 +477,9 @@ services:
       # New opaque API keys
       SUPABASE_PUBLISHABLE_KEYS: "{\"default\":\"${SUPABASE_PUBLISHABLE_KEY:-}\"}"
       SUPABASE_SECRET_KEYS: "{\"default\":\"${SUPABASE_SECRET_KEY:-}\"}"
-      SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      # No SUPABASE_DB_URL: no function connects to Postgres directly (they go
+      # through PostgREST with the anon/service key), so the functions
+      # container does not hold the postgres password.
       # TODO: Allow configuring VERIFY_JWT per function.
       VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT}"
       # Optional: FCM service-account JSON for background push delivery.

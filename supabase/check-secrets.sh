@@ -40,7 +40,13 @@ for key in POSTGRES_PASSWORD JWT_SECRET ANON_KEY SERVICE_ROLE_KEY; do
   fi
 done
 
-[ "$(getenv DISABLE_SIGNUP)" = "true" ] || warn "DISABLE_SIGNUP is not true"
+# Self-signup lets anyone create a GoTrue account (and a profile through the
+# auth mirror). Compose defaults to true only when the key is absent.
+signup=$(getenv DISABLE_SIGNUP)
+case "${signup:-true}" in
+  true|'"true"') ;;
+  *) fail "DISABLE_SIGNUP is '${signup}': set DISABLE_SIGNUP=true (admins create accounts)" ;;
+esac
 [ "$(getenv PASSWORD_MIN_LENGTH)" = "6" ] || warn "PASSWORD_MIN_LENGTH should be 6 (PIN length)"
 
 printf 'secrets under rotation control: '

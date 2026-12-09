@@ -18618,4 +18618,553 @@ begin
     perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 
+-- ===========================================================================
+-- Security hardening (0142..0149).
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+
+-- Grants: the jobs and the idempotency cache are not an API. Only the stack
+-- roles (postgres runs jobs.sh, service_role the Edge Functions) reach them.
+do $$
+declare
+    fn text;
+begin
+    foreach fn in array array[
+        'public.purge_audit_log(integer)',
+        'public.purge_whatsapp_messages(integer)',
+        'public.purge_stale_notifications(integer)',
+        'public.expire_reservations(integer)',
+        'public.purge_client_error_reports(integer)',
+        'public.notify_expiring_reservations(integer)',
+        'public.renew_monthly_passes()',
+        'public.notify_expiring_monthly_passes()',
+        'public.notify_overstays()',
+        'public.purge_expired_idempotency()',
+        'public.replay_idempotent(text, integer, text)',
+        'public.remember_idempotent(text, integer, text, integer, jsonb)',
+        'public.reservation_capacity_check(integer, integer, text)',
+        'public.spot_target_capacity(integer, text)'
+    ] loop
+        if has_function_privilege('anon', fn, 'execute') then
+            raise exception 'anon can execute the internal function %', fn;
+        end if;
+        if has_function_privilege('authenticated', fn, 'execute') then
+            raise exception 'authenticated can execute the internal function %', fn;
+        end if;
+        if not has_function_privilege('postgres', fn, 'execute') then
+            raise exception 'postgres (jobs.sh) lost the internal function %', fn;
+        end if;
+        if not has_function_privilege('service_role', fn, 'execute') then
+            raise exception 'service_role lost the internal function %', fn;
+        end if;
+    end loop;
+
+    -- The app keeps what it calls.
+    foreach fn in array array[
+        'public.vehicle_history(text)',
+        'public.enqueue_whatsapp_message(text, text, jsonb, text)',
+        'public.current_shift()',
+        'public.slot_board()',
+        'public.my_lots()'
+    ] loop
+        if not has_function_privilege('authenticated', fn, 'execute') then
+            raise exception 'authenticated lost the app RPC %', fn;
+        end if;
+        if has_function_privilege('anon', fn, 'execute') then
+            raise exception 'anon can execute the staff RPC %', fn;
+        end if;
+    end loop;
+end $$;
+
+-- The fiscal block's fixtures live in public (not pg_temp); they are test
+-- helpers, not schema, so drop them before auditing the schema.
+drop function if exists public.fiscal_test_accept(bigint);
+drop function if exists public.fiscal_test_issue(text, integer, integer, jsonb);
+drop function if exists public.fiscal_test_session(text, integer, integer);
+
+-- Every SECURITY DEFINER function in public that anon can execute must be on
+-- this list: the public flows (booking, waitlist, feedback, pass renewal,
+-- merchant portal, payment status, evidence) and the read-only RLS/Storage
+-- helpers, which answer "no" for anon. Anything else is a staff RPC or a job
+-- and must be revoked from public/anon in its migration.
+do $$
+declare
+    leaked text;
+begin
+    select string_agg(p.oid::regprocedure::text, ', ' order by p.proname)
+      into leaked
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.prosecdef
+       and has_function_privilege('anon', p.oid, 'execute')
+       and p.proname <> all (array[
+           'public_availability', 'public_cancel_reservation',
+           'public_claim_waitlist', 'public_create_reservation',
+           'public_feedback_session', 'public_join_waitlist',
+           'public_leave_waitlist', 'public_lot_profile',
+           'public_pass_renewal', 'public_reservation_lookup',
+           'public_reservation_pricing', 'public_session_summary',
+           'public_session_summary_by_token', 'public_submit_feedback',
+           'public_waitlist_info', 'public_waitlist_lookup',
+           'merchant_portal', 'merchant_validate', 'payment_intent_status',
+           'can_read_evidence', 'can_read_lot', 'can_read_lpr_snapshot',
+           'current_app_role', 'current_app_user_id', 'current_lot_id',
+           'is_admin', 'is_lot_admin', 'is_lot_member', 'lot_from_header'
+       ]);
+    if leaked is not null then
+        raise exception 'anon can execute SECURITY DEFINER functions outside the allowlist: %', leaked;
+    end if;
+end $$;
+
+-- New functions start closed: the default privileges of the migration roles
+-- no longer hand EXECUTE to public/anon/authenticated.
+set local role postgres;
+create function public._security_probe() returns integer
+language sql security definer set search_path = public as $$ select 1 $$;
+reset role;
+do $$
+begin
+    if has_function_privilege('anon', 'public._security_probe()', 'execute') then
+        raise exception 'a new function is executable by anon by default';
+    end if;
+    if has_function_privilege('authenticated', 'public._security_probe()', 'execute') then
+        raise exception 'a new function is executable by authenticated by default';
+    end if;
+end $$;
+drop function public._security_probe();
+
+-- Auth mirror: a second GoTrue account whose email local part matches an
+-- existing username must not take over that profile (role, lots, history).
+do $$
+declare
+    before_owner uuid := (select auth_user_id from public.users where username = 'operator');
+begin
+    if before_owner is distinct from '00000000-0000-0000-0000-000000000002'::uuid then
+        raise exception 'fixture: operator is not bound to its auth user';
+    end if;
+    begin
+        insert into auth.users (id, email, raw_app_meta_data) values
+            ('00000000-0000-0000-0000-0000000000aa', 'operator@evil.example',
+             '{"role": "admin"}'::jsonb);
+        raise exception 'a new auth user rebound an existing username';
+    exception when others then
+        if sqlerrm not like '%UsernameTakenError%' then raise; end if;
+    end;
+    if (select auth_user_id from public.users where username = 'operator')
+       is distinct from before_owner
+       or (select role from public.users where username = 'operator') <> 'operator' then
+        raise exception 'the operator profile was taken over';
+    end if;
+    -- The owner itself still syncs (email/metadata updates).
+    update auth.users set raw_app_meta_data = '{"role": "operator"}'::jsonb
+     where id = '00000000-0000-0000-0000-000000000002';
+    if (select auth_user_id from public.users where username = 'operator')
+       is distinct from before_owner then
+        raise exception 'the owner update rebound the profile';
+    end if;
+end $$;
+
+-- Password lockout hook (GoTrue password_verification_attempt).
+do $$
+declare
+    uid uuid := '00000000-0000-0000-0000-000000000002';
+    fail jsonb := jsonb_build_object('user_id', uid, 'valid', false);
+    ok jsonb := jsonb_build_object('user_id', uid, 'valid', true);
+    answer jsonb;
+    i integer;
+begin
+    if has_function_privilege('anon', 'public.password_verification_attempt(jsonb)', 'execute')
+       or has_function_privilege('authenticated', 'public.password_verification_attempt(jsonb)', 'execute') then
+        raise exception 'the lockout hook is callable by API roles';
+    end if;
+    if not has_function_privilege('supabase_auth_admin', 'public.password_verification_attempt(jsonb)', 'execute') then
+        raise exception 'GoTrue cannot call the lockout hook';
+    end if;
+    -- A correct password before the threshold continues and resets the count.
+    answer := public.password_verification_attempt(fail);
+    answer := public.password_verification_attempt(ok);
+    if answer ->> 'decision' <> 'continue' then
+        raise exception 'a valid password was rejected: %', answer;
+    end if;
+    if exists (select 1 from public.auth_password_failures where user_id = uid and failures > 0) then
+        raise exception 'a valid password did not reset the counter';
+    end if;
+    for i in 1..4 loop
+        answer := public.password_verification_attempt(fail);
+        if answer ->> 'decision' <> 'continue' then
+            raise exception 'locked out after % failures: %', i, answer;
+        end if;
+    end loop;
+    answer := public.password_verification_attempt(fail);
+    if answer ->> 'decision' <> 'reject' then
+        raise exception 'five failures did not lock the account: %', answer;
+    end if;
+    -- While locked even the right PIN is refused (no oracle for the guesser).
+    answer := public.password_verification_attempt(ok);
+    if answer ->> 'decision' <> 'reject' then
+        raise exception 'a locked account accepted a valid password: %', answer;
+    end if;
+    -- The lock expires on its own.
+    update public.auth_password_failures
+       set locked_until = now() - interval '1 second'
+     where user_id = uid;
+    answer := public.password_verification_attempt(ok);
+    if answer ->> 'decision' <> 'continue' then
+        raise exception 'an expired lock still rejects: %', answer;
+    end if;
+end $$;
+
+-- Vehicles are global rows; a lot only sees the ones it has served. A fresh
+-- lot (the operator is not a member) serves SECLOT2 first.
+reset role;
+do $$
+begin
+    perform set_config('test.sec_lot',
+        public.create_lot('SECL3', 'Security lot', '', 'America/Bogota') ->> 'id', true);
+end $$;
+insert into public.categories (name, capacity, lot_id) values ('secveh1', 0, 1);
+insert into public.tariffs (category_id, type, amount, active, lot_id)
+select id, 'hourly', 3000, true, 1 from public.categories where name = 'secveh1';
+insert into public.categories (name, capacity, lot_id)
+values ('secveh2', 0, current_setting('test.sec_lot')::integer);
+insert into public.vehicles (plate, category_id)
+select 'SECLOT2', id from public.categories where name = 'secveh2';
+insert into public.parking_sessions (vehicle_id, operator_id, entry_time, status, exit_time, amount_charged, lot_id)
+select v.id, (select id from public.users where username = 'admin'),
+       now() - interval '3 hours', 'closed', now() - interval '2 hours', 4000,
+       current_setting('test.sec_lot')::integer
+  from public.vehicles v where v.plate = 'SECLOT2';
+update public.vehicles set owner_phone = '3001234567', owner_name = 'Lot Two Owner'
+ where plate = 'SECLOT2';
+
+do $$
+begin
+    if exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+         where u.username = 'operator'
+           and lm.lot_id = current_setting('test.sec_lot')::integer
+    ) then
+        raise exception 'fixture: operator must not belong to the security lot';
+    end if;
+    perform set_config('test.sec_lot1_plate', (
+        select v.plate from public.vehicles v
+          join public.parking_sessions s on s.vehicle_id = v.id
+         where s.lot_id = 1
+         order by s.id limit 1), true);
+    if current_setting('test.sec_lot1_plate', true) is null then
+        raise exception 'fixture: no vehicle was served in lot 1';
+    end if;
+end $$;
+
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+set local request.headers = '{"x-lot-id":"1"}';
+do $$
+begin
+    if exists (select 1 from public.vehicles where plate = 'SECLOT2') then
+        raise exception 'an operator of lot 1 read a vehicle only lot 2 served';
+    end if;
+    if not exists (
+        select 1 from public.vehicles
+         where plate = current_setting('test.sec_lot1_plate')
+    ) then
+        raise exception 'an operator lost a vehicle served in its own lot';
+    end if;
+    begin
+        perform public.vehicle_history('SECLOT2');
+        raise exception 'vehicle history leaked a vehicle of another lot';
+    exception when others then
+        if sqlerrm not like '%VehicleNotFoundError%' then raise; end if;
+    end;
+end $$;
+
+-- Check-in still auto-registers: the plate exists globally, the lookup by
+-- plate shows nothing to this lot, and check_in reuses the row.
+do $$
+declare
+    result jsonb;
+    history jsonb;
+begin
+    result := public.check_in(
+        'SECLOT2',
+        (select id from public.categories where name = 'secveh1'),
+        null, null, '[]'::jsonb, null, null);
+    if (result ->> 'vehicle_id')::integer
+       <> (select id from public.vehicles where plate = 'SECLOT2') then
+        raise exception 'check-in did not reuse the global vehicle: %', result;
+    end if;
+    if not exists (select 1 from public.vehicles where plate = 'SECLOT2') then
+        raise exception 'the vehicle is not visible after checking in here';
+    end if;
+    history := public.vehicle_history('SECLOT2');
+    if jsonb_array_length(history -> 'sessions') <> 1
+       or exists (
+           select 1 from jsonb_array_elements(history -> 'sessions') item
+            where (item ->> 'lot_id')::integer <> 1
+       ) then
+        raise exception 'an operator saw sessions of another lot: %', history;
+    end if;
+    -- A brand-new plate still registers on check-in.
+    result := public.check_in(
+        'SECNEW1',
+        (select id from public.categories where name = 'secveh1'),
+        'rojo', 'Mazda', '[]'::jsonb, null, null);
+    if not exists (select 1 from public.vehicles where plate = 'SECNEW1') then
+        raise exception 'check-in did not register an unknown plate';
+    end if;
+end $$;
+reset role;
+
+-- An admin sees every lot in the history.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$
+begin
+    if jsonb_array_length(public.vehicle_history('SECLOT2') -> 'sessions') <> 2 then
+        raise exception 'the admin lost the cross-lot history';
+    end if;
+end $$;
+set local role authenticated;
+do $$
+begin
+    if not exists (select 1 from public.vehicles where plate = 'SECLOT2') then
+        raise exception 'the admin cannot read every vehicle';
+    end if;
+end $$;
+reset role;
+
+-- Business date: the jobs count days in the lot's timezone, not the
+-- database session's.
+do $$
+declare
+    tz text := (select coalesce(business_timezone, 'America/Bogota')
+                  from public.parking_settings where lot_id = 1);
+    biz_today date := (now() at time zone tz)::date;
+    far_zone text;
+    pass_id integer;
+    session_id integer;
+    admin_id integer := (select id from public.users where username = 'admin');
+begin
+    -- Pick a session zone whose calendar day differs from the business day.
+    far_zone := case
+        when (now() at time zone 'Pacific/Kiritimati')::date <> biz_today then 'Pacific/Kiritimati'
+        else 'Etc/GMT+12'
+    end;
+    if (now() at time zone far_zone)::date = biz_today then
+        raise exception 'fixture: no zone with a different day';
+    end if;
+    insert into public.monthly_passes (vehicle_id, start_date, end_date, amount, active, auto_renew, lot_id)
+    select v.id, biz_today - 27, biz_today + 3, 100000, true, false, 1
+      from public.vehicles v where v.plate = 'SECNEW1'
+    returning id into pass_id;
+    insert into public.vehicles (plate, category_id)
+    select 'SECOVER', id from public.categories where name = 'secveh1';
+    insert into public.parking_sessions (vehicle_id, operator_id, entry_time, status, lot_id)
+    select v.id, admin_id, now() - interval '30 hours', 'open', 1
+      from public.vehicles v where v.plate = 'SECOVER'
+    returning id into session_id;
+
+    perform set_config('timezone', far_zone, true);
+    perform public.notify_expiring_monthly_passes();
+    perform public.notify_overstays();
+    perform set_config('timezone', 'America/Bogota', true);
+
+    if not exists (
+        select 1 from public.notifications
+         where dedupe_key = 'pass_expiry:' || pass_id || ':' || (biz_today + 3) || ':user:' || admin_id
+    ) then
+        raise exception 'the pass expiry alert used the session day, not the business day';
+    end if;
+    if not exists (
+        select 1 from public.notifications
+         where dedupe_key = 'overstay:' || session_id || ':' || biz_today || ':user:' || admin_id
+    ) then
+        raise exception 'the overstay dedupe key used the session day, not the business day';
+    end if;
+end $$;
+
+-- WhatsApp queue: only the app's templates, and a per-user hourly ceiling.
+do $$
+declare
+    actor integer := (select id from public.users where username = 'admin');
+    previous boolean := (select whatsapp_auto from public.parking_settings where lot_id = 1);
+    i integer;
+begin
+    update public.parking_settings set whatsapp_auto = true where lot_id = 1;
+    begin
+        perform public.enqueue_whatsapp_message('573001112233', 'promo_blast', '[]'::jsonb);
+        raise exception 'an unknown template was queued';
+    exception when others then
+        if sqlerrm not like '%InvalidTemplateError%' then raise; end if;
+    end;
+    perform public.enqueue_whatsapp_message('573001112233', 'vehicle_ready', '["SECNEW1"]'::jsonb);
+    perform public.enqueue_whatsapp_message('573001112244', 'pass_expiry', '[]'::jsonb);
+    insert into public.whatsapp_messages (user_id, lot_id, to_phone, template, params)
+    select actor, 1, '57300' || lpad(g::text, 7, '0'), 'receipt', '[]'::jsonb
+      from generate_series(1, 30) g;
+    begin
+        perform public.enqueue_whatsapp_message('573001112255', 'receipt', '[]'::jsonb);
+        raise exception 'the hourly WhatsApp ceiling was not enforced';
+    exception when others then
+        if sqlerrm not like '%WhatsappRateLimitError%' then raise; end if;
+    end;
+    delete from public.whatsapp_messages where user_id = actor and to_phone like '57300%'
+       and created_at > now() - interval '1 minute';
+    update public.parking_settings set whatsapp_auto = previous where lot_id = 1;
+end $$;
+
+-- Public booking: per-phone daily ceiling and a cap on active public holds
+-- per category.
+reset role;
+insert into public.categories (name, capacity, lot_id) values ('secbook', 100, 1);
+select set_config('test.sec_book', id::text, true) from public.categories where name = 'secbook';
+update public.parking_settings
+   set public_booking_captcha = false, public_booking_hourly_limit = 1000
+ where lot_id = 1;
+-- The phone already booked (and cancelled) the daily ceiling today.
+insert into public.category_reservations (
+    plate, category_id, reserved_until, status, lot_id, customer_name,
+    customer_phone, source, created_at)
+select 'SECPH' || g, c.id, now() + interval '1 hour', 'cancelled', 1, 'Spam',
+       '3009990000', 'public', now() - interval '2 hours'
+  from public.categories c, generate_series(1, (
+      select public_booking_phone_daily_limit from public.parking_settings where lot_id = 1)) g
+ where c.name = 'secbook';
+set local role anon;
+do $$
+begin
+    begin
+        perform public.public_create_reservation(
+            1, 'SECPH99', current_setting('test.sec_book')::integer,
+            now() + interval '2 hours', 'Spam', '3009990000');
+        raise exception 'the per-phone daily ceiling was not enforced';
+    exception when others then
+        if sqlerrm not like '%ReservationLimitError%' then raise; end if;
+    end;
+end $$;
+reset role;
+insert into public.category_reservations (
+    plate, category_id, reserved_until, status, lot_id, customer_name,
+    customer_phone, source)
+select 'SECHOLD' || g, c.id, now() + interval '3 hours', 'active', 1, 'Hold',
+       '30088' || lpad(g::text, 5, '0'), 'public'
+  from public.categories c, generate_series(1, (
+      select public_booking_max_active_holds from public.parking_settings where lot_id = 1)) g
+ where c.name = 'secbook';
+set local role anon;
+do $$
+begin
+    begin
+        perform public.public_create_reservation(
+            1, 'SECHOLDX', current_setting('test.sec_book')::integer,
+            now() + interval '2 hours', 'Late', '3007770000');
+        raise exception 'the active public holds cap was not enforced';
+    exception when others then
+        if sqlerrm not like '%CategoryFullError%' then raise; end if;
+    end;
+end $$;
+reset role;
+-- Staff holds do not count toward the public cap, and freeing a public hold
+-- lets the next customer in.
+update public.category_reservations set status = 'cancelled' where plate = 'SECHOLD1';
+set local role anon;
+do $$
+declare
+    booked jsonb;
+begin
+    booked := public.public_create_reservation(
+        1, 'SECHOLDX', current_setting('test.sec_book')::integer,
+        now() + interval '2 hours', 'Late', '3007770000');
+    if booked ->> 'status' <> 'active' then
+        raise exception 'a booking under the caps failed: %', booked;
+    end if;
+end $$;
+reset role;
+update public.parking_settings set public_booking_hourly_limit = 20 where lot_id = 1;
+
+-- Public evidence: every session carries a random 128-bit token, and the
+-- token alone resolves the session for the public page.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+set local request.headers = '{"x-lot-id":"1"}';
+do $$
+declare
+    sid integer := (select s.id from public.parking_sessions s
+                      join public.vehicles v on v.id = s.vehicle_id
+                     where v.plate = 'SECOVER' order by s.id desc limit 1);
+    token text;
+begin
+    if exists (select 1 from public.parking_sessions where access_token is null) then
+        raise exception 'a session has no access token (backfill)';
+    end if;
+    token := public.session_access_token(sid);
+    if token !~ '^[0-9a-f]{32}$' then
+        raise exception 'the access token is not 128 random bits in hex: %', token;
+    end if;
+    if (select count(distinct access_token) from public.parking_sessions)
+       <> (select count(*) from public.parking_sessions) then
+        raise exception 'access tokens are not unique';
+    end if;
+    perform set_config('test.sec_token', token, true);
+    perform set_config('test.sec_session', sid::text, true);
+end $$;
+
+set local role anon;
+do $$
+declare
+    summary jsonb;
+begin
+    summary := public.public_session_summary_by_token(current_setting('test.sec_token'));
+    if (summary ->> 'session_id')::integer <> current_setting('test.sec_session')::integer then
+        raise exception 'the token did not resolve its session: %', summary;
+    end if;
+    begin
+        perform public.public_session_summary_by_token(repeat('0', 32));
+        raise exception 'an unknown token resolved a session';
+    exception when others then
+        if sqlerrm not like '%SessionNotFoundError%' then raise; end if;
+    end;
+    begin
+        perform public.public_evidence_lookup(current_setting('test.sec_token'));
+        raise exception 'anon called the service-role evidence lookup';
+    exception when insufficient_privilege then
+        null;
+    end;
+end $$;
+reset role;
+
+set local role service_role;
+do $$
+declare
+    found jsonb;
+begin
+    found := public.public_evidence_lookup(current_setting('test.sec_token'));
+    if (found ->> 'session_id')::integer <> current_setting('test.sec_session')::integer
+       or found ->> 'plate' <> 'SECOVER' then
+        raise exception 'the evidence lookup is wrong: %', found;
+    end if;
+    if public.public_evidence_lookup('not-a-token') is not null then
+        raise exception 'a malformed token resolved something';
+    end if;
+end $$;
+reset role;
+
+-- Another lot cannot read this lot's tokens.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+set local request.headers = '{"x-lot-id":"2"}';
+do $$
+begin
+    begin
+        perform public.session_access_token(current_setting('test.sec_session')::integer);
+        raise exception 'a member of lot 2 read a lot 1 token';
+    exception when others then
+        if sqlerrm not like '%SessionNotFoundError%' then raise; end if;
+    end;
+end $$;
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+
 rollback;
