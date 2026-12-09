@@ -620,4 +620,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('TCK-000002'), findsOneWidget);
   });
+
+  Future<FakeVehicleHistoryRepository> pumpHistory(
+    WidgetTester tester,
+    VehicleHistory history, {
+    Size size = const Size(360, 1200),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = FakeVehicleHistoryRepository(history: history);
+    final cubit = VehicleHistoryCubit(repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(
+          value: cubit,
+          child: VehicleHistoryPage(
+            initialPlate: history.plate,
+            onCheckIn: (_, _) {},
+            onCharge: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return repository;
+  }
+
+  testWidgets('A11y: a closed session with every chip and action fits 360 dp', (
+    tester,
+  ) async {
+    await pumpHistory(tester, sampleHistory(ownerPhone: '+57 300 111 2233'));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Reimprimir ticket'), findsWidgets);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
+  testWidgets('Empty: a vehicle without visits explains it and offers entry', (
+    tester,
+  ) async {
+    final history = VehicleHistory(
+      plate: 'ZZZ999',
+      vehicleId: 5,
+      categoryName: 'car',
+      visits: 0,
+      totalSpent: 0,
+      openSessions: 0,
+      sessions: const [],
+    );
+    await pumpHistory(tester, history);
+
+    expect(find.byIcon(Icons.history_toggle_off), findsOneWidget);
+    expect(find.text('Registrar entrada'), findsNWidgets(2));
+  });
+
+  testWidgets('Success: pulling down re-reads the plate', (tester) async {
+    final repository = await pumpHistory(tester, sampleHistory());
+    expect(repository.lookups, ['ABC123']);
+
+    await tester.fling(find.byType(ListView).last, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(repository.lookups, ['ABC123', 'ABC123']);
+  });
+
+  testWidgets('A11y: the search button is named after what it does', (
+    tester,
+  ) async {
+    await pumpHistory(tester, sampleHistory());
+
+    expect(find.byTooltip('Buscar placa'), findsOneWidget);
+  });
 }

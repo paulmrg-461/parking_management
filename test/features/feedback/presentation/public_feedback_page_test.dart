@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -218,5 +220,51 @@ void main() {
     expect(find.text('¿Cómo fue tu visita a Parqueadero Central?'), findsOne);
     expect(repository.lastInviteToken, 'a' * 32);
     expect(repository.inviteCalls, 0);
+  });
+
+  testWidgets('Success: the survey explains why send is disabled', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    expect(
+      find.text('Elige de 1 a 5 estrellas para poder enviar.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('feedback-star-4')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Elige de 1 a 5 estrellas para poder enviar.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('A11y: stars form one exclusive group with the chosen one on', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+    await tester.tap(find.byKey(const Key('feedback-star-3')));
+    await tester.pumpAndSettle();
+
+    final selected = tester.getSemantics(
+      find.byKey(const Key('feedback-star-3')),
+    );
+    expect(selected.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+    expect(selected.flagsCollection.isChecked, CheckedState.isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('Failure: an empty plate on the gate says so', (tester) async {
+    await _pump(tester, plate: null);
+
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Escribe la placa del recibo para continuar.'),
+      findsOneWidget,
+    );
   });
 }

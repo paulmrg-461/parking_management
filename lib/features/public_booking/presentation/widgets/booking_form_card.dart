@@ -1,0 +1,302 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/tokens.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/plate_input_field.dart';
+import '../../domain/phone_rules.dart';
+import '../booking_helpers.dart';
+import 'booking_error_banner.dart';
+
+/// The reservation form. The vehicle type is picked in the cards above; the
+/// card echoes that choice (or its error) right next to the submit so the
+/// customer never has to scroll back to find out why nothing happened.
+class BookingFormCard extends StatelessWidget {
+  const BookingFormCard({
+    super.key,
+    required this.formKey,
+    required this.plate,
+    required this.phone,
+    required this.name,
+    required this.hours,
+    required this.submitting,
+    required this.error,
+    required this.onHours,
+    required this.onSubmit,
+    required this.onPolicies,
+    this.categoryName,
+    this.categoryError,
+    this.captcha,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final TextEditingController plate;
+  final TextEditingController phone;
+  final TextEditingController name;
+  final int hours;
+  final bool submitting;
+  final String? error;
+  final ValueChanged<int> onHours;
+  final VoidCallback onSubmit;
+  final VoidCallback onPolicies;
+
+  /// Name of the category picked above (null until the customer picks one).
+  final String? categoryName;
+
+  /// "Elige un tipo de vehículo", shown inside the form after a failed submit.
+  final String? categoryError;
+
+  /// Security check shown above the submit (null when not configured).
+  final Widget? captcha;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Form(
+          key: formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _FormTitle(categoryName: categoryName, error: categoryError),
+              const SizedBox(height: Space.md),
+              _Fields(plate: plate, phone: phone, name: name),
+              const SizedBox(height: Space.xs),
+              _DurationPicker(hours: hours, onHours: onHours),
+              if (captcha != null) ...[
+                const SizedBox(height: Space.md),
+                captcha!,
+              ],
+              if (error != null) ...[
+                const SizedBox(height: Space.sm),
+                BookingErrorBanner(message: error!),
+              ],
+              const SizedBox(height: Space.md),
+              _SubmitButton(submitting: submitting, onSubmit: onSubmit),
+              const SizedBox(height: Space.xs),
+              _LegalLine(onPolicies: onPolicies),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FormTitle extends StatelessWidget {
+  const _FormTitle({required this.categoryName, required this.error});
+
+  final String? categoryName;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final chosen = categoryName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.person_outline, color: scheme.primary),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Text(
+                l10n.bookingFormTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (chosen != null) ...[
+          const SizedBox(height: Space.xs),
+          Text(
+            l10n.publicBookingChosenCategory(categoryLabel(chosen)),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        if (error != null) ...[
+          const SizedBox(height: Space.xs),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Fields extends StatelessWidget {
+  const _Fields({required this.plate, required this.phone, required this.name});
+
+  final TextEditingController plate;
+  final TextEditingController phone;
+  final TextEditingController name;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PlateInputField(
+          controller: plate,
+          label: l10n.plateLabel,
+          validator: (value) =>
+              (value ?? '').trim().length < 3 ? l10n.bookingErrorPlate : null,
+        ),
+        const SizedBox(height: Space.sm),
+        TextFormField(
+          controller: phone,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.telephoneNumberNational],
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(12),
+          ],
+          decoration: InputDecoration(
+            labelText: l10n.bookingPhone,
+            hintText: l10n.bookingPhoneHint,
+            helperText: l10n.publicBookingPhoneHelper,
+          ),
+          validator: (value) => normalizeMobilePhone(value ?? '') == null
+              ? l10n.bookingErrorPhone
+              : null,
+        ),
+        const SizedBox(height: Space.sm),
+        TextFormField(
+          controller: name,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.name],
+          maxLength: 120,
+          decoration: InputDecoration(
+            labelText: l10n.bookingName,
+            counterText: '',
+          ),
+          validator: (value) =>
+              (value ?? '').trim().isEmpty ? l10n.bookingErrorName : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _DurationPicker extends StatelessWidget {
+  const _DurationPicker({required this.hours, required this.onHours});
+
+  final int hours;
+  final ValueChanged<int> onHours;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final until = DateTime.now().add(Duration(hours: hours));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.bookingDuration,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: Space.xs),
+        Wrap(
+          spacing: Space.xs,
+          runSpacing: Space.xs,
+          children: [
+            for (final value in const [1, 2, 4, 8])
+              ChoiceChip(
+                label: Text(l10n.bookingDurationHours(value)),
+                selected: hours == value,
+                showCheckmark: false,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (_) => onHours(value),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.xs),
+        Text(
+          l10n.publicBookingHoldUntil(Formatters.time(until)),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SubmitButton extends StatelessWidget {
+  const _SubmitButton({required this.submitting, required this.onSubmit});
+
+  final bool submitting;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FilledButton.icon(
+      onPressed: submitting ? null : onSubmit,
+      icon: submitting
+          ? const SizedBox.square(
+              dimension: Space.lg - Space.xs,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.event_available),
+      label: Text(submitting ? l10n.bookingSubmitting : l10n.bookingSubmit),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(Layout.minTouch + Space.xs),
+      ),
+    );
+  }
+}
+
+class _LegalLine extends StatelessWidget {
+  const _LegalLine({required this.onPolicies});
+
+  final VoidCallback onPolicies;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          l10n.bookingLegal,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        TextButton(
+          onPressed: onPolicies,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, Layout.minTouch),
+          ),
+          child: Text(l10n.bookingPolicies),
+        ),
+      ],
+    );
+  }
+}

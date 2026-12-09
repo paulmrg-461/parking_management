@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/evidence/application/evidence_cubit.dart';
 import 'package:parking_management/features/evidence/domain/entities/public_evidence.dart';
 import 'package:parking_management/features/evidence/presentation/public_evidence_page.dart';
@@ -209,5 +210,70 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const Key('evidence_plate')), findsNothing);
+  });
+
+  testWidgets('Failure: an empty plate says so instead of doing nothing', (
+    tester,
+  ) async {
+    final repository = FakeEvidenceRepository();
+    await pumpPage(tester, repository, plate: null);
+
+    await tester.tap(find.byKey(const Key('evidence_unlock')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Escribe la placa del recibo para continuar.'),
+      findsOneWidget,
+    );
+    expect(repository.calls, 0);
+  });
+
+  testWidgets('Failure: a connection error offers a retry, not "invalid"', (
+    tester,
+  ) async {
+    final repository = FakeEvidenceRepository(error: const NetworkFailure());
+    await pumpPage(tester, repository);
+
+    expect(
+      find.textContaining('No pudimos cargar las evidencias'),
+      findsOneWidget,
+    );
+    expect(find.text('Reintentar'), findsOneWidget);
+
+    repository.error = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clave de acceso: ABC123'), findsOneWidget);
+  });
+
+  testWidgets('Success: a photo opens a zoomable in-page viewer', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      FakeEvidenceRepository(
+        evidence: PublicEvidence(
+          plate: 'ABC123',
+          entryTime: DateTime(2026, 10, 28, 8),
+          photos: [
+            EvidenceMedia(
+              url: 'https://x/1.jpg',
+              takenAt: DateTime(2026, 10, 28, 8, 5),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.textContaining('Tomada'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('Foto 1 de 1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('Abrir original'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('evidence_viewer_close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
   });
 }

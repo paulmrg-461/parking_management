@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -663,5 +664,63 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Reserva tu espacio'), findsOneWidget);
+  });
+
+  testWidgets('Failure: submitting without a type explains it in the form', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await tester.enterText(find.byType(TextField).at(0), 'ABC123');
+    await tester.enterText(find.byType(TextField).at(1), '3001112233');
+    await tester.enterText(find.byType(TextField).at(2), 'Ana');
+    await _tap(tester, 'Reservar espacio');
+
+    expect(find.text('Elige un tipo de vehículo'), findsOneWidget);
+    expect(find.textContaining('Tipo elegido'), findsNothing);
+
+    await tester.tap(find.text('Car'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Elige un tipo de vehículo'), findsNothing);
+    expect(find.text('Tipo elegido: Car'), findsOneWidget);
+  });
+
+  testWidgets('Success: the form says why the phone is asked', (tester) async {
+    await _pump(tester);
+
+    expect(
+      find.text('Lo usamos para que puedas consultar o cancelar tu reserva.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Success: the confirmation code can be copied', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pump(tester);
+    await _fillForm(tester);
+    await _tap(tester, 'Reservar espacio');
+
+    expect(find.textContaining('Guarda este código'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('booking_copy_code')));
+    await tester.pumpAndSettle();
+
+    expect(copied, ['12']);
+    expect(find.text('Código copiado'), findsOneWidget);
   });
 }
