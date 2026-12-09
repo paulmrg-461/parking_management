@@ -55,15 +55,47 @@ void main() {
     expect(await outbox.listPending(), isEmpty);
   });
 
+  test('Security: legacy entries become dead letters, never pending', () async {
+    await inner.enqueue(_mutation(1));
+    current = 'beto';
+
+    final snap = await outbox.snapshot();
+
+    expect(snap.pending, isEmpty);
+    final dead = snap.deadLetters.single.value;
+    expect(dead.lastError, PendingMutation.legacyOwnerUnknown);
+    expect(dead.userKey, isNull);
+    expect(await outbox.listPending(), isEmpty);
+  });
+
   test(
-    'Success: legacy entries without an owner replay for whoever signs in',
+    'Success: retrying a legacy dead letter stamps the current user',
     () async {
       await inner.enqueue(_mutation(1));
       current = 'beto';
+      final key = (await outbox.listDeadLetters()).single.key;
 
-      expect((await outbox.snapshot()).pending.single.value.userKey, isNull);
+      await outbox.replace(
+        key,
+        (await outbox.listDeadLetters()).single.value.retried(),
+      );
+
+      final pending = (await outbox.listPending()).single.value;
+      expect(pending.userKey, 'beto');
+      expect(pending.deadLettered, isFalse);
+      expect(pending.lastError, isNull);
     },
   );
+
+  test('Success: new entries are unaffected by the quarantine', () async {
+    await outbox.enqueue(_mutation(1));
+    await inner.enqueue(_mutation(2));
+
+    final snap = await outbox.snapshot();
+
+    expect(snap.pending.single.value.entityId, 1);
+    expect(snap.deadLetters.single.value.entityId, 2);
+  });
 
   test('Failure: dead letters stay visible to the operator on duty', () async {
     await inner.enqueue(_mutation(1, owner: 'ana', dead: true));

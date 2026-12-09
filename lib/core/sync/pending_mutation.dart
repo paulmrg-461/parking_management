@@ -82,9 +82,28 @@ class PendingMutation extends Equatable {
   PendingMutation ownedBy(String user) =>
       userKey != null ? this : _copyWithOwner(user);
 
-  /// Whether [user]'s session may replay this entry: their own entries plus
-  /// legacy, unowned ones.
-  bool replayableBy(String user) => userKey == null || userKey == user;
+  /// Marker stored in [lastError] when a legacy entry (no [userKey]) is parked
+  /// for manual review instead of being replayed by an arbitrary user.
+  static const legacyOwnerUnknown = 'LegacyOwnerUnknown';
+
+  /// Whether [user]'s session may replay this entry: only their own. Legacy,
+  /// unowned entries are never replayed automatically.
+  bool replayableBy(String user) => userKey == user;
+
+  /// Whether this is a pending entry written before owners were recorded.
+  bool get isLegacyPending => userKey == null && state == 'pending';
+
+  /// Parks a legacy entry for manual review.
+  PendingMutation asLegacyDeadLetter() =>
+      recordFailure(legacyOwnerUnknown, deadLettered: true);
+
+  /// Returns a dead letter to the queue with a clean retry state.
+  PendingMutation retried() => _copy(
+    attempts: 0,
+    lastError: null,
+    nextAttemptAt: null,
+    deadLettered: false,
+  );
 
   /// `pending`, `conflict` or `deadLetter` (the only three shapes a queue
   /// entry can have).

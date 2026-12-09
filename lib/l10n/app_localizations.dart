@@ -2042,6 +2042,18 @@ abstract class AppLocalizations {
   /// **'{count} en cola, se reintentarán solos.'**
   String syncQueued(int count);
 
+  /// No description provided for @syncRetry.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar cambio'**
+  String get syncRetry;
+
+  /// No description provided for @syncLegacyOwnerUnknown.
+  ///
+  /// In es, this message translates to:
+  /// **'Este cambio se encolo antes de registrar su autor. Revisalo y reintentalo o descartalo.'**
+  String get syncLegacyOwnerUnknown;
+
   /// No description provided for @syncDiscard.
   ///
   /// In es, this message translates to:

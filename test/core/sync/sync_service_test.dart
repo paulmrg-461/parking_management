@@ -8,6 +8,7 @@ import 'package:parking_management/core/sync/conflict/conflict_resolution.dart';
 import 'package:parking_management/core/sync/mutation_replayer.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:parking_management/core/sync/sync_service.dart';
+import 'package:parking_management/core/sync/user_scoped_sync_outbox.dart';
 
 import '../../helpers/fake_sync_outbox.dart';
 
@@ -106,6 +107,30 @@ class _Harness {
 }
 
 void main() {
+  group('SyncService legacy entries', () {
+    test(
+      'Security: legacy entry is dead-lettered unsent; retry replays it',
+      () async {
+        final inner = FakeSyncOutbox();
+        final scoped = UserScopedSyncOutbox(inner, () async => 'beto');
+        final vehicles = _FakeReplayer(MutationEntity.vehicle);
+        final service = SyncService(scoped, _FakeConnectivity(), [vehicles]);
+        await inner.enqueue(_vehicleUpdate(1));
+
+        await service.flush();
+
+        expect(vehicles.replayed, isEmpty);
+        final dead = (await scoped.listDeadLetters()).single;
+        expect(dead.value.lastError, PendingMutation.legacyOwnerUnknown);
+
+        await service.retry(dead.key);
+
+        expect(vehicles.replayed.single.userKey, 'beto');
+        expect(inner.all, isEmpty);
+      },
+    );
+  });
+
   group('SyncService conflicts', () {
     test(
       'Success: a disjoint change auto-applies and rebases the entry',

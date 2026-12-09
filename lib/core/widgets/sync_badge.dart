@@ -193,6 +193,11 @@ class _DeadLetterTile extends StatelessWidget {
         MutationEntity.settings => l10n.entitySettings,
       };
 
+  static String _reason(AppLocalizations l10n, String? error) =>
+      error == PendingMutation.legacyOwnerUnknown
+      ? l10n.syncLegacyOwnerUnknown
+      : error ?? l10n.syncUnknownError;
+
   @override
   Widget build(BuildContext context) {
     final mutation = entry.value;
@@ -204,11 +209,22 @@ class _DeadLetterTile extends StatelessWidget {
         color: Theme.of(context).colorScheme.error,
       ),
       title: Text('${_label(context.l10n, mutation.entityType)}$id'),
-      subtitle: Text(mutation.lastError ?? context.l10n.syncUnknownError),
-      trailing: IconButton(
-        tooltip: context.l10n.syncDiscard,
-        icon: const Icon(Icons.delete_outline),
-        onPressed: () => context.read<SyncStatusCubit>().discard(entry.key),
+      subtitle: Text(_reason(context.l10n, mutation.lastError)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: Key('sync-retry-${entry.key}'),
+            tooltip: context.l10n.syncRetry,
+            icon: const Icon(Icons.replay),
+            onPressed: () => context.read<SyncStatusCubit>().retry(entry.key),
+          ),
+          IconButton(
+            tooltip: context.l10n.syncDiscard,
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => context.read<SyncStatusCubit>().discard(entry.key),
+          ),
+        ],
       ),
     );
   }

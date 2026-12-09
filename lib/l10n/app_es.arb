@@ -679,6 +679,8 @@
       }
     }
   },
+  "syncRetry": "Reintentar cambio",
+  "syncLegacyOwnerUnknown": "Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.",
   "syncDiscard": "Descartar cambio",
   "syncUnknownError": "Error desconocido",
   "entityVehicle": "Vehículo",

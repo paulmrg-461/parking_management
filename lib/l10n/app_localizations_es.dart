@@ -1175,6 +1175,13 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get syncRetry => 'Reintentar cambio';
+
+  @override
+  String get syncLegacyOwnerUnknown =>
+      'Este cambio se encolo antes de registrar su autor. Revisalo y reintentalo o descartalo.';
+
+  @override
   String get syncDiscard => 'Descartar cambio';
 
   @override

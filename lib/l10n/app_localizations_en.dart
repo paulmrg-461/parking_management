@@ -1163,6 +1163,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get syncRetry => 'Retry change';
+
+  @override
+  String get syncLegacyOwnerUnknown =>
+      'This change was queued before owners were tracked. Review it, then retry or discard it.';
+
+  @override
   String get syncDiscard => 'Discard change';
 
   @override

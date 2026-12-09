@@ -7,6 +7,7 @@ import 'sync_outbox.dart';
 import '../state/resilient_cubit.dart';
 
 typedef DeadLetterDiscarder = Future<void> Function(int key);
+typedef DeadLetterRetrier = Future<void> Function(int key);
 typedef ConflictResolver = Future<void> Function(
   int key,
   ConflictResolution resolution,
@@ -37,8 +38,13 @@ class SyncStatus extends Equatable {
 /// Exposes the outbox size (pending + dead letters) for the `SyncBadge`
 /// and lets the operator discard a dead letter.
 class SyncStatusCubit extends ResilientCubit<SyncStatus> {
-  SyncStatusCubit(this._outbox, this._discard, [this._flush, this._resolve])
-    : super(const SyncStatus()) {
+  SyncStatusCubit(
+    this._outbox,
+    this._discard, [
+    this._flush,
+    this._resolve,
+    this._retry,
+  ]) : super(const SyncStatus()) {
     _subscription = _outbox.watch().listen((_) => _reload());
   }
 
@@ -46,6 +52,7 @@ class SyncStatusCubit extends ResilientCubit<SyncStatus> {
   final DeadLetterDiscarder _discard;
   final Future<void> Function()? _flush;
   final ConflictResolver? _resolve;
+  final DeadLetterRetrier? _retry;
   late final StreamSubscription<void> _subscription;
   Future<void>? _loading;
   bool _stale = false;
@@ -91,6 +98,12 @@ class SyncStatusCubit extends ResilientCubit<SyncStatus> {
 
   Future<void> discard(int key) async {
     await _discard(key);
+    await load();
+  }
+
+  /// Puts a dead letter back in the queue (stamped with the current user).
+  Future<void> retry(int key) async {
+    await _retry?.call(key);
     await load();
   }
 

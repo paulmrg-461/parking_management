@@ -125,13 +125,13 @@ void _userKeyTests() {
       );
     });
 
-    test('Failure: a legacy entry has no owner and any user may replay it', () {
+    test('Security: a legacy entry has no owner and nobody may replay it', () {
       final legacy = PendingMutation.fromJson(
         _update().toJson()..remove('userKey'),
       );
 
       expect(legacy.userKey, isNull);
-      expect(legacy.replayableBy('beto'), isTrue);
+      expect(legacy.replayableBy('beto'), isFalse);
     });
 
     test('Security: an owned entry is replayable only by its owner', () {

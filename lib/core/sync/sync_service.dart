@@ -123,6 +123,18 @@ class SyncService {
     }
   }
 
+  /// Returns a dead letter to the pending queue (clean retry state) and
+  /// flushes. A legacy entry is stamped with the current user by the
+  /// user-scoped outbox.
+  Future<void> retry(int key) async {
+    for (final entry in await _outbox.listDeadLetters()) {
+      if (entry.key == key) {
+        await _outbox.replace(key, entry.value.retried());
+      }
+    }
+    await flush();
+  }
+
   /// 2^[attempts] seconds, capped at [maxBackoff].
   static Duration backoffFor(int attempts) {
     final seconds = pow(2, attempts).toInt();

@@ -645,6 +645,8 @@
   "errorAnomalyNoteRequired": "Write a note of at least 3 characters",
   "errorInvalidAnomalySetting": "Check the threshold values",
   "syncQueued": "{count} queued, retried automatically.",
+  "syncRetry": "Retry change",
+  "syncLegacyOwnerUnknown": "This change was queued before owners were tracked. Review it, then retry or discard it.",
   "syncDiscard": "Discard change",
   "syncUnknownError": "Unknown error",
   "entityVehicle": "Vehicle",

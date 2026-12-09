@@ -17,9 +17,10 @@ typedef CurrentUserKey = Future<String?> Function();
 ///   review them.
 ///
 /// Legacy entries (queued before this decorator existed, `userKey == null`)
-/// are replayed by whoever is signed in, which is the behaviour those entries
-/// were written under. Every new entry is stamped, so the window closes as
-/// soon as the old queue drains.
+/// have an unknown owner, so they are never replayed automatically: reading
+/// the queue parks them as dead letters ([PendingMutation.legacyOwnerUnknown])
+/// for manual review. Retrying one (a `replace` with a pending, unowned
+/// mutation) stamps it with the current user so it can replay.
 class UserScopedSyncOutbox implements SyncOutbox {
   UserScopedSyncOutbox(this._inner, this._currentUser);
 
@@ -34,7 +35,7 @@ class UserScopedSyncOutbox implements SyncOutbox {
 
   @override
   Future<OutboxSnapshot> snapshot() async {
-    final all = await _inner.snapshot();
+    final all = await _quarantineLegacy(await _inner.snapshot());
     return OutboxSnapshot(
       pending: await _scoped(all.pending),
       deadLetters: all.deadLetters,
@@ -43,11 +44,11 @@ class UserScopedSyncOutbox implements SyncOutbox {
   }
 
   @override
-  Future<List<OutboxEntry>> listPending() async =>
-      _scoped(await _inner.listPending());
+  Future<List<OutboxEntry>> listPending() async => (await snapshot()).pending;
 
   @override
-  Future<List<OutboxEntry>> listDeadLetters() => _inner.listDeadLetters();
+  Future<List<OutboxEntry>> listDeadLetters() async =>
+      (await snapshot()).deadLetters;
 
   @override
   Future<List<OutboxEntry>> listConflicts() => _inner.listConflicts();
@@ -57,14 +58,30 @@ class UserScopedSyncOutbox implements SyncOutbox {
       _inner.settle(key, expected);
 
   @override
-  Future<void> replace(int key, PendingMutation mutation) =>
-      _inner.replace(key, mutation);
+  Future<void> replace(int key, PendingMutation mutation) async {
+    final user = await _user();
+    final stamp = user != null && mutation.isLegacyPending;
+    await _inner.replace(key, stamp ? mutation.ownedBy(user) : mutation);
+  }
 
   @override
   Future<void> remove(int key) => _inner.remove(key);
 
   @override
   Stream<void> watch() => _inner.watch();
+
+  /// Moves unowned pending entries to the dead letters, returning the
+  /// snapshot as it stands afterwards.
+  Future<OutboxSnapshot> _quarantineLegacy(OutboxSnapshot all) async {
+    final legacy = all.pending.where((e) => e.value.isLegacyPending).toList();
+    if (legacy.isEmpty) {
+      return all;
+    }
+    for (final entry in legacy) {
+      await _inner.replace(entry.key, entry.value.asLegacyDeadLetter());
+    }
+    return _inner.snapshot();
+  }
 
   /// Usernames map to `<username>@parking.local`, so case and padding never
   /// identify a different user.

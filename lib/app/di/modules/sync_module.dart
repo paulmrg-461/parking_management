@@ -67,6 +67,7 @@ void registerSyncModule(GetIt sl) {
         sl<SyncService>().discard,
         sl<SyncService>().flush,
         sl<SyncService>().resolve,
+        sl<SyncService>().retry,
       ),
     );
 }
