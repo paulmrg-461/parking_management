@@ -3946,5 +3946,103 @@
   "errorLotRequired": "Selecciona un parqueadero para continuar",
   "errorInvalidRole": "El rol indicado no es válido",
   "errorLotAccessDenied": "No tienes acceso a este parqueadero",
-  "errorReservationLimit": "Se alcanzó el límite de reservas. Intenta más tarde"
+  "errorReservationLimit": "Se alcanzó el límite de reservas. Intenta más tarde",
+  "checkInOfflineHint": "Sin conexión: la entrada se guardará y se enviará al volver la red.",
+  "checkOutOfflineHint": "Sin conexión: el cobro se guardará y se enviará al volver la red.",
+  "checkOutQueued": "Cobro de {plate} guardado sin conexión; se enviará al volver la red.",
+  "@checkOutQueued": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "shellUnreadSemantics": "{count} sin leer",
+  "@shellUnreadSemantics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftSurplus": "Sobrante",
+  "shiftShortfall": "Faltante",
+  "shiftExpectedAfter": "Efectivo esperado tras el movimiento: {amount}",
+  "@shiftExpectedAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftWithdrawExceeds": "El retiro supera el efectivo esperado ({amount})",
+  "@shiftWithdrawExceeds": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftMoreActions": "Más acciones",
+  "shiftCountHint": "Cuenta todo el efectivo físico de la caja, incluido el fondo inicial.",
+  "settingsFixErrors": "Revisa los campos marcados antes de guardar",
+  "settingsSensitiveTitle": "Confirmar cambios sensibles",
+  "settingsSensitiveCurrency": "Cambiar la moneda no convierte los precios ni los registros existentes.",
+  "settingsSensitiveMinVersion": "Las versiones de la app anteriores a {version} quedarán bloqueadas hasta que se actualicen.",
+  "@settingsSensitiveMinVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSensitiveConfirm": "Guardar de todos modos",
+  "publicBookingChosenCategory": "Tipo elegido: {name}",
+  "@publicBookingChosenCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "publicBookingPhoneHelper": "Lo usamos para que puedas consultar o cancelar tu reserva.",
+  "publicBookingHoldUntil": "Tu cupo quedaría reservado hasta las {when}.",
+  "@publicBookingHoldUntil": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "publicBookingKeepCode": "Guarda este código: junto con tu celular te permite consultar o cancelar la reserva.",
+  "publicBookingCopyCode": "Copiar código",
+  "publicBookingCodeCopied": "Código copiado",
+  "evidencePlateRequired": "Escribe la placa del recibo para continuar.",
+  "evidenceLoadFailed": "No pudimos cargar las evidencias. Revisa tu conexión e inténtalo de nuevo.",
+  "evidencePhotoTaken": "Tomada {when}",
+  "@evidencePhotoTaken": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "evidencePhotoSemantics": "Foto {index} de {total}, tomada {when}. Toca para ampliar.",
+  "@evidencePhotoSemantics": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "evidenceViewerHint": "Pellizca para acercar",
+  "evidenceOpenOriginal": "Abrir original",
+  "feedbackPickRating": "Elige de 1 a 5 estrellas para poder enviar.",
+  "historySearchAction": "Buscar placa"
 }

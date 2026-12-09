@@ -23,6 +23,7 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/fake_check_out_repository.dart';
 import '../../helpers/fake_notification_repository.dart';
 import '../../helpers/fake_key_value_store.dart';
+import '../../helpers/fake_lots_repository.dart';
 import '../../helpers/fake_settings_repository.dart';
 import '../../helpers/fake_sync_outbox.dart';
 
@@ -681,6 +682,94 @@ void main() {
     expect(locale.state?.languageCode, 'en');
     expect(find.text('Idioma'), findsNothing);
     expect(find.text('Language'), findsOneWidget);
+  });
+
+  testWidgets('Success: the drawer groups destinations like the sidebar', (
+    tester,
+  ) async {
+    await pumpApp(tester, role: UserRole.admin);
+
+    await tester.tap(find.text('Menú'));
+    await tester.pumpAndSettle();
+
+    final drawer = find.byType(Drawer);
+    for (final label in ['OPERACIÓN', 'GESTIÓN']) {
+      expect(
+        find.descendant(of: drawer, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('Success: the phone drawer offers the lot switcher', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      role: UserRole.admin,
+      lots: [
+        sampleLot(),
+        sampleLot(id: 2, code: 'SUR', name: 'Sede Sur'),
+      ],
+    );
+
+    await tester.tap(find.text('Menú'));
+    await tester.pumpAndSettle();
+
+    final drawer = find.byType(Drawer);
+    expect(
+      find.descendant(of: drawer, matching: find.text('Central')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: drawer, matching: find.text('Central')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sede Sur'), findsOneWidget);
+  });
+
+  testWidgets('Success: a single-lot user sees no switcher in the drawer', (
+    tester,
+  ) async {
+    await pumpApp(tester, role: UserRole.operator);
+
+    await tester.tap(find.text('Menú'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byIcon(Icons.unfold_more),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Success: the drawer shows the pending-sync badge', (
+    tester,
+  ) async {
+    final outbox = FakeSyncOutbox();
+    await outbox.enqueue(
+      PendingMutation(
+        entityType: MutationEntity.vehicle,
+        operation: MutationOperation.delete,
+        entityId: 1,
+        payloadJson: null,
+        enqueuedAt: DateTime.utc(2026),
+      ),
+    );
+    await pumpApp(tester, role: UserRole.admin, outbox: outbox);
+
+    await tester.tap(find.text('Menú'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(SyncBadge),
+      ),
+      findsOneWidget,
+    );
   });
 }
 

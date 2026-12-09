@@ -10,7 +10,10 @@ import 'package:parking_management/features/settings/presentation/settings_page.
 import '../../../helpers/fake_settings_repository.dart';
 import '../../../helpers/test_app.dart';
 
-Future<void> _pump(WidgetTester tester, FakeParkingSettingsRepository repo) async {
+Future<void> _pump(
+  WidgetTester tester,
+  FakeParkingSettingsRepository repo,
+) async {
   tester.view.physicalSize = const Size(800, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -31,10 +34,7 @@ void main() {
     tester,
   ) async {
     final repo = FakeParkingSettingsRepository(
-      const ParkingSettings(
-        name: 'Central',
-        onlinePaymentsEnabled: true,
-      ),
+      const ParkingSettings(name: 'Central', onlinePaymentsEnabled: true),
     );
     await _pump(tester, repo);
 
@@ -45,7 +45,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings_pass_renewal_links')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('settings_pass_cadence')), '10,5');
+    await tester.enterText(
+      find.byKey(const Key('settings_pass_cadence')),
+      '10,5',
+    );
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Guardar'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));

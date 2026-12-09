@@ -26,11 +26,11 @@ import '../application/settings_cubit.dart';
 import '../../check_out/domain/entities/slot_board.dart';
 import '../../spots/domain/repositories/spot_repository.dart';
 import '../domain/entities/parking_settings.dart';
-
-final _websitePattern = RegExp(
-  r'^(https?://)?[\w-]+(\.[\w-]+)+(:\d+)?(/.*)?$',
-  caseSensitive: false,
-);
+import 'settings_validators.dart';
+import 'widgets/map_maintenance_note.dart';
+import 'widgets/settings_branding_cards.dart';
+import 'widgets/settings_save_bar.dart';
+import 'widgets/settings_section_index.dart';
 
 /// Admin-only form for the singleton parking identity plus logo upload.
 class SettingsPage extends StatefulWidget {
@@ -179,6 +179,25 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  List<SettingsSection> _sections(BuildContext context) {
+    final l10n = context.l10n;
+    return [
+      (Icons.badge_outlined, l10n.settingsSectionIdentity, _identityKey),
+      (
+        Icons.local_police_outlined,
+        l10n.settingsSectionEmergency,
+        _emergencyKey,
+      ),
+      (Icons.grid_view_rounded, l10n.settingsSectionSpaces, _spacesKey),
+      (Icons.photo_camera_outlined, l10n.settingsSectionEvidence, _evidenceKey),
+      (Icons.chat_outlined, l10n.settingsSectionMessaging, _messagingKey),
+      (Icons.qr_code_2_outlined, l10n.settingsOnlinePayments, _onlineKey),
+      (Icons.autorenew, l10n.settingsPassRenewal, _passRenewalKey),
+      (Icons.tune, l10n.settingsSectionPreferences, _preferencesKey),
+      (Icons.gavel_outlined, l10n.settingsSectionLegal, _legalKey),
+    ];
+  }
+
   /// Bay counts per group, so the form can explain that out-of-service is per
   /// bay once a map exists. Best effort: without a map the counters stay.
   Future<void> _loadSpotCounts() async {
@@ -306,10 +325,13 @@ class _SettingsPageState extends State<SettingsPage> {
           Space.xxl,
         ),
         children: [
-          _logoSection(context, settings),
-          _coverSection(context, settings),
+          SettingsLogoCard(name: settings.name, onPick: _uploadLogo),
+          SettingsCoverCard(
+            configured: settings.hasCover,
+            onPick: _uploadCover,
+          ),
           if (MediaQuery.sizeOf(context).width >= 720) ...[
-            _sectionIndex(context),
+            SettingsSectionIndex(sections: _sections(context), onJump: _jumpTo),
             const SizedBox(height: Space.md),
           ],
           const SizedBox(height: Space.lg),
@@ -359,7 +381,7 @@ class _SettingsPageState extends State<SettingsPage> {
             decoration: InputDecoration(labelText: l10n.settingsWebsite),
             validator: (value) {
               final text = value?.trim() ?? '';
-              return text.isNotEmpty && !_websitePattern.hasMatch(text)
+              return text.isNotEmpty && !websitePattern.hasMatch(text)
                   ? l10n.settingsWebsiteInvalid
                   : null;
             },
@@ -426,7 +448,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: Space.md),
           if (_carBays > 0)
-            _MapMaintenanceNote(label: l10n.homeCapacityCars, bays: _carBaysOut)
+            MapMaintenanceNote(label: l10n.homeCapacityCars, bays: _carBaysOut)
           else
             TextFormField(
               key: const Key('settings_car_out_of_service'),
@@ -442,7 +464,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           if (_carBays > 0) const SizedBox(height: Space.md),
           if (_motoBays > 0)
-            _MapMaintenanceNote(
+            MapMaintenanceNote(
               label: l10n.homeCapacityMotos,
               bays: _motoBaysOut,
             )
@@ -621,9 +643,8 @@ class _SettingsPageState extends State<SettingsPage> {
             key: const Key('settings_pass_renewal_links'),
             contentPadding: EdgeInsets.zero,
             value: _passRenewalLinks,
-            onChanged: _passRenewalEnabled &&
-                    _onlineEnabled &&
-                    _currency == 'COP'
+            onChanged:
+                _passRenewalEnabled && _onlineEnabled && _currency == 'COP'
                 ? (value) => setState(() => _passRenewalLinks = value)
                 : null,
             title: Text(l10n.settingsPassRenewalLinks),
@@ -723,30 +744,14 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _saveBar(BuildContext context) {
-    final l10n = context.l10n;
-    final settings = switch (context.watch<SettingsCubit>().state) {
-      SettingsLoaded(:final settings) => settings,
-      _ => ParkingSettings.defaults(),
-    };
-    return Material(
-      elevation: 8,
-      color: Theme.of(context).colorScheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.md,
-            Space.sm,
-            Space.md,
-            Space.sm,
-          ),
-          child: FilledButton(
-            key: const Key('settings_save'),
-            onPressed: () => _save(context, settings),
-            child: Text(l10n.actionSave),
-          ),
-        ),
-      ),
+    final state = context.watch<SettingsCubit>().state;
+    final settings = state is SettingsLoaded
+        ? state.settings
+        : ParkingSettings.defaults();
+    final saving = state is SettingsLoaded && state.submission.isInProgress;
+    return SettingsSaveBar(
+      saving: saving,
+      onSave: () => _save(context, settings),
     );
   }
 
@@ -798,45 +803,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// On wide screens the form is long: a chip index jumps to each block.
-  Widget _sectionIndex(BuildContext context) {
-    final l10n = context.l10n;
-    final entries = [
-      (Icons.badge_outlined, l10n.settingsSectionIdentity, _identityKey),
-      (
-        Icons.local_police_outlined,
-        l10n.settingsSectionEmergency,
-        _emergencyKey,
-      ),
-      (Icons.grid_view_rounded, l10n.settingsSectionSpaces, _spacesKey),
-      (Icons.photo_camera_outlined, l10n.settingsSectionEvidence, _evidenceKey),
-      (Icons.chat_outlined, l10n.settingsSectionMessaging, _messagingKey),
-      (Icons.qr_code_2_outlined, l10n.settingsOnlinePayments, _onlineKey),
-      (
-        Icons.autorenew,
-        l10n.settingsPassRenewal,
-        _passRenewalKey,
-      ),
-      (Icons.tune, l10n.settingsSectionPreferences, _preferencesKey),
-      (Icons.gavel_outlined, l10n.settingsSectionLegal, _legalKey),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (icon, label, key) in entries) ...[
-            ActionChip(
-              avatar: Icon(icon, size: 18),
-              label: Text(label),
-              onPressed: () => _jumpTo(key),
-            ),
-            const SizedBox(width: Space.sm),
-          ],
-        ],
-      ),
-    );
-  }
-
   void _jumpTo(GlobalKey key) {
     final target = key.currentContext;
     if (target == null) {
@@ -851,137 +817,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _logoSection(BuildContext context, ParkingSettings settings) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    return BlocBuilder<BrandingCubit, BrandingState>(
-      builder: (context, branding) {
-        final bytes = branding.logoOrNull;
-        return Card(
-          margin: const EdgeInsets.only(bottom: Space.lg),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(Space.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      padding: const EdgeInsets.all(Space.sm),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(Radii.md),
-                      ),
-                      child: bytes == null
-                          ? Icon(
-                              Icons.local_parking_rounded,
-                              size: 36,
-                              color: scheme.onPrimaryContainer,
-                            )
-                          : ClipRRect(
-                              borderRadius: BorderRadius.circular(Radii.sm),
-                              child: Image.memory(
-                                bytes,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => Icon(
-                                  Icons.broken_image_outlined,
-                                  color: scheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            settings.name.isEmpty
-                                ? l10n.appTitle
-                                : settings.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.settingsLogoSection,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: Space.sm),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _uploadLogo,
-                    icon: const Icon(Icons.image_outlined),
-                    label: Text(l10n.settingsLogoPick),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _coverSection(BuildContext context, ParkingSettings settings) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: Space.lg),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.panorama_outlined, color: scheme.primary),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: Text(
-                    l10n.settingsCoverSection,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              settings.hasCover
-                  ? l10n.settingsCoverConfigured
-                  : l10n.settingsCoverHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: Space.sm),
-            FilledButton.tonalIcon(
-              key: const Key('settings_cover_pick'),
-              onPressed: _uploadCover,
-              icon: const Icon(Icons.image_outlined),
-              label: Text(l10n.settingsCoverPick),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _uploadCover() async {
     final pick = widget.pickCover ?? _pickFromGallery;
     final bytes = await pick();
@@ -991,8 +826,39 @@ class _SettingsPageState extends State<SettingsPage> {
     await context.read<SettingsCubit>().uploadCover(bytes);
   }
 
+  /// Currency and the minimum app version affect every device and every
+  /// record, so changing them asks first.
+  Future<bool> _confirmSensitive(
+    BuildContext context,
+    ParkingSettings current,
+  ) async {
+    final l10n = context.l10n;
+    final version = _minVersion.text.trim();
+    final body = _currency != current.currency
+        ? l10n.settingsSensitiveCurrency
+        : version.isNotEmpty && version != current.minAppVersion
+        ? l10n.settingsSensitiveMinVersion(version)
+        : null;
+    if (body == null) {
+      return true;
+    }
+    return ConfirmDialog.show(
+      context,
+      ConfirmDialog(
+        title: l10n.settingsSensitiveTitle,
+        body: body,
+        confirmLabel: l10n.settingsSensitiveConfirm,
+        destructive: true,
+      ),
+    );
+  }
+
   Future<void> _save(BuildContext context, ParkingSettings current) async {
     if (!(_formKey.currentState?.validate() ?? false)) {
+      showErrorSnack(context, context.l10n.settingsFixErrors);
+      return;
+    }
+    if (!await _confirmSensitive(context, current) || !context.mounted) {
       return;
     }
     await context.read<SettingsCubit>().save(
@@ -1018,8 +884,7 @@ class _SettingsPageState extends State<SettingsPage> {
         minAppVersion: _minVersion.text.trim(),
         onlinePaymentsEnabled: _onlineEnabled,
         onlinePaymentGraceMinutes: int.tryParse(_onlineGrace.text.trim()) ?? 15,
-        onlinePaymentMinAmount:
-            Money.parse(_onlineMin.text.trim()) ?? 1500,
+        onlinePaymentMinAmount: Money.parse(_onlineMin.text.trim()) ?? 1500,
         passRenewalEnabled: _passRenewalEnabled,
         passRenewalPaymentLinks: _passRenewalLinks,
         passRenewalCadence: _passCadence.text.trim(),
@@ -1027,61 +892,18 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// Zero-capacity means "no limit", so an out-of-service count only makes
-  /// sense (and is only bounded) when the group has a configured capacity.
-  String? _outOfService(String? value, String capacityText) {
-    final spaces = int.tryParse((value ?? '0').trim());
-    if (spaces == null || spaces < 0 || spaces > 10000) {
-      return context.l10n.invalidAmount;
-    }
-    final capacity = int.tryParse(capacityText.trim()) ?? 0;
-    if (capacity > 0 && spaces > capacity) {
-      return context.l10n.settingsOutOfServiceTooMany;
-    }
-    return null;
-  }
+  String? _outOfService(String? value, String capacity) =>
+      outOfServiceError(value, capacity, context.l10n);
 
-  String? _passCadenceValidator(String? value) {
-    final text = (value ?? '').trim();
-    if (text.isEmpty) {
-      return null;
-    }
-    final parts = text.split(',');
-    final valid = parts.length <= 5 &&
-        parts.every((part) {
-          final days = int.tryParse(part);
-          return days != null && days >= 0 && days <= 30;
-        });
-    return valid ? null : context.l10n.settingsPassRenewalCadenceInvalid;
-  }
+  String? _capacity(String? value) => capacityError(value, context.l10n);
 
-  String? _emergencyPhone(String? value) {
-    final text = (value ?? '').trim();
-    if (text.isEmpty) {
-      return null;
-    }
-    final digits = text.replaceAll(RegExp(r'\D'), '');
-    return digits.length >= 3 && digits.length <= 15
-        ? null
-        : context.l10n.errorInvalidEmergencyPhone;
-  }
+  String? _passCadenceValidator(String? value) =>
+      passCadenceError(value, context.l10n);
 
-  String? _version(String? value) {
-    final text = (value ?? '').trim();
-    if (text.isEmpty) {
-      return null;
-    }
-    return RegExp(r'^\d+\.\d+(\.\d+)?$').hasMatch(text)
-        ? null
-        : context.l10n.settingsMinVersionInvalid;
-  }
+  String? _emergencyPhone(String? value) =>
+      emergencyPhoneError(value, context.l10n);
 
-  String? _capacity(String? value) {
-    final spaces = int.tryParse((value ?? '0').trim());
-    return spaces == null || spaces < 0 || spaces > 10000
-        ? context.l10n.invalidAmount
-        : null;
-  }
+  String? _version(String? value) => minVersionError(value, context.l10n);
 
   Future<void> _uploadLogo() async {
     final pick = widget.pickLogo ?? _pickFromGallery;
@@ -1103,40 +925,5 @@ class _SettingsPageState extends State<SettingsPage> {
       maxWidth: 1024,
     );
     return file == null ? null : await file.readAsBytes();
-  }
-}
-
-class _MapMaintenanceNote extends StatelessWidget {
-  const _MapMaintenanceNote({required this.label, required this.bays});
-
-  final String label;
-  final int bays;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(Space.sm),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(Radii.sm),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.build_circle_outlined,
-            size: 18,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: Space.xs),
-          Expanded(
-            child: Text(
-              '$label · ${context.l10n.settingsOutOfServiceMapHint(bays)}',
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

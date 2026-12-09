@@ -1,6 +1,8 @@
 /// Design tokens (8pt grid). Never hardcode spacing, radii or layout widths
 /// in feature code: use these so the whole app keeps one visual rhythm.
 abstract final class Space {
+  /// Hairline gap between stacked texts (title + subtitle).
+  static const xxs = 2.0;
   static const xs = 4.0;
   static const sm = 8.0;
   static const md = 16.0;
@@ -38,6 +40,16 @@ abstract final class Layout {
 
   /// Evidence thumbnail edge.
   static const thumbnail = 96.0;
+
+  /// Tonal icon tiles that lead a card header (large / compact).
+  static const iconTile = 40.0;
+  static const iconTileSm = 32.0;
+
+  /// Standard glyph size inside navigation rows and tiles.
+  static const navIcon = 20.0;
+
+  /// Cap for dialogs that show forms or summaries on desktop.
+  static const maxDialog = 520.0;
 }
 
 abstract final class Motion {

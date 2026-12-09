@@ -1179,7 +1179,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncLegacyOwnerUnknown =>
-      'Este cambio se encolo antes de registrar su autor. Revisalo y reintentalo o descartalo.';
+      'Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.';
 
   @override
   String get syncDiscard => 'Descartar cambio';
@@ -6774,4 +6774,118 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get errorReservationLimit =>
       'Se alcanzó el límite de reservas. Intenta más tarde';
+
+  @override
+  String get checkInOfflineHint =>
+      'Sin conexión: la entrada se guardará y se enviará al volver la red.';
+
+  @override
+  String get checkOutOfflineHint =>
+      'Sin conexión: el cobro se guardará y se enviará al volver la red.';
+
+  @override
+  String checkOutQueued(String plate) {
+    return 'Cobro de $plate guardado sin conexión; se enviará al volver la red.';
+  }
+
+  @override
+  String shellUnreadSemantics(int count) {
+    return '$count sin leer';
+  }
+
+  @override
+  String get shiftSurplus => 'Sobrante';
+
+  @override
+  String get shiftShortfall => 'Faltante';
+
+  @override
+  String shiftExpectedAfter(String amount) {
+    return 'Efectivo esperado tras el movimiento: $amount';
+  }
+
+  @override
+  String shiftWithdrawExceeds(String amount) {
+    return 'El retiro supera el efectivo esperado ($amount)';
+  }
+
+  @override
+  String get shiftMoreActions => 'Más acciones';
+
+  @override
+  String get shiftCountHint =>
+      'Cuenta todo el efectivo físico de la caja, incluido el fondo inicial.';
+
+  @override
+  String get settingsFixErrors => 'Revisa los campos marcados antes de guardar';
+
+  @override
+  String get settingsSensitiveTitle => 'Confirmar cambios sensibles';
+
+  @override
+  String get settingsSensitiveCurrency =>
+      'Cambiar la moneda no convierte los precios ni los registros existentes.';
+
+  @override
+  String settingsSensitiveMinVersion(String version) {
+    return 'Las versiones de la app anteriores a $version quedarán bloqueadas hasta que se actualicen.';
+  }
+
+  @override
+  String get settingsSensitiveConfirm => 'Guardar de todos modos';
+
+  @override
+  String publicBookingChosenCategory(String name) {
+    return 'Tipo elegido: $name';
+  }
+
+  @override
+  String get publicBookingPhoneHelper =>
+      'Lo usamos para que puedas consultar o cancelar tu reserva.';
+
+  @override
+  String publicBookingHoldUntil(String when) {
+    return 'Tu cupo quedaría reservado hasta las $when.';
+  }
+
+  @override
+  String get publicBookingKeepCode =>
+      'Guarda este código: junto con tu celular te permite consultar o cancelar la reserva.';
+
+  @override
+  String get publicBookingCopyCode => 'Copiar código';
+
+  @override
+  String get publicBookingCodeCopied => 'Código copiado';
+
+  @override
+  String get evidencePlateRequired =>
+      'Escribe la placa del recibo para continuar.';
+
+  @override
+  String get evidenceLoadFailed =>
+      'No pudimos cargar las evidencias. Revisa tu conexión e inténtalo de nuevo.';
+
+  @override
+  String evidencePhotoTaken(String when) {
+    return 'Tomada $when';
+  }
+
+  @override
+  String evidencePhotoSemantics(int index, int total, String when) {
+    return 'Foto $index de $total, tomada $when. Toca para ampliar.';
+  }
+
+  @override
+  String get evidenceViewerHint => 'Pellizca para acercar';
+
+  @override
+  String get evidenceOpenOriginal => 'Abrir original';
+
+  @override
+  String get feedbackPickRating =>
+      'Elige de 1 a 5 estrellas para poder enviar.';
+
+  @override
+  String get historySearchAction => 'Buscar placa';
 }

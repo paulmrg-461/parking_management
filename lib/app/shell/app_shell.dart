@@ -1,16 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/realtime/local_activity.dart';
-import '../router/route_access.dart';
-import '../di/injection.dart';
-import '../../core/qr/qr_decoder.dart';
-import '../../core/qr/qr_scan_page.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/offline_banner.dart';
@@ -25,12 +20,12 @@ import '../../features/lots/presentation/lot_role_context.dart';
 import '../../features/notifications/domain/entities/app_notification.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
 import '../../features/shifts/application/shift_cubit.dart';
-import '../../features/plate_scanning/domain/repositories/plate_image_capture.dart';
-import '../../features/emergency/presentation/emergency_action.dart';
 import '../../features/emergency/presentation/emergency_dialog.dart';
 import '../../features/settings/application/branding_cubit.dart';
 import 'app_destinations.dart';
+import 'app_menu_drawer.dart';
 import 'app_sidebar.dart';
+import 'shell_controls.dart';
 
 /// Responsive chrome around every authenticated page: the [NavigationBar]
 /// below [wideBreakpoint] and a collapsible [AppSidebar] above it, with
@@ -184,7 +179,7 @@ class _WideShell extends StatelessWidget {
       ),
       floatingActionButton: isManagementLocation(location)
           ? null
-          : const _ScanQrFab(),
+          : const ScanQrFab(),
     );
   }
 }
@@ -212,12 +207,24 @@ class _NarrowShellState extends State<_NarrowShell> {
   List<AppDestination> get _bar =>
       destinationsFor(widget.user, management: false).take(_barCount).toList();
 
-  /// Everything not in the bottom bar (the "rest"), for the drawer.
-  List<AppDestination> get _drawerDestinations {
+  /// Operator destinations that did not fit in the bottom bar.
+  List<AppDestination> get _operationRest {
     final barPaths = {for (final destination in _bar) destination.path};
     return [
-      for (final destination in destinationsFor(widget.user))
+      for (final destination in destinationsFor(widget.user, management: false))
         if (!barPaths.contains(destination.path)) destination,
+    ];
+  }
+
+  /// Management destinations (admins only), shown as their own drawer group.
+  List<AppDestination> get _managementRest {
+    final operationPaths = {
+      for (final destination in destinationsFor(widget.user, management: false))
+        destination.path,
+    };
+    return [
+      for (final destination in destinationsFor(widget.user))
+        if (!operationPaths.contains(destination.path)) destination,
     ];
   }
 
@@ -236,15 +243,15 @@ class _NarrowShellState extends State<_NarrowShell> {
   @override
   Widget build(BuildContext context) {
     final bar = _bar;
-    final destinations = _drawerDestinations;
     final menuIndex = bar.length;
     final selected = bar.indexWhere((d) => d.matches(widget.location));
     return Scaffold(
       key: _scaffoldKey,
-      drawer: _AppMenuDrawer(
+      drawer: AppMenuDrawer(
         role: widget.user.role,
         location: widget.location,
-        destinations: destinations,
+        operation: _operationRest,
+        management: _managementRest,
         onNavigate: _navigate,
         onEmergency: _showEmergency,
         onLogout: () {
@@ -255,7 +262,7 @@ class _NarrowShellState extends State<_NarrowShell> {
       body: widget.content,
       floatingActionButton: isManagementLocation(widget.location)
           ? null
-          : const _ScanQrFab(),
+          : const ScanQrFab(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected >= 0 ? selected : menuIndex,
         onDestinationSelected: (index) {
@@ -268,8 +275,8 @@ class _NarrowShellState extends State<_NarrowShell> {
         destinations: [
           for (final destination in bar)
             NavigationDestination(
-              icon: _NavIcon(destination: destination, icon: destination.icon),
-              selectedIcon: _NavIcon(
+              icon: NavIcon(destination: destination, icon: destination.icon),
+              selectedIcon: NavIcon(
                 destination: destination,
                 icon: destination.selectedIcon,
               ),
@@ -282,259 +289,6 @@ class _NarrowShellState extends State<_NarrowShell> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Side menu for the phone layout: everything that does not fit in the five
-/// bottom tabs (notifications, contact, management sections) plus the account.
-class _AppMenuDrawer extends StatelessWidget {
-  const _AppMenuDrawer({
-    required this.role,
-    required this.location,
-    required this.destinations,
-    required this.onNavigate,
-    required this.onEmergency,
-    required this.onLogout,
-  });
-
-  final UserRole role;
-  final String location;
-  final List<AppDestination> destinations;
-  final ValueChanged<String> onNavigate;
-  final VoidCallback onEmergency;
-  final VoidCallback onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final user = switch (context.watch<AuthCubit>().state) {
-      AuthAuthenticated(:final session) => session.user,
-      _ => null,
-    };
-    final title = _lotTitle(context, l10n);
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                Space.md,
-                Space.md,
-                Space.sm,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.local_parking_rounded,
-                    size: 32,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        if (user != null)
-                          Text(
-                            '${user.displayName} · '
-                            '${role == UserRole.admin ? l10n.roleAdmin : l10n.roleOperator}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .closeButtonTooltip,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                children: [
-                  EmergencyDrawerTile(onTap: onEmergency),
-                  for (final destination in destinations)
-                    ListTile(
-                      leading: Icon(destination.icon),
-                      title: Text(destination.label(l10n)),
-                      selected: destination.matches(location),
-                      onTap: () => onNavigate(destination.path),
-                    ),
-                  const Divider(),
-                  _DrawerPreferences(
-                    onNavigate: onNavigate,
-                    onLogout: onLogout,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.md,
-                      Space.xs,
-                      Space.md,
-                      Space.md,
-                    ),
-                    child: Text(
-                      l10n.aboutRights,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _lotTitle(BuildContext context, AppLocalizations l10n) {
-    try {
-      return context.select<BrandingCubit, String>(
-        (cubit) => cubit.state.titleFor(l10n),
-      );
-    } on ProviderNotFoundException {
-      return l10n.navHome;
-    }
-  }
-}
-
-/// Drawer footer: Ajustes (device preferences + help), Acerca de and sign-out.
-class _DrawerPreferences extends StatelessWidget {
-  const _DrawerPreferences({required this.onNavigate, required this.onLogout});
-
-  final ValueChanged<String> onNavigate;
-  final VoidCallback onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(
-          leading: const Icon(Icons.settings_outlined),
-          title: Text(l10n.preferencesTitle),
-          subtitle: Text(l10n.preferencesHint),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => onNavigate(preferencesPath),
-        ),
-        ListTile(
-          leading: const Icon(Icons.help_outline),
-          title: Text(l10n.helpTitle),
-          subtitle: Text(l10n.helpIntro),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => onNavigate(helpPath),
-        ),
-        ListTile(
-          leading: const Icon(Icons.info_outline),
-          title: Text(l10n.aboutTitle),
-          subtitle: Text(l10n.aboutMadeBy),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => onNavigate(aboutPath),
-        ),
-        const Divider(height: 1),
-        ListTile(
-          leading: const Icon(Icons.logout),
-          title: Text(l10n.actionLogout),
-          onTap: onLogout,
-        ),
-      ],
-    );
-  }
-}
-
-class _ScanQrFab extends StatelessWidget {
-  const _ScanQrFab();
-
-  @override
-  Widget build(BuildContext context) {
-    final capture = serviceLocator.isRegistered<PlateImageCapture>()
-        ? serviceLocator<PlateImageCapture>()
-        : null;
-    final decoder = serviceLocator.isRegistered<QrDecoder>()
-        ? serviceLocator<QrDecoder>()
-        : null;
-    if (kIsWeb && (capture == null || decoder == null)) {
-      return const SizedBox.shrink();
-    }
-    return FloatingActionButton(
-      tooltip: context.l10n.scanExitTooltip,
-      onPressed: () => unawaited(_scan(context, capture, decoder)),
-      child: const Icon(Icons.qr_code_scanner),
-    );
-  }
-
-  Future<void> _scan(
-    BuildContext context,
-    PlateImageCapture? capture,
-    QrDecoder? decoder,
-  ) async {
-    String? payload;
-    try {
-      if (!kIsWeb) {
-        payload = await scanQrWithCamera(context);
-      } else if (capture != null && decoder != null) {
-        final file = await capture.capture();
-        if (file != null) {
-          payload = await decoder.decode(await file.readAsBytes());
-        }
-      }
-    } catch (_) {
-      payload = null;
-    }
-    if (!context.mounted) {
-      return;
-    }
-    final plate = payload == null ? null : plateFromQrPayload(payload);
-    if (plate == null) {
-      if (payload != null) {
-        showInfoSnack(context, context.l10n.checkOutQrUnreadable);
-      }
-      return;
-    }
-    context.go('/check-out?scan=$plate');
-  }
-}
-
-/// Adds the unread badge to the notifications destination.
-class _NavIcon extends StatelessWidget {
-  const _NavIcon({required this.destination, required this.icon});
-
-  final AppDestination destination;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    if (destination.path != '/notifications') {
-      return Icon(icon);
-    }
-    final unread = context.select<NotificationsCubit, int>(
-      (cubit) => cubit.state.unreadCount,
-    );
-    return Badge(
-      isLabelVisible: unread > 0,
-      label: Text('$unread'),
-      child: Icon(icon),
     );
   }
 }

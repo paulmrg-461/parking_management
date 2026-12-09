@@ -332,5 +332,74 @@ void main() {
         TextCapitalization.sentences,
       );
     });
+
+    Future<void> openMovement(WidgetTester tester, String label) async {
+      await pumpOpenShift(tester);
+      final button = find.text(label);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Failure: a withdrawal above the expected cash is refused', (
+      tester,
+    ) async {
+      await openMovement(tester, 'Retirar efectivo');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Valor'),
+        '99999',
+      );
+      await tester.enterText(find.widgetWithText(TextFormField, 'Motivo'), 'x');
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('supera el efectivo esperado'),
+        findsOneWidget,
+      );
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    testWidgets('Success: the movement previews the cash left', (tester) async {
+      await openMovement(tester, 'Retirar efectivo');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Valor'),
+        '5000',
+      );
+      await tester.pump();
+
+      expect(
+        find.textContaining('Efectivo esperado tras el movimiento'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(r'$10.000'), findsWidgets);
+    });
+
+    testWidgets('A11y: the close difference spells out shortfall, not color', (
+      tester,
+    ) async {
+      await pumpOpenShift(tester);
+      final close = find.widgetWithText(FilledButton, 'Cerrar turno');
+      await tester.ensureVisible(close);
+      await tester.pumpAndSettle();
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Efectivo contado'),
+        '14000',
+      );
+      await tester.pump();
+
+      expect(find.textContaining('Faltante'), findsOneWidget);
+    });
+
+    testWidgets('Success: expected cash is promoted above the breakdown', (
+      tester,
+    ) async {
+      await pumpOpenShift(tester);
+
+      expect(find.byKey(const Key('shift_expected_hero')), findsOneWidget);
+    });
   });
 }

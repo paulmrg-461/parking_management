@@ -6715,4 +6715,117 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorReservationLimit =>
       'The reservation limit was reached. Try again later';
+
+  @override
+  String get checkInOfflineHint =>
+      'Offline: the check-in will be saved and sent when the network returns.';
+
+  @override
+  String get checkOutOfflineHint =>
+      'Offline: the charge will be saved and sent when the network returns.';
+
+  @override
+  String checkOutQueued(String plate) {
+    return 'Charge for $plate saved offline; it will sync when the network returns.';
+  }
+
+  @override
+  String shellUnreadSemantics(int count) {
+    return '$count unread';
+  }
+
+  @override
+  String get shiftSurplus => 'Surplus';
+
+  @override
+  String get shiftShortfall => 'Shortfall';
+
+  @override
+  String shiftExpectedAfter(String amount) {
+    return 'Expected cash after this movement: $amount';
+  }
+
+  @override
+  String shiftWithdrawExceeds(String amount) {
+    return 'The withdrawal exceeds the expected cash ($amount)';
+  }
+
+  @override
+  String get shiftMoreActions => 'More actions';
+
+  @override
+  String get shiftCountHint =>
+      'Count all the physical cash in the drawer, including the opening float.';
+
+  @override
+  String get settingsFixErrors => 'Fix the highlighted fields before saving';
+
+  @override
+  String get settingsSensitiveTitle => 'Confirm sensitive changes';
+
+  @override
+  String get settingsSensitiveCurrency =>
+      'Changing the currency does not convert existing prices or records.';
+
+  @override
+  String settingsSensitiveMinVersion(String version) {
+    return 'App versions older than $version will be blocked until they are updated.';
+  }
+
+  @override
+  String get settingsSensitiveConfirm => 'Save anyway';
+
+  @override
+  String publicBookingChosenCategory(String name) {
+    return 'Selected type: $name';
+  }
+
+  @override
+  String get publicBookingPhoneHelper =>
+      'We use it so you can look up or cancel your booking.';
+
+  @override
+  String publicBookingHoldUntil(String when) {
+    return 'Your spot would be held until $when.';
+  }
+
+  @override
+  String get publicBookingKeepCode =>
+      'Keep this code: with your mobile number it lets you look up or cancel the booking.';
+
+  @override
+  String get publicBookingCopyCode => 'Copy code';
+
+  @override
+  String get publicBookingCodeCopied => 'Code copied';
+
+  @override
+  String get evidencePlateRequired =>
+      'Enter the plate printed on the receipt to continue.';
+
+  @override
+  String get evidenceLoadFailed =>
+      'We could not load the evidence. Check your connection and try again.';
+
+  @override
+  String evidencePhotoTaken(String when) {
+    return 'Taken $when';
+  }
+
+  @override
+  String evidencePhotoSemantics(int index, int total, String when) {
+    return 'Photo $index of $total, taken $when. Tap to enlarge.';
+  }
+
+  @override
+  String get evidenceViewerHint => 'Pinch to zoom';
+
+  @override
+  String get evidenceOpenOriginal => 'Open original';
+
+  @override
+  String get feedbackPickRating => 'Pick 1 to 5 stars to send your rating.';
+
+  @override
+  String get historySearchAction => 'Search plate';
 }

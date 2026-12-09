@@ -10,7 +10,10 @@ import 'package:parking_management/features/settings/presentation/settings_page.
 import '../../../helpers/fake_settings_repository.dart';
 import '../../../helpers/test_app.dart';
 
-Future<void> _pump(WidgetTester tester, FakeParkingSettingsRepository repo) async {
+Future<void> _pump(
+  WidgetTester tester,
+  FakeParkingSettingsRepository repo,
+) async {
   tester.view.physicalSize = const Size(800, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -35,11 +38,16 @@ void main() {
     );
     await _pump(tester, repo);
 
-    await tester.ensureVisible(find.byKey(const Key('settings_online_enabled')));
+    await tester.ensureVisible(
+      find.byKey(const Key('settings_online_enabled')),
+    );
     await tester.tap(find.byKey(const Key('settings_online_enabled')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('settings_online_grace')), '30');
+    await tester.enterText(
+      find.byKey(const Key('settings_online_grace')),
+      '30',
+    );
     await tester.enterText(
       find.byKey(const Key('settings_online_min_amount')),
       '2.000',

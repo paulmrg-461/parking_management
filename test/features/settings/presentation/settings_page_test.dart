@@ -356,8 +356,56 @@ void main() {
     await tester.enterText(field, '1.4.2');
     await tester.tap(find.byKey(const Key('settings_save')));
     await tester.pumpAndSettle();
+    expect(find.text('Confirmar cambios sensibles'), findsOneWidget);
+    await tester.tap(find.text('Guardar de todos modos'));
+    await tester.pumpAndSettle();
 
     expect(repository.settings.minAppVersion, '1.4.2');
+  });
+
+  testWidgets('Security: cancelling the sensitive confirmation saves nothing', (
+    tester,
+  ) async {
+    final repository = FakeParkingSettingsRepository(_configured);
+    await pumpPage(tester, repository: repository);
+
+    final field = find.byKey(const Key('settings_min_app_version'));
+    await tester.scrollUntilVisible(
+      field,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '9.9.9');
+    await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    expect(repository.settings.minAppVersion, isEmpty);
+  });
+
+  testWidgets('Failure: an invalid form tells the user to fix the fields', (
+    tester,
+  ) async {
+    final repository = FakeParkingSettingsRepository(_configured);
+    await pumpPage(tester, repository: repository);
+
+    final field = find.byKey(const Key('settings_min_app_version'));
+    await tester.scrollUntilVisible(
+      field,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'v1');
+    await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pump();
+
+    expect(
+      find.text('Revisa los campos marcados antes de guardar'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Failure: an invalid minimum version is rejected', (
@@ -399,6 +447,8 @@ void main() {
     await tester.tap(find.text('Dólar estadounidense (USD)').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar de todos modos'));
     await tester.pumpAndSettle();
 
     expect(repository.settings.currency, 'USD');

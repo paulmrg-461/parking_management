@@ -2051,7 +2051,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncLegacyOwnerUnknown.
   ///
   /// In es, this message translates to:
-  /// **'Este cambio se encolo antes de registrar su autor. Revisalo y reintentalo o descartalo.'**
+  /// **'Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.'**
   String get syncLegacyOwnerUnknown;
 
   /// No description provided for @syncDiscard.
@@ -11845,6 +11845,180 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Se alcanzó el límite de reservas. Intenta más tarde'**
   String get errorReservationLimit;
+
+  /// No description provided for @checkInOfflineHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin conexión: la entrada se guardará y se enviará al volver la red.'**
+  String get checkInOfflineHint;
+
+  /// No description provided for @checkOutOfflineHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin conexión: el cobro se guardará y se enviará al volver la red.'**
+  String get checkOutOfflineHint;
+
+  /// No description provided for @checkOutQueued.
+  ///
+  /// In es, this message translates to:
+  /// **'Cobro de {plate} guardado sin conexión; se enviará al volver la red.'**
+  String checkOutQueued(String plate);
+
+  /// No description provided for @shellUnreadSemantics.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} sin leer'**
+  String shellUnreadSemantics(int count);
+
+  /// No description provided for @shiftSurplus.
+  ///
+  /// In es, this message translates to:
+  /// **'Sobrante'**
+  String get shiftSurplus;
+
+  /// No description provided for @shiftShortfall.
+  ///
+  /// In es, this message translates to:
+  /// **'Faltante'**
+  String get shiftShortfall;
+
+  /// No description provided for @shiftExpectedAfter.
+  ///
+  /// In es, this message translates to:
+  /// **'Efectivo esperado tras el movimiento: {amount}'**
+  String shiftExpectedAfter(String amount);
+
+  /// No description provided for @shiftWithdrawExceeds.
+  ///
+  /// In es, this message translates to:
+  /// **'El retiro supera el efectivo esperado ({amount})'**
+  String shiftWithdrawExceeds(String amount);
+
+  /// No description provided for @shiftMoreActions.
+  ///
+  /// In es, this message translates to:
+  /// **'Más acciones'**
+  String get shiftMoreActions;
+
+  /// No description provided for @shiftCountHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuenta todo el efectivo físico de la caja, incluido el fondo inicial.'**
+  String get shiftCountHint;
+
+  /// No description provided for @settingsFixErrors.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa los campos marcados antes de guardar'**
+  String get settingsFixErrors;
+
+  /// No description provided for @settingsSensitiveTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar cambios sensibles'**
+  String get settingsSensitiveTitle;
+
+  /// No description provided for @settingsSensitiveCurrency.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar la moneda no convierte los precios ni los registros existentes.'**
+  String get settingsSensitiveCurrency;
+
+  /// No description provided for @settingsSensitiveMinVersion.
+  ///
+  /// In es, this message translates to:
+  /// **'Las versiones de la app anteriores a {version} quedarán bloqueadas hasta que se actualicen.'**
+  String settingsSensitiveMinVersion(String version);
+
+  /// No description provided for @settingsSensitiveConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar de todos modos'**
+  String get settingsSensitiveConfirm;
+
+  /// No description provided for @publicBookingChosenCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Tipo elegido: {name}'**
+  String publicBookingChosenCategory(String name);
+
+  /// No description provided for @publicBookingPhoneHelper.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo usamos para que puedas consultar o cancelar tu reserva.'**
+  String get publicBookingPhoneHelper;
+
+  /// No description provided for @publicBookingHoldUntil.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu cupo quedaría reservado hasta las {when}.'**
+  String publicBookingHoldUntil(String when);
+
+  /// No description provided for @publicBookingKeepCode.
+  ///
+  /// In es, this message translates to:
+  /// **'Guarda este código: junto con tu celular te permite consultar o cancelar la reserva.'**
+  String get publicBookingKeepCode;
+
+  /// No description provided for @publicBookingCopyCode.
+  ///
+  /// In es, this message translates to:
+  /// **'Copiar código'**
+  String get publicBookingCopyCode;
+
+  /// No description provided for @publicBookingCodeCopied.
+  ///
+  /// In es, this message translates to:
+  /// **'Código copiado'**
+  String get publicBookingCodeCopied;
+
+  /// No description provided for @evidencePlateRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe la placa del recibo para continuar.'**
+  String get evidencePlateRequired;
+
+  /// No description provided for @evidenceLoadFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No pudimos cargar las evidencias. Revisa tu conexión e inténtalo de nuevo.'**
+  String get evidenceLoadFailed;
+
+  /// No description provided for @evidencePhotoTaken.
+  ///
+  /// In es, this message translates to:
+  /// **'Tomada {when}'**
+  String evidencePhotoTaken(String when);
+
+  /// No description provided for @evidencePhotoSemantics.
+  ///
+  /// In es, this message translates to:
+  /// **'Foto {index} de {total}, tomada {when}. Toca para ampliar.'**
+  String evidencePhotoSemantics(int index, int total, String when);
+
+  /// No description provided for @evidenceViewerHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Pellizca para acercar'**
+  String get evidenceViewerHint;
+
+  /// No description provided for @evidenceOpenOriginal.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir original'**
+  String get evidenceOpenOriginal;
+
+  /// No description provided for @feedbackPickRating.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige de 1 a 5 estrellas para poder enviar.'**
+  String get feedbackPickRating;
+
+  /// No description provided for @historySearchAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar placa'**
+  String get historySearchAction;
 }
 
 class _AppLocalizationsDelegate

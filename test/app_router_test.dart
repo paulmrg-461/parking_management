@@ -78,6 +78,10 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
+      // The drawer grew (lot switcher, groups): the tile can be built in the
+      // cache extent yet still off-screen.
+      await tester.ensureVisible(find.text('Cerrar sesión'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cerrar sesión'));
       await tester.pumpAndSettle();
 

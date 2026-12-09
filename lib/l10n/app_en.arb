@@ -3414,5 +3414,110 @@
   "errorLotRequired": "Select a parking lot to continue",
   "errorInvalidRole": "The selected role is not valid",
   "errorLotAccessDenied": "You do not have access to this parking lot",
-  "errorReservationLimit": "The reservation limit was reached. Try again later"
+  "errorReservationLimit": "The reservation limit was reached. Try again later",
+  "checkInOfflineHint": "Offline: the check-in will be saved and sent when the network returns.",
+  "@checkInQueued": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOutOfflineHint": "Offline: the charge will be saved and sent when the network returns.",
+  "checkOutQueued": "Charge for {plate} saved offline; it will sync when the network returns.",
+  "@checkOutQueued": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "shellUnreadSemantics": "{count} unread",
+  "@shellUnreadSemantics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftSurplus": "Surplus",
+  "shiftShortfall": "Shortfall",
+  "shiftExpectedAfter": "Expected cash after this movement: {amount}",
+  "@shiftExpectedAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftWithdrawExceeds": "The withdrawal exceeds the expected cash ({amount})",
+  "@shiftWithdrawExceeds": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftMoreActions": "More actions",
+  "shiftCountHint": "Count all the physical cash in the drawer, including the opening float.",
+  "settingsFixErrors": "Fix the highlighted fields before saving",
+  "settingsSensitiveTitle": "Confirm sensitive changes",
+  "settingsSensitiveCurrency": "Changing the currency does not convert existing prices or records.",
+  "settingsSensitiveMinVersion": "App versions older than {version} will be blocked until they are updated.",
+  "@settingsSensitiveMinVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSensitiveConfirm": "Save anyway",
+  "publicBookingChosenCategory": "Selected type: {name}",
+  "@publicBookingChosenCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "publicBookingPhoneHelper": "We use it so you can look up or cancel your booking.",
+  "publicBookingHoldUntil": "Your spot would be held until {when}.",
+  "@publicBookingHoldUntil": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "publicBookingKeepCode": "Keep this code: with your mobile number it lets you look up or cancel the booking.",
+  "publicBookingCopyCode": "Copy code",
+  "publicBookingCodeCopied": "Code copied",
+  "evidencePlateRequired": "Enter the plate printed on the receipt to continue.",
+  "evidenceLoadFailed": "We could not load the evidence. Check your connection and try again.",
+  "evidencePhotoTaken": "Taken {when}",
+  "@evidencePhotoTaken": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "evidencePhotoSemantics": "Photo {index} of {total}, taken {when}. Tap to enlarge.",
+  "@evidencePhotoSemantics": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "evidenceViewerHint": "Pinch to zoom",
+  "evidenceOpenOriginal": "Open original",
+  "feedbackPickRating": "Pick 1 to 5 stars to send your rating.",
+  "historySearchAction": "Search plate"
 }
