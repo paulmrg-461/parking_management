@@ -38,6 +38,11 @@ const operatorRoutes = {
   preferencesPath,
 };
 
+/// Installation-wide screens (every lot, installation health): platform
+/// admins only. A lot admin's `UserRole.admin` is not enough; the server
+/// enforces the same split (`require_platform_admin`).
+const platformRoutes = {'/lots', '/diagnostics'};
+
 /// Route the router starts on.
 ///
 /// On web the bootstrap splash runs before the router exists and takes over
@@ -52,8 +57,22 @@ String initialRouteFrom(Uri base, {bool web = kIsWeb}) {
   return base.hasQuery ? '$path?${base.query}' : path;
 }
 
-bool canAccess(UserRole role, String location) =>
-    role == UserRole.admin || operatorRoutes.contains(_normalize(location));
+/// Role-only check: never grants a [platformRoutes] page (that needs the
+/// platform flag, see [canUserAccess]).
+bool canAccess(UserRole role, String location) {
+  final path = _normalize(location);
+  if (platformRoutes.contains(path)) {
+    return false;
+  }
+  return role == UserRole.admin || operatorRoutes.contains(path);
+}
+
+/// Full check for a signed-in [user]: platform routes need the platform flag,
+/// everything else follows the lot role.
+bool canUserAccess(User user, String location) =>
+    platformRoutes.contains(_normalize(location))
+    ? user.isPlatformAdmin
+    : canAccess(user.role, location);
 
 /// Query parameter carrying the page a signed-out user asked for.
 const fromParam = 'from';
@@ -83,18 +102,18 @@ String? authRedirect(AuthState auth, String location) {
   }
   return switch (auth) {
     AuthAuthenticated(:final session) => _signedInRedirect(
-      session.user.role,
+      session.user,
       location,
     ),
     _ => path == loginPath ? null : _loginFor(location),
   };
 }
 
-String? _signedInRedirect(UserRole role, String location) {
+String? _signedInRedirect(User user, String location) {
   if (_normalize(location) == loginPath) {
-    return _returnTarget(role, location);
+    return _returnTarget(user, location);
   }
-  return canAccess(role, location) ? null : homePath;
+  return canUserAccess(user, location) ? null : homePath;
 }
 
 String _loginFor(String location) {
@@ -107,13 +126,13 @@ String _loginFor(String location) {
 
 /// The `from` target only if it is a local page this role may open; anything
 /// else (external URL, `//host`, admin page for an operator) goes home.
-String _returnTarget(UserRole role, String location) {
+String _returnTarget(User user, String location) {
   final from = Uri.parse(location).queryParameters[fromParam];
   final safe =
       from != null &&
       _isLocal(from) &&
       _normalize(from) != loginPath &&
-      canAccess(role, from);
+      canUserAccess(user, from);
   return safe ? from : homePath;
 }
 

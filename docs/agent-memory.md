@@ -33,7 +33,11 @@ Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
 
 ## Hardening batch (2026-12-09)
 
-- Migrations now run to `0152`. `0149` closed default privileges: every new or
+- Migrations now run to `0156`. Platform admin (`users.is_platform_admin`,
+  `is_platform_admin()`, `require_platform_admin()`) is separate from lot
+  admin (`lot_members.role`); `is_admin()` = platform or admin of the
+  `x-lot-id` lot; `users.role` grants nothing.
+- Earlier: migrations ran to `0152`. `0149` closed default privileges: every new or
   recreated function needs an explicit `grant execute`; the SQL suite fails on
   any anon-executable definer outside its allowlist.
 - Money RPCs (`add_cash_movement`, `close_shift`, `adjust_shift`,

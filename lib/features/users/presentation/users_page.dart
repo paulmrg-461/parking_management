@@ -20,6 +20,7 @@ import '../../auth/application/auth_cubit.dart';
 import '../../lots/application/lots_cubit.dart';
 import '../../lots/domain/entities/parking_lot.dart';
 import '../../auth/domain/entities/user.dart';
+import '../application/user_access_policy.dart';
 import '../application/users_cubit.dart';
 import 'create_user_dialog.dart';
 import 'role_labels.dart';
@@ -48,7 +49,11 @@ class _UsersPageState extends State<UsersPage> {
     try {
       final state = context.read<LotsCubit>().state;
       if (state is LotsLoaded) {
-        return (lots: state.lots, activeId: state.activeId);
+        final lots = assignableLots(state.lots, _signedInUser(context));
+        final active = lots.any((lot) => lot.id == state.activeId)
+            ? state.activeId
+            : null;
+        return (lots: lots, activeId: active);
       }
     } on ProviderNotFoundException {
       // Isolated tests do not provide the lot cubit.
@@ -292,7 +297,7 @@ class _UserTile extends StatelessWidget {
             onSelected: (action) => _onAction(context, action),
             itemBuilder: (_) => [
               PopupMenuItem(value: 'pin', child: Text(l10n.userResetPin)),
-              if (!_isSelf(context))
+              if (!_isSelf(context) && canDeleteUsers(_signedInUser(context)))
                 PopupMenuItem(value: 'delete', child: Text(l10n.userDelete)),
             ],
           ),
@@ -420,5 +425,17 @@ class _ResetPinDialogState extends State<_ResetPinDialog> {
         FilledButton(onPressed: _save, child: Text(l10n.actionSave)),
       ],
     );
+  }
+}
+
+/// The signed-in user, or null in isolated tests without an [AuthCubit].
+User? _signedInUser(BuildContext context) {
+  try {
+    return switch (context.read<AuthCubit>().state) {
+      AuthAuthenticated(:final session) => session.user,
+      _ => null,
+    };
+  } on ProviderNotFoundException {
+    return null;
   }
 }

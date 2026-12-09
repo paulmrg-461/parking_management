@@ -16,7 +16,9 @@ void main() {
     expect(find.text('Evidencias del vehículo'), findsOneWidget);
   });
 
-  testWidgets('Security: /validate is public for anonymous users', (tester) async {
+  testWidgets('Security: /validate is public for anonymous users', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await goTo(tester, '/validate?m=${'a' * 48}');
 
@@ -117,12 +119,25 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Usuarios'), findsOneWidget);
     });
 
-    testWidgets('Success: admin can open /diagnostics', (tester) async {
-      await pumpApp(tester, role: UserRole.admin);
+    testWidgets('Success: platform admin can open /diagnostics', (
+      tester,
+    ) async {
+      await pumpApp(tester, role: UserRole.admin, platformAdmin: true);
 
       await goTo(tester, '/diagnostics');
 
       expect(find.widgetWithText(AppBar, 'Diagnóstico'), findsOneWidget);
+    });
+
+    testWidgets('Security: lot admin typing /diagnostics is redirected home', (
+      tester,
+    ) async {
+      await pumpApp(tester, role: UserRole.admin);
+
+      await goTo(tester, '/diagnostics');
+
+      expect(find.widgetWithText(AppBar, 'Diagnóstico'), findsNothing);
+      expect(find.text('Hola, Juan'), findsOneWidget);
     });
 
     testWidgets('Security: operator typing /diagnostics is redirected home', (
@@ -155,8 +170,8 @@ void main() {
       expect(find.text('Hola, Juan'), findsOneWidget);
     });
 
-    testWidgets('Success: admin can open /lots', (tester) async {
-      await pumpApp(tester, role: UserRole.admin);
+    testWidgets('Success: platform admin can open /lots', (tester) async {
+      await pumpApp(tester, role: UserRole.admin, platformAdmin: true);
 
       await goTo(tester, '/lots');
 
@@ -164,6 +179,20 @@ void main() {
         find.widgetWithText(AppBar, 'Sedes del parqueadero'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Security: lot admin typing /lots is redirected home', (
+      tester,
+    ) async {
+      await pumpApp(tester, role: UserRole.admin);
+
+      await goTo(tester, '/lots');
+
+      expect(
+        find.widgetWithText(AppBar, 'Sedes del parqueadero'),
+        findsNothing,
+      );
+      expect(find.text('Hola, Juan'), findsOneWidget);
     });
 
     testWidgets('Security: operator typing /lots is redirected home', (

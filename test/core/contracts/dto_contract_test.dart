@@ -61,6 +61,34 @@ void main() {
       expect(unknown.role.name, 'operator');
       expect(admin.isActive, isTrue);
     });
+
+    test('Success: the platform flag is read from is_platform_admin', () {
+      final owner = UserDto.fromJson({
+        'username': 'ana',
+        'display_name': 'Ana',
+        'role': 'admin',
+        'is_platform_admin': true,
+      }).toDomain();
+
+      expect(owner.isPlatformAdmin, isTrue);
+    });
+
+    test('Security: a missing or null platform flag is never elevated', () {
+      final legacy = UserDto.fromJson({
+        'username': 'beto',
+        'display_name': 'Beto',
+        'role': 'admin',
+      }).toDomain();
+      final nulled = UserDto.fromJson({
+        'username': 'caro',
+        'display_name': 'Caro',
+        'role': 'admin',
+        'is_platform_admin': null,
+      }).toDomain();
+
+      expect(legacy.isPlatformAdmin, isFalse);
+      expect(nulled.isPlatformAdmin, isFalse);
+    });
   });
 
   test('Success: category defaults capacity to zero', () {

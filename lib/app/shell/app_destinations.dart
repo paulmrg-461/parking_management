@@ -58,18 +58,8 @@ const primaryDestinations = [
     Icons.receipt_long_outlined,
     Icons.receipt_long,
   ),
-  AppDestination(
-    '/gate',
-    _gate,
-    Icons.videocam_outlined,
-    Icons.videocam,
-  ),
-  AppDestination(
-    '/barrier',
-    _barrier,
-    Icons.garage_outlined,
-    Icons.garage,
-  ),
+  AppDestination('/gate', _gate, Icons.videocam_outlined, Icons.videocam),
+  AppDestination('/barrier', _barrier, Icons.garage_outlined, Icons.garage),
   AppDestination(
     '/notifications',
     _notifications,
@@ -103,12 +93,7 @@ const managementDestinations = [
     Icons.request_quote_outlined,
     Icons.request_quote,
   ),
-  AppDestination(
-    '/loyalty',
-    _loyalty,
-    Icons.loyalty_outlined,
-    Icons.loyalty,
-  ),
+  AppDestination('/loyalty', _loyalty, Icons.loyalty_outlined, Icons.loyalty),
   AppDestination(
     '/pricing',
     _pricing,
@@ -186,12 +171,11 @@ const managementDestinations = [
   ),
 ];
 
-/// Destinations visible to [role], filtered by the same policy as the router.
-List<AppDestination> destinationsFor(UserRole role, {bool management = true}) =>
-    [
-      ...primaryDestinations,
-      if (management) ...managementDestinations,
-    ].where((d) => canAccess(role, d.path)).toList();
+/// Destinations visible to [user], filtered by the same policy as the router.
+List<AppDestination> destinationsFor(User user, {bool management = true}) => [
+  ...primaryDestinations,
+  if (management) ...managementDestinations,
+].where((d) => canUserAccess(user, d.path)).toList();
 
 /// Management sections are admin/reference-data screens; the scan-to-check-out
 /// shortcut is an operator action and only adds noise there.

@@ -5,12 +5,21 @@ import 'package:parking_management/features/auth/application/auth_cubit.dart';
 import 'package:parking_management/features/auth/domain/entities/auth_session.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
 
-AuthAuthenticated _as(UserRole role) => AuthAuthenticated(
-  AuthSession(
-    user: User(id: 1, username: 'u', displayName: 'U', role: role),
-    token: 't',
-  ),
-);
+AuthAuthenticated _as(UserRole role, {bool platform = false}) =>
+    AuthAuthenticated(
+      AuthSession(
+        user: User(
+          id: 1,
+          username: 'u',
+          displayName: 'U',
+          role: role,
+          isPlatformAdmin: platform,
+        ),
+        token: 't',
+      ),
+    );
+
+const _platformOnly = ['/lots', '/diagnostics'];
 
 const _adminOnly = [
   '/users',
@@ -297,6 +306,33 @@ void main() {
         authRedirect(const AuthLoading(), '/login?from=%2Fcheck-in'),
         isNull,
       );
+    });
+  });
+
+  group('platform routes', () {
+    test('Success: a platform admin reaches platform and lot routes', () {
+      final owner = _as(UserRole.admin, platform: true);
+      for (final route in [..._platformOnly, ..._adminOnly]) {
+        expect(authRedirect(owner, route), isNull, reason: route);
+      }
+      expect(authRedirect(owner, '/login?from=/lots'), '/lots');
+    });
+
+    test('Failure: a lot admin keeps the lot-level admin routes', () {
+      for (final route in _adminOnly) {
+        expect(authRedirect(_as(UserRole.admin), route), isNull, reason: route);
+      }
+      expect(authRedirect(_as(UserRole.admin), '/audit'), isNull);
+    });
+
+    test('Security: a lot admin is bounced from platform-only routes', () {
+      for (final route in _platformOnly) {
+        expect(authRedirect(_as(UserRole.admin), route), '/', reason: route);
+        expect(authRedirect(_as(UserRole.admin), '$route/'), '/');
+        expect(canAccess(UserRole.admin, route), isFalse, reason: route);
+        expect(authRedirect(_as(UserRole.operator), route), '/');
+      }
+      expect(authRedirect(_as(UserRole.admin), '/login?from=/lots'), '/');
     });
   });
 }

@@ -19703,4 +19703,314 @@ end $$;
 set local request.jwt.claim.sub = '';
 
 
+-- ===========================================================================
+-- Platform admin vs lot admin (0153-0156).
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+-- Constraints: roles are a closed set and the platform flag is never null.
+do $$
+begin
+    begin
+        insert into public.users (username, display_name, role) values ('pa_bad', 'x', 'owner');
+        raise exception 'pa: users.role accepted owner';
+    exception when check_violation then null;
+    end;
+    begin
+        insert into public.lot_members (user_id, lot_id, role)
+        values ((select id from public.users where auth_user_id = '00000000-0000-0000-0000-000000000002'), 1, 'owner');
+        raise exception 'pa: lot_members.role accepted owner';
+    exception when check_violation then null;
+    end;
+    begin
+        insert into public.users (username, display_name, role, is_platform_admin)
+        values ('pa_null', 'x', 'operator', null);
+        raise exception 'pa: is_platform_admin accepted null';
+    exception when not_null_violation then null;
+    end;
+    if (select column_default from information_schema.columns
+         where table_schema = 'public' and table_name = 'users'
+           and column_name = 'is_platform_admin') <> 'false' then
+        raise exception 'pa: is_platform_admin must default to false';
+    end if;
+end $$;
+
+-- Bootstrap: the suite's first admin owns the installation; the operator
+-- does not.
+do $$
+begin
+    if not (select is_platform_admin from public.users
+             where auth_user_id = '00000000-0000-0000-0000-000000000001') then
+        raise exception 'pa: the first admin was not bootstrapped as platform admin';
+    end if;
+    if (select is_platform_admin from public.users
+         where auth_user_id = '00000000-0000-0000-0000-000000000002') then
+        raise exception 'pa: an operator became platform admin';
+    end if;
+end $$;
+
+insert into public.parking_lots (code, name) values ('PLT1', 'Platform lot 1'), ('PLT2', 'Platform lot 2');
+select set_config('test.plt1', (select id::text from public.parking_lots where code = 'PLT1'), true);
+select set_config('test.plt2', (select id::text from public.parking_lots where code = 'PLT2'), true);
+
+-- New admins are lot-scoped; app_metadata.platform_admin (service role only)
+-- promotes explicitly.
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000015a1', 'pa_lotadmin@parking.local', '{"role": "admin"}'::jsonb),
+    ('00000000-0000-0000-0000-0000000015a2', 'pa_op2@parking.local', '{"role": "operator"}'::jsonb),
+    ('00000000-0000-0000-0000-0000000015a3', 'pa_owner2@parking.local',
+     '{"role": "admin", "platform_admin": true}'::jsonb);
+
+do $$
+begin
+    if (select is_platform_admin from public.users where username = 'pa_lotadmin') then
+        raise exception 'pa: an admin created after the split became platform admin';
+    end if;
+    if not (select is_platform_admin from public.users where username = 'pa_owner2') then
+        raise exception 'pa: app_metadata.platform_admin did not promote';
+    end if;
+end $$;
+
+-- pa_lotadmin administers PLT1 only; pa_op2 works in PLT2 only.
+delete from public.lot_members
+ where user_id in (select id from public.users where username in ('pa_lotadmin', 'pa_op2'));
+insert into public.lot_members (user_id, lot_id, role)
+select id, current_setting('test.plt1')::integer, 'admin' from public.users where username = 'pa_lotadmin'
+union all
+select id, current_setting('test.plt2')::integer, 'operator' from public.users where username = 'pa_op2'
+union all
+select id, current_setting('test.plt2')::integer, 'admin'
+  from public.users where auth_user_id = '00000000-0000-0000-0000-000000000001';
+
+insert into public.audit_log (action, table_name, entity_id, lot_id) values
+    ('update', 'pa_probe', 'lot1', current_setting('test.plt1')::integer),
+    ('update', 'pa_probe', 'lot2', current_setting('test.plt2')::integer);
+insert into public.vehicles (plate, category_id) values ('PAX001', 1);
+
+-- Success: a lot admin is admin of its lot.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015a1';
+set local role authenticated;
+do $$
+declare
+    lot1 integer := current_setting('test.plt1')::integer;
+    lot2 integer := current_setting('test.plt2')::integer;
+    log jsonb;
+begin
+    if not public.is_admin() or not public.is_lot_admin(lot1) then
+        raise exception 'pa: lot admin is not admin of its own lot';
+    end if;
+    if public.is_platform_admin() then
+        raise exception 'pa: lot admin reported as platform admin';
+    end if;
+    if public.require_admin() is null then
+        raise exception 'pa: require_admin refused the lot admin';
+    end if;
+    if jsonb_array_length(public.list_lot_members(lot1)) < 1 then
+        raise exception 'pa: lot admin cannot list its members';
+    end if;
+    log := public.list_audit_log(500, null, null, 'pa_probe', null, null);
+    if jsonb_array_length(log) <> 1 or log -> 0 ->> 'entity_id' <> 'lot1' then
+        raise exception 'pa: lot admin audit log is not scoped to its lot: %', log;
+    end if;
+end $$;
+
+-- Security: the lot admin is nobody in lot 2 and nobody at platform level.
+do $$
+declare
+    lot2 integer := current_setting('test.plt2')::integer;
+begin
+    if public.is_lot_admin(lot2) then
+        raise exception 'pa: lot admin of lot 1 is admin of lot 2';
+    end if;
+    begin
+        perform public.list_lot_members(lot2);
+        raise exception 'pa: lot admin listed another lot''s members';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.list_lots();
+        raise exception 'pa: lot admin listed every lot';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.create_lot('PLT9', 'Rogue lot');
+        raise exception 'pa: lot admin created a lot';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.update_lot(lot2, 'Hijacked');
+        raise exception 'pa: lot admin renamed another lot';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.set_lot_member(public.current_app_user_id(), lot2, 'admin');
+        raise exception 'pa: lot admin granted itself another lot';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.report_revenue_all(current_date, current_date);
+        raise exception 'pa: lot admin read every lot''s revenue';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.diagnostics_snapshot();
+        raise exception 'pa: lot admin read installation diagnostics';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    begin
+        perform public.list_client_error_reports(10, 7);
+        raise exception 'pa: lot admin read installation error reports';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+    if public.vehicle_in_current_lot(
+        (select id from public.vehicles where plate = 'PAX001'), 'PAX001') then
+        raise exception 'pa: lot admin sees a vehicle that never visited its lot';
+    end if;
+    -- RLS: only lot 1 rows.
+    if exists (select 1 from public.users where username = 'pa_op2') then
+        raise exception 'pa: lot admin reads a profile of another lot';
+    end if;
+    if not exists (select 1 from public.users where username = 'pa_lotadmin') then
+        raise exception 'pa: lot admin cannot read its own profile';
+    end if;
+    if exists (select 1 from public.lot_members where lot_id = lot2) then
+        raise exception 'pa: lot admin reads another lot''s memberships';
+    end if;
+    if exists (select 1 from public.audit_log where table_name = 'pa_probe' and lot_id = lot2) then
+        raise exception 'pa: lot admin reads another lot''s audit rows';
+    end if;
+    if not exists (select 1 from public.audit_log where table_name = 'pa_probe' and entity_id = 'lot1') then
+        raise exception 'pa: lot admin cannot read its lot''s audit rows';
+    end if;
+    -- Escalation through PostgREST: neither the flag nor another profile.
+    update public.users set is_platform_admin = true where auth_user_id = auth.uid();
+    update public.users set role = 'operator' where username = 'pa_owner2';
+end $$;
+
+-- A forged header for lot 2 gives nothing.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt2'))::text, true);
+do $$
+begin
+    if public.is_admin() then
+        raise exception 'pa: forged lot header made the lot admin an admin';
+    end if;
+    begin
+        perform public.require_admin();
+        raise exception 'pa: require_admin accepted a forged lot header';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+do $$
+begin
+    if (select is_platform_admin from public.users where username = 'pa_lotadmin') then
+        raise exception 'pa: a lot admin promoted itself through PostgREST';
+    end if;
+    if (select role from public.users where username = 'pa_owner2') <> 'admin' then
+        raise exception 'pa: a lot admin edited a profile through PostgREST';
+    end if;
+end $$;
+
+-- Success: the platform admin sees and acts across lots.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$
+declare
+    lot2 integer := current_setting('test.plt2')::integer;
+    log jsonb;
+begin
+    if not public.is_platform_admin() or not public.is_lot_admin(current_setting('test.plt1')::integer) then
+        raise exception 'pa: platform admin is not admin of every lot';
+    end if;
+    if jsonb_array_length(public.list_lots()) < 3 then
+        raise exception 'pa: platform admin cannot list every lot';
+    end if;
+    if jsonb_array_length(public.list_lot_members(current_setting('test.plt1')::integer)) < 1 then
+        raise exception 'pa: platform admin cannot list a lot it does not belong to';
+    end if;
+    if not public.vehicle_in_current_lot(
+        (select id from public.vehicles where plate = 'PAX001'), 'PAX001') then
+        raise exception 'pa: platform admin lost cross-lot vehicle visibility';
+    end if;
+    log := public.list_audit_log(500, null, null, 'pa_probe', null, null);
+    if jsonb_array_length(log) <> 2 then
+        raise exception 'pa: platform admin audit log is not global: %', log;
+    end if;
+    if (select count(*) from public.users where username in ('pa_op2', 'pa_lotadmin')) <> 2 then
+        raise exception 'pa: platform admin cannot read every profile';
+    end if;
+    if (select count(*) from public.audit_log where table_name = 'pa_probe') <> 2 then
+        raise exception 'pa: platform admin cannot read every lot''s audit rows';
+    end if;
+    perform public.update_lot(lot2, 'Platform lot 2 renamed');
+    -- Even a platform admin cannot flip the flag through PostgREST.
+    begin
+        update public.users set is_platform_admin = false where username = 'pa_owner2';
+        raise exception 'pa: the platform flag changed through PostgREST';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+-- Upgrade: an admin that predates the split (global role, operator
+-- membership) keeps working after the backfill.
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000015a4', 'pa_legacy@parking.local', '{"role": "admin"}'::jsonb);
+delete from public.lot_members where user_id = (select id from public.users where username = 'pa_legacy');
+insert into public.lot_members (user_id, lot_id, role)
+select id, current_setting('test.plt2')::integer, 'operator' from public.users where username = 'pa_legacy';
+\ir ../migrations/0153_platform_admin.sql
+do $$
+begin
+    if not (select is_platform_admin from public.users where username = 'pa_legacy') then
+        raise exception 'pa: backfill did not keep a pre-existing admin global';
+    end if;
+    if (select role from public.lot_members
+         where lot_id = current_setting('test.plt2')::integer
+           and user_id = (select id from public.users where username = 'pa_legacy')) <> 'admin' then
+        raise exception 'pa: backfill did not raise the admin''s membership';
+    end if;
+    if (select is_platform_admin from public.users where username = 'pa_op2') then
+        raise exception 'pa: backfill promoted an operator';
+    end if;
+end $$;
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015a4';
+set local role authenticated;
+do $$
+begin
+    if not public.is_admin() or jsonb_array_length(public.list_lots()) < 3 then
+        raise exception 'pa: an upgraded admin lost its admin rights';
+    end if;
+end $$;
+reset role;
+
+-- Grants: the new helpers are staff-only (not in the anon allowlist).
+do $$
+begin
+    if has_function_privilege('anon', 'public.is_platform_admin()', 'execute')
+       or has_function_privilege('anon', 'public.administers_user(integer)', 'execute')
+       or has_function_privilege('anon', 'public.require_platform_admin()', 'execute')
+       or not has_function_privilege('authenticated', 'public.is_platform_admin()', 'execute') then
+        raise exception 'pa: wrong grants on the platform admin helpers';
+    end if;
+end $$;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+
 rollback;

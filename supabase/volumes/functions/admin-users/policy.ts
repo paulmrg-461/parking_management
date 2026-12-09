@@ -27,3 +27,50 @@ export function assertSharesAdminLot(
     throw new Error('LotAccessDeniedError')
   }
 }
+
+// Platform admin (users.is_platform_admin) vs lot admin (lot_members admin
+// rows). users.role is only a UI hint and never grants anything here.
+export interface Actor {
+  platform: boolean
+  adminLots: number[]
+}
+
+export interface Target {
+  platform: boolean
+  lots: number[]
+}
+
+export function isAdminCaller(actor: Actor): boolean {
+  return actor.platform || actor.adminLots.length > 0
+}
+
+// Deleting a GoTrue account is installation-wide: platform only.
+export function assertPlatformAdmin(actor: Actor): void {
+  if (!actor.platform) throw new Error('AdminRequiredError')
+}
+
+export function assertCanAssignLot(actor: Actor, lotId: number): void {
+  if (actor.platform) return
+  if (!actor.adminLots.includes(lotId)) throw new Error('LotAccessDeniedError')
+}
+
+// A lot admin manages a profile only when EVERY lot of the target is one it
+// administers and the target is not a platform admin: sharing one lot is not
+// enough, or a PIN reset would hand over the target's other lots.
+export function assertCanManageTarget(actor: Actor, target: Target): void {
+  if (actor.platform) return
+  const mine = new Set(actor.adminLots)
+  const inside = target.lots.length > 0 &&
+    target.lots.every((lot) => mine.has(lot))
+  if (target.platform || !inside) throw new Error('LotAccessDeniedError')
+}
+
+// Credentials: platform admins keep the shared-admin-lot rule; lot admins
+// need the full manage rule.
+export function assertCanChangeCredentials(actor: Actor, target: Target): void {
+  if (actor.platform) {
+    assertSharesAdminLot(actor.adminLots, target.lots)
+    return
+  }
+  assertCanManageTarget(actor, target)
+}

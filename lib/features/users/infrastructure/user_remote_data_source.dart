@@ -30,7 +30,9 @@ class SupabaseUserRemoteDataSource implements UserRemoteDataSource {
     try {
       final rows = await _client
           .from(_table)
-          .select('id, username, display_name, role, is_active')
+          .select(
+            'id, username, display_name, role, is_active, is_platform_admin',
+          )
           .order('id');
       return [for (final row in rows) UserDto.fromJson(row).toDomain()];
     } catch (error) {

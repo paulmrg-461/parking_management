@@ -56,6 +56,16 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   `max_open_s`, test key refused in release).
 
 ### Changed
+- **Platform admin vs lot admin** (`0153`–`0156`): `users.is_platform_admin`
+  grants install-wide rights (lots, diagnostics, error reports, firmware,
+  cross-lot reports and vehicle history); a lot admin only administers lots
+  where `lot_members.role = 'admin'`. Existing `role='admin'` users are
+  migrated to platform admins. `users.role` no longer grants anything.
+  Audit log and WhatsApp lists are lot-filtered for lot admins. Deploy the
+  migrations before the app; platform admins must sign in again to see
+  `/lots` and `/diagnostics`.
+- Outbox entries without an owner (pre-2026-12-09) go to dead letter
+  (`LegacyOwnerUnknown`); the sheet has a Retry action.
 - CI: `permissions: contents: read`, actions pinned by SHA, Flutter
   3.51.0-0.1.pre, new `edge-lpr` and `device-core` jobs.
 

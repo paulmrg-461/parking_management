@@ -43,7 +43,9 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
     try {
       final row = await _client
           .from('users')
-          .select('id, username, display_name, role, is_active')
+          .select(
+            'id, username, display_name, role, is_active, is_platform_admin',
+          )
           .eq('auth_user_id', authUser.id)
           .maybeSingle();
       if (row != null) {

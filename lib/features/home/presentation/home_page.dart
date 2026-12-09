@@ -90,7 +90,7 @@ class _Dashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final user = session.user;
-    final management = destinationsFor(user.role)
+    final management = destinationsFor(user)
         .where(managementDestinations.contains)
         .toList();
     final split = MediaQuery.sizeOf(context).width >= Layout.homeSplit;

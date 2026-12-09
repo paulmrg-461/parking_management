@@ -13,7 +13,7 @@ types:
         index: 1
   User:
     typeId: 1
-    nextIndex: 5
+    nextIndex: 6
     fields:
       id:
         index: 0
@@ -25,6 +25,8 @@ types:
         index: 3
       isActive:
         index: 4
+      isPlatformAdmin:
+        index: 5
   UserRole:
     typeId: 2
     nextIndex: 2

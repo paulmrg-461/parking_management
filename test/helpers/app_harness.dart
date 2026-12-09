@@ -69,10 +69,17 @@ class _NoopQrDecoder implements QrDecoder {
   Future<String?> decode(Uint8List bytes) async => null;
 }
 
-AuthSession sessionFor(UserRole role) => AuthSession(
-  user: User(id: 1, username: 'juan', displayName: 'Juan', role: role),
-  token: 'token',
-);
+AuthSession sessionFor(UserRole role, {bool platformAdmin = false}) =>
+    AuthSession(
+      user: User(
+        id: 1,
+        username: 'juan',
+        displayName: 'Juan',
+        role: role,
+        isPlatformAdmin: platformAdmin,
+      ),
+      token: 'token',
+    );
 
 /// Pumps the real [ParkingApp] (router + shell) with fakes. Only the admin
 /// `UsersCubit` and the home `DashboardCubit` are registered in get_it,
@@ -80,6 +87,7 @@ AuthSession sessionFor(UserRole role) => AuthSession(
 Future<AuthCubit> pumpApp(
   WidgetTester tester, {
   UserRole? role,
+  bool platformAdmin = false,
   Size size = const Size(400, 800),
   FakeSyncOutbox? outbox,
   ConnectivityCubit? connectivity,
@@ -94,7 +102,9 @@ Future<AuthCubit> pumpApp(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final repository = FakeAuthRepository(
-    sessionToRestore: role == null ? null : sessionFor(role),
+    sessionToRestore: role == null
+        ? null
+        : sessionFor(role, platformAdmin: platformAdmin),
   );
   await serviceLocator.reset();
   serviceLocator
@@ -136,7 +146,9 @@ Future<AuthCubit> pumpApp(
       () => AnomaliesCubit(FakeAnomalyRepository()),
     )
     // /evidence is public and now also owns the pay-online panel.
-    ..registerFactory<EvidenceCubit>(() => EvidenceCubit(FakeEvidenceRepository()))
+    ..registerFactory<EvidenceCubit>(
+      () => EvidenceCubit(FakeEvidenceRepository()),
+    )
     ..registerFactory<OnlinePaymentCubit>(
       () => OnlinePaymentCubit(FakeOnlinePaymentRepository()),
     )

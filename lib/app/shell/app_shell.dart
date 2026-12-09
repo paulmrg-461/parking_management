@@ -46,15 +46,16 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final role = context.select<AuthCubit, UserRole?>(
+    final user = context.select<AuthCubit, User?>(
       (cubit) => switch (cubit.state) {
-        AuthAuthenticated(:final session) => session.user.role,
+        AuthAuthenticated(:final session) => session.user,
         _ => null,
       },
     );
-    if (role == null) {
+    if (user == null) {
       return child;
     }
+    final role = user.role;
     final content = BlocListener<LotsCubit, LotsState>(
       listenWhen: (previous, current) =>
           previous is LotsLoaded &&
@@ -97,8 +98,8 @@ class AppShell extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) => constraints.maxWidth >= wideBreakpoint
-          ? _WideShell(role: role, location: location, content: content)
-          : _NarrowShell(role: role, location: location, content: content),
+          ? _WideShell(user: user, location: location, content: content)
+          : _NarrowShell(user: user, location: location, content: content),
     );
   }
 }
@@ -159,12 +160,12 @@ void _reloadForLot(BuildContext context, {bool admin = false}) {
 
 class _WideShell extends StatelessWidget {
   const _WideShell({
-    required this.role,
+    required this.user,
     required this.location,
     required this.content,
   });
 
-  final UserRole role;
+  final User user;
   final String location;
   final Widget content;
 
@@ -173,7 +174,7 @@ class _WideShell extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          AppSidebar(role: role, location: location),
+          AppSidebar(user: user, location: location),
           Expanded(child: content),
         ],
       ),
@@ -186,12 +187,12 @@ class _WideShell extends StatelessWidget {
 
 class _NarrowShell extends StatefulWidget {
   const _NarrowShell({
-    required this.role,
+    required this.user,
     required this.location,
     required this.content,
   });
 
-  final UserRole role;
+  final User user;
   final String location;
   final Widget content;
 
@@ -205,13 +206,13 @@ class _NarrowShellState extends State<_NarrowShell> {
   static const _barCount = 4;
 
   List<AppDestination> get _bar =>
-      destinationsFor(widget.role, management: false).take(_barCount).toList();
+      destinationsFor(widget.user, management: false).take(_barCount).toList();
 
   /// Everything not in the bottom bar (the "rest"), for the drawer.
   List<AppDestination> get _drawerDestinations {
     final barPaths = {for (final destination in _bar) destination.path};
     return [
-      for (final destination in destinationsFor(widget.role))
+      for (final destination in destinationsFor(widget.user))
         if (!barPaths.contains(destination.path)) destination,
     ];
   }
@@ -237,7 +238,7 @@ class _NarrowShellState extends State<_NarrowShell> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: _AppMenuDrawer(
-        role: widget.role,
+        role: widget.user.role,
         location: widget.location,
         destinations: destinations,
         onNavigate: _navigate,

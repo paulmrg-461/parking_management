@@ -24,9 +24,9 @@ import 'app_destinations.dart';
 /// a footer with the active site and the signed-in user. It collapses to
 /// icons (state persisted per device) to give the content more room.
 class AppSidebar extends StatefulWidget {
-  const AppSidebar({super.key, required this.role, required this.location});
+  const AppSidebar({super.key, required this.user, required this.location});
 
-  final UserRole role;
+  final User user;
   final String location;
 
   @override
@@ -82,8 +82,8 @@ class _AppSidebarState extends State<AppSidebar> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final all = destinationsFor(widget.role);
-    final primary = destinationsFor(widget.role, management: false);
+    final all = destinationsFor(widget.user);
+    final primary = destinationsFor(widget.user, management: false);
     final primaryPaths = {for (final destination in primary) destination.path};
     final management = [
       for (final destination in all)

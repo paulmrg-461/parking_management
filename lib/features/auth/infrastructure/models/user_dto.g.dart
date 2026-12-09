@@ -12,6 +12,7 @@ UserDto _$UserDtoFromJson(Map<String, dynamic> json) => UserDto(
   displayName: json['display_name'] as String,
   role: json['role'] as String,
   isActive: json['is_active'] as bool? ?? true,
+  isPlatformAdmin: json['is_platform_admin'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$UserDtoToJson(UserDto instance) => <String, dynamic>{
@@ -20,4 +21,5 @@ Map<String, dynamic> _$UserDtoToJson(UserDto instance) => <String, dynamic>{
   'display_name': instance.displayName,
   'role': instance.role,
   'is_active': instance.isActive,
+  'is_platform_admin': instance.isPlatformAdmin,
 };
