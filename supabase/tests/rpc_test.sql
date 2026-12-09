@@ -2692,8 +2692,8 @@ begin
     perform public.close_shift(6000, null);
 
     -- Security/race guard: every shift writer locks the shift row.
-    if pg_get_functiondef('public.add_cash_movement(text,integer,text)'::regprocedure) not ilike '%for share%'
-       or pg_get_functiondef('public.register_pass_payment(bigint,text)'::regprocedure) not ilike '%for share%'
+    if pg_get_functiondef('public.add_cash_movement(text,integer,text,text)'::regprocedure) not ilike '%for share%'
+       or pg_get_functiondef('public.register_pass_payment(bigint,text,text)'::regprocedure) not ilike '%for share%'
        or pg_get_functiondef('public.check_out(integer,timestamptz,text,text,integer,text,boolean,text,integer,text,integer)'::regprocedure) not ilike '%for share%' then
         raise exception 'fix6: a shift writer does not lock the shift';
     end if;
@@ -19164,6 +19164,542 @@ begin
 end $$;
 reset role;
 set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+-- ---------------------------------------------------------------------------
+-- 0150: Wompi webhook money guards (duplicate charge, foreign void, claim)
+-- ---------------------------------------------------------------------------
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+
+do $$
+declare
+    category_id integer;
+begin
+    insert into public.categories (name, capacity, lot_id) values ('Idem Bus', 0, 1)
+    returning id into category_id;
+    insert into public.tariffs (category_id, type, amount, active)
+    values (category_id, 'hourly', 3000, true);
+    perform set_config('test.idm_category', category_id::text, true);
+end $$;
+
+do $$
+declare
+    admin_id integer := (select id from public.users
+                          where auth_user_id = '00000000-0000-0000-0000-000000000001');
+    vehicle_id integer;
+    session_id integer;
+    intent_id bigint;
+begin
+    insert into public.vehicles (plate, category_id) values ('WGD001', current_setting('test.idm_category')::integer)
+    returning id into vehicle_id;
+    insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status)
+    values (vehicle_id, admin_id, 1, 'open')
+    returning id into session_id;
+    insert into public.payment_intents (lot_id, kind, session_id, reference, amount, expires_at)
+    values (1, 'session', session_id, 'PM-WGD-0000001', 7000, now() + interval '30 minutes')
+    returning id into intent_id;
+    perform set_config('test.wgd_session', session_id::text, true);
+    perform set_config('test.wgd_intent', intent_id::text, true);
+end $$;
+
+-- Success: the first approval settles; a second transaction is a duplicate
+-- charge that never touches the intent or the session.
+do $$
+declare
+    s integer := current_setting('test.wgd_session')::integer;
+    i bigint := current_setting('test.wgd_intent')::bigint;
+    first jsonb;
+    second jsonb;
+    dup public.payment_duplicate_charges%rowtype;
+begin
+    first := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-A', 'reference', 'PM-WGD-0000001',
+        'status', 'APPROVED', 'amount', 7000, 'currency', 'COP'
+    ));
+    if first ->> 'outcome' <> 'applied' then
+        raise exception 'wgd: the first approval did not apply: %', first;
+    end if;
+
+    second := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-B', 'reference', 'PM-WGD-0000001',
+        'status', 'APPROVED', 'amount', 7000, 'currency', 'COP'
+    ));
+    if second ->> 'outcome' <> 'duplicate_charge'
+       or (second ->> 'applied')::boolean is not false then
+        raise exception 'wgd: a second approval was not a duplicate charge: %', second;
+    end if;
+    if (select gateway_transaction_id from public.payment_intents where id = i) <> 'TX-WGD-A'
+       or (select status from public.payment_intents where id = i) <> 'approved' then
+        raise exception 'wgd: the duplicate charge rewrote the intent';
+    end if;
+    if (select online_paid_amount from public.parking_sessions where id = s) <> 7000 then
+        raise exception 'wgd: the duplicate charge paid the session twice';
+    end if;
+    select * into dup from public.payment_duplicate_charges where intent_id = i;
+    if dup.original_transaction_id <> 'TX-WGD-A'
+       or dup.duplicate_transaction_id <> 'TX-WGD-B'
+       or dup.amount <> 7000 or dup.lot_id <> 1 or dup.status <> 'open' then
+        raise exception 'wgd: the duplicate charge record is wrong: %', dup;
+    end if;
+    if (select outcome from public.payment_events
+         where gateway_transaction_id = 'TX-WGD-B') <> 'duplicate_charge' then
+        raise exception 'wgd: the duplicate event outcome was not recorded';
+    end if;
+    if not exists (
+        select 1 from public.notifications n
+          join public.users u on u.id = n.user_id
+         where n.type = 'online_payment_review'
+           and (n.data ->> 'intent_id')::bigint = i
+           and n.dedupe_key like 'online_pay:' || i || ':DUPLICATE:TX-WGD-B:%'
+           and u.role = 'admin'
+    ) then
+        raise exception 'wgd: the duplicate charge did not notify the admins';
+    end if;
+    if exists (
+        select 1 from public.notifications n
+          join public.lot_members lm on lm.user_id = n.user_id and lm.lot_id = 1
+         where n.dedupe_key like 'online_pay:' || i || ':DUPLICATE:%'
+           and lm.role <> 'admin'
+    ) then
+        raise exception 'wgd: the duplicate charge notified a non-admin';
+    end if;
+end $$;
+
+-- Failure: a void of another transaction changes nothing.
+do $$
+declare
+    s integer := current_setting('test.wgd_session')::integer;
+    i bigint := current_setting('test.wgd_intent')::bigint;
+    foreign_void jsonb;
+    duplicate_void jsonb;
+begin
+    foreign_void := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-ZZZ', 'reference', 'PM-WGD-0000001',
+        'status', 'VOIDED', 'amount', 7000, 'currency', 'COP'
+    ));
+    if foreign_void ->> 'outcome' <> 'unknown_transaction'
+       or (foreign_void ->> 'applied')::boolean is not false then
+        raise exception 'wgd: a foreign void was applied: %', foreign_void;
+    end if;
+    -- The void of the duplicate refunds the duplicate, not the payment.
+    duplicate_void := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-B', 'reference', 'PM-WGD-0000001',
+        'status', 'VOIDED', 'amount', 7000, 'currency', 'COP'
+    ));
+    if duplicate_void ->> 'outcome' <> 'unknown_transaction' then
+        raise exception 'wgd: the duplicate void touched the intent: %', duplicate_void;
+    end if;
+    if (select status from public.payment_intents where id = i) <> 'approved'
+       or (select online_paid_amount from public.parking_sessions where id = s) <> 7000 then
+        raise exception 'wgd: a foreign void refunded the session';
+    end if;
+    if (select status from public.payment_duplicate_charges
+         where duplicate_transaction_id = 'TX-WGD-B') <> 'voided' then
+        raise exception 'wgd: the duplicate void did not resolve the duplicate';
+    end if;
+    if (select outcome from public.payment_events
+         where gateway_transaction_id = 'TX-WGD-ZZZ') <> 'unknown_transaction' then
+        raise exception 'wgd: the foreign void outcome was not recorded';
+    end if;
+
+    -- The void of the approving transaction still applies.
+    -- (separate statements: a sibling subquery would see the old snapshot)
+    foreign_void := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-A', 'reference', 'PM-WGD-0000001',
+        'status', 'VOIDED', 'amount', 7000, 'currency', 'COP'
+    ));
+    if foreign_void ->> 'outcome' <> 'applied'
+       or (select online_paid_amount from public.parking_sessions where id = s) <> 0
+       or (select status from public.payment_intents where id = i) <> 'voided' then
+        raise exception 'wgd: the void of the approving transaction did not apply: %', foreign_void;
+    end if;
+    -- An approval after the void is still a duplicate (a human decides).
+    foreign_void := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-C', 'reference', 'PM-WGD-0000001',
+        'status', 'APPROVED', 'amount', 7000, 'currency', 'COP'
+    ));
+    if foreign_void ->> 'outcome' <> 'duplicate_charge'
+       or (select online_paid_amount from public.parking_sessions where id = s) <> 0 then
+        raise exception 'wgd: an approval after a void settled again: %', foreign_void;
+    end if;
+end $$;
+
+-- Failure: a wrong amount or currency never settles; a void on a pending
+-- intent (no approving transaction) changes nothing.
+do $$
+declare
+    admin_id integer := (select id from public.users
+                          where auth_user_id = '00000000-0000-0000-0000-000000000001');
+    vehicle_id integer;
+    session_id integer;
+    result jsonb;
+begin
+    insert into public.vehicles (plate, category_id) values ('WGD002', current_setting('test.idm_category')::integer)
+    returning id into vehicle_id;
+    insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status)
+    values (vehicle_id, admin_id, 1, 'open')
+    returning id into session_id;
+    insert into public.payment_intents (lot_id, kind, session_id, reference, amount, expires_at)
+    values (1, 'session', session_id, 'PM-WGD-0000002', 5000, now() + interval '30 minutes');
+
+    result := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-LOW', 'reference', 'PM-WGD-0000002',
+        'status', 'APPROVED', 'amount', 100, 'currency', 'COP'
+    ));
+    if result ->> 'outcome' <> 'mismatch' then
+        raise exception 'wgd: a lower amount was not a mismatch: %', result;
+    end if;
+    result := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-USD', 'reference', 'PM-WGD-0000002',
+        'status', 'APPROVED', 'amount', 5000, 'currency', 'USD'
+    ));
+    if result ->> 'outcome' <> 'mismatch' then
+        raise exception 'wgd: a foreign currency was not a mismatch: %', result;
+    end if;
+    result := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-NOAMT', 'reference', 'PM-WGD-0000002',
+        'status', 'APPROVED', 'currency', 'COP'
+    ));
+    if result ->> 'outcome' <> 'mismatch' then
+        raise exception 'wgd: a missing amount was not a mismatch: %', result;
+    end if;
+    result := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-PVOID', 'reference', 'PM-WGD-0000002',
+        'status', 'VOIDED', 'amount', 5000, 'currency', 'COP'
+    ));
+    if result ->> 'outcome' <> 'unknown_transaction' then
+        raise exception 'wgd: a void of a pending intent was applied: %', result;
+    end if;
+    if (select status from public.payment_intents where reference = 'PM-WGD-0000002') <> 'pending'
+       or (select gateway_transaction_id from public.payment_intents
+            where reference = 'PM-WGD-0000002') is not null
+       or (select online_paid_amount from public.parking_sessions where id = session_id) <> 0 then
+        raise exception 'wgd: a rejected event changed the pending intent';
+    end if;
+    -- The first approval is a claim on the empty transaction slot.
+    if pg_get_functiondef('public.apply_payment_event(text,jsonb)'::regprocedure)
+       not ilike '%and gateway_transaction_id is null%' then
+        raise exception 'wgd: the first approval is not an atomic claim';
+    end if;
+end $$;
+
+-- Pass renewals share the guard: a second transaction on a paid renewal
+-- intent is a duplicate charge and never creates a second pass.
+do $$
+declare
+    passes_before integer := (select count(*) from public.monthly_passes);
+    intent public.payment_intents%rowtype;
+    result jsonb;
+begin
+    select * into intent from public.payment_intents
+     where kind = 'pass' and status = 'approved' and gateway_transaction_id is not null
+     order by id limit 1;
+    if not found then
+        raise exception 'wgd: no approved pass intent in the fixtures';
+    end if;
+    result := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-WGD-PASS-2', 'reference', intent.reference,
+        'status', 'APPROVED', 'amount', intent.amount, 'currency', 'COP'
+    ));
+    if result ->> 'outcome' <> 'duplicate_charge' then
+        raise exception 'wgd: a second pass approval was not a duplicate: %', result;
+    end if;
+    if (select count(*) from public.monthly_passes) <> passes_before then
+        raise exception 'wgd: a duplicate pass charge created a pass';
+    end if;
+end $$;
+
+-- Security: lot admins read their lot's duplicates; operators, other lots and
+-- anon read nothing; browsers cannot write them or call the helpers.
+set local role authenticated;
+do $$
+begin
+    if not exists (select 1 from public.payment_duplicate_charges
+                    where duplicate_transaction_id = 'TX-WGD-B') then
+        raise exception 'wgd: the lot admin cannot read the duplicate charges';
+    end if;
+    begin
+        insert into public.payment_duplicate_charges (
+            lot_id, intent_id, gateway, original_transaction_id,
+            duplicate_transaction_id, amount, currency
+        ) values (1, current_setting('test.wgd_intent')::bigint, 'wompi', 'X', 'Y', 1, 'COP');
+        raise exception 'wgd: a browser wrote a duplicate charge';
+    exception when insufficient_privilege then null;
+    end;
+end $$;
+reset role;
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+set local role authenticated;
+do $$
+begin
+    if exists (select 1 from public.payment_duplicate_charges) then
+        raise exception 'wgd: an operator read the duplicate charges';
+    end if;
+end $$;
+reset role;
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+set local request.headers = '{"x-lot-id":"2"}';
+set local role authenticated;
+do $$
+begin
+    if exists (select 1 from public.payment_duplicate_charges) then
+        raise exception 'wgd: another lot read the duplicate charges';
+    end if;
+end $$;
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+
+set local role anon;
+do $$
+begin
+    if exists (select 1 from public.payment_duplicate_charges) then
+        raise exception 'wgd: anon read the duplicate charges';
+    end if;
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+do $$
+begin
+    if has_table_privilege('anon', 'public.payment_duplicate_charges', 'select')
+       or has_table_privilege('authenticated', 'public.payment_duplicate_charges', 'insert')
+       or has_table_privilege('authenticated', 'public.payment_duplicate_charges', 'update') then
+        raise exception 'wgd: the duplicate charges table is writable or anon-readable';
+    end if;
+    if has_function_privilege('authenticated', 'public.record_duplicate_charge(public.payment_intents, jsonb)', 'execute')
+       or has_function_privilege('anon', 'public.record_duplicate_charge(public.payment_intents, jsonb)', 'execute')
+       or has_function_privilege('authenticated', 'public.payment_intent_plate(bigint)', 'execute')
+       or has_function_privilege('anon', 'public.payment_intent_plate(bigint)', 'execute')
+       or has_function_privilege('authenticated', 'public.apply_payment_event(text, jsonb)', 'execute') then
+        raise exception 'wgd: a browser role can execute a payment helper';
+    end if;
+    if not has_function_privilege('service_role', 'public.apply_payment_event(text, jsonb)', 'execute') then
+        raise exception 'wgd: the service role lost apply_payment_event';
+    end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 0151/0152: idempotent shift and desk money writes
+-- ---------------------------------------------------------------------------
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+
+do $$
+declare
+    admin_id integer := (select id from public.users
+                          where auth_user_id = '00000000-0000-0000-0000-000000000001');
+    vehicle_id integer;
+    session_id integer;
+    pass_id bigint;
+    payment_id bigint;
+    merchant_id integer;
+begin
+    update public.shifts
+       set closed_at = now(), counted_cash = 0, expected_cash = 0, difference = 0
+     where operator_id = admin_id and closed_at is null;
+    update public.parking_settings set merchant_max_per_session = 5 where lot_id = 1;
+
+    insert into public.vehicles (plate, category_id) values ('IDM001', current_setting('test.idm_category')::integer)
+    returning id into vehicle_id;
+    insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status, entry_time)
+    values (vehicle_id, admin_id, 1, 'open', now() - interval '1 hour')
+    returning id into session_id;
+    insert into public.merchants (lot_id, name, benefit_kind, benefit_value)
+    values (1, 'Idem Cafe', 'free_minutes', 30)
+    returning id into merchant_id;
+
+    insert into public.vehicles (plate, category_id) values ('IDM002', current_setting('test.idm_category')::integer)
+    returning id into vehicle_id;
+    insert into public.monthly_passes (vehicle_id, start_date, end_date, amount, lot_id)
+    values (vehicle_id, current_date, current_date + 29, 90000, 1)
+    returning id into pass_id;
+    -- The pass trigger creates its pending charge.
+    update public.monthly_pass_payments
+       set payment_method = 'card', status = 'pending'
+     where monthly_pass_id = pass_id
+    returning id into payment_id;
+    if payment_id is null then
+        raise exception 'idm: the pass has no pending charge';
+    end if;
+
+    perform set_config('test.idm_session', session_id::text, true);
+    perform set_config('test.idm_merchant', merchant_id::text, true);
+    perform set_config('test.idm_payment', payment_id::text, true);
+end $$;
+
+set local role authenticated;
+-- Success: a retried movement/close/adjust with the same key writes once.
+do $$
+declare
+    sid bigint := (public.open_shift(10000) ->> 'id')::bigint;
+    first jsonb;
+    retry jsonb;
+    closed jsonb;
+begin
+    first := public.add_cash_movement('deposit', 5000, 'cambio', 'idm-mov-0001');
+    retry := public.add_cash_movement('deposit', 5000, 'cambio', 'idm-mov-0001');
+    if first is distinct from retry then
+        raise exception 'idm: the retried movement did not replay: % vs %', first, retry;
+    end if;
+    if (select count(*) from public.cash_movements where shift_id = sid
+         and reason = 'cambio') <> 1 then
+        raise exception 'idm: a retried movement was recorded twice';
+    end if;
+    -- A new attempt (new key) and a keyless call are new movements.
+    perform public.add_cash_movement('deposit', 5000, 'cambio', 'idm-mov-0002');
+    perform public.add_cash_movement('withdrawal', 1000, 'cambio');
+    if (select count(*) from public.cash_movements where shift_id = sid
+         and reason = 'cambio') <> 3 then
+        raise exception 'idm: distinct attempts were collapsed';
+    end if;
+
+    closed := public.close_shift(19000, 'cierre', 'idm-close-0001');
+    retry := public.close_shift(19000, 'cierre', 'idm-close-0001');
+    if closed is distinct from retry then
+        raise exception 'idm: the retried close did not replay: % vs %', closed, retry;
+    end if;
+    perform set_config('test.idm_shift', sid::text, true);
+
+    first := public.adjust_shift(sid, 18500, 'recuento', 'idm-adj-0001');
+    retry := public.adjust_shift(sid, 18500, 'recuento', 'idm-adj-0001');
+    if first is distinct from retry then
+        raise exception 'idm: the retried adjustment did not replay';
+    end if;
+end $$;
+reset role;
+
+do $$
+declare
+    sid bigint := current_setting('test.idm_shift')::bigint;
+begin
+    if (select count(*) from public.shift_adjustments where shift_id = sid) <> 1 then
+        raise exception 'idm: a retried adjustment was audited twice';
+    end if;
+    if (select count(*) from public.notifications
+         where dedupe_key like 'shift_close:' || sid || ':%') < 1 then
+        raise exception 'idm: the close did not notify';
+    end if;
+    if (select count(*) from public.idempotency_keys
+         where key in ('idm-mov-0001', 'idm-close-0001', 'idm-adj-0001')) <> 3 then
+        raise exception 'idm: the shift responses were not remembered';
+    end if;
+end $$;
+
+set local role authenticated;
+-- Success: desk merchant validation and pass payment replay on retry.
+do $$
+declare
+    session_id integer := current_setting('test.idm_session')::integer;
+    merchant_id integer := current_setting('test.idm_merchant')::integer;
+    payment_id bigint := current_setting('test.idm_payment')::bigint;
+    first jsonb;
+    retry jsonb;
+begin
+    first := public.add_merchant_validation(merchant_id, session_id, 'idm-val-0001');
+    retry := public.add_merchant_validation(merchant_id, session_id, 'idm-val-0001');
+    if first ->> 'validation_id' is null
+       or first ->> 'validation_id' is distinct from retry ->> 'validation_id' then
+        raise exception 'idm: the retried validation did not replay: % vs %', first, retry;
+    end if;
+    -- Without the key the duplicate is still refused.
+    begin
+        perform public.add_merchant_validation(merchant_id, session_id);
+        raise exception 'idm: a second keyless validation was accepted';
+    exception when others then
+        if sqlerrm not like '%AlreadyValidatedError%' then raise; end if;
+    end;
+
+    first := public.register_pass_payment(payment_id, 'card', 'idm-pay-0001');
+    retry := public.register_pass_payment(payment_id, 'card', 'idm-pay-0001');
+    if first is distinct from retry or first ->> 'status' <> 'paid' then
+        raise exception 'idm: the retried pass payment did not replay: % vs %', first, retry;
+    end if;
+    begin
+        perform public.register_pass_payment(payment_id, 'card');
+        raise exception 'idm: a keyless second pass payment was accepted';
+    exception when others then
+        if sqlerrm not like '%PaymentAlreadyProcessedError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+do $$
+begin
+    if (select count(*) from public.merchant_validations
+         where session_id = current_setting('test.idm_session')::integer) <> 1 then
+        raise exception 'idm: a retried validation was recorded twice';
+    end if;
+end $$;
+
+-- Failure: a key is bound to its endpoint and user; bad keys are refused.
+set local role authenticated;
+do $$
+begin
+    begin
+        perform public.add_cash_movement('deposit', 100, 'x', 'idm-close-0001');
+        raise exception 'idm: a key was reused across endpoints';
+    exception when others then
+        if sqlerrm not like '%IdempotencyKeyInUseError%' then raise; end if;
+    end;
+    begin
+        perform public.add_cash_movement('deposit', 100, 'x', repeat('k', 101));
+        raise exception 'idm: an oversized key was accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidIdempotencyKeyError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+-- Security: another user cannot replay (read) someone else's response.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+set local role authenticated;
+do $$
+begin
+    begin
+        perform public.add_cash_movement('deposit', 5000, 'cambio', 'idm-mov-0001');
+        raise exception 'idm: another user replayed a movement response';
+    exception when others then
+        if sqlerrm not like '%IdempotencyKeyInUseError%' then raise; end if;
+    end;
+    begin
+        perform public.close_shift(0, null, 'idm-close-0001');
+        raise exception 'idm: another user replayed a close response';
+    exception when others then
+        if sqlerrm not like '%IdempotencyKeyInUseError%' then raise; end if;
+    end;
+end $$;
+reset role;
+
+do $$
+declare
+    fn text;
+begin
+    foreach fn in array array[
+        'public.add_cash_movement(text,integer,text,text)',
+        'public.close_shift(integer,text,text)',
+        'public.adjust_shift(bigint,integer,text,text)',
+        'public.add_merchant_validation(integer,integer,text)',
+        'public.register_pass_payment(bigint,text,text)'
+    ] loop
+        if has_function_privilege('anon', fn, 'execute')
+           or not has_function_privilege('authenticated', fn, 'execute') then
+            raise exception 'idm: wrong grants on %', fn;
+        end if;
+    end loop;
+    if has_function_privilege('authenticated', 'public.claim_idempotent(text,integer,text)', 'execute')
+       or has_function_privilege('anon', 'public.claim_idempotent(text,integer,text)', 'execute') then
+        raise exception 'idm: a browser can probe the idempotency store';
+    end if;
+    if (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('add_cash_movement', 'close_shift', 'adjust_shift',
+                             'add_merchant_validation', 'register_pass_payment')) <> 5 then
+        raise exception 'idm: an idempotent money RPC has more than one overload';
+    end if;
+end $$;
 set local request.jwt.claim.sub = '';
 
 
