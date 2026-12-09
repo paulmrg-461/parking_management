@@ -6,10 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/submission_feedback.dart';
-import '../../auth/application/auth_cubit.dart';
-import '../../auth/domain/entities/user.dart';
 import '../../settings/application/branding_cubit.dart';
 import '../../settings/domain/entities/parking_settings.dart';
+import '../../lots/presentation/lot_role_context.dart';
 
 /// National emergency line used when the site has not configured a quadrant.
 const emergencyFallbackPhone = '123';
@@ -38,16 +37,8 @@ ParkingSettings? _settings(BuildContext context) {
   }
 }
 
-bool _isAdmin(BuildContext context) {
-  try {
-    return switch (context.read<AuthCubit>().state) {
-      AuthAuthenticated(:final session) => session.user.role == UserRole.admin,
-      _ => false,
-    };
-  } on ProviderNotFoundException {
-    return false;
-  }
-}
+/// Admin of the ACTIVE lot (platform admins: every lot).
+bool _isAdmin(BuildContext context) => context.readLotAdmin();
 
 /// Emergency caller: shows the location to report, the quadrant number and a
 /// single large call action. Works before configuration by falling back to

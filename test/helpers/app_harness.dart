@@ -30,7 +30,9 @@ import 'package:parking_management/features/merchants/application/merchant_settl
 import 'package:parking_management/features/merchants/application/merchant_validation_cubit.dart';
 import 'package:parking_management/features/merchants/application/merchants_cubit.dart';
 import 'package:parking_management/features/pass_renewal/application/pass_renewal_cubit.dart';
+import 'package:parking_management/features/lots/application/effective_role_cubit.dart';
 import 'package:parking_management/features/lots/application/lots_cubit.dart';
+import 'package:parking_management/features/lots/domain/entities/parking_lot.dart';
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_image_capture.dart';
 import 'package:parking_management/features/notifications/application/notifications_cubit.dart';
 import 'package:parking_management/features/reservations/application/reservations_cubit.dart';
@@ -84,10 +86,14 @@ AuthSession sessionFor(UserRole role, {bool platformAdmin = false}) =>
 /// Pumps the real [ParkingApp] (router + shell) with fakes. Only the admin
 /// `UsersCubit` and the home `DashboardCubit` are registered in get_it,
 /// enough to exercise a sub-page.
+///
+/// The UI follows the role in the ACTIVE lot: by default the user belongs to
+/// one lot with [role] as the membership role; pass [lots] to model several.
 Future<AuthCubit> pumpApp(
   WidgetTester tester, {
   UserRole? role,
   bool platformAdmin = false,
+  List<ParkingLot>? lots,
   Size size = const Size(400, 800),
   FakeSyncOutbox? outbox,
   ConnectivityCubit? connectivity,
@@ -122,7 +128,9 @@ Future<AuthCubit> pumpApp(
     )
     ..registerLazySingleton<LotsCubit>(
       () => LotsCubit(
-        FakeLotsRepository(),
+        FakeLotsRepository(
+          lots ?? [if (role != null) sampleLot(role: role.name)],
+        ),
         LotContext(FakeKeyValueStore(), LotSession()),
       ),
     )
@@ -178,11 +186,14 @@ Future<AuthCubit> pumpApp(
   await auth.restore();
   final syncStatus = SyncStatusCubit(syncOutbox, syncOutbox.remove);
   await syncStatus.load();
+  final roles = EffectiveRoleCubit(auth, serviceLocator<LotsCubit>());
+  addTearDown(roles.close);
   await tester.pumpWidget(
     ParkingApp(
       authCubit: auth,
       syncStatusCubit: syncStatus,
       brandingCubit: branding ?? BrandingCubit(FakeParkingSettingsRepository()),
+      roleCubit: roles,
       connectivityCubit: connectivity,
       lotsCubit: serviceLocator<LotsCubit>(),
       themeCubit: theme,

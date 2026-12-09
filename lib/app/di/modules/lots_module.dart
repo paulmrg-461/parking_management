@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/lot/lot_context.dart';
 import '../../../core/lot/lot_session.dart';
 import '../../../core/storage/key_value_store.dart';
+import '../../../features/auth/application/auth_cubit.dart';
+import '../../../features/lots/application/effective_role_cubit.dart';
 import '../../../features/lots/application/lots_cubit.dart';
 import '../../../features/lots/domain/repositories/lots_repository.dart';
 import '../../../features/lots/infrastructure/lots_remote_data_source.dart';
@@ -23,5 +25,13 @@ void registerLotsModule(GetIt sl) {
     )
     ..registerLazySingleton<LotsCubit>(
       () => LotsCubit(sl<LotsRepository>(), sl<LotContext>()),
+    )
+    // Resolved lazily (after the auth module registered AuthCubit).
+    ..registerLazySingleton<EffectiveRoleCubit>(
+      () => EffectiveRoleCubit(
+        sl<AuthCubit>(),
+        sl<LotsCubit>(),
+        sl<LotContext>(),
+      ),
     );
 }

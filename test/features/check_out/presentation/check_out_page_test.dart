@@ -43,6 +43,10 @@ import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_session_evidence_repository.dart';
 import '../../../helpers/test_app.dart';
 
+import 'package:parking_management/features/lots/application/effective_role_cubit.dart';
+
+import '../../../helpers/effective_role_harness.dart';
+
 final _confirm = find.byKey(const Key('checkout_confirm'));
 
 class _FakeCheckOutRepository implements CheckOutRepository {
@@ -186,6 +190,7 @@ void main() {
     int firstOnlinePaid = 0,
     Future<String?> Function(BuildContext context)? scanQr,
     UserRole? role,
+    String? lotRole,
     bool empty = false,
     SessionEvidenceRepository? evidence,
   }) async {
@@ -206,11 +211,14 @@ void main() {
       await auth.restore();
     }
     addTearDown(auth.close);
+    final roles = await effectiveRolesFor(auth, lotRole: lotRole);
     await tester.pumpWidget(
       testApp(
         MultiBlocProvider(
           providers: [
             if (role != null) BlocProvider<AuthCubit>.value(value: auth),
+            if (role != null)
+              BlocProvider<EffectiveRoleCubit>.value(value: roles),
             BlocProvider<CheckOutCubit>(
               create: (_) => CheckOutCubit(
                 CheckOutVehicle(repository),
@@ -644,6 +652,15 @@ void main() {
 
     expect(find.byTooltip('Reimprimir recibo de entrada'), findsNothing);
   });
+
+  testWidgets(
+    'Security: a profile admin who is operator in this lot gets no reprint',
+    (tester) async {
+      await pumpPage(tester, role: UserRole.admin, lotRole: 'operator');
+
+      expect(find.byTooltip('Reimprimir recibo de entrada'), findsNothing);
+    },
+  );
 
   testWidgets('A11y: the admin row fits a phone width', (tester) async {
     tester.view.physicalSize = const Size(400, 900);

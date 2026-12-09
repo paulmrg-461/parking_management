@@ -10,12 +10,11 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/status_chip.dart';
-import '../../auth/application/auth_cubit.dart';
-import '../../auth/domain/entities/user.dart';
 import '../application/waitlist_cubit.dart';
 import '../domain/entities/waitlist_entry.dart';
 import 'public_waitlist_card.dart' show formatTime;
 import 'waitlist_settings_dialog.dart';
+import '../../lots/presentation/lot_role_context.dart';
 
 /// "Lista de espera" section of the reservations board: who is queuing today,
 /// who already has an offer and the button to give them the space.
@@ -197,13 +196,5 @@ class _SkeletonRows extends StatelessWidget {
   }
 }
 
-bool _isAdmin(BuildContext context) {
-  try {
-    return switch (context.read<AuthCubit>().state) {
-      AuthAuthenticated(:final session) => session.user.role == UserRole.admin,
-      _ => false,
-    };
-  } on ProviderNotFoundException {
-    return false;
-  }
-}
+/// Admin of the ACTIVE lot (platform admins: every lot).
+bool _isAdmin(BuildContext context) => context.readLotAdmin();

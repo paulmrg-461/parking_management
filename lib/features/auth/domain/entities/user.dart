@@ -22,6 +22,17 @@ class User extends Equatable {
   /// [role] is the lot-level role; the server is the authority for both.
   final bool isPlatformAdmin;
 
+  /// Same user with [role] as the role in force (e.g. the role in the active
+  /// lot instead of the profile's headline role).
+  User withRole(UserRole role) => User(
+    id: id,
+    username: username,
+    displayName: displayName,
+    role: role,
+    isActive: isActive,
+    isPlatformAdmin: isPlatformAdmin,
+  );
+
   @override
   List<Object?> get props => [
     id,

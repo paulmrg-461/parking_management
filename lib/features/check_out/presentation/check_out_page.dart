@@ -47,8 +47,6 @@ import '../../loyalty/application/loyalty_status_cubit.dart';
 import '../../loyalty/domain/entities/loyalty_status.dart';
 import '../../loyalty/domain/repositories/loyalty_repository.dart';
 import '../../loyalty/presentation/desk_loyalty_section.dart';
-import '../../auth/application/auth_cubit.dart';
-import '../../auth/domain/entities/user.dart';
 import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../shifts/application/shift_cubit.dart';
@@ -66,6 +64,7 @@ import '../../pricing/domain/entities/fare_pricing.dart';
 import '../../merchants/domain/repositories/merchant_repository.dart';
 import '../../merchants/presentation/desk_merchant_section.dart';
 import 'payment_method_dialog.dart';
+import '../../lots/presentation/lot_role_context.dart';
 
 /// Lists currently open parking sessions (plates resolved by the cubit),
 /// lets an operator search by plate (debounced in the cubit) and close one
@@ -319,18 +318,8 @@ class _CheckOutPageState extends State<CheckOutPage> {
     }
   }
 
-  bool _canDiscount(BuildContext context) {
-    try {
-      final auth = context.read<AuthCubit>();
-      return switch (auth.state) {
-        AuthAuthenticated(:final session) =>
-          session.user.role == UserRole.admin,
-        _ => false,
-      };
-    } on ProviderNotFoundException {
-      return false;
-    }
-  }
+  /// Discounts need an admin of the checkout's (active) lot.
+  bool _canDiscount(BuildContext context) => context.readLotAdmin();
 
   Future<void> _startCheckout(
     BuildContext context,

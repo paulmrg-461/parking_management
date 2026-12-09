@@ -55,7 +55,10 @@ import '../../features/policies/presentation/policies_page.dart';
 import '../../features/records/application/records_cubit.dart';
 import '../../features/records/presentation/records_page.dart';
 import '../../features/home/application/dashboard_cubit.dart';
+import '../../features/lots/application/effective_role.dart';
+import '../../features/lots/application/effective_role_cubit.dart';
 import '../../features/lots/application/lots_cubit.dart';
+import '../../features/lots/presentation/lot_role_context.dart';
 import '../../features/lots/presentation/lots_page.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
 import '../../features/notifications/presentation/notifications_page.dart';
@@ -93,8 +96,10 @@ import 'deferred/vehicles_entry.dart' deferred as vehicles;
 import 'route_access.dart';
 import 'route_error_page.dart';
 
-/// Builds the app router. Redirects re-run on every [AuthCubit] change via
-/// [refresh] (a `GoRouterRefreshStream` owned and disposed by the caller).
+/// Builds the app router. Redirects re-run on every [AuthCubit] and
+/// [EffectiveRoleCubit] change via [refresh] (owned and disposed by the
+/// caller). Route guards use the role in the ACTIVE lot ([roles]), never the
+/// profile's global `users.role`.
 ///
 /// Every authenticated page is nested under `/` inside the [AppShell], so
 /// `go('/users')` builds the stack `[home, users]`: sub-pages get a back
@@ -103,12 +108,16 @@ import 'route_error_page.dart';
 GoRouter buildRouter(
   AuthCubit auth,
   Listenable refresh, {
+  required EffectiveRoleCubit roles,
   String initialLocation = homePath,
 }) => GoRouter(
   initialLocation: initialLocation,
   refreshListenable: refresh,
   // The full URI (not just the path) so `?from=` survives the login.
-  redirect: (_, state) => authRedirect(auth.state, state.uri.toString()),
+  redirect: (_, state) => authRedirect(
+    withEffectiveRole(auth.state, roles.resolve()),
+    state.uri.toString(),
+  ),
   errorBuilder: (context, state) => RouteErrorPage(error: state.error),
   routes: [
     GoRoute(path: loginPath, builder: (context, state) => const LoginPage()),
@@ -212,12 +221,7 @@ GoRouter buildRouter(
         child: BlocProvider<ShiftCubit>(
           create: (_) {
             final cubit = serviceLocator<ShiftCubit>();
-            final isAdmin = switch (auth.state) {
-              AuthAuthenticated(:final session) =>
-                session.user.role == UserRole.admin,
-              _ => false,
-            };
-            unawaited(cubit.load(admin: isAdmin));
+            unawaited(cubit.load(admin: roles.resolve() == UserRole.admin));
             return cubit;
           },
           child: MultiBlocProvider(
@@ -234,12 +238,12 @@ GoRouter buildRouter(
           ),
         ),
       ),
-      routes: [_homeRoute(auth)],
+      routes: [_homeRoute(roles)],
     ),
   ],
 );
 
-GoRoute _homeRoute(AuthCubit auth) => GoRoute(
+GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
   path: homePath,
   builder: (context, state) => HomePage(
     reservations: serviceLocator.isRegistered<ReservationRepository>()
@@ -361,10 +365,7 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
         create: (_) => serviceLocator<LprInboxCubit>(),
         child: Builder(
           builder: (context) {
-            final auth = context.watch<AuthCubit>().state;
-            final admin =
-                auth is AuthAuthenticated &&
-                auth.session.user.role == UserRole.admin;
+            final admin = context.watchLotAdmin();
             return GatePage(
               onSettings: admin ? () => context.push('/gate-settings') : null,
               snapshotLoader: (path) =>
@@ -384,10 +385,7 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
         create: (_) => serviceLocator<BarrierCubit>(),
         child: Builder(
           builder: (context) {
-            final auth = context.watch<AuthCubit>().state;
-            final admin =
-                auth is AuthAuthenticated &&
-                auth.session.user.role == UserRole.admin;
+            final admin = context.watchLotAdmin();
             return BarrierPage(isAdmin: admin);
           },
         ),
@@ -404,14 +402,9 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
     ),
     GoRoute(
       path: 'shift',
-      builder: (context, state) {
-        final isAdmin = switch (auth.state) {
-          AuthAuthenticated(:final session) =>
-            session.user.role == UserRole.admin,
-          _ => false,
-        };
-        return ShiftPage(isAdmin: isAdmin);
-      },
+      builder: (context, state) => Builder(
+        builder: (context) => ShiftPage(isAdmin: context.watchLotAdmin()),
+      ),
     ),
     GoRoute(
       path: 'records',
@@ -499,13 +492,7 @@ GoRoute _homeRoute(AuthCubit auth) => GoRoute(
     _deferred(
       'spots',
       spots.loadLibrary,
-      () => spots.buildSpotsEntry(
-        isAdmin: switch (auth.state) {
-          AuthAuthenticated(:final session) =>
-            session.user.role == UserRole.admin,
-          _ => false,
-        },
-      ),
+      () => spots.buildSpotsEntry(isAdmin: roles.resolve() == UserRole.admin),
     ),
     _deferred(
       'contact',

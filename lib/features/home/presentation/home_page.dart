@@ -16,7 +16,6 @@ import '../../auth/application/auth_cubit.dart';
 import '../../bay_sensors/application/bay_occupancy_cubit.dart';
 import '../../bay_sensors/presentation/widgets/bay_alerts_card.dart';
 import '../../auth/domain/entities/auth_session.dart';
-import '../../auth/domain/entities/user.dart';
 import '../../lots/presentation/lot_switcher.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../settings/application/branding_cubit.dart';
@@ -24,6 +23,7 @@ import '../application/dashboard_cubit.dart';
 import 'widgets/dashboard_widgets.dart';
 import '../../emergency/presentation/emergency_action.dart';
 import 'widgets/slot_board_card.dart';
+import '../../lots/presentation/lot_role_context.dart';
 
 /// Dashboard at `/`: greeting, current occupancy and the two primary
 /// operator actions (Entrada / Salida). Admins also get management
@@ -107,9 +107,7 @@ class _Dashboard extends StatelessWidget {
         children: [
           Greeting(
             name: user.displayName,
-            role: user.role == UserRole.admin
-                ? l10n.roleAdmin
-                : l10n.roleOperator,
+            role: context.watchLotAdmin() ? l10n.roleAdmin : l10n.roleOperator,
           ),
           const SizedBox(height: Space.sm),
           // Wide screens carry the site switcher in the sidebar footer.

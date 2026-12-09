@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/app/di/injection.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
+import 'package:parking_management/features/lots/application/lots_cubit.dart';
 
 import 'helpers/app_harness.dart';
+import 'helpers/fake_lots_repository.dart';
 
 void main() {
   testWidgets('Security: /evidence is public and accepts the pay reference', (
@@ -265,5 +268,73 @@ void main() {
         expect(find.text('Hola, Juan'), findsOneWidget);
       },
     );
+  });
+
+  group('Effective lot role (F-RT)', () {
+    // users.role is admin (the profile headline); memberships differ.
+    final lots = [
+      sampleLot(role: 'admin'),
+      sampleLot(id: 2, code: 'N2', name: 'North', role: 'operator'),
+    ];
+
+    Future<void> switchLot(WidgetTester tester, int lotId) async {
+      await serviceLocator<LotsCubit>().select(lotId);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Success: switching back to the admin lot restores /users', (
+      tester,
+    ) async {
+      await pumpApp(tester, role: UserRole.admin, lots: lots);
+      await switchLot(tester, 2);
+      await switchLot(tester, 1);
+
+      await goTo(tester, '/users');
+
+      expect(find.widgetWithText(AppBar, 'Usuarios'), findsOneWidget);
+    });
+
+    testWidgets('Failure: before the lots load the UI is the operator one', (
+      tester,
+    ) async {
+      // users.role = admin but no membership resolved: least privilege.
+      await pumpApp(tester, role: UserRole.admin, lots: const []);
+
+      await goTo(tester, '/users');
+
+      expect(find.widgetWithText(AppBar, 'Usuarios'), findsNothing);
+      expect(find.text('Hola, Juan'), findsOneWidget);
+    });
+
+    testWidgets('Security: switching to an operator lot leaves admin routes', (
+      tester,
+    ) async {
+      await pumpApp(tester, role: UserRole.admin, lots: lots);
+      await goTo(tester, '/users');
+      expect(find.widgetWithText(AppBar, 'Usuarios'), findsOneWidget);
+
+      await switchLot(tester, 2);
+
+      expect(find.widgetWithText(AppBar, 'Usuarios'), findsNothing);
+      expect(find.text('Hola, Juan'), findsOneWidget);
+      await goTo(tester, '/users');
+      expect(find.widgetWithText(AppBar, 'Usuarios'), findsNothing);
+    });
+
+    testWidgets('Security: a platform admin stays admin in an operator lot', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        role: UserRole.operator,
+        platformAdmin: true,
+        lots: lots,
+      );
+      await switchLot(tester, 2);
+
+      await goTo(tester, '/users');
+
+      expect(find.widgetWithText(AppBar, 'Usuarios'), findsOneWidget);
+    });
   });
 }

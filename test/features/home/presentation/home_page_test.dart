@@ -37,6 +37,10 @@ import '../../../helpers/fake_reservation_repository.dart';
 import '../../../helpers/fake_settings_repository.dart';
 import '../../../helpers/test_app.dart';
 
+import 'package:parking_management/features/lots/application/effective_role_cubit.dart';
+
+import '../../../helpers/effective_role_harness.dart';
+
 Future<FakeCheckOutRepository> _pump(
   WidgetTester tester, {
   UserRole role = UserRole.operator,
@@ -85,6 +89,7 @@ Future<FakeCheckOutRepository> _pump(
     FakeAuthRepository(sessionToRestore: sessionFor(role)),
   );
   await auth.restore();
+  final roles = await effectiveRolesFor(auth);
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -117,7 +122,13 @@ Future<FakeCheckOutRepository> _pump(
   await tester.pumpWidget(
     BlocProvider<BrandingCubit>.value(
       value: BrandingCubit(FakeParkingSettingsRepository()),
-      child: BlocProvider.value(value: auth, child: testRouterApp(router)),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: auth),
+          BlocProvider<EffectiveRoleCubit>.value(value: roles),
+        ],
+        child: testRouterApp(router),
+      ),
     ),
   );
   if (settle) {

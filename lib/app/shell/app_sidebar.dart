@@ -166,7 +166,7 @@ class _AppSidebarState extends State<AppSidebar> {
     final session = _session(context);
     final roleLabel = session == null
         ? null
-        : session.user.role == UserRole.admin
+        : widget.user.role == UserRole.admin
         ? l10n.roleAdmin
         : l10n.roleOperator;
     final toggle = _CollapseButton(
@@ -217,7 +217,7 @@ class _AppSidebarState extends State<AppSidebar> {
                   Row(
                     children: [
                       _StatusDot(
-                        color: session?.user.role == UserRole.admin
+                        color: widget.user.role == UserRole.admin
                             ? scheme.primary
                             : StatusColors.of(context).success,
                       ),
@@ -383,7 +383,7 @@ class _AppSidebarState extends State<AppSidebar> {
             _UserCard(
               collapsed: _collapsed,
               displayName: session.user.displayName,
-              roleLabel: session.user.role == UserRole.admin
+              roleLabel: widget.user.role == UserRole.admin
                   ? l10n.roleAdmin
                   : l10n.roleOperator,
               initials: _initials(session.user.displayName),

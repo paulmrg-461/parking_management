@@ -64,6 +64,17 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   Audit log and WhatsApp lists are lot-filtered for lot admins. Deploy the
   migrations before the app; platform admins must sign in again to see
   `/lots` and `/diagnostics`.
+- **Vehicle blacklist is platform-only** (`0158`): vehicles are global, so
+  `update_vehicle_flags(p_blacklisted)` needs `require_platform_admin()`; notes
+  and owner fields stay open to lot staff. A guard trigger refuses any direct
+  PostgREST change of `vehicles.is_blacklisted` (UPDATE or INSERT). The app
+  shows the block/unblock action to platform admins only.
+- **The app follows the role in the active lot**: `EffectiveRoleCubit`
+  (platform admin = admin everywhere, else the `lot_members.role` from
+  `my_lots`) drives the route guards, the shell destinations and the
+  role-gated widgets; switching lot re-runs the redirect and leaves admin-only
+  routes. The role is cached with the lot selection per user for an offline
+  cold start; before the lots load the UI is the operator one.
 - Public feedback links use the per-session token (`/feedback?t=`, `0157`);
   the id+plate path stays for printed receipts.
 - Outbox entries without an owner (pre-2026-12-09) go to dead letter

@@ -13,6 +13,7 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../core/widgets/search_shortcuts.dart';
 import '../features/auth/application/auth_cubit.dart';
+import '../features/lots/application/effective_role_cubit.dart';
 import '../features/lots/application/lots_cubit.dart';
 import '../features/settings/application/branding_cubit.dart';
 import 'router/app_router.dart';
@@ -28,6 +29,7 @@ class ParkingApp extends StatefulWidget {
     required this.authCubit,
     required this.syncStatusCubit,
     required this.brandingCubit,
+    required this.roleCubit,
     this.connectivityCubit,
     this.lotsCubit,
     this.themeCubit,
@@ -39,6 +41,9 @@ class ParkingApp extends StatefulWidget {
   final AuthCubit authCubit;
   final SyncStatusCubit syncStatusCubit;
   final BrandingCubit brandingCubit;
+
+  /// Role in the ACTIVE lot: drives the route guards and the shell.
+  final EffectiveRoleCubit roleCubit;
 
   /// Multi-lot context; optional so single-lot tests can omit it.
   final LotsCubit? lotsCubit;
@@ -64,16 +69,20 @@ class ParkingApp extends StatefulWidget {
 }
 
 class _ParkingAppState extends State<ParkingApp> {
-  late final GoRouterRefreshStream _refresh;
+  late final GoRouterRefreshStream _authRefresh;
+  late final GoRouterRefreshStream _roleRefresh;
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
-    _refresh = GoRouterRefreshStream(widget.authCubit.stream);
+    _authRefresh = GoRouterRefreshStream(widget.authCubit.stream);
+    // A lot switch can turn an admin into an operator: re-run the redirect.
+    _roleRefresh = GoRouterRefreshStream(widget.roleCubit.stream);
     _router = buildRouter(
       widget.authCubit,
-      _refresh,
+      Listenable.merge([_authRefresh, _roleRefresh]),
+      roles: widget.roleCubit,
       initialLocation: widget.initialLocation,
     );
     // Seed from Hive, then refresh: a no-network first run just stays put.
@@ -88,7 +97,8 @@ class _ParkingAppState extends State<ParkingApp> {
   @override
   void dispose() {
     _router.dispose();
-    _refresh.dispose();
+    _authRefresh.dispose();
+    _roleRefresh.dispose();
     super.dispose();
   }
 
@@ -99,6 +109,7 @@ class _ParkingAppState extends State<ParkingApp> {
         BlocProvider<AuthCubit>.value(value: widget.authCubit),
         BlocProvider<SyncStatusCubit>.value(value: widget.syncStatusCubit),
         BlocProvider<BrandingCubit>.value(value: widget.brandingCubit),
+        BlocProvider<EffectiveRoleCubit>.value(value: widget.roleCubit),
         if (widget.lotsCubit case final lots?)
           BlocProvider<LotsCubit>.value(value: lots),
         if (widget.connectivityCubit case final connectivity?)

@@ -15,13 +15,12 @@ import '../../../check_out/domain/entities/occupancy_forecast.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/status_chip.dart';
-import '../../../auth/application/auth_cubit.dart';
-import '../../../auth/domain/entities/user.dart';
 import '../../../check_out/domain/entities/capacity_snapshot.dart';
 import '../../../check_out/domain/entities/dashboard_trend.dart';
 import '../../../check_out/domain/entities/lot_setup_status.dart';
 import '../../../shifts/application/shift_cubit.dart';
 import '../../application/dashboard_cubit.dart';
+import '../../../lots/presentation/lot_role_context.dart';
 
 class Greeting extends StatelessWidget {
   const Greeting({super.key, required this.name, required this.role});
@@ -1488,17 +1487,8 @@ class _SetupStep extends StatelessWidget {
   }
 }
 
-bool _isAdmin(BuildContext context) {
-  try {
-    final auth = context.read<AuthCubit>();
-    return switch (auth.state) {
-      AuthAuthenticated(:final session) => session.user.role == UserRole.admin,
-      _ => false,
-    };
-  } on ProviderNotFoundException {
-    return false;
-  }
-}
+/// Admin of the ACTIVE lot (platform admins: every lot).
+bool _isAdmin(BuildContext context) => context.readLotAdmin();
 
 /// "Will it be full at 6 pm?" — the next 12 hours from the profile blended with
 /// today's live occupancy. Never cached: while the dashboard is stale (offline)

@@ -21,6 +21,7 @@ import '../../features/auth/presentation/logout_guard.dart';
 import '../../features/auth/domain/entities/user.dart';
 import '../../features/home/application/dashboard_cubit.dart';
 import '../../features/lots/application/lots_cubit.dart';
+import '../../features/lots/presentation/lot_role_context.dart';
 import '../../features/notifications/domain/entities/app_notification.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
 import '../../features/shifts/application/shift_cubit.dart';
@@ -46,23 +47,26 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.select<AuthCubit, User?>(
+    final profile = context.select<AuthCubit, User?>(
       (cubit) => switch (cubit.state) {
         AuthAuthenticated(:final session) => session.user,
         _ => null,
       },
     );
-    if (user == null) {
+    if (profile == null) {
       return child;
     }
-    final role = user.role;
+    // Destinations and labels follow the role in the ACTIVE lot.
+    final user = profile.withRole(
+      context.watchLotAdmin() ? UserRole.admin : UserRole.operator,
+    );
     final content = BlocListener<LotsCubit, LotsState>(
       listenWhen: (previous, current) =>
           previous is LotsLoaded &&
           current is LotsLoaded &&
           previous.activeId != current.activeId,
       listener: (context, state) =>
-          _reloadForLot(context, admin: role == UserRole.admin),
+          _reloadForLot(context, admin: context.readLotAdmin()),
       child: BlocListener<NotificationsCubit, NotificationsState>(
         listenWhen: (previous, current) =>
             previous.latestArrived?.id != current.latestArrived?.id,
@@ -73,7 +77,7 @@ class AppShell extends StatelessWidget {
           }
           // Another device moved a vehicle: refetch the shell summaries. The
           // acting device already refreshed locally, so the echo is harmless.
-          _reloadForLot(context, admin: role == UserRole.admin);
+          _reloadForLot(context, admin: context.readLotAdmin());
           if (_isOwnEcho(notification)) {
             return;
           }
@@ -342,7 +346,7 @@ class _AppMenuDrawer extends StatelessWidget {
                         if (user != null)
                           Text(
                             '${user.displayName} · '
-                            '${user.role == UserRole.admin ? l10n.roleAdmin : l10n.roleOperator}',
+                            '${role == UserRole.admin ? l10n.roleAdmin : l10n.roleOperator}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(

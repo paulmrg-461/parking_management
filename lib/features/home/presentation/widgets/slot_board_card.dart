@@ -17,10 +17,8 @@ import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../../core/widgets/submission_feedback.dart';
-import '../../../auth/application/auth_cubit.dart';
 import '../../../bay_sensors/application/bay_occupancy_cubit.dart';
 import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
-import '../../../auth/domain/entities/user.dart';
 import '../../../check_out/domain/entities/check_out_preview.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
 import '../../../spots/domain/entities/parking_spot.dart';
@@ -29,6 +27,7 @@ import '../../../check_out/presentation/widgets/fare_breakdown_view.dart';
 import '../../../reservations/domain/entities/reservation.dart';
 import '../../../reservations/domain/repositories/reservation_repository.dart';
 import '../../application/dashboard_cubit.dart';
+import '../../../lots/presentation/lot_role_context.dart';
 
 /// What the operator is looking at: everything, one vehicle group, or only the
 /// promised spaces.
@@ -1247,17 +1246,8 @@ class _SlotBoardSkeleton extends StatelessWidget {
   }
 }
 
-bool _isAdmin(BuildContext context) {
-  try {
-    final auth = context.read<AuthCubit>();
-    return switch (auth.state) {
-      AuthAuthenticated(:final session) => session.user.role == UserRole.admin,
-      _ => false,
-    };
-  } on ProviderNotFoundException {
-    return false;
-  }
-}
+/// Admin of the ACTIVE lot (platform admins: every lot).
+bool _isAdmin(BuildContext context) => context.readLotAdmin();
 
 /// Diagonal hatching for out-of-service cells, readable in both themes
 /// without hiding the label (state is not colour-only).
