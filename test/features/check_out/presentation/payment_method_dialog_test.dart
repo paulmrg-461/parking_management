@@ -440,9 +440,7 @@ void main() {
       await pumpDialog(
         tester,
         preview: rewardPreview(applied: true, reason: null),
-        loyalty: LoyaltyDeskOptions(
-          choose: (choice) async => rewardPreview(),
-        ),
+        loyalty: LoyaltyDeskOptions(choose: (choice) async => rewardPreview()),
       );
 
       expect(find.text('Recompensa de fidelidad'), findsOneWidget);
@@ -487,7 +485,10 @@ void main() {
       await tester.tap(find.byKey(const Key('loyalty_dont_use')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Esta placa no tiene recompensa disponible'), findsOneWidget);
+      expect(
+        find.text('Esta placa no tiene recompensa disponible'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('desk_loyalty_section')), findsOneWidget);
     });
 
@@ -516,7 +517,9 @@ void main() {
       expect(find.byKey(const Key('fiscal_customer_form')), findsNothing);
     });
 
-    testWidgets('valid data returns the customer in the choice', (tester) async {
+    testWidgets('valid data returns the customer in the choice', (
+      tester,
+    ) async {
       final result = await pumpDialog(tester, fiscal: enabled);
 
       await tester.tap(find.byKey(const Key('fiscal_customer_toggle')));
@@ -575,7 +578,10 @@ void main() {
     tester,
   ) async {
     await pumpDialog(tester, exitPhotosEnabled: false);
-    expect(find.text('Las fotos de salida necesitan conexión.'), findsOneWidget);
+    expect(
+      find.text('Las fotos de salida necesitan conexión.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('damage_add_exit_photo')), findsNothing);
   });
 }

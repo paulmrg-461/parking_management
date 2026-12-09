@@ -1,38 +1,23 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/realtime/local_activity.dart';
 import '../../../core/state/submission.dart';
-import '../../../core/utils/elapsed.dart';
-import '../../../core/utils/vehicle_groups.dart';
-import '../../categories/domain/entities/category.dart';
-import '../../check_out/domain/entities/slot_board.dart';
-import '../../spots/domain/entities/parking_spot.dart';
-import '../../spots/presentation/widgets/spot_picker.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../core/storage/key_value_store.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/confirm_dialog.dart';
-import '../../../core/widgets/capture_guide.dart';
-import '../../../core/widgets/photo_strip.dart';
 import '../../../core/widgets/plate_input_field.dart';
 import '../../../core/widgets/plate_keypad.dart';
-import '../../../core/widgets/plate_text.dart';
 import '../../evidence/presentation/receipt_evidence_url.dart';
 import '../../../core/widgets/receipt_card.dart';
 import '../../../core/widgets/section_header.dart';
-import '../../../core/widgets/status_chip.dart';
-import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
@@ -50,13 +35,21 @@ import '../../notifications/presentation/realtime_activity_listener.dart';
 import '../application/check_in_cubit.dart';
 import '../../loyalty/application/loyalty_status_cubit.dart';
 import '../../loyalty/domain/entities/loyalty_status.dart';
-import '../../loyalty/presentation/loyalty_progress_chip.dart';
 import '../../pricing/application/price_quote_cubit.dart';
-import '../../pricing/presentation/price_quote_chip.dart';
 import '../application/vehicle_lookup_cubit.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
 import '../domain/evidence_policy.dart';
+import 'widgets/check_in_helpers.dart';
+import 'widgets/evidence_section.dart';
+import 'widgets/holds_sheet.dart';
+import 'widgets/open_sessions_section.dart';
+import 'widgets/plate_helpers.dart';
+import 'widgets/plate_memory.dart';
+import 'widgets/registration_form.dart';
+import 'widgets/session_pulse.dart';
+import 'widgets/spot_section.dart';
+import 'widgets/submit_bar.dart';
 import 'widgets/vehicle_lookup_section.dart';
 
 /// Captures a check-in: a scanned or manually entered plate plus optional
@@ -93,7 +86,7 @@ class CheckInPage extends StatefulWidget {
   final int? initialSpotId;
 
   /// Opens check-out for an open session (injectable for widget tests).
-  final void Function(BuildContext context, String plate)? onMarkExit;
+  final MarkExitCallback? onMarkExit;
 
   /// Active holds, so the operator can cancel one when the customer does not
   /// arrive. Optional in tests.
@@ -109,14 +102,6 @@ class CheckInPage extends StatefulWidget {
   State<CheckInPage> createState() => _CheckInPageState();
 }
 
-/// A captured photo plus its bytes, decoded once for the thumbnail.
-class _Photo {
-  const _Photo(this.file, this.bytes);
-
-  final XFile file;
-  final Uint8List bytes;
-}
-
 class _CheckInPageState extends State<CheckInPage> {
   static const _lookupDebounce = Duration(milliseconds: 500);
 
@@ -124,7 +109,7 @@ class _CheckInPageState extends State<CheckInPage> {
   final _plateFocus = FocusNode();
   final _colorController = TextEditingController();
   final _brandController = TextEditingController();
-  final List<_Photo> _photos = [];
+  final List<CheckInPhoto> _photos = [];
   Timer? _debounce;
   int? _categoryId;
   int? _quoteCategoryId;
@@ -138,11 +123,7 @@ class _CheckInPageState extends State<CheckInPage> {
   bool _sessionsOpen = true;
   bool _leftKeys = false;
   List<Reservation> _activeHolds = const [];
-  List<String> _knownPlates = const [];
-  bool _knownPlatesLoaded = false;
-  bool _knownPlatesLoading = false;
-  static const _prefsBox = 'preferences';
-  static const _lastPlateKey = 'last_plate';
+  late final _knownPlates = KnownPlates(widget.vehicles);
 
   bool get _photoLimitReached => _photos.length >= EvidencePolicy.maxPhotos;
 
@@ -190,7 +171,7 @@ class _CheckInPageState extends State<CheckInPage> {
     if (image != null && mounted && !_photoLimitReached) {
       final bytes = await image.readAsBytes();
       if (mounted && !_photoLimitReached) {
-        setState(() => _photos.add(_Photo(image, bytes)));
+        setState(() => _photos.add(CheckInPhoto(image, bytes)));
       }
     }
   }
@@ -228,30 +209,9 @@ class _CheckInPageState extends State<CheckInPage> {
   }
 
   void _restoreLastPlate() {
-    if (!serviceLocator.isRegistered<KeyValueStore>()) {
-      return;
-    }
-    final stored = serviceLocator<KeyValueStore>().get(
-      _prefsBox,
-      _lastPlateKey,
-    );
-    if (stored is String && stored.isNotEmpty && mounted) {
+    final stored = LastPlateStore.read();
+    if (stored != null && mounted) {
       setState(() => _lastPlate = stored);
-    }
-  }
-
-  Future<void> _rememberLastPlate(String plate) async {
-    if (!serviceLocator.isRegistered<KeyValueStore>()) {
-      return;
-    }
-    try {
-      await serviceLocator<KeyValueStore>().put(
-        _prefsBox,
-        _lastPlateKey,
-        plate,
-      );
-    } catch (_) {
-      // A preference is not worth an error dialog.
     }
   }
 
@@ -275,7 +235,7 @@ class _CheckInPageState extends State<CheckInPage> {
     final selected = await showModalBottomSheet<Reservation>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) => _HoldsSheet(holds: _activeHolds),
+      builder: (sheetContext) => HoldsSheet(holds: _activeHolds),
     );
     if (selected == null || !mounted) {
       return;
@@ -316,54 +276,10 @@ class _CheckInPageState extends State<CheckInPage> {
     }
   }
 
-  /// Repeat customers type two letters and pick their plate: no full plate
-  /// memory needed from the operator. Loading waits for the first two
-  /// characters so opening check-in never downloads the vehicle page.
   Future<void> _loadKnownPlates() async {
-    final repository = widget.vehicles;
-    if (repository == null) {
-      _knownPlatesLoaded = true;
-      return;
+    if (await _knownPlates.load() && mounted) {
+      setState(() {});
     }
-    if (_knownPlatesLoading) {
-      return;
-    }
-    _knownPlatesLoading = true;
-    try {
-      final page = await repository.listPage(offset: 0, limit: 200);
-      _knownPlatesLoaded = true;
-      if (mounted) {
-        setState(() {
-          _knownPlates = [for (final vehicle in page.items) vehicle.plate];
-        });
-      }
-    } catch (_) {
-      // Suggestions are an extra; check-in keeps working without them. Mark
-      // the attempt as done so typing does not hammer a failing endpoint.
-      _knownPlatesLoaded = true;
-    } finally {
-      _knownPlatesLoading = false;
-    }
-  }
-
-  List<String> _plateSuggestions() {
-    final typed = _plateController.text
-        .replaceAll(RegExp(r'\s'), '')
-        .toUpperCase();
-    if (typed.length < 2) {
-      return const [];
-    }
-    final matches = <String>[];
-    for (final plate in _knownPlates) {
-      final normalized = plate.toUpperCase();
-      if (normalized != typed && normalized.startsWith(typed)) {
-        matches.add(plate);
-        if (matches.length == 4) {
-          break;
-        }
-      }
-    }
-    return matches;
   }
 
   void _pickPlate(String plate) {
@@ -373,19 +289,6 @@ class _CheckInPageState extends State<CheckInPage> {
     );
     _onPlateChanged(plate);
     _lookupNow();
-  }
-
-  Reservation? _holdFor(String plate) {
-    final normalized = plate.replaceAll(RegExp(r'\s'), '').toUpperCase();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    for (final hold in _activeHolds) {
-      if (hold.plate.toUpperCase() == normalized) {
-        return hold;
-      }
-    }
-    return null;
   }
 
   Future<void> _cancelHold(Reservation hold) async {
@@ -419,7 +322,7 @@ class _CheckInPageState extends State<CheckInPage> {
   void _onPlateChanged(String _) {
     setState(() {});
     final typed = _plateController.text.replaceAll(RegExp(r'\s'), '');
-    if (typed.length >= 2 && !_knownPlatesLoaded && !_knownPlatesLoading) {
+    if (typed.length >= 2 && !_knownPlates.loaded && !_knownPlates.loading) {
       unawaited(_loadKnownPlates());
     }
     _debounce?.cancel();
@@ -466,7 +369,7 @@ class _CheckInPageState extends State<CheckInPage> {
     }
     final bytes = await image.readAsBytes();
     if (mounted && !_photoLimitReached) {
-      setState(() => _photos.add(_Photo(image, bytes)));
+      setState(() => _photos.add(CheckInPhoto(image, bytes)));
     }
   }
 
@@ -534,18 +437,6 @@ class _CheckInPageState extends State<CheckInPage> {
     return text.isEmpty ? null : text;
   }
 
-  /// Blocked while the plate is already inside: that car must be charged
-  /// first (the server would reject a second open session anyway).
-  bool _canSubmit(CheckInState state, VehicleLookupState lookup) {
-    if (state.submission.isInProgress || lookup is VehicleLookupLoading) {
-      return false;
-    }
-    if (_openSessionIn(state.sessions, _plateController.text) != null) {
-      return false;
-    }
-    return lookup is! VehicleLookupNotFound || _categoryId != null;
-  }
-
   void _resetForm() {
     _debounce?.cancel();
     _plateController.clear();
@@ -570,13 +461,11 @@ class _CheckInPageState extends State<CheckInPage> {
         _resetForm();
         _plateFocus.requestFocus();
         setState(() => _lastPlate = result.plate);
-        unawaited(_rememberLastPlate(result.plate));
+        unawaited(LastPlateStore.write(result.plate));
         unawaited(_loadHolds());
         unawaited(_loadKnownPlates());
         unawaited(context.read<DashboardCubit>().load());
-        final message = result.spotCode == null
-            ? context.l10n.checkInSuccess(result.plate)
-            : context.l10n.checkInSuccessSpot(result.plate, result.spotCode!);
+        final message = _successMessage(context, result);
         SemanticsService.announce(message, Directionality.of(context));
         showInfoSnack(context, message);
         unawaited(_showReceipt(context, result));
@@ -585,6 +474,18 @@ class _CheckInPageState extends State<CheckInPage> {
       default:
         break;
     }
+  }
+
+  /// Queued entries say so: the operator must not think the server has it.
+  String _successMessage(BuildContext context, ParkingSession result) {
+    final l10n = context.l10n;
+    if (result.status == ParkingSessionStatus.pendingSync) {
+      return l10n.checkInQueued(result.plate);
+    }
+    final spot = result.spotCode;
+    return spot == null
+        ? l10n.checkInSuccess(result.plate)
+        : l10n.checkInSuccessSpot(result.plate, spot);
   }
 
   /// The ticket the customer keeps: it carries the exit QR and can be printed
@@ -636,7 +537,11 @@ class _CheckInPageState extends State<CheckInPage> {
         title: Text(l10n.checkInTitle),
         actions: const [NotificationBell(), EmergencyAction(), SyncBadge()],
       ),
-      bottomNavigationBar: _buildSubmitBar(context),
+      bottomNavigationBar: CheckInSubmitBar(
+        plate: _plateController.text,
+        categoryId: _categoryId,
+        onSubmit: (lookup) => _submit(context, lookup),
+      ),
       body: PlateScanListener(
         onDetected: _onPlateDetected,
         onUnreadable: _onPlateUnreadable,
@@ -648,13 +553,13 @@ class _CheckInPageState extends State<CheckInPage> {
           child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(Space.md),
                 sliver: SliverToBoxAdapter(child: _buildForm(context)),
               ),
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
                 sliver: SliverToBoxAdapter(
-                  child: _SessionsHeader(
+                  child: SessionsHeader(
                     open: _sessionsOpen,
                     onToggle: () =>
                         setState(() => _sessionsOpen = !_sessionsOpen),
@@ -662,7 +567,10 @@ class _CheckInPageState extends State<CheckInPage> {
                 ),
               ),
               if (_sessionsOpen)
-                _OpenSessionsSliver(onMarkExit: widget.onMarkExit),
+                OpenSessionsSliver(
+                  onMarkExit: widget.onMarkExit,
+                  onRegister: _plateFocus.requestFocus,
+                ),
             ],
           ),
         ),
@@ -691,156 +599,15 @@ class _CheckInPageState extends State<CheckInPage> {
   /// Open session for the typed plate, if the local list knows it.
   ParkingSession? _openSessionFor(String plate) {
     try {
-      return _openSessionIn(
-        context.watch<CheckInCubit>().state.sessions,
-        plate,
-      );
+      return openSessionIn(context.watch<CheckInCubit>().state.sessions, plate);
     } on ProviderNotFoundException {
       // Isolated tests may not provide the sessions cubit.
       return null;
     }
   }
 
-  /// Capacity group of the vehicle being checked in (cars, motorcycles or the
-  /// unlimited heavy group), used to offer that group's bays.
-  String? _spotGroup(VehicleLookupState lookup) {
-    final String? name = switch (lookup) {
-      VehicleLookupFound(:final categoryName) => categoryName,
-      VehicleLookupNotFound(:final categories) => switch (_categoryId) {
-        final int id => switch (categories) {
-          final list =>
-            list
-                .where((category) => category.id == id)
-                .map((category) => category.name)
-                .firstOrNull,
-        },
-        _ => null,
-      },
-      _ => null,
-    };
-    if (name == null) {
-      return null;
-    }
-    if (isCarGroup(name)) {
-      return 'car';
-    }
-    if (isMotoGroup(name)) {
-      return 'moto';
-    }
-    return 'heavy';
-  }
-
-  /// Bays of the vehicle's group on the configured map. [configured] is false
-  /// on sites without a map (or before the group is known), so the picker
-  /// stays hidden.
-  ({List<ParkingSpot> spots, List<SlotSession> sessions, bool configured})
-  _groupMap(VehicleLookupState lookup) {
-    final group = _spotGroup(lookup);
-    if (group == null) {
-      return (spots: const [], sessions: const [], configured: false);
-    }
-    try {
-      final state = context.watch<DashboardCubit>().state;
-      if (state is! DashboardLoaded) {
-        return (spots: const [], sessions: const [], configured: false);
-      }
-      final board = state.slotBoard;
-      final groupSpots = [
-        for (final spot in board.spots)
-          if (spot.group.name == group) spot,
-      ];
-      if (groupSpots.isEmpty) {
-        return (spots: const [], sessions: const [], configured: false);
-      }
-      final ids = {for (final spot in groupSpots) spot.id};
-      return (
-        spots: groupSpots,
-        sessions: [
-          for (final session in board.sessions)
-            if (session.spotId case final id? when ids.contains(id)) session,
-        ],
-        configured: true,
-      );
-    } on ProviderNotFoundException {
-      return (spots: const [], sessions: const [], configured: false);
-    }
-  }
-
-  Widget _buildSpotPicker(BuildContext context, VehicleLookupState lookup) {
-    final map = _groupMap(lookup);
-    if (!map.configured) {
-      return const SizedBox.shrink();
-    }
-    final occupied = {for (final session in map.sessions) ?session.spotId};
-    final free = [
-      for (final spot in map.spots)
-        if (spot.active && !occupied.contains(spot.id)) spot,
-    ];
-    final selected = _spotId;
-    if (selected != null && !free.any((spot) => spot.id == selected)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          setState(() => _spotId = null);
-        }
-      });
-    }
-    return SpotPicker(
-      spots: map.spots,
-      sessions: map.sessions,
-      selectedId: _spotId,
-      onSelected: (id) => setState(() => _spotId = id),
-    );
-  }
-
-  Widget _buildVideoEvidence(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final video = _video;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.videoEvidenceTitle, style: theme.textTheme.titleSmall),
-        const SizedBox(height: Space.xs),
-        Text(
-          l10n.videoEvidenceHint,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: Space.sm),
-        if (video == null)
-          OutlinedButton.icon(
-            key: const Key('check_in_record_video'),
-            onPressed: _pickVideo,
-            icon: const Icon(Icons.videocam_outlined),
-            label: Text(kIsWeb ? l10n.videoPick : l10n.videoRecord),
-          )
-        else
-          Card(
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              leading: const Icon(Icons.video_file_outlined),
-              title: Text(
-                video.name.isEmpty ? l10n.videoRecorded : video.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(l10n.videoRecordedHint),
-              trailing: IconButton(
-                key: const Key('check_in_remove_video'),
-                tooltip: l10n.videoRemove,
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => setState(() => _video = null),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
   Widget _buildFormFields(BuildContext context, VehicleLookupState lookup) {
     final l10n = context.l10n;
-    final openSession = _openSessionFor(_plateController.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -850,77 +617,25 @@ class _CheckInPageState extends State<CheckInPage> {
           subtitle: l10n.checkInVehicleHint,
         ),
         const SizedBox(height: Space.sm),
-        _SessionPulse(holds: _activeHolds.length),
+        SessionPulse(holds: _activeHolds.length),
         const SizedBox(height: Space.sm),
-        if (widget.canScan) ...[
-          Tooltip(
-            message: l10n.plateScanTooltip,
-            child: FilledButton.tonalIcon(
-              key: const Key('check_in_scan_plate'),
-              onPressed: _scanPlate,
-              icon: const Icon(Icons.camera_alt),
-              label: Text(l10n.plateScanAction),
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (_activeHolds.isNotEmpty) ...[
-          OutlinedButton.icon(
-            key: const Key('check_in_hold_lookup'),
-            onPressed: _pickHoldByCode,
-            icon: const Icon(Icons.confirmation_number_outlined),
-            label: Text(l10n.checkInHoldLookup(_activeHolds.length)),
-          ),
-          const SizedBox(height: 8),
-        ],
-        PlateInputField(
-          controller: _plateController,
-          focusNode: _plateFocus,
-          onChanged: _onPlateChanged,
-          onSubmitted: (_) => _lookupNow(),
-          onKeypad: () => showPlateKeypad(
-            context,
-            controller: _plateController,
-            maxLength: PlateInputField.maxLength,
-            onChanged: _onPlateChanged,
-          ),
+        PlateActions(
+          canScan: widget.canScan,
+          onScan: _scanPlate,
+          holdCount: _activeHolds.length,
+          onFindHold: _pickHoldByCode,
         ),
-        if (serviceLocator.isRegistered<LoyaltyStatusCubit>())
-          const LoyaltyProgressChip(),
-        if (_plateSuggestions() case final suggestions
-            when suggestions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final plate in suggestions)
-                  ActionChip(
-                    avatar: const Icon(Icons.history, size: 18),
-                    label: Text(plate),
-                    onPressed: () => _pickPlate(plate),
-                  ),
-              ],
-            ),
-          ),
-        if (openSession != null) _buildAlreadyInside(context, openSession),
-        if (_lastPlate != null && _plateController.text.trim().isEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ActionChip(
-              avatar: const Icon(Icons.replay, size: 18),
-              label: Text(l10n.checkInRepeat(_lastPlate!)),
-              onPressed: _repeatLastPlate,
-            ),
-          ),
-        if (_holdFor(_plateController.text) case final hold?) ...[
-          const SizedBox(height: 8),
-          _HoldBanner(hold: hold, onCancel: () => unawaited(_cancelHold(hold))),
-        ],
-        const SizedBox(height: 8),
+        _buildPlateField(context),
+        _buildPlateHints(context),
+        const SizedBox(height: Space.sm),
         VehicleLookupSection(state: lookup, registration: _buildRegistration),
-        _buildSpotPicker(context, lookup),
+        SpotSection(
+          lookup: lookup,
+          categoryId: _categoryId,
+          selectedId: _spotId,
+          onSelected: (id) => setState(() => _spotId = id),
+          onStale: () => setState(() => _spotId = null),
+        ),
         SwitchListTile(
           key: const Key('check_in_left_keys'),
           contentPadding: EdgeInsets.zero,
@@ -931,165 +646,85 @@ class _CheckInPageState extends State<CheckInPage> {
           secondary: const Icon(Icons.key_outlined),
         ),
         const SizedBox(height: Space.md),
-        SectionHeader(
-          icon: Icons.photo_camera_outlined,
-          title: l10n.checkInEvidenceSection,
-          subtitle: l10n.checkInEvidenceHint,
+        EvidenceSection(
+          photos: _photos,
+          video: _video,
+          onAddPhoto: _addPhoto,
+          onRemovePhoto: _removePhoto,
+          onPickVideo: _pickVideo,
+          onRemoveVideo: () => setState(() => _video = null),
         ),
-        const SizedBox(height: Space.sm),
-        AngleGuideBanner(captured: _photos.length),
-        const SizedBox(height: Space.xs),
-        AngleSlotChips(captured: _photos.length),
-        const SizedBox(height: Space.xs),
-        PhotoStrip(
-          photos: [for (final photo in _photos) photo.bytes],
-          max: EvidencePolicy.maxPhotos,
-          onAdd: _addPhoto,
-          onRemove: _removePhoto,
-        ),
-        const SizedBox(height: Space.md),
-        _buildVideoEvidence(context),
       ],
     );
   }
 
-  /// The car is already parked: say so (announced as it appears) and offer
-  /// to charge it right here instead of a duplicate entry.
-  Widget _buildAlreadyInside(BuildContext context, ParkingSession session) {
-    final theme = Theme.of(context);
-    final error = theme.colorScheme.error;
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: Space.sm),
-        child: Row(
-          children: [
-            Icon(Icons.info_outline, size: 18, color: error),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Text(
-                context.l10n.checkInAlreadyInside(session.plate),
-                style: theme.textTheme.bodySmall?.copyWith(color: error),
-              ),
-            ),
-            TextButton(
-              key: const Key('check_in_charge_inside'),
-              onPressed: () =>
-                  (widget.onMarkExit ?? _markExit)(context, session.plate),
-              child: Text(context.l10n.checkOutCharge),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  /// Desktop/web take the cursor on open (type the plate right away); touch
+  /// devices do not, so the keyboard never pops up uninvited.
+  Widget _buildPlateField(BuildContext context) => PlateInputField(
+    controller: _plateController,
+    focusNode: _plateFocus,
+    autofocus: isDesktopLike,
+    onChanged: _onPlateChanged,
+    onSubmitted: _onPlateSubmitted,
+    onKeypad: () => showPlateKeypad(
+      context,
+      controller: _plateController,
+      maxLength: PlateInputField.maxLength,
+      onChanged: _onPlateChanged,
+    ),
+  );
 
-  /// Sticky action bar: the submit stays reachable however long the form is.
-  Widget _buildSubmitBar(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.md),
-        child: BlocBuilder<VehicleLookupCubit, VehicleLookupState>(
-          builder: (context, lookup) => BlocBuilder<CheckInCubit, CheckInState>(
-            buildWhen: (previous, current) =>
-                previous.submission.isInProgress !=
-                    current.submission.isInProgress ||
-                previous.sessions != current.sessions,
-            builder: (context, state) => _buildSubmit(context, state, lookup),
-          ),
-        ),
-      ),
+  /// Enter looks the plate up; Enter again on a resolved, submittable plate
+  /// registers the entry (no mouse needed for a repeat customer).
+  void _onPlateSubmitted(String _) {
+    final lookup = context.read<VehicleLookupCubit>().state;
+    final state = context.read<CheckInCubit>().state;
+    final typed = _plateController.text.replaceAll(RegExp(r'\s'), '');
+    final resolved =
+        lookup is VehicleLookupFound &&
+        lookup.vehicle.plate.toUpperCase() == typed.toUpperCase();
+    final ready = canSubmitCheckIn(
+      state: state,
+      lookup: lookup,
+      plate: typed,
+      categoryId: _categoryId,
     );
-  }
-
-  Widget _buildSubmit(
-    BuildContext context,
-    CheckInState state,
-    VehicleLookupState lookup,
-  ) {
-    final submitting = state.submission.isInProgress;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: Layout.minTouch),
-      child: FilledButton.icon(
-        onPressed: _canSubmit(state, lookup)
-            ? () => _submit(context, lookup)
-            : null,
-        icon: submitting
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.login),
-        label: Text(context.l10n.checkInSubmit),
-      ),
-    );
-  }
-
-  /// Category ids that already reached their capacity (reservations
-  /// included). Empty when the dashboard snapshot is unavailable.
-  Set<int> _fullCategories(BuildContext context) {
-    try {
-      final state = context.watch<DashboardCubit>().state;
-      if (state is! DashboardLoaded) {
-        return const {};
-      }
-      final full = <int>{
-        for (final category in state.categories)
-          if (category.isFull) category.categoryId,
-      };
-      // With group spaces configured, a category is only blocked when its
-      // whole group (cars + pickups, or motorcycles) is full.
-      if (state.capacity.carsFull) {
-        full.addAll([
-          for (final category in state.categories)
-            if (isCarGroup(category.name)) category.categoryId,
-        ]);
-      }
-      if (state.capacity.motosFull) {
-        full.addAll([
-          for (final category in state.categories)
-            if (isMotoGroup(category.name)) category.categoryId,
-        ]);
-      }
-      return full;
-    } on ProviderNotFoundException {
-      return const {};
+    if (resolved && ready) {
+      _submit(context, lookup);
+    } else {
+      _lookupNow();
     }
   }
 
-  /// Remaining spaces for the category's group, when the site configured it.
-  /// `null` means "no limit / unknown" and the option stays plain.
-  String? _availability(String categoryName) {
-    try {
-      final state = context.watch<DashboardCubit>().state;
-      if (state is! DashboardLoaded) {
-        return null;
-      }
-      final capacity = state.capacity;
-      final int? remaining;
-      if (isCarGroup(categoryName) && capacity.carCapacity > 0) {
-        remaining = capacity.carFree;
-      } else if (isMotoGroup(categoryName) && capacity.motoCapacity > 0) {
-        remaining = capacity.motoFree;
-      } else {
-        remaining = null;
-      }
-      if (remaining == null) {
-        return null;
-      }
-      return remaining <= 0
-          ? context.l10n.categoryNoSpots
-          : context.l10n.categorySpotsLeft(remaining);
-    } on ProviderNotFoundException {
-      return null;
-    }
+  Widget _buildPlateHints(BuildContext context) {
+    final plate = _plateController.text;
+    final inside = _openSessionFor(plate);
+    return PlateHints(
+      showLoyalty: serviceLocator.isRegistered<LoyaltyStatusCubit>(),
+      suggestions: _knownPlates.suggestionsFor(plate),
+      onPick: _pickPlate,
+      insidePlate: inside?.plate,
+      onChargeInside: () =>
+          (widget.onMarkExit ?? markExit)(context, inside!.plate),
+      repeatPlate: plate.trim().isEmpty ? _lastPlate : null,
+      onRepeat: _repeatLastPlate,
+      hold: holdForPlate(_activeHolds, plate),
+      onCancelHold: () {
+        final hold = holdForPlate(_activeHolds, plate);
+        if (hold != null) {
+          unawaited(_cancelHold(hold));
+        }
+      },
+    );
   }
 
-  /// Up to this many categories are shown as one-tap chips; more fall back
-  /// to the dropdown so the form does not grow a wall of chips.
-  static const _maxCategoryChips = 5;
+  Widget _buildRegistration(VehicleLookupNotFound lookup) => RegistrationForm(
+    lookup: lookup,
+    categoryId: _categoryId,
+    onCategory: _selectCategory,
+    colorController: _colorController,
+    brandController: _brandController,
+  );
 
   void _selectCategory(int? id) {
     setState(() {
@@ -1111,489 +746,5 @@ class _CheckInPageState extends State<CheckInPage> {
     } on ProviderNotFoundException {
       // No chip in this context.
     }
-  }
-
-  String _categoryLabel(Category category, Set<int> full) {
-    final l10n = context.l10n;
-    if (full.contains(category.id)) {
-      return '${category.name} · ${l10n.errorCategoryFull}';
-    }
-    return [category.name, ?_availability(category.name)].join(' · ');
-  }
-
-  Widget _buildCategoryChips(
-    BuildContext context,
-    VehicleLookupNotFound lookup,
-    Set<int> full,
-  ) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const PriceQuoteChip(),
-        Text(l10n.fieldCategory, style: theme.textTheme.labelLarge),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          children: [
-            for (final category in lookup.categories)
-              if (category.id case final id?)
-                ChoiceChip(
-                  key: ValueKey('check_in_category_$id'),
-                  selected: _categoryId == id,
-                  showCheckmark: false,
-                  label: Text(_categoryLabel(category, full)),
-                  // A full category cannot take another car.
-                  onSelected: full.contains(id)
-                      ? null
-                      : (_) => _selectCategory(id),
-                ),
-          ],
-        ),
-        const SizedBox(height: Space.xs),
-        Text(
-          full.isEmpty ? l10n.categoryRequiredHelper : l10n.categoryFullHint,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRegistration(VehicleLookupNotFound lookup) {
-    final l10n = context.l10n;
-    final full = _fullCategories(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.newVehicle,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (lookup.categories.isEmpty)
-          Text(
-            l10n.categoriesEmpty,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          )
-        else if (lookup.categories.length <= _maxCategoryChips)
-          _buildCategoryChips(context, lookup, full)
-        else
-          DropdownButtonFormField<int>(
-            isExpanded: true,
-            key: ObjectKey(lookup),
-            initialValue: _categoryId,
-            decoration: InputDecoration(
-              labelText: l10n.fieldCategory,
-              helperText: full.isEmpty
-                  ? l10n.categoryRequiredHelper
-                  : l10n.categoryFullHint,
-            ),
-            items: [
-              for (final category in lookup.categories)
-                if (category.id != null)
-                  DropdownMenuItem(
-                    value: category.id,
-                    enabled: !full.contains(category.id),
-                    child: Text(_categoryLabel(category, full)),
-                  ),
-            ],
-            onChanged: _selectCategory,
-          ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _colorController,
-          decoration: InputDecoration(labelText: l10n.colorOptional),
-          textCapitalization: TextCapitalization.words,
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _brandController,
-          decoration: InputDecoration(labelText: l10n.brandOptional),
-          textCapitalization: TextCapitalization.words,
-        ),
-      ],
-    );
-  }
-}
-
-/// Live context above the form: how many vehicles are inside and how many
-/// reservations are waiting, without leaving the check-in flow.
-
-/// Active holds in a sheet: the code the customer shows (#7), the plate, the
-/// category and the expiry. Tapping one fills the plate.
-class _HoldsSheet extends StatelessWidget {
-  const _HoldsSheet({required this.holds});
-
-  final List<Reservation> holds;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                0,
-                Space.md,
-                Space.sm,
-              ),
-              child: Text(
-                l10n.checkInHoldLookupTitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (holds.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(Space.md),
-                child: Text(l10n.checkInHoldLookupEmpty),
-              )
-            else
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: holds.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final hold = holds[index];
-                    final until = Formatters.dateTime(
-                      hold.reservedUntil.toLocal(),
-                    );
-                    return ListTile(
-                      key: ValueKey('hold_${hold.id}'),
-                      leading: CircleAvatar(
-                        child: Text(
-                          '#${hold.id}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
-                      title: PlateText(hold.plate),
-                      subtitle: Text(
-                        [
-                          if (hold.customerName?.trim().isNotEmpty ?? false)
-                            hold.customerName!.trim(),
-                          hold.categoryName,
-                          '${l10n.bookingUntil} $until',
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () => Navigator.of(context).pop(hold),
-                    );
-                  },
-                ),
-              ),
-            const SizedBox(height: Space.sm),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SessionPulse extends StatelessWidget {
-  const _SessionPulse({required this.holds});
-
-  final int holds;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return BlocBuilder<CheckInCubit, CheckInState>(
-      buildWhen: (previous, current) =>
-          previous.sessions.length != current.sessions.length,
-      builder: (context, state) => Wrap(
-        spacing: Space.sm,
-        runSpacing: Space.xs,
-        children: [
-          StatusChip(
-            label: l10n.parkedCount(state.sessions.length),
-            tone: state.sessions.isEmpty
-                ? StatusTone.neutral
-                : StatusTone.success,
-            icon: Icons.local_parking_outlined,
-          ),
-          if (holds > 0)
-            StatusChip(
-              label: l10n.reservationsCount(holds),
-              tone: StatusTone.pending,
-              icon: Icons.event_available_outlined,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Collapsible "vehicles inside" header: shows the count and hides the list
-/// when the operator is focused on the form.
-class _SessionsHeader extends StatelessWidget {
-  const _SessionsHeader({required this.open, required this.onToggle});
-
-  final bool open;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(height: 32),
-        Material(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(Radii.sm),
-          child: InkWell(
-            key: const Key('sessions_toggle'),
-            borderRadius: BorderRadius.circular(Radii.sm),
-            onTap: onToggle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.sm,
-                vertical: 14,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.local_parking_outlined,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: BlocBuilder<CheckInCubit, CheckInState>(
-                      buildWhen: (previous, current) =>
-                          previous.sessions.length != current.sessions.length,
-                      builder: (context, state) => Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              l10n.openSessionsTitle,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          if (state.sessions.isNotEmpty) ...[
-                            const SizedBox(width: Space.sm),
-                            Badge(label: Text('${state.sessions.length}')),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  AnimatedRotation(
-                    turns: open ? 0 : -0.25,
-                    duration: Motion.short,
-                    child: const Icon(Icons.expand_more, size: 20),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-/// The open session for [plate] among [sessions] (spaces and case ignored).
-ParkingSession? _openSessionIn(List<ParkingSession> sessions, String plate) {
-  final normalized = plate.replaceAll(RegExp(r'\s'), '').toUpperCase();
-  if (normalized.isEmpty) {
-    return null;
-  }
-  for (final session in sessions) {
-    if (session.plate.toUpperCase() == normalized) {
-      return session;
-    }
-  }
-  return null;
-}
-
-/// Lazily built list of open sessions; rebuilds only when the list (or its
-/// load status) changes, never on form submissions.
-void _markExit(BuildContext context, String plate) =>
-    context.push('/check-out?scan=${Uri.encodeQueryComponent(plate)}');
-
-class _OpenSessionsSliver extends StatelessWidget {
-  const _OpenSessionsSliver({this.onMarkExit});
-
-  final void Function(BuildContext context, String plate)? onMarkExit;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<CheckInCubit, CheckInState>(
-      buildWhen: (previous, current) =>
-          previous.status != current.status ||
-          previous.sessions != current.sessions,
-      builder: (context, state) {
-        if (state.status == SessionsStatus.loading && state.sessions.isEmpty) {
-          return const SliverToBoxAdapter(
-            child: SizedBox(height: 180, child: SkeletonList(itemCount: 3)),
-          );
-        }
-        if (state.sessions.isEmpty) {
-          return SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                state.loadError == null
-                    ? context.l10n.openSessionsEmpty
-                    : context.l10n.errorText(
-                        state.loadError!,
-                        state.loadFailure,
-                      ),
-              ),
-            ),
-          );
-        }
-        return SliverList.builder(
-          itemCount: state.sessions.length,
-          itemBuilder: (context, index) => _SessionTile(
-            session: state.sessions[index],
-            onMarkExit: onMarkExit,
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session, this.onMarkExit});
-
-  final ParkingSession session;
-  final void Function(BuildContext context, String plate)? onMarkExit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return ListTile(
-      title: Text(session.plate),
-      subtitle: Text(
-        '${l10n.sessionEntry(Formatters.dateTime(session.entryTime))}'
-        ' · ${elapsedLabel(l10n, session.entryTime)}'
-        ' · ${l10n.sessionPhotos(session.photoCount)}'
-        '${session.leftKeys ? ' · ${l10n.checkInLeftKeysShort}' : ''}',
-      ),
-      trailing: session.status == ParkingSessionStatus.pendingSync
-          ? Chip(label: Text(l10n.statusPendingSync))
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  tooltip: l10n.receiptView,
-                  onPressed: () => _viewReceipt(context),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.logout),
-                  tooltip: l10n.markExit,
-                  onPressed: () =>
-                      (onMarkExit ?? _markExit)(context, session.plate),
-                ),
-              ],
-            ),
-      onTap: () => _viewReceipt(context),
-    );
-  }
-
-  Future<void> _viewReceipt(BuildContext context) async {
-    final evidenceUrl = session.status == ParkingSessionStatus.pendingSync
-        ? null
-        : await receiptEvidenceUrl(session.id);
-    if (!context.mounted) {
-      return;
-    }
-    final data = ReceiptData(
-      kind: ReceiptKind.checkIn,
-      plate: session.plate,
-      entryTime: session.entryTime,
-      photoCount: session.photoCount,
-      pendingSync: session.status == ParkingSessionStatus.pendingSync,
-      evidenceUrl: evidenceUrl,
-    );
-    await showReceipt(
-      context,
-      data,
-      onPrint: () => showReceiptPrintSheet(context, data),
-    );
-  }
-}
-
-class _HoldBanner extends StatelessWidget {
-  const _HoldBanner({required this.hold, required this.onCancel});
-
-  final Reservation hold;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.tertiaryContainer,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.sm,
-          Space.sm,
-          Space.xs,
-          Space.sm,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.event_available,
-              size: 20,
-              color: scheme.onTertiaryContainer,
-            ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.checkInHoldTitle,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: scheme.onTertiaryContainer),
-                  ),
-                  Text(
-                    l10n.reservationUntil(
-                      Formatters.dateTime(hold.reservedUntil.toLocal()),
-                    ),
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: scheme.onTertiaryContainer),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: onCancel,
-              child: Text(l10n.reservationCancel),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

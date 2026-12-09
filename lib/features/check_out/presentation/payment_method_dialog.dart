@@ -2,7 +2,6 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/l10n.dart';
-import '../../../core/theme/status_colors.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_input.dart';
@@ -12,10 +11,13 @@ import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../loyalty/presentation/desk_loyalty_section.dart';
 import '../../merchants/presentation/desk_merchant_section.dart';
-import '../../../core/widgets/capture_guide.dart';
 import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
 import '../domain/entities/check_out_preview.dart';
+import 'widgets/cash_payment_box.dart';
+import 'widgets/exit_photos_section.dart';
 import 'widgets/fare_breakdown_view.dart';
+import 'widgets/online_paid_box.dart';
+import 'widgets/payment_method_picker.dart';
 
 class CheckoutChoice {
   const CheckoutChoice({
@@ -226,7 +228,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
 
   void _confirm() {
     if (!(_fiscalKey.currentState?.isValid ?? true)) {
-      setState(() => _errors[_Field.fiscal] = context.l10n.fiscalInvalidCustomer);
+      setState(
+        () => _errors[_Field.fiscal] = context.l10n.fiscalInvalidCustomer,
+      );
       return;
     }
     final errors = _validate();
@@ -270,6 +274,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.checkOutConfirm(widget.plate)),
+              if (!widget.online) _buildOfflineHint(context),
               const SizedBox(height: Space.sm),
               if (_preview case final preview?)
                 FareBreakdownView(preview: preview)
@@ -278,7 +283,12 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                   l10n.slotEstimateUnavailable,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-              if (_paidOnline) _buildOnlineBox(context),
+              if (_paidOnline)
+                OnlinePaidBox(
+                  preview: _preview!,
+                  due: _due ?? 0,
+                  nothingDue: _nothingDue,
+                ),
               if (due != null && _discount > 0) _buildDueRow(context, due),
               if (widget.loyalty case final loyalty?
                   when !_lostTicket && !(_preview?.hasPass ?? false))
@@ -300,48 +310,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                     ),
                   ),
                 ),
-              if (widget.exitPhotosEnabled && widget.capture != null) ...[
-                const SizedBox(height: Space.sm),
-                Text(
-                  l10n.damageExitSection,
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                Text(
-                  l10n.damageExitHint,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: Space.xs),
-                AngleGuideBanner(captured: _exitPhotos.length),
-                const SizedBox(height: Space.xs),
-                AngleSlotChips(captured: _exitPhotos.length),
-                const SizedBox(height: Space.xs),
-                const SizedBox(height: Space.xs),
-                Wrap(
-                  spacing: Space.xs,
-                  runSpacing: Space.xs,
-                  children: [
-                    for (var index = 0; index < _exitPhotos.length; index++)
-                      Chip(
-                        label: Text('${index + 1}'),
-                        onDeleted: () =>
-                            setState(() => _exitPhotos.removeAt(index)),
-                      ),
-                    if (_exitPhotos.length < 5)
-                      OutlinedButton.icon(
-                        key: const Key('damage_add_exit_photo'),
-                        onPressed: _capturing ? null : _addExitPhoto,
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: Text(l10n.damageAddPhoto),
-                      ),
-                  ],
-                ),
-              ] else if (!widget.exitPhotosEnabled)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.xs),
-                  child: Text(
-                    l10n.damageExitOffline,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+              if (widget.capture != null || !widget.exitPhotosEnabled)
+                ExitPhotosSection(
+                  enabled: widget.exitPhotosEnabled,
+                  photos: _exitPhotos,
+                  capturing: _capturing,
+                  onAdd: _addExitPhoto,
+                  onRemove: (index) =>
+                      setState(() => _exitPhotos.removeAt(index)),
                 ),
               if (widget.merchants case final merchants?
                   when !_lostTicket &&
@@ -357,10 +333,19 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
               ],
               const SizedBox(height: Space.sm),
               if (!_nothingDue) ...[
-                ..._buildMethodPicker(context),
+                PaymentMethodPicker(
+                  selected: _selected,
+                  lostTicket: _lostTicket,
+                  cardType: _cardType,
+                  onMethod: (method) => setState(() {
+                    _selected = method;
+                    _errors.remove(_Field.cash);
+                  }),
+                  onCardType: (kind) => setState(() => _cardType = kind),
+                ),
                 if (_selected == PaymentMethod.cash && due != null) ...[
                   const SizedBox(height: Space.sm),
-                  _buildCashBox(context, due),
+                  _buildCashBox(due),
                 ],
               ],
               const SizedBox(height: Space.sm),
@@ -411,68 +396,23 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     );
   }
 
-  /// Paid amount and desk balance, so nobody collects the money twice.
-  Widget _buildOnlineBox(BuildContext context) {
-    final l10n = context.l10n;
+  /// Offline: the charge is queued, so say it before the operator confirms.
+  Widget _buildOfflineHint(BuildContext context) {
     final theme = Theme.of(context);
-    final preview = _preview!;
-    final due = _due ?? 0;
-    return Container(
-      key: const Key('checkout_online_box'),
-      margin: const EdgeInsets.only(top: Space.sm),
-      padding: const EdgeInsets.all(Space.sm),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      key: const Key('checkout_offline_hint'),
+      padding: const EdgeInsets.only(top: Space.sm),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(Icons.qr_code_2_outlined, color: theme.colorScheme.primary),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: Text(
-                  l10n.checkOutPaidOnline,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              Text(
-                Money.format(preview.onlinePaidAmount),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.xs),
-          if (_nothingDue)
-            Text(l10n.checkOutNoCashDue)
-          else ...[
-            Row(
-              children: [
-                Expanded(child: Text(l10n.checkOutBalanceDue)),
-                Text(
-                  Money.format(due),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+          Icon(Icons.cloud_off_outlined, size: 18, color: color),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Text(
+              context.l10n.checkOutOfflineHint,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
-            if (!preview.graceActive)
-              Padding(
-                padding: const EdgeInsets.only(top: Space.xs),
-                child: Text(
-                  l10n.checkOutGraceExpired,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              ),
-          ],
+          ),
         ],
       ),
     );
@@ -505,146 +445,16 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     );
   }
 
-  List<Widget> _buildMethodPicker(BuildContext context) {
-    final l10n = context.l10n;
-    return [
-      Text(
-        l10n.paymentMethodTitle,
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      const SizedBox(height: Space.xs),
-      // Four methods do not fit in a segmented control on a phone: the
-      // labels squeeze and overflow. Chips wrap to two rows instead.
-      Wrap(
-        spacing: Space.sm,
-        runSpacing: Space.sm,
-        children: [
-          for (final method in PaymentMethod.values)
-            ChoiceChip(
-              selected: _selected == method,
-              showCheckmark: false,
-              avatar: Icon(method.icon, size: 18),
-              label: Text(method.label(l10n)),
-              // The server rejects a lost ticket paid by pass.
-              onSelected: _lostTicket && method == PaymentMethod.monthlyPass
-                  ? null
-                  : (_) => setState(() {
-                      _selected = method;
-                      _errors.remove(_Field.cash);
-                    }),
-            ),
-        ],
-      ),
-      if (_selected == PaymentMethod.card) ...[
-        const SizedBox(height: Space.sm),
-        Text(
-          l10n.checkoutCardType,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        const SizedBox(height: Space.xs),
-        SegmentedButton<CardType>(
-          showSelectedIcon: false,
-          segments: [
-            for (final kind in CardType.values)
-              ButtonSegment(
-                value: kind,
-                icon: Icon(kind.icon),
-                label: Text(kind.label(l10n)),
-              ),
-          ],
-          selected: {_cardType},
-          onSelectionChanged: (selection) =>
-              setState(() => _cardType = selection.first),
-        ),
-      ],
-    ];
-  }
-
-  Widget _buildCashBox(BuildContext context, int due) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(Space.sm),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
-            children: [
-              ActionChip(
-                key: const Key('checkout_cash_exact'),
-                avatar: const Icon(Icons.done_all, size: 18),
-                label: Text(l10n.checkoutCashExact),
-                onPressed: () => _setCash(due),
-              ),
-              for (final bill in _billsCovering(due))
-                ActionChip(
-                  label: Text(Money.format(bill)),
-                  onPressed: () => _setCash(bill),
-                ),
-            ],
-          ),
-          const SizedBox(height: Space.sm),
-          TextField(
-            key: const Key('checkout_cash_received'),
-            controller: _cashController,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            inputFormatters: moneyInputFormatters(),
-            decoration: InputDecoration(
-              labelText: l10n.checkoutCashReceived,
-              prefixText: '${Money.currency.symbol} ',
-              filled: true,
-              fillColor: scheme.surface,
-              errorText: _errors[_Field.cash],
-            ),
-            onChanged: (_) => _clearError(_Field.cash),
-            onSubmitted: (_) => _confirm(),
-          ),
-          if (_cashReceived case final received?)
-            _buildChangeRow(context, received: received, due: due),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildChangeRow(
-    BuildContext context, {
-    required int received,
-    required int due,
-  }) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final covered = received >= due;
-    return Padding(
-      padding: const EdgeInsets.only(top: Space.sm),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              covered ? l10n.checkoutCashChange : l10n.checkoutCashShort,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
-          Text(
-            Money.format((received - due).abs()),
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: covered
-                  ? StatusColors.of(context).success
-                  : theme.colorScheme.error,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildCashBox(int due) => CashPaymentBox(
+    due: due,
+    bills: _billsCovering(due),
+    controller: _cashController,
+    received: _cashReceived,
+    errorText: _errors[_Field.cash],
+    onAmount: _setCash,
+    onChanged: () => setState(() => _errors.remove(_Field.cash)),
+    onSubmitted: _confirm,
+  );
 
   List<Widget> _buildDiscountFields(BuildContext context) {
     final l10n = context.l10n;

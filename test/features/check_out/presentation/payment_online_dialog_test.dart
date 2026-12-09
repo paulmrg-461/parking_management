@@ -85,7 +85,10 @@ void main() {
     );
 
     expect(find.text('Saldo en caja'), findsOneWidget);
-    expect(find.text('Venció la tolerancia de salida; se cobra la diferencia'), findsOneWidget);
+    expect(
+      find.text('Venció la tolerancia de salida; se cobra la diferencia'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('checkout_cash_received')), findsOneWidget);
     expect(find.text('Cobrar \$4.000'), findsOneWidget);
 
@@ -132,7 +135,10 @@ void main() {
       'cortesia',
     );
     await tester.pump();
-    expect(find.byKey(const Key('checkout_due_after_discount')), findsOneWidget);
+    expect(
+      find.byKey(const Key('checkout_due_after_discount')),
+      findsOneWidget,
+    );
     expect(find.text('Cobrar \$3.000'), findsOneWidget);
 
     await tester.tap(_confirm);

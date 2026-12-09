@@ -77,7 +77,8 @@ class FareBreakdownView extends StatelessWidget {
             text: l10n.checkOutPassCovered,
             tone: StatusColors.of(context).success,
           ),
-        if (preview.pricing case final pricing?) AppliedRuleTile(pricing: pricing),
+        if (preview.pricing case final pricing?)
+          AppliedRuleTile(pricing: pricing),
         if (preview.quote case final quote?)
           for (final line in quote.adjustments)
             _ValueLine(
@@ -108,8 +109,7 @@ class FareBreakdownView extends StatelessWidget {
             ),
           ],
         ),
-        if (preview.quote case final quote?
-            when quote.adjustments.isNotEmpty)
+        if (preview.quote case final quote? when quote.adjustments.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Space.xs),
             child: Row(
@@ -158,9 +158,7 @@ class _ValueLine extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: tone),
           const SizedBox(width: Space.xs),
-          Expanded(
-            child: Text(label, style: theme.textTheme.bodyMedium),
-          ),
+          Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
           Text(
             value,
             style: theme.textTheme.bodyMedium?.copyWith(

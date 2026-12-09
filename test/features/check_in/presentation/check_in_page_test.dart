@@ -1,4 +1,6 @@
 import 'package:cross_file/cross_file.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,6 +23,8 @@ import 'package:parking_management/features/check_in/presentation/check_in_page.
 import 'package:parking_management/features/loyalty/application/loyalty_status_cubit.dart';
 import 'package:parking_management/app/di/injection.dart';
 import 'package:parking_management/core/error/failure.dart';
+import 'package:parking_management/core/network/connectivity_cubit.dart';
+import 'package:parking_management/core/network/connectivity_service.dart';
 import 'package:parking_management/core/storage/key_value_store.dart';
 import 'package:parking_management/core/widgets/qr_code.dart';
 import 'package:parking_management/features/home/application/dashboard_cubit.dart';
@@ -41,7 +45,18 @@ import '../../../helpers/fake_loyalty_repository.dart';
 import '../../../helpers/test_app.dart';
 import '../../../helpers/test_png.dart';
 
+class _OfflineConnectivity implements ConnectivityService {
+  @override
+  Future<bool> isOnline() async => false;
+
+  @override
+  Stream<bool> get onConnectivityChanged => const Stream.empty();
+}
+
 class _FakeCheckInRepository implements CheckInRepository {
+  bool createPending = false;
+  Failure? listError;
+  int listCalls = 0;
   int createCalls = 0;
   Failure? createError;
   String? lastPlate;
@@ -72,14 +87,23 @@ class _FakeCheckInRepository implements CheckInRepository {
     return ParkingSession(
       id: 2,
       plate: plate,
-      status: ParkingSessionStatus.open,
+      status: createPending
+          ? ParkingSessionStatus.pendingSync
+          : ParkingSessionStatus.open,
       entryTime: DateTime(2026, 1, 1),
       photoCount: 0,
     );
   }
 
   @override
-  Future<List<ParkingSession>> listOpenSessions() async => [
+  Future<List<ParkingSession>> listOpenSessions() async {
+    listCalls++;
+    final error = listError;
+    if (error != null) throw error;
+    return _openSessions();
+  }
+
+  List<ParkingSession> _openSessions() => [
     ParkingSession(
       id: 1,
       plate: 'OPEN01',
@@ -235,13 +259,18 @@ void main() {
     List<Category>? categories,
     Size size = const Size(800, 1600),
     LoyaltyStatusCubit? loyalty,
+    bool offline = false,
+    Failure? listError,
+    bool pendingResult = false,
   }) async {
     // Tall viewport: the form, the keys switch and the sessions accordion must
     // fit without fighting the CustomScrollView while tapping.
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    checkIns = _FakeCheckInRepository();
+    checkIns = _FakeCheckInRepository()
+      ..listError = listError
+      ..createPending = pendingResult;
     occupancy = FakeCheckOutRepository(categories: occupancyCategories)
       ..capacityToReturn = space
       ..slotBoardToReturn = board ?? SlotBoard.empty;
@@ -258,6 +287,11 @@ void main() {
               create: (_) => CheckInCubit(CreateCheckIn(checkIns), checkIns),
             ),
             BlocProvider<DashboardCubit>.value(value: dashboard),
+            if (offline)
+              BlocProvider<ConnectivityCubit>(
+                create: (_) =>
+                    ConnectivityCubit(_OfflineConnectivity())..start(),
+              ),
             BlocProvider<VehicleLookupCubit>(
               create: (_) => VehicleLookupCubit(
                 _FakeVehicleRepository(),
@@ -1251,6 +1285,113 @@ void main() {
 
       expect(find.byKey(const Key('loyalty_progress_chip')), findsNothing);
       expect(find.textContaining('Visita'), findsNothing);
+    });
+  });
+
+  group('UX pass', () {
+    testWidgets('Enter on a registered plate looks up, Enter again submits', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'ABC123');
+      expect(checkIns.createCalls, 0);
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.createCalls, 1);
+      expect(checkIns.lastPlate, 'ABC123');
+    });
+
+    testWidgets('Enter on an unknown plate never submits (needs category)', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'ZZZ999');
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.createCalls, 0);
+    });
+
+    testWidgets('Security: Enter does not double-register a plate inside', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'OPEN01');
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.createCalls, 0);
+    });
+
+    testWidgets('desktop focuses the plate field on open', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpPage(tester);
+
+      final field = tester.widget<TextField>(plateField());
+      expect(field.focusNode?.hasFocus, isTrue);
+    });
+
+    testWidgets('offline: the submit bar says the entry will be queued', (
+      tester,
+    ) async {
+      await pumpPage(tester, offline: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('check_in_submit')), findsOneWidget);
+      expect(find.textContaining('Sin conexión'), findsOneWidget);
+    });
+
+    testWidgets('online: no offline hint', (tester) async {
+      await pumpPage(tester);
+
+      expect(find.textContaining('Sin conexión'), findsNothing);
+    });
+
+    testWidgets('a queued entry says it was saved offline, not done', (
+      tester,
+    ) async {
+      await pumpPage(tester, pendingResult: true);
+      await enterPlate(tester, 'ABC123');
+
+      await tapSubmit(tester);
+
+      expect(find.text('Entrada guardada sin conexión: ABC123'), findsWidgets);
+    });
+
+    testWidgets('error: the open sessions list offers a retry', (tester) async {
+      await pumpPage(
+        tester,
+        listError: const NetworkFailure('boom'),
+        size: const Size(800, 2400),
+      );
+      final retry = find.widgetWithText(FilledButton, 'Reintentar');
+      await tester.ensureVisible(retry);
+      expect(retry, findsOneWidget);
+
+      final before = checkIns.listCalls;
+      checkIns.listError = null;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.listCalls, greaterThan(before));
+      expect(find.text('OPEN01'), findsOneWidget);
+    });
+
+    testWidgets('A11y: session row actions are labelled 48 dp targets', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      for (final tooltip in ['Ver recibo', 'Marcar salida']) {
+        final size = tester.getSize(find.byTooltip(tooltip).first);
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+      }
     });
   });
 }

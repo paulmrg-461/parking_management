@@ -7,6 +7,8 @@ import 'package:parking_management/app/di/injection.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/core/widgets/app_icon_button.dart';
+import 'package:parking_management/core/network/connectivity_cubit.dart';
+import 'package:parking_management/core/network/connectivity_service.dart';
 import 'package:parking_management/core/widgets/filter_bar.dart';
 import 'package:parking_management/core/widgets/qr_code.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
@@ -49,7 +51,17 @@ import '../../../helpers/effective_role_harness.dart';
 
 final _confirm = find.byKey(const Key('checkout_confirm'));
 
+class _OfflineConnectivity implements ConnectivityService {
+  @override
+  Future<bool> isOnline() async => false;
+
+  @override
+  Stream<bool> get onConnectivityChanged => const Stream.empty();
+}
+
 class _FakeCheckOutRepository implements CheckOutRepository {
+  bool receiptPending = false;
+
   /// Holds the preview open so the page stays in its busy state.
   Completer<void>? previewGate;
   int previewCalls = 0;
@@ -172,6 +184,7 @@ class _FakeCheckOutRepository implements CheckOutRepository {
       exitTime: DateTime(2026, 1, 1, 10),
       amountCharged: 5000,
       ticketNumber: 'TCK-000001',
+      pendingSync: receiptPending,
     );
   }
 }
@@ -193,8 +206,11 @@ void main() {
     String? lotRole,
     bool empty = false,
     SessionEvidenceRepository? evidence,
+    bool offline = false,
+    bool receiptPending = false,
   }) async {
     repository = _FakeCheckOutRepository()
+      ..receiptPending = receiptPending
       ..firstHasPass = firstHasPass
       ..firstOnlinePaid = firstOnlinePaid
       ..empty = empty;
@@ -230,6 +246,12 @@ void main() {
               create: (_) => DashboardCubit(occupancy),
             ),
             BlocProvider<NotificationsCubit>.value(value: notificationsCubit),
+            if (offline)
+              BlocProvider<ConnectivityCubit>(
+                lazy: false,
+                create: (_) =>
+                    ConnectivityCubit(_OfflineConnectivity())..start(),
+              ),
           ],
           child: CheckOutPage(
             initialQuery: initialQuery,
@@ -243,6 +265,45 @@ void main() {
     await tester.pumpAndSettle();
     await notificationsCubit.start(1);
   }
+
+  testWidgets('offline: the payment dialog warns the charge will be queued', (
+    tester,
+  ) async {
+    await pumpPage(tester, offline: true);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Cobrar').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('checkout_offline_hint')), findsOneWidget);
+    expect(find.textContaining('Sin conexión'), findsWidgets);
+  });
+
+  testWidgets('online: the payment dialog has no offline hint', (tester) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Cobrar').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('checkout_offline_hint')), findsNothing);
+  });
+
+  testWidgets('a queued charge says it was saved offline, not done', (
+    tester,
+  ) async {
+    await pumpPage(tester, receiptPending: true);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Cobrar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Cobro de ABC123 guardado sin conexión; se enviará al volver la red.',
+      ),
+      findsWidgets,
+    );
+  });
 
   testWidgets('Success: a paid session shows the paid-online chip', (
     tester,
@@ -849,7 +910,13 @@ void main() {
     ) async {
       await pumpPage(tester, role: UserRole.admin);
 
-      expect(find.byType(AppIconButton), findsNWidgets(2));
+      expect(
+        find.widgetWithIcon(AppIconButton, Icons.receipt_long_outlined),
+        findsNWidgets(2),
+      );
+      final qr = tester.getSize(find.byTooltip('Escanear el QR del recibo'));
+      expect(qr.width, greaterThanOrEqualTo(48));
+      expect(qr.height, greaterThanOrEqualTo(48));
       final size = tester.getSize(
         find.byTooltip('Reimprimir recibo de entrada').first,
       );

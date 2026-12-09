@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/tokens.dart';
 import '../../../vehicles/domain/entities/vehicle.dart';
 import '../../application/vehicle_lookup_cubit.dart';
 
@@ -24,7 +25,7 @@ class VehicleLookupSection extends StatelessWidget {
     return switch (state) {
       VehicleLookupIdle() => const SizedBox.shrink(),
       VehicleLookupLoading() => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: Space.sm),
         child: LinearProgressIndicator(semanticsLabel: l10n.lookupLoading),
       ),
       VehicleLookupFailure(:final message) => Text(
@@ -50,7 +51,7 @@ class FoundVehicleCard extends StatelessWidget {
     final l10n = context.l10n;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -92,7 +93,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: Space.xs),
         child: Row(
           children: [
             SizedBox(
