@@ -39,8 +39,19 @@ class LocalPinVerifier {
   final PinVerifierStore _store;
   final PinHasher _hasher;
 
-  Future<void> remember(String username, String pin) =>
-      _store.write('${_normalize(username)}\n${_hasher.hash(pin)}');
+  Future<void> remember(String username, String pin) async {
+    final encoded = await _hasher.hashInBackground(pin);
+    await _store.write('${_normalize(username)}\n$encoded');
+  }
+
+  /// Whether a verifier is already stored for [username], so an online
+  /// unlock can skip re-hashing.
+  Future<bool> holds(String username) async {
+    final lines = (await _store.read())?.split('\n');
+    return lines != null &&
+        lines.length == 2 &&
+        lines.first == _normalize(username);
+  }
 
   /// `null` when no verifier is stored for [username] (cannot tell).
   Future<bool?> verify(String username, String pin) async {
@@ -52,7 +63,7 @@ class LocalPinVerifier {
     if (lines.first != _normalize(username)) {
       return null;
     }
-    return _hasher.verify(pin, lines.last);
+    return _hasher.verifyInBackground(pin, lines.last);
   }
 
   Future<void> forget() => _store.delete();

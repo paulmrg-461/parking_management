@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 /// PBKDF2-HMAC-SHA256 for the offline unlock verifier.
 ///
@@ -37,6 +38,22 @@ class PinHasher {
       base64Encode(digest),
     ].join(r'$');
   }
+
+  /// [hash] on a background isolate: 60k HMAC rounds would freeze the UI
+  /// for seconds on a phone (much longer in debug builds). On the web
+  /// `compute` runs inline, which is still correct.
+  Future<String> hashInBackground(String pin) =>
+      compute(_hashEntry, (pin, iterations));
+
+  /// [verify] on a background isolate (see [hashInBackground]).
+  Future<bool> verifyInBackground(String pin, String encoded) =>
+      compute(_verifyEntry, (pin, encoded));
+
+  static String _hashEntry((String, int) args) =>
+      PinHasher(iterations: args.$2).hash(args.$1);
+
+  static bool _verifyEntry((String, String) args) =>
+      const PinHasher().verify(args.$1, args.$2);
 
   /// `false` for a wrong PIN or a malformed/unknown [encoded] value.
   bool verify(String pin, String encoded) {

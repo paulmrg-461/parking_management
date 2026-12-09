@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -35,12 +36,20 @@ class _FakeRemote implements AuthRemoteDataSource {
 
 class _MemoryPinStore implements PinVerifierStore {
   String? value;
+  int writes = 0;
+
+  /// When set, writes wait for it (simulates slow hashing/storage).
+  Completer<void>? gate;
 
   @override
   Future<String?> read() async => value;
 
   @override
-  Future<void> write(String value) async => this.value = value;
+  Future<void> write(String value) async {
+    await gate?.future;
+    writes++;
+    this.value = value;
+  }
 
   @override
   Future<void> delete() async => value = null;
@@ -169,7 +178,42 @@ void main() {
 
     test('Success: online, the backend accepts the PIN', () async {
       expect(await repo.verifyPin('juan', '123456'), PinCheck.valid);
+      await repo.pinWork;
       expect(pinStore.value, isNotNull, reason: 'verifier refreshed');
+    });
+
+    test('Success: login does not wait for the PIN verifier', () async {
+      pinStore.gate = Completer<void>();
+
+      await repo.login('juan', '123456').timeout(const Duration(seconds: 1));
+
+      expect(pinStore.value, isNull, reason: 'still hashing in background');
+      pinStore.gate!.complete();
+      await repo.pinWork;
+      expect(pinStore.value, isNotNull);
+    });
+
+    test('Success: an online unlock keeps the stored verifier', () async {
+      await repo.login('juan', '123456');
+      await repo.pinWork;
+      final writes = pinStore.writes;
+
+      expect(await repo.verifyPin('juan', '123456'), PinCheck.valid);
+      await repo.pinWork;
+
+      expect(pinStore.writes, writes, reason: 'no re-hash on every unlock');
+    });
+
+    test('Security: sign-out waits for a pending verifier write, then '
+        'forgets it', () async {
+      pinStore.gate = Completer<void>();
+      await repo.login('juan', '123456');
+
+      final out = repo.logout();
+      pinStore.gate!.complete();
+      await out;
+
+      expect(pinStore.value, isNull);
     });
 
     test(

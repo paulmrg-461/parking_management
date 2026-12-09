@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:developer' as developer;
+
+import 'package:flutter/foundation.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/storage/session_cache_cleaner.dart';
@@ -24,12 +27,28 @@ class AuthRepositoryImpl implements AuthRepository {
   final Future<void> Function()? _signOut;
   final LocalPinVerifier? _pins;
 
+  /// The offline verifier is written in the background: hashing it must not
+  /// delay sign-in or unlock. Logout and the offline check await it.
+  Future<void> _pinWork = Future<void>.value();
+
+  @visibleForTesting
+  Future<void> get pinWork => _pinWork;
+
   @override
   Future<AuthSession> login(String username, String pin) async {
+    final session = await _signIn(username, pin);
+    _schedulePin(() => _rememberPin(username, pin));
+    return session;
+  }
+
+  Future<AuthSession> _signIn(String username, String pin) async {
     final session = await _remote.login(username, pin);
     await _local.saveSession(session);
-    await _rememberPin(username, pin);
     return session;
+  }
+
+  void _schedulePin(Future<void> Function() step) {
+    _pinWork = _pinWork.then((_) => _bestEffort('pin verifier', step));
   }
 
   /// Every step runs even if an earlier one fails (offline, storage error):
@@ -42,6 +61,7 @@ class AuthRepositoryImpl implements AuthRepository {
     // The next user must not see the previous one's cached vehicles,
     // categories or tariffs.
     await _bestEffort('clear caches', () async => _caches?.clear());
+    await _pinWork;
     await _bestEffort('forget pin', () async => _pins?.forget());
     // Drop the SDK's own persisted session too; otherwise the next cold
     // start would auto-restore it while the app shows the login screen.
@@ -54,7 +74,8 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<PinCheck> verifyPin(String username, String pin) async {
     try {
-      await login(username, pin);
+      await _signIn(username, pin);
+      _schedulePin(() => _refreshPin(username, pin));
       return PinCheck.valid;
     } on AuthenticationFailure {
       return PinCheck.invalid;
@@ -73,12 +94,21 @@ class AuthRepositoryImpl implements AuthRepository {
     Failure failure,
   ) async {
     final (username, pin) = credentials;
+    await _pinWork;
     final matches = await _pins?.verify(username, pin);
     return switch (matches) {
       true => PinCheck.valid,
       false => PinCheck.invalid,
       null => PinCheck.unavailable(failure),
     };
+  }
+
+  /// Only hashes when no verifier exists yet for [username].
+  Future<void> _refreshPin(String username, String pin) async {
+    if (await _pins?.holds(username) ?? true) {
+      return;
+    }
+    await _rememberPin(username, pin);
   }
 
   /// A verifier that cannot be written only disables the offline unlock.
