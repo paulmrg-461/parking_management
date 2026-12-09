@@ -23,6 +23,7 @@ Start here, then open the page you need.
 | [`operations-systemd.md`](operations-systemd.md) | Host timers for the healthcheck, notifications cron and nightly backups (retention/offsite). |
 | [`runbook-restore.md`](runbook-restore.md) | Backup contents, monthly restore drill, production restore and verification checklist. |
 | [`runbook-secrets.md`](runbook-secrets.md) | Secret inventory, quarterly review, PIN/JWT/DB rotation procedures and leak response. |
+| [`backlog/`](backlog/README.md) | **Pending tasks**: prioritized, self-contained task files (architecture, UI kit, security, ops, edge) with exact verify commands. |
 | [`agent-memory.md`](agent-memory.md) | Current state, invariants and gotchas for whoever (human or agent) picks the work up next. |
 | [`../QUICKSTART.md`](../QUICKSTART.md) | One page, commands only: stack up, admin user, run web/Android, verify. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Notable added/changed/fixed/security items and the migration history. |
