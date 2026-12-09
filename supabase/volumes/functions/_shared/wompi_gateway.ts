@@ -47,6 +47,28 @@ export function safeEqual(left: string, right: string): boolean {
   return diff === 0
 }
 
+// The signed property list comes from the (unauthenticated) request body, so
+// the server decides the minimum: an attacker must not be able to pick a list
+// that leaves the amount, status or reference out of the checksum.
+const REQUIRED_SIGNED_PROPERTIES = [
+  'transaction.id',
+  'transaction.status',
+  'transaction.amount_in_cents',
+] as const
+const MAX_EVENT_AGE_SECONDS = 10 * 60
+
+function hasRequiredProperties(properties: unknown[]): boolean {
+  const names = new Set(properties.map(String))
+  return REQUIRED_SIGNED_PROPERTIES.every((name) => names.has(name))
+}
+
+// Wompi `timestamp` is epoch seconds. Bounds replay of captured events.
+function isFresh(timestamp: unknown, nowMs = Date.now()): boolean {
+  const seconds = Number(timestamp)
+  if (!Number.isFinite(seconds)) return false
+  return Math.abs(nowMs / 1000 - seconds) <= MAX_EVENT_AGE_SECONDS
+}
+
 // `properties` are dot paths relative to the payload's `data` object.
 function propertyAt(source: unknown, path: string): string {
   let current: unknown = source
@@ -155,6 +177,8 @@ export class WompiGateway implements PaymentGateway {
     }
     const timestamp = body?.timestamp
     if (timestamp === null || timestamp === undefined) return null
+    if (!isFresh(timestamp)) return null
+    if (!hasRequiredProperties(signature.properties)) return null
 
     // ASSUMPTION: checksum = SHA-256(concat(properties, in order) + timestamp +
     // events secret), hex encoded.

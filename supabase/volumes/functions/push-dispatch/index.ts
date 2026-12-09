@@ -10,8 +10,10 @@
 // Without FCM_SERVICE_ACCOUNT_JSON it is a safe no-op; in-app notifications
 // still arrive through Supabase Realtime.
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+import { checkServiceKey } from '../_shared/service_auth.ts'
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const FCM_RAW = Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') ?? ''
 const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') ?? ''
 const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
@@ -276,9 +278,9 @@ Deno.serve(async (req) => {
   }
 
   if (req.method !== 'POST') return done({ message: 'Method not allowed' }, 405)
-  if (req.headers.get('authorization') !== `Bearer ${SERVICE_KEY}`) {
-    return done({ message: 'Forbidden' }, 403)
-  }
+  const denied = checkServiceKey(req, SERVICE_KEY)
+  if (denied === 503) return done({ configured: false }, 503)
+  if (denied) return done({ message: 'Forbidden' }, 403)
 
   const account = serviceAccount()
   const push = await webPush()

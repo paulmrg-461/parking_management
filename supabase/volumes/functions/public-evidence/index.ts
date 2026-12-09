@@ -1,15 +1,24 @@
 // Public evidence page backend: the customer scans the small QR on the
-// receipt, opens /evidence?session=..&plate=.., and this function returns
-// short-lived signed URLs for that session's photos and videos. The plate is
-// the access key, so the function verifies both the session id and the plate.
+// receipt, opens /evidence?t=<token>, and this function returns short-lived
+// signed URLs for that session's photos and videos. The token is 128 random
+// bits bound to one session (see migration 0148). Receipts printed before
+// tokens existed use /evidence?session=..&plate=..; that path keeps verifying
+// both the session id and the plate until those receipts age out.
 //
 // It runs with the service role to read Storage/rows, but the caller only needs
 // the anon key (VERIFY_JWT still verifies the token signature).
+
+import { clientIp, createRateLimiter } from '../_shared/rate_limit.ts'
+import { type EvidenceRequest, parseEvidenceRequest } from './request.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const PUBLIC_URL = Deno.env.get('SUPABASE_PUBLIC_URL') ?? ''
 const EXPIRES_IN = 3600
+
+// Per client IP, per Edge instance (in-memory): 30 requests burst, then one
+// every 2 s. Slows token guessing/plate scraping; not a global quota.
+const limiter = createRateLimiter({ capacity: 30, refillPerSecond: 0.5 })
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -61,6 +70,66 @@ async function sign(path: string, base: string): Promise<string | null> {
   return `${base}/storage/v1${signed}`
 }
 
+type SessionRow = {
+  id: number
+  lot_id: number
+  entry_time: string
+  exit_time: string | null
+  status: string
+  vehicle: { plate: string }
+}
+
+async function rpc(name: string, args: Record<string, unknown>) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(args),
+  })
+  const text = await response.text()
+  return { ok: response.ok, body: text ? JSON.parse(text) : null }
+}
+
+async function findByToken(token: string): Promise<SessionRow | null> {
+  const found = await rpc('public_evidence_lookup', { p_token: token })
+  const row = found.ok ? found.body : null
+  if (!row || typeof row !== 'object') return null
+  return {
+    id: row.session_id,
+    lot_id: row.lot_id,
+    entry_time: row.entry_time,
+    exit_time: row.exit_time,
+    status: row.status,
+    vehicle: { plate: row.plate },
+  }
+}
+
+async function findByPlate(id: number, plate: string): Promise<SessionRow | null> {
+  const session = await rest(
+    'parking_sessions?select=id,lot_id,entry_time,exit_time,status,vehicle:vehicles!inner(plate)' +
+      `&id=eq.${id}&vehicle.plate=eq.${encodeURIComponent(plate)}&limit=1`,
+  )
+  if (!session.ok || !Array.isArray(session.body) || session.body.length === 0) {
+    return null
+  }
+  return session.body[0] as SessionRow
+}
+
+// Duration + current fare (or final amount) for the customer page. The RPC
+// validates the same key; a failure must not hide evidence.
+async function loadSummary(request: EvidenceRequest): Promise<unknown> {
+  try {
+    const response = request.kind === 'token'
+      ? await rpc('public_session_summary_by_token', { p_token: request.token })
+      : await rpc('public_session_summary', {
+        p_session_id: request.id,
+        p_plate: request.plate,
+      })
+    return response.ok ? response.body : null
+  } catch (_) {
+    return null
+  }
+}
+
 Deno.serve(async (req) => {
   const started = Date.now()
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -68,59 +137,25 @@ Deno.serve(async (req) => {
     return json({ error: 'method_not_allowed' }, 405)
   }
 
-  let sessionId = new URL(req.url).searchParams.get('session')
-  let plate = new URL(req.url).searchParams.get('plate')
-  if (req.method === 'POST') {
-    const body = await req.json().catch(() => null) as
-      | { session?: unknown; plate?: unknown }
+  if (!limiter.allow(clientIp(req.headers))) {
+    return json({ error: 'rate_limited' }, 429)
+  }
+
+  const query = new URL(req.url).searchParams
+  const body = req.method === 'POST'
+    ? await req.json().catch(() => null) as
+      | { t?: unknown; session?: unknown; plate?: unknown }
       | null
-    sessionId = sessionId ?? String(body?.session ?? '')
-    plate = plate ?? (typeof body?.plate === 'string' ? body.plate : null)
-  }
+    : null
+  const request = parseEvidenceRequest(query, body)
+  if (!request) return json({ error: 'invalid_link' }, 400)
 
-  const id = Number(sessionId)
-  const normalized = (plate ?? '').replace(/\s+/g, '').toUpperCase()
-  if (!Number.isInteger(id) || id <= 0 || normalized.length < 3) {
-    return json({ error: 'invalid_link' }, 400)
-  }
-
-  const session = await rest(
-    'parking_sessions?select=id,lot_id,entry_time,exit_time,status,vehicle:vehicles!inner(plate)' +
-      `&id=eq.${id}&vehicle.plate=eq.${encodeURIComponent(normalized)}&limit=1`,
-  )
-  if (!session.ok || !Array.isArray(session.body) || session.body.length === 0) {
-    return json({ error: 'not_found' }, 404)
-  }
-  const row = session.body[0] as {
-    id: number
-    lot_id: number
-    entry_time: string
-    exit_time: string | null
-    status: string
-    vehicle: { plate: string }
-  }
-
-  // Duration + current fare (or final amount) for the customer page. The RPC
-  // validates the same session+plate pair; a failure must not hide evidence.
-  let summary: unknown = null
-  try {
-    const summaryResponse = await fetch(
-      `${SUPABASE_URL}/rest/v1/rpc/public_session_summary`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          p_session_id: id,
-          p_plate: normalized,
-        }),
-      },
-    )
-    if (summaryResponse.ok) {
-      summary = await summaryResponse.json().catch(() => null)
-    }
-  } catch (_) {
-    summary = null
-  }
+  const row = request.kind === 'token'
+    ? await findByToken(request.token)
+    : await findByPlate(request.id, request.plate)
+  if (!row) return json({ error: 'not_found' }, 404)
+  const id = row.id
+  const summary = await loadSummary(request)
 
   // Signed URLs must be reachable by the customer: use the host they called us
   // on (the app/gateway they can access), falling back to the public URL.

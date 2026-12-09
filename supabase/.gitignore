@@ -11,6 +11,7 @@ volumes/functions/hello/**
 !volumes/functions/hello/index.ts
 !volumes/functions/admin-users/
 volumes/functions/admin-users/**
+!volumes/functions/admin-users/*.ts
 !volumes/functions/admin-users/index.ts
 !volumes/functions/push-dispatch/
 volumes/functions/push-dispatch/**
@@ -24,7 +25,7 @@ volumes/functions/whatsapp-dispatch/**
 !volumes/functions/whatsapp-dispatch/index_test.ts
 !volumes/functions/public-evidence/
 volumes/functions/public-evidence/**
-!volumes/functions/public-evidence/index.ts
+!volumes/functions/public-evidence/*.ts
 !volumes/functions/evidence-archive/
 volumes/functions/evidence-archive/**
 !volumes/functions/evidence-archive/index.ts

@@ -27,8 +27,10 @@
 // Meta only accepts business-initiated messages as approved templates, so the
 // queue stores a template name + positional parameters (never free text).
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+import { checkServiceKey } from '../_shared/service_auth.ts'
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const TOKEN = Deno.env.get('WHATSAPP_TOKEN') ?? ''
 const PHONE_ID = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID') ?? ''
 const API_VERSION = Deno.env.get('WHATSAPP_API_VERSION') ?? 'v21.0'
@@ -153,9 +155,9 @@ if (import.meta.main) Deno.serve(async (req) => {
   }
 
   if (req.method !== 'POST') return done({ message: 'Method not allowed' }, 405)
-  if (req.headers.get('authorization') !== `Bearer ${SERVICE_KEY}`) {
-    return done({ message: 'Forbidden' }, 403)
-  }
+  const denied = checkServiceKey(req, SERVICE_KEY)
+  if (denied === 503) return done({ configured: false }, 503)
+  if (denied) return done({ message: 'Forbidden' }, 403)
   if (!TOKEN || !PHONE_ID) {
     return done({ configured: false, sent: 0, failed: 0 })
   }

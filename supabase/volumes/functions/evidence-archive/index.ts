@@ -18,8 +18,10 @@
 
 import { purgeLprSnapshots } from './lpr_janitor.ts'
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+import { checkServiceKey } from '../_shared/service_auth.ts'
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
 const BATCH = 200
 const MAX_BATCHES = 10
@@ -88,9 +90,9 @@ Deno.serve(async (req) => {
   }
 
   if (req.method !== 'POST') return done({ message: 'Method not allowed' }, 405)
-  if (req.headers.get('authorization') !== `Bearer ${SERVICE_KEY}`) {
-    return done({ message: 'Forbidden' }, 403)
-  }
+  const denied = checkServiceKey(req, SERVICE_KEY)
+  if (denied === 503) return done({ configured: false }, 503)
+  if (denied) return done({ message: 'Forbidden' }, 403)
 
   const settings = await rest(
     'parking_settings?select=lot_id,evidence_retention_days',

@@ -193,3 +193,26 @@ Deno.test('handler rejects a bad body', async () => {
   assertEquals(response.status, 400)
   assertEquals((await response.json()).message, 'AiQuestionInvalidError')
 })
+
+Deno.test('CORS only echoes allowlisted origins when ALLOWED_ORIGINS is set', async () => {
+  const handler = createHandler({
+    ...deps(),
+    allowedOrigins: 'https://admin.example.com',
+  })
+  const okReq = new Request('https://fn.test/report-assistant', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://admin.example.com' },
+  })
+  const ok = await handler(okReq)
+  assertEquals(
+    ok.headers.get('Access-Control-Allow-Origin'),
+    'https://admin.example.com',
+  )
+  const bad = await handler(
+    new Request('https://fn.test/report-assistant', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.test' },
+    }),
+  )
+  assertEquals(bad.headers.get('Access-Control-Allow-Origin'), null)
+})

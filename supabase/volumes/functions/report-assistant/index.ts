@@ -45,6 +45,7 @@ function realDeps(): HandlerDeps {
       return result.body as Record<string, unknown>
     },
     now: () => new Date(),
+    allowedOrigins: env.ALLOWED_ORIGINS ?? '',
   }
 }
 

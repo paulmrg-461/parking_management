@@ -35,22 +35,34 @@ type SignedBody = {
 }
 
 async function signedEvent(
-  overrides: { bodyAmountInCents?: number; checksum?: string } = {},
+  overrides: {
+    bodyAmountInCents?: number
+    checksum?: string
+    timestamp?: number
+    properties?: string[]
+  } = {},
 ): Promise<SignedBody> {
   const reference = 'PM-1A2B3C4D5E6F'
   const transactionId = 'tx-1'
   // The checksum always signs the real amount; the body may carry another one.
   const signedAmountInCents = 600000
   const amountInCents = overrides.bodyAmountInCents ?? signedAmountInCents
-  const timestamp = 1763000000
-  const properties = [
+  const timestamp = overrides.timestamp ?? Math.floor(Date.now() / 1000)
+  const properties = overrides.properties ?? [
     'transaction.id',
     'transaction.status',
     'transaction.amount_in_cents',
+    'transaction.reference',
   ]
+  const values: Record<string, string | number> = {
+    'transaction.id': transactionId,
+    'transaction.status': 'APPROVED',
+    'transaction.amount_in_cents': signedAmountInCents,
+    'transaction.reference': reference,
+  }
   const checksum = overrides.checksum ??
     await sha256Hex(
-      `${transactionId}APPROVED${signedAmountInCents}${timestamp}${SECRET}`,
+      `${properties.map((name) => values[name]).join('')}${timestamp}${SECRET}`,
     )
   const body = JSON.stringify({
     event: 'transaction.updated',
@@ -121,6 +133,68 @@ Deno.test('verifyEvent returns null for a wrong checksum', async () => {
       new Headers(),
     )
     assertEquals(missingSecret, null)
+  } finally {
+    clearEnv(['WOMPI_EVENTS_SECRET'])
+  }
+})
+
+async function assertRejectedEvent(
+  overrides: Parameters<typeof signedEvent>[0],
+): Promise<void> {
+  setEnv({ WOMPI_EVENTS_SECRET: SECRET })
+  try {
+    const signed = await signedEvent(overrides)
+    const event = await new WompiGateway().verifyEvent(
+      signed.body,
+      new Headers(),
+    )
+    assertEquals(event, null)
+  } finally {
+    clearEnv(['WOMPI_EVENTS_SECRET'])
+  }
+}
+
+Deno.test('verifyEvent rejects signed properties that omit required fields', async () => {
+  // Validly signed, but the attacker-chosen property list skips the amount.
+  await assertRejectedEvent({
+    properties: ['transaction.id', 'transaction.status', 'transaction.reference'],
+  })
+  await assertRejectedEvent({ properties: [] })
+  await assertRejectedEvent({
+    properties: ['transaction.id', 'transaction.amount_in_cents'],
+  })
+})
+
+Deno.test('verifyEvent accepts the Wompi default signed properties', async () => {
+  // Wompi signs id, status and amount_in_cents by default; reference is not
+  // required, the database re-checks the amount against the intent.
+  setEnv({ WOMPI_EVENTS_SECRET: SECRET })
+  try {
+    const signed = await signedEvent({
+      properties: ['transaction.id', 'transaction.status', 'transaction.amount_in_cents'],
+    })
+    const event = await new WompiGateway().verifyEvent(signed.body, new Headers())
+    assert(event !== null)
+  } finally {
+    clearEnv(['WOMPI_EVENTS_SECRET'])
+  }
+})
+
+Deno.test('verifyEvent rejects stale and future timestamps', async () => {
+  const now = Math.floor(Date.now() / 1000)
+  await assertRejectedEvent({ timestamp: now - 11 * 60 })
+  await assertRejectedEvent({ timestamp: now + 11 * 60 })
+  await assertRejectedEvent({ timestamp: 1763000000 })
+})
+
+Deno.test('verifyEvent accepts a timestamp inside the 10 minute window', async () => {
+  setEnv({ WOMPI_EVENTS_SECRET: SECRET })
+  try {
+    const signed = await signedEvent({
+      timestamp: Math.floor(Date.now() / 1000) - 9 * 60,
+    })
+    const event = await new WompiGateway().verifyEvent(signed.body, new Headers())
+    assert(event !== null)
   } finally {
     clearEnv(['WOMPI_EVENTS_SECRET'])
   }

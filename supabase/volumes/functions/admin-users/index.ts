@@ -4,21 +4,46 @@
 // verifies the caller with their own JWT, checks the local profile role, and
 // only then calls the GoTrue admin API.
 
+import { staffCorsHeaders } from '../_shared/cors.ts'
+import { assertSharesAdminLot, parseLotId, parseRole } from './policy.ts'
+
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
+const ALLOWED_ORIGINS = Deno.env.get('ALLOWED_ORIGINS') ?? ''
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-function json(body: unknown, status = 200): Response {
+function json(
+  body: unknown,
+  status = 200,
+  cors: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...cors, 'Content-Type': 'application/json' },
   })
+}
+
+// Platform admin (users.role = 'admin') is not enough to touch another
+// user's credentials: the caller must also administer a lot the target
+// belongs to.
+async function lotsOf(userId: number, adminOnly: boolean): Promise<number[]> {
+  const roleFilter = adminOnly ? '&role=eq.admin' : ''
+  const { response, body } = await rest(
+    `lot_members?user_id=eq.${userId}${roleFilter}&select=lot_id`,
+  )
+  if (!response.ok || !Array.isArray(body)) throw new Error('InternalError')
+  return body.map((row: { lot_id: unknown }) => Number(row.lot_id))
+}
+
+async function assertCallerAdministersTarget(
+  actorId: number | null,
+  targetId: number,
+) {
+  if (actorId == null) throw new Error('LotAccessDeniedError')
+  assertSharesAdminLot(
+    await lotsOf(actorId, true),
+    await lotsOf(targetId, false),
+  )
 }
 
 async function rest(path: string, init: RequestInit = {}, key = SERVICE_KEY) {
@@ -140,7 +165,7 @@ async function profile(authUserId: string) {
 // verified the caller is a platform admin, and `set_lot_member` would reject
 // the service role (no auth.uid()).
 async function assignLot(userId: number, lotId: number, role: string) {
-  const lot = Number.isFinite(lotId) && lotId > 0 ? lotId : 1
+  const lot = parseLotId(lotId)
   const { response, body } = await rest(
     'lot_members?on_conflict=user_id,lot_id',
     {
@@ -158,7 +183,8 @@ async function assignLot(userId: number, lotId: number, role: string) {
 async function createUser(payload: Record<string, unknown>, actorId: number | null) {
   const username = String(payload.username ?? '').trim().toLowerCase()
   const pin = String(payload.pin ?? '')
-  const role = payload.role === 'admin' ? 'admin' : 'operator'
+  const role = parseRole(payload.role, 'operator')
+  const lotId = parseLotId(payload.lot_id)
   const displayName = String(payload.display_name ?? username)
   if (!/^[a-z0-9._-]+$/.test(username)) {
     throw new Error('InvalidUsername')
@@ -182,7 +208,6 @@ async function createUser(payload: Record<string, unknown>, actorId: number | nu
     throw new Error(message)
   }
   const createdProfile = await profile(created.body.id)
-  const lotId = Number(payload.lot_id ?? 1)
   await assignLot(Number(createdProfile.id), lotId, role)
   await auditUser(actorId, 'insert', Number(createdProfile.id), null, {
     username: createdProfile.username,
@@ -212,6 +237,7 @@ async function resetPin(payload: Record<string, unknown>, actorId: number | null
   if (!response.ok || !Array.isArray(body) || body.length === 0) {
     throw new Error('UserNotFoundError')
   }
+  await assertCallerAdministersTarget(actorId, id)
   const updated = await auth(`admin/users/${body[0].auth_user_id}`, {
     method: 'PUT',
     body: JSON.stringify({ password: pin }),
@@ -269,10 +295,15 @@ async function updateUser(payload: Record<string, unknown>, actorId: number | nu
     throw new Error('UserNotFoundError')
   }
   const authUserId = body[0].auth_user_id
+  const newRole = payload.role == null ? null : parseRole(payload.role)
+  if (payload.pin != null) {
+    // Same credential-reset path as reset_pin: same lot guard.
+    await assertCallerAdministersTarget(actorId, id)
+  }
   const targetIsAdmin = body[0].role === 'admin' && body[0].is_active
-  const demoting = payload.role != null && payload.role !== 'admin'
+  const demoting = newRole != null && newRole !== 'admin'
   const deactivating = payload.is_active === false
-  const lotId = payload.lot_id == null ? null : Number(payload.lot_id)
+  const lotId = payload.lot_id == null ? null : parseLotId(payload.lot_id)
   if (targetIsAdmin && (demoting || deactivating)) {
     if ((await activeAdminCount(id)) === 0) {
       throw new Error('LastAdminError')
@@ -288,7 +319,7 @@ async function updateUser(payload: Record<string, unknown>, actorId: number | nu
     const current = await auth(`admin/users/${authUserId}`)
     const appMetadata = { ...(current.body?.app_metadata ?? {}) }
     const userMetadata = { ...(current.body?.user_metadata ?? {}) }
-    if (payload.role != null) appMetadata.role = payload.role
+    if (newRole != null) appMetadata.role = newRole
     if (payload.display_name != null) {
       userMetadata.display_name = payload.display_name
     }
@@ -307,7 +338,7 @@ async function updateUser(payload: Record<string, unknown>, actorId: number | nu
   }
 
   const localPatch: Record<string, unknown> = {}
-  if (payload.role != null) localPatch.role = payload.role
+  if (newRole != null) localPatch.role = newRole
   if (payload.is_active != null) localPatch.is_active = payload.is_active
   if (payload.display_name != null) localPatch.display_name = payload.display_name
   if (Object.keys(localPatch).length > 0) {
@@ -317,13 +348,11 @@ async function updateUser(payload: Record<string, unknown>, actorId: number | nu
     })
   }
   if (lotId != null) {
-    const membershipRole = payload.role === 'admin' || payload.role === 'operator'
-      ? String(payload.role)
-      : (body[0].role === 'admin' ? 'admin' : 'operator')
+    const membershipRole = newRole ?? (body[0].role === 'admin' ? 'admin' : 'operator')
     await assignLot(id, lotId, membershipRole)
   }
   const changed: Record<string, unknown> = {}
-  if (payload.role != null) changed.role = payload.role
+  if (newRole != null) changed.role = newRole
   if (payload.is_active != null) changed.is_active = payload.is_active
   if (payload.display_name != null) changed.display_name = payload.display_name
   if (lotId != null) changed.lot_id = lotId
@@ -336,6 +365,9 @@ async function updateUser(payload: Record<string, unknown>, actorId: number | nu
 Deno.serve(async (req) => {
   const started = Date.now()
   let action = 'unknown'
+  const cors = staffCorsHeaders(req, ALLOWED_ORIGINS, {
+    allowHeaders: 'authorization, x-client-info, apikey, content-type',
+  })
   // One structured line per request: greppable in `docker compose logs
   // functions` and free of user data.
   const done = (body: unknown, status = 200) => {
@@ -348,7 +380,7 @@ Deno.serve(async (req) => {
         ok: status < 400,
       }),
     )
-    return json(body, status)
+    return json(body, status, cors)
   }
 
   if (req.method === 'OPTIONS') {
@@ -373,7 +405,8 @@ Deno.serve(async (req) => {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'InternalError'
-    const status = message === 'AdminRequiredError'
+    const status = message === 'AdminRequiredError' ||
+        message === 'LotAccessDeniedError'
       ? 403
       : message === 'InvalidTokenError' || message === 'AuthenticationError'
       ? 401

@@ -6,6 +6,7 @@ import { AiError, aiErrors, fromPostgrest } from '../_shared/ai/errors.ts'
 import { logLine } from '../_shared/ai/log.ts'
 import { json, sseResponse } from '../_shared/ai/sse.ts'
 import type { ModelClient } from '../_shared/ai/types.ts'
+import { staffCorsHeaders } from '../_shared/cors.ts'
 import { run, type AskRequest, type RunOutcome } from './agent.ts'
 
 export type HandlerDeps = {
@@ -34,12 +35,15 @@ export type HandlerDeps = {
     feature: string,
   ) => Promise<Record<string, unknown> | null>
   now: () => Date
+  /** ALLOWED_ORIGINS (comma-separated); empty keeps the legacy `*`. */
+  allowedOrigins?: string
 }
 
+const ALLOW_HEADERS =
+  'authorization, x-client-info, apikey, content-type, x-lot-id'
+// Placeholder; the real origin policy is applied per request in createHandler.
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, x-lot-id',
+  'Access-Control-Allow-Headers': ALLOW_HEADERS,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
@@ -78,6 +82,21 @@ function parseAsk(body: Record<string, unknown>): AskRequest {
 }
 
 export function createHandler(deps: HandlerDeps) {
+  const inner = createInnerHandler(deps)
+  return async (req: Request): Promise<Response> => {
+    const response = await inner(req)
+    const cors = staffCorsHeaders(req, deps.allowedOrigins ?? '', {
+      allowHeaders: ALLOW_HEADERS,
+    })
+    response.headers.delete('Access-Control-Allow-Origin')
+    for (const [key, value] of Object.entries(cors)) {
+      response.headers.set(key, value)
+    }
+    return response
+  }
+}
+
+function createInnerHandler(deps: HandlerDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') {
       return withCors(new Response(null, { status: 204 }))
