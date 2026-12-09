@@ -166,6 +166,11 @@ end $$;
 
 -- Vehicle notes + blacklist: operators annotate, only admins block or clear.
 insert into public.vehicles (plate, category_id) values ('BLK001', 2);
+-- Since 0159 the lot must have served the vehicle to edit its flags.
+insert into public.category_reservations (
+    plate, category_id, reserved_from, reserved_until, status, lot_id
+)
+values ('BLK001', 2, now() - interval '3 days', now() - interval '2 days', 'cancelled', 1);
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 select public.update_vehicle_flags('BLK001', null, 'rayon puerta izquierda');
@@ -20286,6 +20291,96 @@ begin
         raise exception 'bl: the guard trigger function is executable by clients';
     end if;
 end $$;
+set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- update_vehicle_flags respects lot scope (0159): a lot never reads or edits
+-- the owner data of a vehicle it never served, and cannot probe plates.
+-- ===========================================================================
+reset role;
+set local request.jwt.claim.sub = '';
+insert into public.vehicles (plate, category_id, owner_phone, owner_name, notes)
+values ('VLS001', 1, '+57 300 999 8888', 'Dueno Lote Dos', 'secreto lote 2'),
+       ('VLS002', 1, null, null, null);
+-- VLS001 was only ever seen by PLT2; VLS002 by PLT1.
+insert into public.category_reservations (
+    plate, category_id, reserved_from, reserved_until, status, lot_id
+)
+values ('VLS001', 1, now() - interval '3 days', now() - interval '2 days',
+        'cancelled', current_setting('test.plt2')::integer),
+       ('VLS002', 1, now() - interval '3 days', now() - interval '2 days',
+        'cancelled', current_setting('test.plt1')::integer);
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000015c1', 'vls_op1@parking.local', '{"role": "operator"}'::jsonb);
+delete from public.lot_members
+ where user_id = (select id from public.users where username = 'vls_op1');
+insert into public.lot_members (user_id, lot_id, role)
+select id, current_setting('test.plt1')::integer, 'operator' from public.users where username = 'vls_op1';
+
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015c1';
+set local role authenticated;
+do $$
+declare
+    saved jsonb;
+    unknown_msg text;
+    hidden_msg text;
+begin
+    -- Failure: a lot-2-only plate is not found and nothing is returned.
+    begin
+        saved := public.update_vehicle_flags('VLS001');
+        raise exception 'vls: read owner data of another lot: %', saved;
+    exception when others then
+        hidden_msg := sqlerrm;
+        if hidden_msg not like '%VehicleNotFoundError%' then raise; end if;
+    end;
+    -- Failure: nor can it edit it.
+    begin
+        perform public.update_vehicle_flags('VLS001', null, 'pwned', '+57 300 000 0000', 'Intruso');
+        raise exception 'vls: edited a vehicle of another lot';
+    exception when others then
+        if sqlerrm not like '%VehicleNotFoundError%' then raise; end if;
+    end;
+    -- Security: identical error to a plate that exists nowhere (no oracle).
+    begin
+        perform public.update_vehicle_flags('NOEXIST9');
+        raise exception 'vls: unknown plate did not fail';
+    exception when others then
+        unknown_msg := sqlerrm;
+    end;
+    if unknown_msg is distinct from hidden_msg then
+        raise exception 'vls: plate existence leaks: [%] vs [%]', unknown_msg, hidden_msg;
+    end if;
+    -- Success: its own lot's vehicle is still editable.
+    saved := public.update_vehicle_flags('VLS002', null, 'rayon puerta');
+    if saved ->> 'notes' is distinct from 'rayon puerta' then
+        raise exception 'vls: operator could not edit a vehicle of its lot: %', saved;
+    end if;
+end $$;
+reset role;
+
+do $$
+begin
+    if (select notes from public.vehicles where plate = 'VLS001') is distinct from 'secreto lote 2'
+       or (select owner_name from public.vehicles where plate = 'VLS001') is distinct from 'Dueno Lote Dos' then
+        raise exception 'vls: the other lot vehicle was modified';
+    end if;
+end $$;
+
+-- Success: a platform admin acts on any vehicle, from any lot.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$
+declare
+    saved jsonb;
+begin
+    saved := public.update_vehicle_flags('VLS001', null, 'revisado');
+    if saved ->> 'notes' is distinct from 'revisado'
+       or saved ->> 'owner_name' is distinct from 'Dueno Lote Dos' then
+        raise exception 'vls: platform admin could not act on any vehicle: %', saved;
+    end if;
+end $$;
+reset role;
 set local request.jwt.claim.sub = '';
 
 rollback;

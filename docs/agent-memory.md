@@ -33,7 +33,8 @@ Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
 
 ## Hardening batch (2026-12-09)
 
-- Migrations now run to `0158` (`0158`: blacklist is platform-only, guard
+- Migrations now run to `0159` (`0159`: update_vehicle_flags is
+  lot-scoped via vehicle_in_current_lot; `0158`: blacklist is platform-only, guard
   trigger on `vehicles.is_blacklisted`; `0157`: feedback by access token).
 - The client role is the EFFECTIVE role of the active lot
   (`EffectiveRoleCubit`, `lots/application`): router redirect uses
