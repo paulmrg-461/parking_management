@@ -4454,6 +4454,9 @@ end $$;
 insert into public.parking_lots (code, name) values ('P5', 'No member lot')
 on conflict (code) do nothing;
 set local request.headers = '{"x-lot-id":"5"}';
+-- (a platform admin may pick any lot since 0160; check as a lot-only admin)
+update public.users set is_platform_admin = false
+ where auth_user_id = '00000000-0000-0000-0000-000000000001';
 do $$
 begin
     begin
@@ -4463,6 +4466,8 @@ begin
         if sqlerrm not like '%LotRequiredError%' then raise; end if;
     end;
 end $$;
+update public.users set is_platform_admin = true
+ where auth_user_id = '00000000-0000-0000-0000-000000000001';
 
 -- Row versions: the base an offline edit was written from.
 set local request.headers = '{"x-lot-id":"1"}';
@@ -20379,6 +20384,95 @@ begin
        or saved ->> 'owner_name' is distinct from 'Dueno Lote Dos' then
         raise exception 'vls: platform admin could not act on any vehicle: %', saved;
     end if;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
+
+-- ---------------------------------------------------------------------------
+-- 0160: a platform admin lists and works in every active lot; others only
+-- in their memberships.
+-- ---------------------------------------------------------------------------
+insert into public.parking_lots (code, name, active) values ('PLT3', 'Platform lot 3 (inactive)', false);
+delete from public.lot_members
+ where lot_id in (select id from public.parking_lots where code in ('PLT1', 'PLT3'))
+   and user_id = (select id from public.users where auth_user_id = '00000000-0000-0000-0000-000000000001');
+
+-- (the 0153 backfill re-run above promoted every global admin; the fixture
+-- lot admin must be lot-scoped for these checks)
+update public.users set is_platform_admin = false where username = 'pa_lotadmin';
+
+-- Success: the platform admin sees a lot it is not a member of, as admin.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$
+declare
+    lots jsonb := public.my_lots();
+    lot1 integer := current_setting('test.plt1')::integer;
+    lot2 integer := current_setting('test.plt2')::integer;
+begin
+    if not exists (select 1 from jsonb_array_elements(lots) e
+                    where (e ->> 'id')::integer = lot1 and e ->> 'role' = 'admin') then
+        raise exception 'pal: platform admin does not see a non-member lot as admin: %', lots;
+    end if;
+    if not exists (select 1 from jsonb_array_elements(lots) e
+                    where (e ->> 'id')::integer = lot2 and e ->> 'role' = 'admin') then
+        raise exception 'pal: platform admin lost its own lot: %', lots;
+    end if;
+    if exists (select 1 from jsonb_array_elements(lots) e where e ->> 'code' = 'PLT3') then
+        raise exception 'pal: platform admin sees an inactive lot it is not a member of';
+    end if;
+    if public.current_lot_id() <> lot1 then
+        raise exception 'pal: platform admin cannot act with a non-member x-lot-id';
+    end if;
+    if not public.is_admin() then
+        raise exception 'pal: platform admin is not admin of the chosen lot';
+    end if;
+end $$;
+select set_config('request.headers', '{"x-lot-id": "999999"}', true);
+do $$
+begin
+    perform public.current_lot_id();
+    raise exception 'pal: current_lot_id accepted a lot that does not exist';
+exception when others then
+    if sqlerrm not like '%LotRequiredError%' then raise; end if;
+end $$;
+reset role;
+
+-- Security: a lot admin only sees its lot and a foreign x-lot-id is refused.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt2'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015a1';
+set local role authenticated;
+do $$
+declare
+    lots jsonb := public.my_lots();
+begin
+    if jsonb_array_length(lots) <> 1 or lots -> 0 ->> 'code' <> 'PLT1' then
+        raise exception 'pal: lot admin sees more than its lots: %', lots;
+    end if;
+    perform public.current_lot_id();
+    raise exception 'pal: lot admin accepted a foreign x-lot-id';
+exception when others then
+    if sqlerrm not like '%LotRequiredError%' then raise; end if;
+end $$;
+reset role;
+
+-- Security: an operator only sees its lot and a foreign x-lot-id is refused.
+select set_config('request.headers', json_build_object('x-lot-id', current_setting('test.plt1'))::text, true);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000015a2';
+set local role authenticated;
+do $$
+declare
+    lots jsonb := public.my_lots();
+begin
+    if jsonb_array_length(lots) <> 1 or lots -> 0 ->> 'code' <> 'PLT2'
+       or lots -> 0 ->> 'role' <> 'operator' then
+        raise exception 'pal: operator sees more than its lots: %', lots;
+    end if;
+    perform public.current_lot_id();
+    raise exception 'pal: operator accepted a foreign x-lot-id';
+exception when others then
+    if sqlerrm not like '%LotRequiredError%' then raise; end if;
 end $$;
 reset role;
 set local request.jwt.claim.sub = '';
