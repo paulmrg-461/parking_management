@@ -80,6 +80,9 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+/// Width of the "inside" side panel on wide screens (see `Layout`).
+const _sidePanelWidth = Layout.sidebar + Space.xl * 2 + Space.sm;
+
 class _Dashboard extends StatelessWidget {
   const _Dashboard({required this.session, this.reservations});
 
@@ -204,7 +207,7 @@ class _Dashboard extends StatelessWidget {
       children: [
         Expanded(child: list),
         const SizedBox(
-          width: 340,
+          width: _sidePanelWidth,
           child: Padding(
             padding: EdgeInsets.only(
               top: Space.md,
@@ -258,7 +261,9 @@ class _StaleDashboardNotice extends StatelessWidget {
             ),
           ),
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size.square(Layout.minTouch),
+            ),
             onPressed: context.read<DashboardCubit>().load,
             child: Text(l10n.actionRetry),
           ),

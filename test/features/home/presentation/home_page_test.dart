@@ -21,6 +21,8 @@ import 'package:parking_management/features/home/application/dashboard_cubit.dar
 import 'package:parking_management/features/home/domain/repositories/dashboard_cache.dart';
 import 'package:parking_management/features/home/presentation/home_page.dart';
 import 'package:parking_management/features/home/presentation/widgets/dashboard_widgets.dart';
+import 'package:parking_management/features/home/presentation/widgets/inside_row.dart';
+import 'package:parking_management/features/home/presentation/widgets/slot_board_skeleton.dart';
 import 'package:parking_management/features/home/presentation/widgets/slot_board_card.dart';
 import 'package:parking_management/features/reservations/domain/entities/reservation.dart';
 import 'package:parking_management/features/spots/domain/entities/parking_spot.dart';
@@ -58,6 +60,7 @@ Future<FakeCheckOutRepository> _pump(
   ReservationRepository? reservations,
   BayOccupancyCubit? sensors,
   Size size = const Size(800, 1600),
+  DateTime? entry,
 }) async {
   // Tall viewport: the dashboard now stacks occupancy, capacity, the inside
   // list and today, so actions must stay reachable without scrolling.
@@ -72,7 +75,7 @@ Future<FakeCheckOutRepository> _pump(
               OpenSession(
                 id: i,
                 vehicleId: i,
-                entryTime: DateTime(2026),
+                entryTime: entry ?? DateTime(2026),
                 plate: const {1: 'ABC123', 2: 'XYZ999'}[i] ?? '',
               ),
           ],
@@ -1046,5 +1049,80 @@ void main() {
     expect(find.byKey(const Key('bay_alerts_card')), findsOneWidget);
     expect(find.text('A1 · Ocupada sin sesión'), findsOneWidget);
     expect(find.byKey(const Key('spot_sensor_dot')), findsOneWidget);
+  });
+
+  testWidgets('Success: a stay over 24 h is flagged by icon and semantics', (
+    tester,
+  ) async {
+    await _pump(tester, capacity: 8);
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsWidgets);
+    expect(
+      find.bySemanticsLabel(RegExp(r'ABC123, .*Más de 24 h')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Success: a recent stay is not flagged as long', (tester) async {
+    await _pump(
+      tester,
+      capacity: 8,
+      entry: DateTime.now().subtract(const Duration(hours: 2)),
+    );
+
+    expect(find.bySemanticsLabel(RegExp('Más de 24 h')), findsNothing);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+  });
+
+  testWidgets('A11y: inside rows keep a 48 dp target', (tester) async {
+    await _pump(tester, capacity: 8);
+
+    for (final row in tester.widgetList(find.byType(InsideRow))) {
+      final size = tester.getSize(find.byWidget(row));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('Failure: the occupancy card has a labelled retry button', (
+    tester,
+  ) async {
+    final sessions = await _pump(
+      tester,
+      error: const NetworkFailure('offline'),
+    );
+
+    expect(find.widgetWithText(TextButton, 'Reintentar'), findsOneWidget);
+    sessions.listError = null;
+    await tester.tap(find.widgetWithText(TextButton, 'Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reintentar'), findsNothing);
+    expect(find.text('4'), findsOneWidget);
+  });
+
+  testWidgets('A11y: a full group says "Lleno", not only red', (tester) async {
+    await _pump(
+      tester,
+      capacity: 8,
+      space: const CapacitySnapshot(carOpen: 10, carCapacity: 10),
+    );
+
+    expect(find.text('10 / 10 · Lleno'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
+  testWidgets('A11y: skeleton and reduced motion keep the home usable', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final gate = Completer<void>();
+    await _pump(tester, settle: false, todayGate: gate.future);
+
+    expect(find.byType(SkeletonCard), findsWidgets);
+    expect(find.byType(SlotBoardSkeleton), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    gate.complete();
+    await tester.pumpAndSettle();
   });
 }
