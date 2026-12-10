@@ -60,6 +60,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   functions container no longer gets `SUPABASE_DB_URL`.
 
 ### Fixed
+- **A currency change reset every money threshold**: the cash-anomaly
+  `shortage_min_amount`/`adjustment_min_amount` kept their COP values after a
+  switch to USD or BRL, so the shortage rule went silent; a trigger now
+  restores the new unit's defaults.
+### Fixed
 - Outbox: no hot retry loop on past due dates, rerun when flushed mid-drain,
   FIFO per aggregate, entries scoped to the user who queued them; logout warns
   about pending changes.

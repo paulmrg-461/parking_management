@@ -722,6 +722,12 @@ decides from `lot_members` and the object name (`logo_<id>`, `cover_<id>`):
 a lot admin writes its own logo/cover, a platform admin writes any; reads are
 unchanged.
 
+**Currency change resets money thresholds (`0167`).** Besides
+`parking_settings.lost_ticket_fee`/`online_payment_min_amount` (`0161`), an
+`after update of currency` trigger rewrites `anomaly_settings.shortage_min_amount`
+and `adjustment_min_amount` with the default of the new unit (COP 5000/1000,
+BRL 2500/500, USD 500/100), creating the row when the lot had none.
+
 **Initial lot membership (`0163`).** `handle_auth_user` passes
 `app_metadata.initial_lot_id` (service role only) to the profile trigger, so a
 user created for lot N never joins lot 1, not even briefly; without the field

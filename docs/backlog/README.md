@@ -173,7 +173,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | todo |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | todo |
 | [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | todo |
-| [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | todo |
+| [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | done |
 | [I18N-03](I18N-03-business-timezone-editor.md) | Edit `business_timezone` from the settings page | flutter | M | none | todo |
 | [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | todo |
 | [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | todo |

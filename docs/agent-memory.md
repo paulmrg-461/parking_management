@@ -543,6 +543,17 @@ reservations never read them; the board merges `bay_occupancy()` separately.
 - Next: the hub firmware (wave 6) and the physical pilot. Tasks 1.1-5.5 and
   7.1-7.3 are done.
 
+## P2 batch (2026-12-10)
+
+- **UI-05/06/07**: `ErrorBanner` (`core/widgets`) replaces
+  `BookingErrorBanner` and `FeedbackInlineError`; `ErrorState.compact` is the
+  card-sized error (the occupancy card dropped `_OccupancyFailure`);
+  `CopyableCode` is the large-code-with-copy widget the booking confirmation
+  uses (keys `booking_code`/`booking_copy_code` kept).
+- **I18N-02** (`0167`): an `after update of currency` trigger on
+  `parking_settings` resets `anomaly_settings.shortage_min_amount` and
+  `adjustment_min_amount` (COP 5000/1000, BRL 2500/500, USD 500/100) and
+  creates the row when missing. No other lot settings table holds money.
 ## Backlog P1 batch (2026-12-10)
 
 - **SEC-01**: every Hive box goes through `openEncryptedBox`

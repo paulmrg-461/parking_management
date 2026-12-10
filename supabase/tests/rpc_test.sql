@@ -21230,4 +21230,49 @@ begin
 end $$;
 reset role;
 set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- A currency change resets the money thresholds of the lot (0167).
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+insert into public.parking_lots (code, name) values ('CUR2', 'Currency reset')
+on conflict (code) do nothing;
+do $$
+declare
+    lot integer := (select id from public.parking_lots where code = 'CUR2');
+begin
+    insert into public.parking_settings (lot_id, country, currency)
+    values (lot, 'CO', 'COP')
+    on conflict (lot_id) do nothing;
+
+    -- A threshold tuned for COP.
+    insert into public.anomaly_settings (
+        lot_id, shortage_min_amount, adjustment_min_amount
+    ) values (lot, 9999, 777)
+    on conflict (lot_id) do update
+        set shortage_min_amount = 9999, adjustment_min_amount = 777;
+
+    update public.parking_settings set currency = 'USD' where lot_id = lot;
+
+    if (select shortage_min_amount from public.anomaly_settings where lot_id = lot) <> 500
+       or (select adjustment_min_amount from public.anomaly_settings where lot_id = lot) <> 100 then
+        raise exception 'ccy: USD thresholds were not reset';
+    end if;
+
+    update public.parking_settings set currency = 'BRL' where lot_id = lot;
+    if (select shortage_min_amount from public.anomaly_settings where lot_id = lot) <> 2500
+       or (select adjustment_min_amount from public.anomaly_settings where lot_id = lot) <> 500 then
+        raise exception 'ccy: BRL thresholds were not reset';
+    end if;
+
+    -- A lot without an anomaly_settings row gets the new default created.
+    delete from public.anomaly_settings where lot_id = lot;
+    update public.parking_settings set currency = 'COP' where lot_id = lot;
+    if (select shortage_min_amount from public.anomaly_settings where lot_id = lot) <> 5000 then
+        raise exception 'ccy: the anomaly settings row was not created';
+    end if;
+end $$;
 rollback;
