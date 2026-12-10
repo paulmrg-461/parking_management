@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../../core/storage/hive_encryption.dart';
 
 import 'package:hive_ce/hive_ce.dart';
 
@@ -34,9 +35,9 @@ class HiveParkingSettingsLocalDataSource
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
   Future<Box<ParkingSettings>> _box() =>
-      Hive.openBox<ParkingSettings>(_boxName);
+      openEncryptedBox<ParkingSettings>(_boxName);
 
-  Future<Box<Uint8List>> _logoBox() => Hive.openBox<Uint8List>(_logoBoxName);
+  Future<Box<Uint8List>> _logoBox() => openEncryptedBox<Uint8List>(_logoBoxName);
 
   @override
   Future<void> upsert(ParkingSettings settings, {int? lotId}) async =>

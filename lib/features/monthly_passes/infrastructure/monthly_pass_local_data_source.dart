@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/lot/lot_session.dart';
 import '../domain/entities/monthly_pass.dart';
@@ -19,7 +20,7 @@ class HiveMonthlyPassLocalDataSource implements MonthlyPassLocalDataSource {
 
   static const _boxName = 'monthly_passes';
 
-  Future<Box<MonthlyPass>> _box() => Hive.openBox<MonthlyPass>(_boxName);
+  Future<Box<MonthlyPass>> _box() => openEncryptedBox<MonthlyPass>(_boxName);
 
   int get _lotId => _lots.activeLotId ?? 1;
 

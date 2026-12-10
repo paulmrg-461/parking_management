@@ -545,6 +545,25 @@ reservations never read them; the board merges `bay_occupancy()` separately.
 
 ## Backlog P1 batch (2026-12-10)
 
+- **SEC-01**: every Hive box goes through `openEncryptedBox`
+  (`lib/core/storage/hive_encryption.dart`) with a `HiveAesCipher` key from the
+  platform secret store (`SecureStorageHiveKeyProvider(PlatformSecretStore())`,
+  key `hive_key_v1`). A plain box is migrated in place (read entries, delete
+  the plain file, write the encrypted box, verify the count; any failure
+  rewrites the plain box). A wrong key raises `HiveEncryptionError` and never
+  deletes data. `HiveVault` is configured in `injection.dart` before the first
+  box opens; without a vault (isolated tests, CLI) `openEncryptedBox` opens
+  plain. Web on an insecure origin gets `HiveKeyUnavailable` and the vault
+  falls back to plain boxes, logged once.
+- Gotcha: migration keeps entries in memory, so a crash in the few ms between
+  deleting the plain file and flushing the encrypted one loses that box; the
+  app then starts with empty caches (the server is the source of truth) and the
+  key still protects everything else.
+- Tests: `test/core/storage/hive_encryption_test.dart` (key generated once,
+  plain fallback, migration with data, outbox key order, wrong key fails
+  closed, failed key read leaves the box alone).
+
+
 - **SEC-11** (`0166`): `open_shift` now takes `p_idempotency_key` as the last
   parameter (drop + recreate, no overload), replays with `claim_idempotent`
   and stores with `remember_idempotent`; the shift cubit keys `open|float`, so

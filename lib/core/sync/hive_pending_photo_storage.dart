@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../storage/hive_encryption.dart';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:hive_ce/hive_ce.dart';
@@ -11,7 +12,7 @@ import 'pending_photo_storage.dart';
 class HivePendingPhotoStorage implements PendingPhotoStorage {
   static const _boxName = 'pending_photos';
 
-  Future<Box<Uint8List>> _box() => Hive.openBox<Uint8List>(_boxName);
+  Future<Box<Uint8List>> _box() => openEncryptedBox<Uint8List>(_boxName);
 
   @override
   Future<List<String>> persist({

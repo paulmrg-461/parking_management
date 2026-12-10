@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/lot/lot_session.dart';
 import '../domain/entities/category.dart';
@@ -26,7 +27,7 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
-  Future<Box<Category>> _box() => Hive.openBox<Category>(_boxName);
+  Future<Box<Category>> _box() => openEncryptedBox<Category>(_boxName);
 
   @override
   Future<void> cacheAll(List<Category> categories) async {

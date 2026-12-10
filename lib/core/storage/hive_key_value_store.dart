@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'hive_encryption.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -33,8 +34,8 @@ class HiveKeyValueStore implements KeyValueStore {
     // preference box here so theme/locale/auto-lock survive a process restart
     // (previously it only opened lazily on the first `put`). The `cache` box
     // holds the offline dashboard snapshot and is read on a failed load.
-    await Hive.openBox<Object?>('preferences');
-    await Hive.openBox<Object?>('cache');
+    await openEncryptedBox<Object?>('preferences');
+    await openEncryptedBox<Object?>('cache');
     _initialized = true;
   }
 
@@ -46,7 +47,7 @@ class HiveKeyValueStore implements KeyValueStore {
 
   @override
   Future<void> put(String box, String key, Object? value) async {
-    final opened = await Hive.openBox<Object?>(box);
+    final opened = await openEncryptedBox<Object?>(box);
     await opened.put(key, value);
   }
 
@@ -60,7 +61,7 @@ class HiveKeyValueStore implements KeyValueStore {
 
   @override
   Future<void> remove(String box, String key) async {
-    final opened = await Hive.openBox<Object?>(box);
+    final opened = await openEncryptedBox<Object?>(box);
     await opened.delete(key);
   }
 }

@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/storage/token_store.dart';
 import '../domain/entities/auth_session.dart';
@@ -24,7 +25,7 @@ class HiveAuthLocalDataSource implements AuthLocalDataSource {
   /// Opens lazily on first use (returns the already-open box afterwards):
   /// a cold start must read the persisted session, not assume "signed out"
   /// because nothing opened the box yet.
-  Future<Box<AuthSession>> _box() => Hive.openBox<AuthSession>(_boxName);
+  Future<Box<AuthSession>> _box() => openEncryptedBox<AuthSession>(_boxName);
 
   @override
   Future<void> saveSession(AuthSession session) async {

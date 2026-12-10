@@ -23,6 +23,27 @@ and what to do if one leaks.
 `.env` must be `chmod 600` and excluded from git. Keep an encrypted copy
 sealed somewhere safe (it is intentionally not part of `backup.sh`).
 
+## 1.5 Device data at rest (Hive)
+
+Every on-device Hive box (outbox, cached sessions, vehicles, passes, settings,
+notifications) is encrypted with `HiveAesCipher`; the 32-byte key lives in the
+platform secret store (`hive_key_v1` in Keychain/Keystore, never in Hive).
+Plain boxes from an older build are migrated in place on first open, with the
+entries kept (see `lib/core/storage/hive_encryption.dart`).
+
+- **Losing the key** (factory reset, restored backup without the Keystore,
+  uninstalled and reinstalled) makes every box unreadable:
+  `HiveEncryptionError`, never a silent empty box. Pending outbox entries are
+  unrecoverable, so warn the operator before logging out with unsynced work
+  (the app already blocks that logout). Recovery is "clear app data": the
+  server is the source of truth.
+- **Web on plain HTTP** has no secure context, so `flutter_secure_storage`
+  cannot hand out the key: the vault logs it once and the boxes stay **plain**
+  for that origin. Serve the web app over HTTPS (or localhost) to encrypt.
+- The key is not rotated by this app. A future rotation would decrypt with the
+  old key and re-encrypt with a new one; do not delete the key while boxes
+  exist.
+
 ## 2. Quarterly review
 
 ```bash

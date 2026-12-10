@@ -10,6 +10,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-12-09 (security and reliability hardening)
 
 ### Security
+- **Hive boxes are encrypted at rest**: the outbox (plates and amounts),
+  cached sessions, vehicles, passes, settings and notifications use
+  `HiveAesCipher` with a key in the platform secret store; existing plain boxes
+  migrate in place without losing entries. A wrong key fails closed instead of
+  recreating an empty box; an insecure web origin falls back to plain boxes
+  and logs it.
+### Security
 - **A retried "open shift" no longer fails**: `open_shift` takes an
   idempotency key like the other shift writers, so a lost response returns the
   shift that was opened instead of `ShiftAlreadyOpenError`; the cubit reuses

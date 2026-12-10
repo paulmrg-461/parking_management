@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../core/storage/hive_encryption.dart';
 
 import 'package:hive_ce/hive_ce.dart';
 
@@ -16,7 +17,7 @@ class HiveVehicleHistoryLocalDataSource
     implements VehicleHistoryLocalDataSource {
   static const _boxName = 'vehicle_history';
 
-  Future<Box<String>> _box() => Hive.openBox<String>(_boxName);
+  Future<Box<String>> _box() => openEncryptedBox<String>(_boxName);
 
   @override
   Future<VehicleHistory?> read(String plate) async {

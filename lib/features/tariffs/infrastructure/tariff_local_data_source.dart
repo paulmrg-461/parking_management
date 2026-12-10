@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/lot/lot_session.dart';
 import '../domain/entities/tariff.dart';
@@ -26,7 +27,7 @@ class HiveTariffLocalDataSource implements TariffLocalDataSource {
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
-  Future<Box<Tariff>> _box() => Hive.openBox<Tariff>(_boxName);
+  Future<Box<Tariff>> _box() => openEncryptedBox<Tariff>(_boxName);
 
   @override
   Future<void> cacheAll(List<Tariff> tariffs) async {

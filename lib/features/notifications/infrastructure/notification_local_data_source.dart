@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../core/storage/hive_encryption.dart';
 
 import 'package:hive_ce/hive_ce.dart';
 
@@ -25,7 +26,7 @@ class HiveNotificationLocalDataSource implements NotificationLocalDataSource {
   /// inbox.
   String get _key => 'cache_${_lots.activeLotId ?? 1}';
 
-  Future<Box<String>> _box() => Hive.openBox<String>(_boxName);
+  Future<Box<String>> _box() => openEncryptedBox<String>(_boxName);
 
   @override
   Future<List<AppNotification>> read() async {

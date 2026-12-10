@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../storage/hive_encryption.dart';
 
 import 'package:hive_ce/hive_ce.dart';
 
@@ -82,7 +83,7 @@ class HiveSyncOutbox implements SyncOutbox {
     if (cached != null && cached.isOpen) {
       return cached;
     }
-    return _cached = await Hive.openBox<String>(_boxName);
+    return _cached = await openEncryptedBox<String>(_boxName);
   }
 
   @override

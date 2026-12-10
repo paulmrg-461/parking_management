@@ -133,7 +133,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 
 | ID | Title | Area | Size | Depends on | Status |
 |---|---|---|---|---|---|
-| [SEC-01](SEC-01-encrypt-hive-boxes.md) | Encrypt sensitive Hive boxes | security | L | none | todo |
+| [SEC-01](SEC-01-encrypt-hive-boxes.md) | Encrypt sensitive Hive boxes | security | L | none | done |
 | [SEC-02](SEC-02-vehicle-global-fields-lot-admin.md) | Lot admins must not edit global vehicle fields | security/sql | M | none | done |
 | [SEC-03](SEC-03-default-lot-member-race.md) | Close the default-lot-member trigger window | security/sql | S | none | done |
 | [SEC-04](SEC-04-branding-bucket-lot-header.md) | Branding bucket policy vs `x-lot-id` | security/sql | S | none | done |

@@ -52,6 +52,7 @@ import 'modules/shifts_module.dart';
 import 'modules/sync_module.dart';
 import 'modules/tariffs_module.dart';
 import 'modules/users_module.dart';
+import '../../core/storage/hive_encryption.dart';
 import 'modules/vehicle_history_module.dart';
 import 'modules/vehicles_module.dart';
 
@@ -70,6 +71,13 @@ Future<void> configureDependencies() async {
     );
   }
   registerAllModules(serviceLocator, config);
+  // Every Hive box is encrypted with a key from the platform secret store.
+  // Configured before the first box opens (the Supabase boot below reads the
+  // cached session). On an insecure web origin the key is unavailable and the
+  // boxes stay plain, which the vault logs once.
+  configureHiveVault(
+    HiveVault(SecureStorageHiveKeyProvider(PlatformSecretStore())),
+  );
   // Hive must know its path before anything opens a box: the Supabase boot
   // below clears a stale cached session, which reads `auth` through Hive.
   await serviceLocator<KeyValueStore>().init();
