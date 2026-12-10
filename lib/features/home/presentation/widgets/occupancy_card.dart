@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/error/failure.dart';
 import '../../../../core/l10n/failure_messages.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/status_colors.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/widgets/app_icon_button.dart';
+import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../check_out/domain/entities/capacity_snapshot.dart';
 import '../../application/dashboard_cubit.dart';
@@ -48,6 +48,7 @@ class _OccupancyBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return BlocBuilder<DashboardCubit, DashboardState>(
       builder: (context, state) => AnimatedSwitcher(
         // Reduce-motion: swap instantly.
@@ -66,40 +67,13 @@ class _OccupancyBody extends StatelessWidget {
               totalCapacity: totalCapacity,
               capacity: capacity,
             ),
-          DashboardFailure(:final failure) => _OccupancyFailure(
-            failure: failure,
+          DashboardFailure(:final failure) => ErrorState.compact(
+            title: l10n.homeOccupancyUnavailable,
+            message: l10n.failure(failure),
+            onRetry: context.read<DashboardCubit>().load,
           ),
         },
       ),
-    );
-  }
-}
-
-/// Inline error: what happened, the localized reason and a retry button.
-class _OccupancyFailure extends StatelessWidget {
-  const _OccupancyFailure({required this.failure});
-
-  final Failure failure;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.homeOccupancyUnavailable, style: textTheme.titleMedium),
-        Semantics(
-          liveRegion: true,
-          child: Text(l10n.failure(failure), style: textTheme.bodySmall),
-        ),
-        const SizedBox(height: Space.xs),
-        TextButton.icon(
-          onPressed: context.read<DashboardCubit>().load,
-          icon: const Icon(Icons.refresh),
-          label: Text(l10n.actionRetry),
-        ),
-      ],
     );
   }
 }

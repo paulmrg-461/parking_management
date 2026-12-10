@@ -1,3 +1,5 @@
+import '../../../../core/widgets/error_banner.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,7 +10,6 @@ import '../../../../core/widgets/plate_input_field.dart';
 import '../../../../core/region/country.dart';
 import '../../domain/phone_rules.dart';
 import '../booking_helpers.dart';
-import 'booking_error_banner.dart';
 
 /// The reservation form. The vehicle type is picked in the cards above; the
 /// card echoes that choice (or its error) right next to the submit so the
@@ -76,7 +77,7 @@ class BookingFormCard extends StatelessWidget {
               ],
               if (error != null) ...[
                 const SizedBox(height: Space.sm),
-                BookingErrorBanner(message: error!),
+                ErrorBanner(message: error!),
               ],
               const SizedBox(height: Space.md),
               _SubmitButton(submitting: submitting, onSubmit: onSubmit),

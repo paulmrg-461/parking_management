@@ -1,3 +1,5 @@
+import '../../../../core/widgets/error_banner.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/error/failure.dart';
@@ -6,7 +8,6 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../domain/entities/feedback_invite.dart';
 import 'feedback_hero.dart';
-import 'feedback_inline_error.dart';
 import 'feedback_star_picker.dart';
 
 class FeedbackSurvey extends StatelessWidget {
@@ -99,7 +100,7 @@ class FeedbackSurvey extends StatelessWidget {
                       ),
                       if (failure != null) ...[
                         const SizedBox(height: Space.sm),
-                        FeedbackInlineError(message: l10n.failure(failure!)),
+                        ErrorBanner(message: l10n.failure(failure!)),
                       ],
                       const SizedBox(height: Space.md),
                       FilledButton.icon(

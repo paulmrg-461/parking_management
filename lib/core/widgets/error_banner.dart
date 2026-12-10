@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/tokens.dart';
+import '../theme/tokens.dart';
 
-/// Error without a field of its own. A live region, so a screen reader
-/// announces it when the server rejects the form instead of staying silent.
-class BookingErrorBanner extends StatelessWidget {
-  const BookingErrorBanner({super.key, required this.message});
+/// A rejection that has no field of its own. A live region, so a screen reader
+/// announces it when the server refuses the form instead of staying silent.
+///
+/// Use it for a message that appears next to a form; for a whole screen that
+/// failed to load use `ErrorState` instead.
+class ErrorBanner extends StatelessWidget {
+  const ErrorBanner({super.key, required this.message});
 
   final String message;
 

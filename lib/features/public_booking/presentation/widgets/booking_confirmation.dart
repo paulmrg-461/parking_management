@@ -1,7 +1,9 @@
+import '../../../../core/widgets/error_banner.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/widgets/copyable_code.dart';
 import '../../../../core/theme/status_colors.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
@@ -9,7 +11,6 @@ import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../settings/domain/whatsapp_url.dart';
 import '../../domain/entities/public_booking.dart';
 import '../booking_helpers.dart';
-import 'booking_error_banner.dart';
 
 /// The customer freed the space: thank them and offer a new booking.
 class BookingCancelled extends StatelessWidget {
@@ -123,7 +124,15 @@ class BookingConfirmation extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _CodeRow(code: reservation.id),
+                    CopyableCode(
+                      code: '${reservation.id}',
+                      text: '#${reservation.id}',
+                      label: l10n.bookingCode,
+                      copyTooltip: l10n.publicBookingCopyCode,
+                      copiedMessage: l10n.publicBookingCodeCopied,
+                      valueKey: const Key('booking_code'),
+                      buttonKey: const Key('booking_copy_code'),
+                    ),
                     const SizedBox(height: Space.xs),
                     Text(
                       l10n.publicBookingKeepCode,
@@ -194,7 +203,7 @@ class BookingConfirmation extends StatelessWidget {
             ),
             if (error != null) ...[
               const SizedBox(height: Space.sm),
-              BookingErrorBanner(message: error!),
+              ErrorBanner(message: error!),
             ],
             const SizedBox(height: Space.sm),
             TextButton.icon(
@@ -258,53 +267,3 @@ class BookingDetailRow extends StatelessWidget {
 
 /// The code the customer needs to look the hold up later: large, copyable and
 /// announced as one unit.
-class _CodeRow extends StatelessWidget {
-  const _CodeRow({required this.code});
-
-  final int code;
-
-  Future<void> _copy(BuildContext context) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(ClipboardData(text: '$code'));
-    messenger.showSnackBar(
-      SnackBar(content: Text(l10n.publicBookingCodeCopied)),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            label: '${l10n.bookingCode} $code',
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.bookingCode, style: theme.textTheme.labelMedium),
-                Text(
-                  '#$code',
-                  key: const Key('booking_code'),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        IconButton.filledTonal(
-          key: const Key('booking_copy_code'),
-          tooltip: l10n.publicBookingCopyCode,
-          icon: const Icon(Icons.copy_outlined),
-          onPressed: () => _copy(context),
-        ),
-      ],
-    );
-  }
-}

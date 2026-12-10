@@ -161,9 +161,9 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-02](UI-02-search-field-icon-buttons.md) | SearchField buttons -> `AppIconButton` | ui-kit | S | none | todo |
 | [UI-03](UI-03-desktop-autofocus-enter-contract.md) | `isDesktopLike` to core + Enter/autofocus contract | ui-kit | M | UI-02 | todo |
 | [UI-04](UI-04-shared-plate-gate.md) | Shared `PlateGate` card | ui-kit | M | none | todo |
-| [UI-05](UI-05-shared-error-banner.md) | Shared live-region `ErrorBanner` | ui-kit | S | none | todo |
-| [UI-06](UI-06-copyable-code-widget.md) | `CopyableCode` widget | ui-kit | S | none | todo |
-| [UI-07](UI-07-compact-error-state.md) | Compact inline `ErrorState` | ui-kit | S | none | todo |
+| [UI-05](UI-05-shared-error-banner.md) | Shared live-region `ErrorBanner` | ui-kit | S | none | done |
+| [UI-06](UI-06-copyable-code-widget.md) | `CopyableCode` widget | ui-kit | S | none | done |
+| [UI-07](UI-07-compact-error-state.md) | Compact inline `ErrorState` | ui-kit | S | none | done |
 | [UI-09](UI-09-layout-tokens.md) | Layout tokens (side panel, primary action, chart, icons) | ui-kit | M | none | todo |
 | [UI-11](UI-11-exit-photos-photo-strip.md) | Exit-photo chips -> `PhotoStrip` | ui | S | none | todo |
 | [UI-13](UI-13-online-payment-helper-text.md) | Helper text for online-payment grace/min fields | settings | S | none | todo |

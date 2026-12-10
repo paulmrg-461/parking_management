@@ -26,6 +26,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   shared submit helper).
 
 ### Changed
+- **Shared UI building blocks**: `ErrorBanner` replaces the booking and
+  feedback copies, `ErrorState.compact` replaces the bespoke occupancy failure,
+  and `CopyableCode` is the one large-code-with-copy widget (booking
+  confirmation uses it). No visual change.
+### Changed
 - **Coverage ratchet raised**: floors to 80 global, 63 domain and 51
   infrastructure (measured 80.2 / 63.8 / 51.2).
 

@@ -13,7 +13,7 @@ Every data screen maps its cubit state to one of four explicit views:
 | Loading | `SkeletonList`, `SkeletonCardList`, `SkeletonTable`, plus the `SkeletonPulse`/`SkeletonCard`/`SkeletonBox` primitives for custom layouts (the home KPI grid) | Placeholders mimic the real geometry (row, card or table). One shared pulse controller; static when the OS asks to reduce motion. |
 | Success | the screen's own builder | Responsive, no layout shifts between data refreshes. |
 | Empty | `EmptyState` | Tonal circle icon + `title` + guidance `message` + an explicit `action` (first record, clear filters, register check-in...). |
-| Error | `ErrorState` | Localized `message` from the cubit, `title` ("Algo salió mal"), and a `Reintentar` button. Raw exceptions never reach the widget. |
+| Error | `ErrorState` / `ErrorState.compact` | Localized `message` from the cubit, a `title` and a `Reintentar` button in a live region. The `compact` variant is the card-sized one (no big icon, `Space.md` padding). Raw exceptions never reach the widget. |
 
 `AsyncView<T>` (with `AsyncLoading` / `AsyncEmpty` / `AsyncFailed` /
 `AsyncReady`) implements the switch for cubit pages; list pages add
@@ -28,6 +28,8 @@ Every data screen maps its cubit state to one of four explicit views:
 | `FilterBar` | Card that groups search + filters, shows a result `summary` and an optional "clear filters" action. |
 | `ListPageScaffold` | App bar + `SyncBadge` + add FAB + pull-to-refresh for CRUD lists. |
 | `EmptyState` / `ErrorState` | The empty and error states above. |
+| `ErrorBanner` | A rejection with no field of its own (server refused the form): error container, icon, text in a live region. |
+| `CopyableCode` | A short code shown large with a copy button and a snack confirmation; the caller passes the localized label, tooltip and message. |
 | `StatusChip` | Semantic state label (success / warning / pending / neutral). |
 | `SearchField` | List search with desktop autofocus, `Esc` to clear and optional plate keypad. |
 | `MoneyText` | Money in the site currency (see `docs/database.md`, `0068`). |
