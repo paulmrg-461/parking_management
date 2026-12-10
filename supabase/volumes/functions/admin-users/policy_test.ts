@@ -7,6 +7,7 @@ import {
   assertPlatformAdmin,
   assertSharesAdminLot,
   isAdminCaller,
+  newUserAuthPayload,
   parseLotId,
   parseRole,
 } from './policy.ts'
@@ -118,4 +119,31 @@ Deno.test('assertCanChangeCredentials: platform still needs a shared admin lot',
     Error,
     'LotAccessDeniedError',
   )
+})
+
+Deno.test('the new-user payload carries the initial lot in app_metadata', () => {
+  const payload = newUserAuthPayload({
+    username: 'desk',
+    pin: '123456',
+    role: 'operator',
+    lotId: 7,
+    displayName: 'Desk',
+  })
+  assertEquals(payload.email, 'desk@parking.local')
+  assertEquals(payload.email_confirm, true)
+  assertEquals(payload.app_metadata, { role: 'operator', initial_lot_id: 7 })
+  assertEquals(payload.user_metadata, { display_name: 'Desk' })
+})
+
+Deno.test('the initial lot never travels in user_metadata', () => {
+  const payload = newUserAuthPayload({
+    username: 'desk',
+    pin: '123456',
+    role: 'admin',
+    lotId: 2,
+    displayName: 'Desk',
+  })
+  const metadata = payload.user_metadata as Record<string, unknown>
+  assertEquals(metadata.initial_lot_id, undefined)
+  assertEquals(Object.keys(metadata), ['display_name'])
 })

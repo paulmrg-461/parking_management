@@ -17,6 +17,7 @@ import {
   assertCanManageTarget,
   assertPlatformAdmin,
   isAdminCaller,
+  newUserAuthPayload,
   parseLotId,
   parseRole,
   type Target,
@@ -200,16 +201,6 @@ async function assignLot(userId: number, lotId: number, role: string) {
   }
 }
 
-// The profile trigger seeds the default lot; a user created for another site
-// must belong only to the requested one.
-async function dropDefaultLot(userId: number) {
-  const { response } = await rest(
-    `lot_members?user_id=eq.${userId}&lot_id=eq.1`,
-    { method: 'DELETE' },
-  )
-  if (!response.ok) throw new Error('InternalError')
-}
-
 // A role change applies to every membership of the target (the caller was
 // checked to administer all of them, or is a platform admin).
 async function setMembershipRole(userId: number, role: string) {
@@ -242,13 +233,15 @@ async function createUser(payload: Record<string, unknown>, caller: Caller) {
 
   const created = await auth('admin/users', {
     method: 'POST',
-    body: JSON.stringify({
-      email: `${username}@parking.local`,
-      password: pin,
-      email_confirm: true,
-      app_metadata: { role },
-      user_metadata: { display_name: displayName },
-    }),
+    body: JSON.stringify(
+      newUserAuthPayload({
+        username,
+        pin,
+        role,
+        lotId,
+        displayName,
+      }),
+    ),
   })
   if (!created.response.ok) {
     const message = created.body?.msg ?? created.body?.message ?? 'User creation failed'
@@ -257,9 +250,9 @@ async function createUser(payload: Record<string, unknown>, caller: Caller) {
   let createdProfile
   try {
     createdProfile = await profile(created.body.id)
-    // Drop the seeded default lot BEFORE granting the requested one, so a
-    // failure can never leave the new user inside lot 1.
-    if (lotId !== 1) await dropDefaultLot(Number(createdProfile.id))
+    // The profile trigger already joined the requested lot
+    // (`app_metadata.initial_lot_id`); this upsert keeps the role in sync and
+    // covers a database that predates the migration.
     await assignLot(Number(createdProfile.id), lotId, role)
   } catch (error) {
     await discardAccount(created.body.id)

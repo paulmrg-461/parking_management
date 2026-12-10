@@ -543,6 +543,50 @@ reservations never read them; the board merges `bay_occupancy()` separately.
 - Next: the hub firmware (wave 6) and the physical pilot. Tasks 1.1-5.5 and
   7.1-7.3 are done.
 
+## Backlog P1 batch (2026-12-10)
+
+- **SEC-11** (`0166`): `open_shift` now takes `p_idempotency_key` as the last
+  parameter (drop + recreate, no overload), replays with `claim_idempotent`
+  and stores with `remember_idempotent`; the shift cubit keys `open|float`, so
+  a retry after a timeout returns the same shift.
+- **SEC-12**: the in-progress guard moved into `_submit` of the monthly-pass
+  cubit, so create/update/renew/delete are single-flight (collect kept its
+  earlier check to avoid generating a key for a dropped tap).
+  `renewedPeriod()` is end-date based while the pass is active; it only falls
+  back to "today" when the pass already expired.
+- **OPS-06**: coverage 80.2 global / 90.9 application / 63.8 domain / 51.2
+  infrastructure; floors raised to 80 / 90 / 63 / 51.
+
+
+- **SEC-03** (`0163`): `handle_auth_user` sets a transaction-local
+  `app.initial_lot_id` from `app_metadata.initial_lot_id` (service role only)
+  and `add_default_lot_member` uses it, so a user created for lot N never joins
+  lot 1. `admin-users` no longer deletes the default membership; the payload
+  lives in `newUserAuthPayload` (`policy.ts`). Gotcha: `set_config` overwrites
+  `FOUND`, so the insert's `if not found` must be checked before resetting it.
+- **SEC-04** (`0164`): Storage strips `x-lot-id`, so `is_admin()` is false
+  there for lot admins and the branding write policy only admitted platform
+  admins. `can_manage_branding(name)` decides from `lot_members` and the object
+  name (`logo_<id>`/`cover_<id>`); the policy uses it. The RPCs
+  (`set_branding_logo`) still need the header, which PostgREST forwards.
+- **SEC-02** (`0165`): vehicles are global and any lot admin could PATCH them.
+  `update_vehicle_details(p_id, p_patch jsonb, p_base_version)` requires an
+  admin, requires the vehicle to have a session, pass or active/used hold in
+  the caller's lot (platform admins pass), checks `version` and returns the
+  row; the UPDATE grant and `vehicles_admin_write` are gone. The JSON patch
+  keeps "absent = keep" and "null = clear" distinct, unlike typed params.
+  `mapSupabaseError` now returns `VersionConflictFailure` for that error code
+  (the RPC raises it server-side; the repository parks it).
+- **OPS-08**: the `eval`/`push-dispatch` type error was a `Uint8Array` over
+  `ArrayBufferLike`; `pemToBytes` now builds it over an explicit `ArrayBuffer`.
+- **OPS-10**: `GeneratedPluginRegistrant.java` is generated and ignored
+  (`android/.gitignore`), never tracked; a stale one (after a debug build or a
+  dependency change) breaks the release APK. `tool/run-android.sh` runs
+  `flutter pub get` first and both quickstarts document it.
+- SQL suite gotcha: a DO block that needs a JWT claim uses
+  `perform set_config('request.jwt.claim.sub', <uuid>::text, true)`, not
+  `set local` (PL/pgSQL reads the bare identifier as a variable).
+
 ## Firmware: `edge/common/device_core` (2026-12-07)
 
 - PlatformIO **is** installed now (`/usr/bin/pio`, `~/.platformio` with

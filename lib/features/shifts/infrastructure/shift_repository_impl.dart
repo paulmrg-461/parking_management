@@ -11,7 +11,8 @@ class ShiftRepositoryImpl implements ShiftRepository {
   Future<ShiftSummary?> current() => _remote.current();
 
   @override
-  Future<ShiftSummary> open(int openingFloat) => _remote.open(openingFloat);
+  Future<ShiftSummary> open(int openingFloat, {String? idempotencyKey}) =>
+      _remote.open(openingFloat, idempotencyKey: idempotencyKey);
 
   @override
   Future<ShiftSummary> close({

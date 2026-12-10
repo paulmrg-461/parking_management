@@ -112,14 +112,14 @@ class SupabaseVehicleRemoteDataSource implements VehicleRemoteDataSource {
     int? baseVersion,
   }) async {
     try {
-      final row = await updateVersioned(
-        _client,
-        _table,
-        payload: payload,
-        match: {'id': id},
-        baseVersion: baseVersion,
+      // Vehicles are global rows: the RPC checks the lot served this vehicle,
+      // the admin role and the optimistic version, then returns the new row.
+      final row = await _client.rpc(
+        'update_vehicle_details',
+        params: {'p_id': id, 'p_patch': payload, 'p_base_version': baseVersion},
       );
-      return VehicleDto.fromJson(row).toDomain();
+      return VehicleDto.fromJson(Map<String, dynamic>.from(row as Map))
+          .toDomain();
     } catch (error) {
       throw mapSupabaseError(error);
     }

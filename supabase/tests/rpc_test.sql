@@ -2990,33 +2990,45 @@ begin
     end if;
 end $$;
 
--- 0075: admins may edit a vehicle; operators are still blocked by RLS.
+-- 0075 + 0165: the direct UPDATE is gone; the lot-scoped RPC is the only path.
 set local request.headers = '{"x-lot-id":"1"}';
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 do $$
 declare
-    changed integer;
+    result jsonb;
 begin
-    update public.vehicles set color = 'Azul'
-     where plate = 'LOST01';
-    get diagnostics changed = row_count;
-    if changed <> 1 then
-        raise exception 'admin vehicle update changed % rows', changed;
+    begin
+        update public.vehicles set color = 'Azul' where plate = 'LOST01';
+        raise exception '0165: the direct admin UPDATE was allowed';
+    exception when insufficient_privilege then null;
+    end;
+    result := public.update_vehicle_details(
+        (select id from public.vehicles where plate = 'LOST01'),
+        '{"color":"Azul"}'::jsonb, null);
+    if result ->> 'color' <> 'Azul' then
+        raise exception '0165: the platform admin edit failed: %', result;
     end if;
 end $$;
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 do $$
-declare
-    changed integer;
 begin
-    update public.vehicles set color = 'Rojo'
-     where plate = 'LOST01';
-    get diagnostics changed = row_count;
-    if changed <> 0 then
-        raise exception 'operator updated % vehicle rows', changed;
-    end if;
+    begin
+        update public.vehicles set color = 'Rojo' where plate = 'LOST01';
+        raise exception '0165: the direct operator UPDATE was allowed';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+        perform public.update_vehicle_details(
+            (select id from public.vehicles where plate = 'LOST01'),
+            '{"color":"Rojo"}'::jsonb, null);
+        raise exception '0165: the operator RPC was allowed';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then
+            raise;
+        end if;
+    end;
 end $$;
 reset role;
 
@@ -20167,6 +20179,14 @@ end $$;
 reset role;
 set local request.jwt.claim.sub = '';
 insert into public.vehicles (plate, category_id, color) values ('PBL001', 1, 'rojo');
+-- PLT1 served the plate once (a closed session), which is what the lot-scoped
+-- vehicle editor requires since 0165.
+insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status)
+select v.id, u.id, current_setting('test.plt1')::integer, 'closed'
+  from public.vehicles v,
+       public.users u
+ where v.plate = 'PBL001'
+   and u.auth_user_id = '00000000-0000-0000-0000-000000000002';
 -- PLT1 has seen the plate (an old hold), so its lot admin reads it via RLS.
 insert into public.category_reservations (
     plate, category_id, reserved_from, reserved_until, status, lot_id
@@ -20198,10 +20218,13 @@ begin
        or (saved ->> 'is_blacklisted')::boolean then
         raise exception 'bl: lot admin could not edit notes/owner: %', saved;
     end if;
-    -- Success: the admin vehicle editor PATCH of other columns still works.
-    update public.vehicles set color = 'azul' where plate = 'PBL001';
-    if not found then
-        raise exception 'bl: lot admin lost the vehicle editor update';
+    -- Success: the admin vehicle editor still edits the benign columns, now
+    -- through the lot-scoped RPC (0165).
+    saved := public.update_vehicle_details(
+        (select id from public.vehicles where plate = 'PBL001'),
+        '{"color":"azul"}'::jsonb, null);
+    if saved ->> 'color' is distinct from 'azul' then
+        raise exception 'bl: lot admin lost the vehicle editor update: %', saved;
     end if;
     -- Security: no blacklist change through the RPC, in either direction.
     begin
@@ -20216,11 +20239,14 @@ begin
     exception when others then
         if sqlerrm not like '%AdminRequiredError%' then raise; end if;
     end;
-    -- Security: nor around it through PostgREST (table UPDATE/INSERT grants).
+    -- Security: nor around it through PostgREST. Since 0165 the UPDATE grant
+    -- is gone, so the guard rejects the statement itself; the blacklist guard
+    -- still covers an INSERT.
     begin
         update public.vehicles set is_blacklisted = true where plate = 'PBL001';
         raise exception 'bl: lot admin blacklisted through a direct UPDATE';
-    exception when others then
+    exception when insufficient_privilege then null;
+             when others then
         if sqlerrm not like '%AdminRequiredError%' then raise; end if;
     end;
     begin
@@ -20276,11 +20302,18 @@ begin
     begin
         update public.vehicles set is_blacklisted = false where plate = 'PBL001';
         raise exception 'bl: the flag changed through a direct UPDATE';
-    exception when others then
+    exception when insufficient_privilege then null;
+             when others then
         if sqlerrm not like '%AdminRequiredError%' then raise; end if;
     end;
-    -- Writing the unchanged value (a full-row PATCH) is not a change.
-    update public.vehicles set is_blacklisted = true, color = 'verde' where plate = 'PBL001';
+    -- The editor changes the benign columns through the RPC (0165); a
+    -- full-row PATCH is no longer a path at all.
+    saved := public.update_vehicle_details(
+        (select id from public.vehicles where plate = 'PBL001'),
+        '{"color":"verde"}'::jsonb, null);
+    if saved ->> 'color' is distinct from 'verde' then
+        raise exception 'bl: the platform admin could not edit the color: %', saved;
+    end if;
     saved := public.update_vehicle_flags('PBL001', false);
     if (saved ->> 'is_blacklisted')::boolean then
         raise exception 'bl: platform admin could not clear the blacklist';
@@ -20842,4 +20875,359 @@ begin
     end if;
 end $$;
 
+
+-- ===========================================================================
+-- Initial lot membership (0163): a user created for lot N never joins lot 1.
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+insert into public.parking_lots (code, name) values ('INIT2', 'Initial lot')
+on conflict (code) do nothing;
+
+do $$
+begin
+    insert into auth.users (id, email, raw_app_meta_data) values
+        ('00000000-0000-0000-0000-0000000000a1', 'initlot@parking.local',
+         jsonb_build_object('role', 'operator', 'initial_lot_id',
+                            (select id from public.parking_lots where code = 'INIT2')));
+
+    if not exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+          join public.parking_lots l on l.id = lm.lot_id
+         where u.username = 'initlot' and l.code = 'INIT2'
+    ) then
+        raise exception 'initlot: the requested lot membership is missing';
+    end if;
+    if exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+         where u.username = 'initlot' and lm.lot_id = 1
+    ) then
+        raise exception 'initlot: a stray lot 1 membership was created';
+    end if;
+end $$;
+
+do $$
+begin
+    insert into auth.users (id, email, raw_app_meta_data) values
+        ('00000000-0000-0000-0000-0000000000a2', 'defaultlot@parking.local',
+         '{"role": "operator"}'::jsonb);
+
+    if not exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+         where u.username = 'defaultlot' and lm.lot_id = 1
+    ) then
+        raise exception 'defaultlot: the default lot membership is missing';
+    end if;
+end $$;
+
+-- The transaction-local setting does not leak into later inserts.
+do $$
+begin
+    insert into auth.users (id, email, raw_app_meta_data) values
+        ('00000000-0000-0000-0000-0000000000a3', 'afterinit@parking.local',
+         '{"role": "operator"}'::jsonb);
+    if not exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+         where u.username = 'afterinit' and lm.lot_id = 1
+    ) then
+        raise exception 'afterinit: the setting leaked between users';
+    end if;
+end $$;
+
+
+-- ===========================================================================
+-- Branding writes without the x-lot-id header (0164).
+-- Storage strips the header, so the policy must decide from the object name.
+-- ===========================================================================
+reset role;
+set local request.headers = '';
+set local request.jwt.claim.sub = '';
+
+insert into public.parking_lots (code, name) values ('BRD2', 'Branding lot')
+on conflict (code) do nothing;
+
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000b1', 'brandadmin', 'Brand admin', 'admin')
+on conflict (username) do nothing;
+insert into public.lot_members (user_id, lot_id, role)
+select u.id, l.id, 'admin' from public.users u, public.parking_lots l
+ where u.username = 'brandadmin' and l.code = 'BRD2'
+on conflict (user_id, lot_id) do update set role = 'admin';
+-- The profile trigger seeds lot 1: this admin must belong only to its lot.
+delete from public.lot_members
+ where user_id = (select id from public.users where username = 'brandadmin')
+   and lot_id = 1;
+
+do $$
+declare
+    brand_admin uuid := '00000000-0000-0000-0000-0000000000b1';
+    operator uuid := '00000000-0000-0000-0000-000000000002';
+    other integer := (select id from public.parking_lots where code = 'BRD2');
+begin
+    -- A lot admin of the other lot, with no headers at all.
+    perform set_config('request.jwt.claim.sub', brand_admin::text, true);
+    if not public.can_manage_branding('logo_' || other) then
+        raise exception 'branding: the lot admin cannot write its own logo';
+    end if;
+    if not public.can_manage_branding('cover_' || other) then
+        raise exception 'branding: the lot admin cannot write its own cover';
+    end if;
+    if public.can_manage_branding('logo_1') then
+        raise exception 'branding: the lot admin can write another lot logo';
+    end if;
+    if public.can_manage_branding('evidence/x.jpg') then
+        raise exception 'branding: a non-branding object was allowed';
+    end if;
+
+    -- An operator of that lot is denied.
+    perform set_config('request.jwt.claim.sub', operator::text, true);
+    if public.can_manage_branding('logo_' || other) then
+        raise exception 'branding: an operator can write the lot logo';
+    end if;
+
+    -- A platform admin writes any lot.
+    perform set_config('request.jwt.claim.sub',
+        '00000000-0000-0000-0000-000000000001', true);
+    if not public.can_manage_branding('logo_' || other) then
+        raise exception 'branding: a platform admin cannot write the logo';
+    end if;
+    if not public.can_manage_branding('logo_1') then
+        raise exception 'branding: a platform admin cannot write lot 1';
+    end if;
+
+    -- Anonymous callers never.
+    perform set_config('request.jwt.claim.sub', '', true);
+    if public.can_manage_branding('logo_1') then
+        raise exception 'branding: an anonymous caller can write the logo';
+    end if;
+end $$;
+
+-- The storage policy itself: a lot admin inserts, an operator is rejected.
+grant usage on schema storage to authenticated;
+grant insert on storage.objects to authenticated;
+alter table storage.objects enable row level security;
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+insert into storage.objects (bucket_id, name)
+values ('branding', 'logo_' || (select id from public.parking_lots where code = 'BRD2'));
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$
+begin
+    insert into storage.objects (bucket_id, name)
+    values ('branding', 'logo_1');
+    raise exception 'branding: the storage policy let an operator write';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- Vehicle details are lot-scoped (0165): no direct UPDATE, RPC checks the lot.
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+insert into public.parking_lots (code, name) values ('VEH2', 'Vehicle lot')
+on conflict (code) do nothing;
+
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000c1', 'vehadmin', 'Vehicle admin', 'admin')
+on conflict (username) do nothing;
+insert into public.lot_members (user_id, lot_id, role)
+select u.id, l.id, 'admin' from public.users u, public.parking_lots l
+ where u.username = 'vehadmin' and l.code = 'VEH2'
+on conflict (user_id, lot_id) do update set role = 'admin';
+delete from public.lot_members
+ where user_id = (select id from public.users where username = 'vehadmin')
+   and lot_id = 1;
+
+do $$
+declare
+    veh_admin uuid := '00000000-0000-0000-0000-0000000000c1';
+    operator uuid := '00000000-0000-0000-0000-000000000002';
+    lot2 integer := (select id from public.parking_lots where code = 'VEH2');
+    cat integer := (select id from public.categories where lot_id = 1 limit 1);
+    op integer := (select id from public.users
+                    where auth_user_id = operator);
+    other_cat integer;
+    v_lot1 integer;
+    v_lot2 integer;
+    result jsonb;
+    version_now integer;
+begin
+    insert into public.vehicles (plate, category_id, color)
+    values ('SECV01', cat, 'rojo') returning id into v_lot1;
+    insert into public.vehicles (plate, category_id, color)
+    values ('SECV02', cat, 'azul') returning id into v_lot2;
+    -- Only lot 1 served SECV01; only lot 2 served SECV02.
+    insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status)
+    values (v_lot1, op, 1, 'closed'), (v_lot2, op, lot2, 'closed');
+
+    -- A lot admin of lot 2 edits a vehicle lot 2 served.
+    perform set_config('request.headers', '{"x-lot-id":"' || lot2 || '"}', true);
+    perform set_config('request.jwt.claim.sub', veh_admin::text, true);
+    result := public.update_vehicle_details(
+        v_lot2, '{"color":"verde","brand":"Mazda"}'::jsonb, null);
+    if result ->> 'color' <> 'verde' or result ->> 'brand' <> 'Mazda' then
+        raise exception 'veh: the in-lot edit did not apply: %', result;
+    end if;
+    version_now := (result ->> 'version')::integer;
+    if version_now < 2 then
+        raise exception 'veh: the version did not bump: %', result;
+    end if;
+
+    -- The same admin cannot edit a vehicle only lot 1 served.
+    begin
+        perform public.update_vehicle_details(v_lot1, '{"color":"negro"}'::jsonb, null);
+        raise exception 'veh: the out-of-lot edit was allowed';
+    exception when others then
+        if sqlerrm not like '%VehicleNotFoundError%' then
+            raise;
+        end if;
+    end;
+
+    -- An operator of the lot is denied: the RPC is admin-only.
+    perform set_config('request.jwt.claim.sub', operator::text, true);
+    begin
+        perform public.update_vehicle_details(v_lot2, '{"color":"gris"}'::jsonb, null);
+        raise exception 'veh: an operator edited a vehicle';
+    exception when others then
+        if sqlerrm not like '%AdminRequiredError%' then
+            raise;
+        end if;
+    end;
+
+    -- A platform admin edits any vehicle.
+    perform set_config('request.jwt.claim.sub',
+        '00000000-0000-0000-0000-000000000001', true);
+    result := public.update_vehicle_details(
+        v_lot1, '{"color":"blanco"}'::jsonb, null);
+    if result ->> 'color' <> 'blanco' then
+        raise exception 'veh: the platform admin edit failed: %', result;
+    end if;
+
+    -- Optimistic concurrency: a stale base version is rejected, the current
+    -- one passes, and an explicit null clears an optional field.
+    begin
+        perform public.update_vehicle_details(
+            v_lot2, '{"color":"rojo"}'::jsonb, 1);
+        raise exception 'veh: a stale base version was accepted';
+    exception when others then
+        if sqlerrm not like '%VersionConflictError%' then
+            raise;
+        end if;
+    end;
+    result := public.update_vehicle_details(
+        v_lot2, '{"brand":null}'::jsonb, version_now);
+    if result ->> 'brand' is not null then
+        raise exception 'veh: an explicit null did not clear the brand: %', result;
+    end if;
+
+    -- Unknown keys and a category from another lot are refused.
+    begin
+        perform public.update_vehicle_details(v_lot2, '{"plate":"HACK"}'::jsonb, null);
+        raise exception 'veh: an unknown patch key was accepted';
+    exception when others then
+        if sqlerrm not like '%InvalidDataError%' then
+            raise;
+        end if;
+    end;
+    insert into public.parking_lots (code, name) values ('VEH3', 'Other lot')
+    on conflict (code) do nothing;
+    select id into other_cat from public.categories
+     where lot_id = (select id from public.parking_lots where code = 'VEH3')
+     limit 1;
+    if other_cat is null then
+        insert into public.categories (lot_id, name, capacity)
+        values ((select id from public.parking_lots where code = 'VEH3'), 'car', 1)
+        returning id into other_cat;
+    end if;
+    perform set_config('request.headers', '{"x-lot-id":"' || lot2 || '"}', true);
+    perform set_config('request.jwt.claim.sub', veh_admin::text, true);
+    begin
+        perform public.update_vehicle_details(
+            v_lot2, jsonb_build_object('category_id', other_cat), null);
+        raise exception 'veh: a category from another lot was accepted';
+    exception when others then
+        if sqlerrm not like '%CategoryNotFoundError%' then
+            raise;
+        end if;
+    end;
+end $$;
+
+-- The direct UPDATE path is gone; anon cannot execute the RPC.
+do $$
+begin
+    set local role authenticated;
+    begin
+        update public.vehicles set color = 'hack' where plate = 'SECV01';
+        raise exception 'veh: the direct UPDATE was allowed';
+    exception when insufficient_privilege then null;
+    end;
+    reset role;
+    if has_function_privilege('anon',
+        'public.update_vehicle_details(integer,jsonb,integer)', 'execute') then
+        raise exception 'veh: anon can execute update_vehicle_details';
+    end if;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- open_shift is idempotent with a key (0166).
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000d1', 'shiftidem', 'Shift idem', 'operator')
+on conflict (username) do nothing;
+
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d1';
+do $$
+declare
+    first jsonb;
+    retry jsonb;
+    uid integer := (select id from public.users
+                     where auth_user_id = '00000000-0000-0000-0000-0000000000d1');
+begin
+    first := public.open_shift(5000, 'idm-open-0001');
+    retry := public.open_shift(5000, 'idm-open-0001');
+    if first is distinct from retry then
+        raise exception 'idmopen: the retried open did not replay: % vs %',
+            first, retry;
+    end if;
+    if (select count(*) from public.shifts
+         where operator_id = uid and lot_id = 1 and closed_at is null) <> 1 then
+        raise exception 'idmopen: a retried open created a second shift';
+    end if;
+
+    -- A different key while a shift is open is still the old error.
+    begin
+        perform public.open_shift(0, 'idm-open-0002');
+        raise exception 'idmopen: a second key opened another shift';
+    exception when others then
+        if sqlerrm not like '%ShiftAlreadyOpenError%' then raise; end if;
+    end;
+
+    -- A keyless call keeps the old behaviour.
+    begin
+        perform public.open_shift(0);
+        raise exception 'idmopen: a keyless open bypassed the guard';
+    exception when others then
+        if sqlerrm not like '%ShiftAlreadyOpenError%' then raise; end if;
+    end;
+
+    perform public.close_shift(5000, null);
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
 rollback;

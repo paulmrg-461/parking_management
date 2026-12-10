@@ -134,14 +134,14 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | ID | Title | Area | Size | Depends on | Status |
 |---|---|---|---|---|---|
 | [SEC-01](SEC-01-encrypt-hive-boxes.md) | Encrypt sensitive Hive boxes | security | L | none | todo |
-| [SEC-02](SEC-02-vehicle-global-fields-lot-admin.md) | Lot admins must not edit global vehicle fields | security/sql | M | none | todo |
-| [SEC-03](SEC-03-default-lot-member-race.md) | Close the default-lot-member trigger window | security/sql | S | none | todo |
-| [SEC-04](SEC-04-branding-bucket-lot-header.md) | Branding bucket policy vs `x-lot-id` | security/sql | S | none | todo |
-| [SEC-11](SEC-11-open-shift-idempotency.md) | `open_shift` idempotency key | sql/flutter | M | none | todo |
-| [SEC-12](SEC-12-pass-payment-inprogress-guard.md) | Pass payment in-progress guard on every path | sql/flutter | M | none | todo |
-| [OPS-08](OPS-08-deno-check-push-dispatch.md) | Fix `deno check` type error in push-dispatch | edge fn | S | none | todo |
-| [OPS-06](OPS-06-coverage-ratchet.md) | Run and fix the coverage ratchet | ci | M | none | todo |
-| [OPS-10](OPS-10-release-apk-plugin-registrant.md) | Release APK fails with stale GeneratedPluginRegistrant | build | S | none | todo |
+| [SEC-02](SEC-02-vehicle-global-fields-lot-admin.md) | Lot admins must not edit global vehicle fields | security/sql | M | none | done |
+| [SEC-03](SEC-03-default-lot-member-race.md) | Close the default-lot-member trigger window | security/sql | S | none | done |
+| [SEC-04](SEC-04-branding-bucket-lot-header.md) | Branding bucket policy vs `x-lot-id` | security/sql | S | none | done |
+| [SEC-11](SEC-11-open-shift-idempotency.md) | `open_shift` idempotency key | sql/flutter | M | none | done |
+| [SEC-12](SEC-12-pass-payment-inprogress-guard.md) | Pass payment in-progress guard on every path | sql/flutter | M | none | done |
+| [OPS-08](OPS-08-deno-check-push-dispatch.md) | Fix `deno check` type error in push-dispatch | edge fn | S | none | done |
+| [OPS-06](OPS-06-coverage-ratchet.md) | Run and fix the coverage ratchet | ci | M | none | done |
+| [OPS-10](OPS-10-release-apk-plugin-registrant.md) | Release APK fails with stale GeneratedPluginRegistrant | build | S | none | done |
 
 ### P2
 

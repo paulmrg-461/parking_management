@@ -10,6 +10,19 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-12-09 (security and reliability hardening)
 
 ### Security
+- **A retried "open shift" no longer fails**: `open_shift` takes an
+  idempotency key like the other shift writers, so a lost response returns the
+  shift that was opened instead of `ShiftAlreadyOpenError`; the cubit reuses
+  the key per attempt.
+- **Monthly-pass mutations are single-flight**: a double tap on create,
+  update, renew or delete now runs once (the in-progress guard moved into the
+  shared submit helper).
+
+### Changed
+- **Coverage ratchet raised**: floors to 80 global, 63 domain and 51
+  infrastructure (measured 80.2 / 63.8 / 51.2).
+
+### Security
 - **Function lockdown** (`0149`): every `SECURITY DEFINER` function in `public`
   is closed to `anon` except a 29-entry allowlist; internal jobs/purges and
   idempotency helpers run only as `postgres`/`service_role`; default
@@ -89,6 +102,23 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   3.51.0-0.1.pre, new `edge-lpr` and `device-core` jobs.
 
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
+
+### Security
+- **Vehicle details are lot-scoped**: `update_vehicle_details` replaces the
+  direct `UPDATE` on the global `vehicles` table (grant and policy removed), so
+  a lot admin edits only a vehicle their lot served and the optimistic version
+  check stays inside the RPC.
+- **Branding writes without the lot header**: Storage does not forward
+  `x-lot-id`, so `can_manage_branding(name)` now decides from `lot_members` and
+  the object name; lot admins can upload their own logo and cover again.
+- **No transient default-lot membership**: a user created for lot N joins only
+  lot N (`app_metadata.initial_lot_id`), instead of lot 1 and a later delete.
+
+### Fixed
+- `deno check` for `push-dispatch` (the PEM bytes are now an
+  `ArrayBuffer`-backed array); `tool/run-android.sh` runs `flutter pub get`
+  first, which avoids the stale `GeneratedPluginRegistrant` that broke the
+  release APK.
 
 ### Added
 - **Shared firmware core** (`edge/common/device_core`): the retry backoff and

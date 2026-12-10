@@ -74,10 +74,12 @@ function b64url(value: Uint8Array | string): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 
-function pemToBytes(pem: string): Uint8Array {
+function pemToBytes(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')
   const binary = atob(body)
-  const bytes = new Uint8Array(binary.length)
+  // An explicit ArrayBuffer keeps the type `BufferSource`-compatible: a
+  // `Uint8Array` over `ArrayBufferLike` is rejected by the WebCrypto typings.
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length))
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
   return bytes
 }

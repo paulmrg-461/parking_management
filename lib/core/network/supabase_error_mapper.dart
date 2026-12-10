@@ -194,6 +194,11 @@ Failure _postgrest(sb.PostgrestException error) {
       'InvalidTokenError',
     );
   }
+  // Raised by `update_vehicle_details` (and any RPC that checks a version):
+  // the repository parks the conflict, so keep the typed failure.
+  if (message == 'VersionConflictError') {
+    return const VersionConflictFailure(null);
+  }
   if (_domainCodes.contains(message)) {
     return ValidationFailure(message, message);
   }

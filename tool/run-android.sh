@@ -12,6 +12,11 @@
 # gateway port comes from $SUPABASE_PORT or .env API_GW_HTTP_PORT.
 set -eu
 
+# Regenerates the plugin registrant and the platform config. A stale one (after
+# switching between debug/release or after changing dependencies) breaks the
+# build with `integration_test` in the release registrant.
+flutter pub get >/dev/null
+
 MODE=${ANDROID_MODE:-lan}
 SERIAL=${1:-$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')}
 [ -n "${SERIAL:-}" ] || { echo "No adb device found. Run: sh tool/android-doctor.sh" >&2; exit 1; }

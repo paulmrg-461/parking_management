@@ -74,3 +74,24 @@ export function assertCanChangeCredentials(actor: Actor, target: Target): void {
   }
   assertCanManageTarget(actor, target)
 }
+
+export interface NewUserInput {
+  username: string
+  pin: string
+  role: Role
+  lotId: number
+  displayName: string
+}
+
+// GoTrue payload for a new staff user. `initial_lot_id` travels in
+// `app_metadata` (service-role only: clients cannot write it), which the
+// profile trigger reads to join the requested lot instead of lot 1.
+export function newUserAuthPayload(input: NewUserInput): Record<string, unknown> {
+  return {
+    email: `${input.username}@parking.local`,
+    password: input.pin,
+    email_confirm: true,
+    app_metadata: { role: input.role, initial_lot_id: input.lotId },
+    user_metadata: { display_name: input.displayName },
+  }
+}

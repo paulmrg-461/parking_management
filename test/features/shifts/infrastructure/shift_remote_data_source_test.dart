@@ -106,6 +106,26 @@ void main() {
     );
   });
 
+  test('Success: open sends its idempotency key and the float', () async {
+    final harness = _harness();
+
+    await harness.remote.open(20000, idempotencyKey: 'key-open');
+
+    expect(_rpcName(harness.sent.single), 'open_shift');
+    expect(_params(harness.sent.single), {
+      'p_opening_float': 20000,
+      'p_idempotency_key': 'key-open',
+    });
+  });
+
+  test('Security: a keyless open never sends an empty key', () async {
+    final harness = _harness();
+
+    await harness.remote.open(0);
+
+    expect(_params(harness.sent.single), {'p_opening_float': 0});
+  });
+
   test('Security: a keyless call never sends an empty key', () async {
     final harness = _harness();
 

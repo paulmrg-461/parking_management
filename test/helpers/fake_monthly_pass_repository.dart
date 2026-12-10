@@ -40,6 +40,14 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
   /// Idempotency keys received by [registerPayment], in call order.
   final List<String?> paymentKeys = [];
 
+  /// Holds every pass write (create/update/delete) until completed.
+  Future<void>? writeGate;
+
+  /// Writes received, in call order (a double tap shows up here).
+  int createCalls = 0;
+  int updateCalls = 0;
+  int deleteCalls = 0;
+
   /// Holds [registerPayment] until completed.
   Future<void>? paymentGate;
   Future<void>? listGate;
@@ -62,6 +70,8 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
 
   @override
   Future<MonthlyPass> create(CreateMonthlyPassCommand command) async {
+    createCalls++;
+    await writeGate;
     _throwIfWriteFails();
     created = command;
     final pass = MonthlyPass(
@@ -77,6 +87,8 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
 
   @override
   Future<MonthlyPass> update(UpdateMonthlyPassCommand command) async {
+    updateCalls++;
+    await writeGate;
     _throwIfWriteFails();
     updates.add(command);
     return samplePass;
@@ -84,6 +96,8 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
 
   @override
   Future<void> delete(int id) async {
+    deleteCalls++;
+    await writeGate;
     _throwIfWriteFails();
     deleted.add(id);
   }

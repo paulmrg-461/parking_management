@@ -156,7 +156,12 @@ visual board), `usable_capacity` (capacity - out of service, `0` = no limit),
 money: day/night hours, rates, daily cap, elapsed time),
 `lost_ticket_amount` (internal; `greatest(fare, lot lost_ticket_fee | daily
 tariff | 0)`),
-`vehicle_history`, `update_vehicle_flags` (notes, blacklist, owner name + phone).
+`open_shift` (with the same `p_idempotency_key` as the other shift writers),
+`vehicle_history`, `update_vehicle_flags` (notes, blacklist, owner name + phone)
+and `update_vehicle_details` (category, color, brand, owner name + phone; a
+lot admin edits only a vehicle their lot served — a session, pass or
+reservation — and the direct UPDATE on `vehicles` is revoked; the RPC keeps
+the `version` check).
 `can_read_lot(lot_id)` backs the notifications RLS for Realtime (no lot header
 there).
 
@@ -710,6 +715,17 @@ three triggers are wrapped so they never roll back check-in/check-out.
 `request_manual_barrier_open` requires a reason, an online and idle barrier and
 allows ten opens per user per hour; `list_barriers` exposes the config and the
 in-flight command; `release_device_firmware` is platform-admin only.
+
+**Branding writes without the lot header (`0164`).** Storage does not forward
+`x-lot-id`, so `is_admin()` is false for a lot admin there. `can_manage_branding(name)`
+decides from `lot_members` and the object name (`logo_<id>`, `cover_<id>`):
+a lot admin writes its own logo/cover, a platform admin writes any; reads are
+unchanged.
+
+**Initial lot membership (`0163`).** `handle_auth_user` passes
+`app_metadata.initial_lot_id` (service role only) to the profile trigger, so a
+user created for lot N never joins lot 1, not even briefly; without the field
+the old default applies.
 
 **Bay sensors (`0139`-`0141`).** `bay_sensors` maps one hub channel to one bay
 (unique when mapped; the check trigger requires a same-lot `sensor_hub` and

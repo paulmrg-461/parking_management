@@ -289,4 +289,87 @@ void main() {
     expect(loaded().monthlyPasses, isNotEmpty);
     expect(loaded().lastAction, isNot(MonthlyPassAction.renewalLinkSent));
   });
+
+  test('Security: a double tap on create creates one pass', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.create(
+      CreateMonthlyPassCommand(
+        vehicleId: 1,
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        amount: 50000,
+      ),
+    );
+    await pumpEventQueue();
+    await cubit.create(
+      CreateMonthlyPassCommand(
+        vehicleId: 1,
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        amount: 50000,
+      ),
+    );
+    gate.complete();
+    await first;
+
+    expect(repository.createCalls, 1);
+  });
+
+  test('Security: a double tap on update writes once', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.update(
+      UpdateMonthlyPassCommand(id: _pass.id!, endDate: DateTime(2027, 1, 31)),
+    );
+    await pumpEventQueue();
+    await cubit.update(
+      UpdateMonthlyPassCommand(id: _pass.id!, endDate: DateTime(2027, 1, 31)),
+    );
+    gate.complete();
+    await first;
+
+    expect(repository.updateCalls, 1);
+  });
+
+  test('Security: a double tap on renew extends the period once', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.renew(_pass);
+    await pumpEventQueue();
+    await cubit.renew(_pass);
+    gate.complete();
+    await first;
+
+    expect(repository.updateCalls, 1);
+  });
+
+  test('Security: a double tap on delete deletes once', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.delete(_pass.id!);
+    await pumpEventQueue();
+    await cubit.delete(_pass.id!);
+    gate.complete();
+    await first;
+
+    expect(repository.deleteCalls, 1);
+  });
+
+  test('Success: a second mutation works after the first completes', () async {
+    await cubit.load();
+
+    await cubit.delete(_pass.id!);
+    await cubit.delete(_pass.id!);
+
+    expect(repository.deleteCalls, 2);
+  });
 }

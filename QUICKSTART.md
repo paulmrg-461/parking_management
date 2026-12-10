@@ -95,6 +95,7 @@ scan the QR / “Mark exit” → payment → `/reports` → `/audit` → `/diag
 | Login fails with invalid credentials | Create the kiosk user (`sh supabase/create-operator.sh ...`) and check the app points at this stack. |
 | Port changed | Update the four `.env` values, recreate `api-gw`/`auth` and rebuild the app. |
 | Emulator cannot connect | Use `10.0.2.2:$PORT`, not `localhost`. |
+| Release APK fails on `GeneratedPluginRegistrant` / `integration_test` | Generated and ignored file: run `flutter pub get`, then build again (never commit it). |
 
 ## 6. Stop / reset
 

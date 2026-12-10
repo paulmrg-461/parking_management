@@ -36,6 +36,38 @@ void main() {
     expect(cubit.state.current, isNull);
   });
 
+  test('Success: a retried open reuses the key and opens once', () async {
+    final repository = FakeShiftRepository()
+      ..nextWriteError = const NetworkFailure('timeout');
+    final cubit = ShiftCubit(repository);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await cubit.open(20000);
+    expect(cubit.state.submission, isA<SubmissionFailed>());
+
+    // Same logical attempt: the retry must replay, not open a second shift.
+    await cubit.open(20000);
+    expect(cubit.state.submission, isA<SubmissionSucceeded>());
+    expect(repository.openKeys, hasLength(2));
+    expect(repository.openKeys.first, isNotNull);
+    expect(repository.openKeys.last, repository.openKeys.first);
+  });
+
+  test('Success: a new amount is a new attempt with a new key', () async {
+    final repository = FakeShiftRepository()
+      ..nextWriteError = const NetworkFailure('timeout');
+    final cubit = ShiftCubit(repository);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await cubit.open(20000);
+    await cubit.open(30000);
+
+    expect(repository.openKeys, hasLength(2));
+    expect(repository.openKeys.last, isNot(repository.openKeys.first));
+  });
+
   test('Success: closing stores the lastClosed summary', () async {
     final repository = FakeShiftRepository(currentShift: sampleShift());
     final cubit = ShiftCubit(repository);

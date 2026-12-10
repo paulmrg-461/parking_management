@@ -118,8 +118,9 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
   }
 
   Future<void> open(int openingFloat) => _submit(
-    (_) => _repository.open(openingFloat),
+    (key) => _repository.open(openingFloat, idempotencyKey: key),
     action: ShiftAction.opened,
+    attempt: 'open|$openingFloat',
   );
 
   Future<void> closeShift({required int countedCash, String? notes}) async {

@@ -314,6 +314,11 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     if (current is! MonthlyPassesLoaded) {
       return false;
     }
+    // Single flight: a double tap must not run the same mutation twice
+    // (a second "renew" would extend the period again).
+    if (current.submission.isInProgress) {
+      return false;
+    }
     emit(current.copyWith(submission: const SubmissionInProgress()));
     final Object? result;
     try {
@@ -345,9 +350,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
           latest.copyWith(
             monthlyPasses: passes,
             pendingPayments: pending,
-            offers: {
-              for (final offer in offers) offer.monthlyPassId: offer,
-            },
+            offers: {for (final offer in offers) offer.monthlyPassId: offer},
           ),
         );
       }

@@ -205,6 +205,7 @@ docker compose down -v
 | Studio loads but the app does not | Studio is local-only (`127.0.0.1:3000`); the app needs the gateway port (`API_GW_HTTP_PORT`, e.g. `:8017`). |
 | Push never arrives | In-app notifications work through Realtime; background push needs FCM/VAPID credentials. |
 | PIN rejected on create | PINs must be exactly 6 digits (`PASSWORD_MIN_LENGTH=6`). |
+| `flutter build apk --release` fails on `GeneratedPluginRegistrant` naming `integration_test` | The registrant is generated, not tracked (`android/.gitignore`). A debug build (or a dependency change) can leave it stale: run `flutter pub get` and build again; never commit or hand-edit that file. |
 
 ## 9. Resetting the local system
 

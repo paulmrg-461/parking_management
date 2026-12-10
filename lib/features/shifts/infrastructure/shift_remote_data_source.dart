@@ -6,7 +6,7 @@ import '../domain/entities/shift_summary.dart';
 abstract class ShiftRemoteDataSource {
   Future<ShiftSummary?> current();
 
-  Future<ShiftSummary> open(int openingFloat);
+  Future<ShiftSummary> open(int openingFloat, {String? idempotencyKey});
 
   Future<ShiftSummary> close({
     required int countedCash,
@@ -49,11 +49,14 @@ class SupabaseShiftRemoteDataSource implements ShiftRemoteDataSource {
   }
 
   @override
-  Future<ShiftSummary> open(int openingFloat) async {
+  Future<ShiftSummary> open(int openingFloat, {String? idempotencyKey}) async {
     try {
       final result = await _client.rpc(
         'open_shift',
-        params: {'p_opening_float': openingFloat},
+        params: {
+          'p_opening_float': openingFloat,
+          'p_idempotency_key': ?idempotencyKey,
+        },
       );
       return ShiftSummary.fromJson(Map<String, dynamic>.from(result as Map));
     } catch (error) {

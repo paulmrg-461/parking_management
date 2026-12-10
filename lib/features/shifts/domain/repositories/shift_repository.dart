@@ -6,7 +6,7 @@ import '../entities/shift_summary.dart';
 abstract class ShiftRepository {
   Future<ShiftSummary?> current();
 
-  Future<ShiftSummary> open(int openingFloat);
+  Future<ShiftSummary> open(int openingFloat, {String? idempotencyKey});
 
   Future<ShiftSummary> close({
     required int countedCash,

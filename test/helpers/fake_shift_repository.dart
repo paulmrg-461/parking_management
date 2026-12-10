@@ -28,9 +28,18 @@ class FakeShiftRepository implements ShiftRepository {
     return currentShift;
   }
 
+  /// Idempotency keys received by `open`, in call order.
+  final List<String?> openKeys = [];
+
   @override
-  Future<ShiftSummary> open(int openingFloat) async {
+  Future<ShiftSummary> open(int openingFloat, {String? idempotencyKey}) async {
+    openKeys.add(idempotencyKey);
     _throwIfNeeded();
+    final failure = nextWriteError;
+    if (failure != null) {
+      nextWriteError = null;
+      throw failure;
+    }
     currentShift = sampleShift(openingFloat: openingFloat);
     return currentShift!;
   }
