@@ -16,7 +16,6 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   migrate in place without losing entries. A wrong key fails closed instead of
   recreating an empty box; an insecure web origin falls back to plain boxes
   and logs it.
-### Security
 - **A retried "open shift" no longer fails**: `open_shift` takes an
   idempotency key like the other shift writers, so a lost response returns the
   shift that was opened instead of `ShiftAlreadyOpenError`; the cubit reuses
@@ -25,16 +24,6 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   update, renew or delete now runs once (the in-progress guard moved into the
   shared submit helper).
 
-### Changed
-- **Shared UI building blocks**: `ErrorBanner` replaces the booking and
-  feedback copies, `ErrorState.compact` replaces the bespoke occupancy failure,
-  and `CopyableCode` is the one large-code-with-copy widget (booking
-  confirmation uses it). No visual change.
-### Changed
-- **Coverage ratchet raised**: floors to 80 global, 63 domain and 51
-  infrastructure (measured 80.2 / 63.8 / 51.2).
-
-### Security
 - **Function lockdown** (`0149`): every `SECURITY DEFINER` function in `public`
   is closed to `anon` except a 29-entry allowlist; internal jobs/purges and
   idempotency helpers run only as `postgres`/`service_role`; default
@@ -59,33 +48,14 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - `migrate.sh` revokes `supabase_admin` from `postgres` after migrating; the
   functions container no longer gets `SUPABASE_DB_URL`.
 
-### Fixed
-- **A currency change reset every money threshold**: the cash-anomaly
-  `shortage_min_amount`/`adjustment_min_amount` kept their COP values after a
-  switch to USD or BRL, so the shortage rule went silent; a trigger now
-  restores the new unit's defaults.
-### Fixed
-- Outbox: no hot retry loop on past due dates, rerun when flushed mid-drain,
-  FIFO per aggregate, entries scoped to the user who queued them; logout warns
-  about pending changes.
-- Lock screen: silent PIN check (no redirect to `/login`), offline unlock via
-  a local PBKDF2 verifier, user reset on session change; offline logout always
-  signs out; push token unregistered on logout and started after restore;
-  deep links survive login (`?from=`).
-- Idempotency keys for cash movements, shift close/adjust, desk merchant
-  validations and pass payments (`0151`, `0152`); double-submit guards in the
-  check-in, check-out and shift cubits.
-- `BuildContext` across async gaps, UTC `taken_at`, barrier save order and poll
-  overlap, Storage upload timeout, damage-comparison port.
-- LPR edge: real `--config` run loop with `sd_notify`, retryable 401/403/429,
-  bounded backoff, total VLM parsing, threaded capture, wall-clock outbox,
-  fallback boxes not tracked, seq adoption guards, redacted logging, hardened
-  unit.
-- Device core: no NVS write per request, fail-closed storage errors, monotonic
-  `adopt()`, barrier command verifier (Ed25519 port, replay high-water,
-  `max_open_s`, test key refused in release).
-
 ### Changed
+- **Shared UI building blocks**: `ErrorBanner` replaces the booking and
+  feedback copies, `ErrorState.compact` replaces the bespoke occupancy failure,
+  and `CopyableCode` is the one large-code-with-copy widget (booking
+  confirmation uses it). No visual change.
+- **Coverage ratchet raised**: floors to 80 global, 63 domain and 51
+  infrastructure (measured 80.2 / 63.8 / 51.2).
+
 - **Platform admin vs lot admin** (`0153`–`0156`): `users.is_platform_admin`
   grants install-wide rights (lots, diagnostics, error reports, firmware,
   cross-lot reports and vehicle history); a lot admin only administers lots
@@ -117,6 +87,31 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   (`LegacyOwnerUnknown`); the sheet has a Retry action.
 - CI: `permissions: contents: read`, actions pinned by SHA, Flutter
   3.51.0-0.1.pre, new `edge-lpr` and `device-core` jobs.
+
+### Fixed
+- **A currency change reset every money threshold**: the cash-anomaly
+  `shortage_min_amount`/`adjustment_min_amount` kept their COP values after a
+  switch to USD or BRL, so the shortage rule went silent; a trigger now
+  restores the new unit's defaults.
+- Outbox: no hot retry loop on past due dates, rerun when flushed mid-drain,
+  FIFO per aggregate, entries scoped to the user who queued them; logout warns
+  about pending changes.
+- Lock screen: silent PIN check (no redirect to `/login`), offline unlock via
+  a local PBKDF2 verifier, user reset on session change; offline logout always
+  signs out; push token unregistered on logout and started after restore;
+  deep links survive login (`?from=`).
+- Idempotency keys for cash movements, shift close/adjust, desk merchant
+  validations and pass payments (`0151`, `0152`); double-submit guards in the
+  check-in, check-out and shift cubits.
+- `BuildContext` across async gaps, UTC `taken_at`, barrier save order and poll
+  overlap, Storage upload timeout, damage-comparison port.
+- LPR edge: real `--config` run loop with `sd_notify`, retryable 401/403/429,
+  bounded backoff, total VLM parsing, threaded capture, wall-clock outbox,
+  fallback boxes not tracked, seq adoption guards, redacted logging, hardened
+  unit.
+- Device core: no NVS write per request, fail-closed storage errors, monotonic
+  `adopt()`, barrier command verifier (Ed25519 port, replay high-water,
+  `max_open_s`, test key refused in release).
 
 ## [Unreleased] — 2026-11 (app reliability and operator UX)
 
@@ -693,7 +688,6 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
     dangling code.
   - Online only by design: the server must verify the session and the one-answer
     rule, so nothing is queued in the outbox.
-
 
 - **Cash anomaly detection** (`0110`,
   `openspec/changes/add-cash-anomaly-detection`). Eight deterministic rules over
