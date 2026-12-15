@@ -6,7 +6,7 @@ import '../../../core/receipt/receipt_data.dart';
 import '../../../core/receipt/receipt_labels.dart';
 import '../domain/entities/bluetooth_printer.dart';
 import '../domain/entities/print_outcome.dart';
-import '../domain/repositories/receipt_printer.dart';
+import '../domain/ports/receipt_printer.dart';
 import '../../../core/state/resilient_cubit.dart';
 
 class PrinterState extends Equatable {

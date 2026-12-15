@@ -15,6 +15,7 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../application/check_out_cubit.dart';
 import '../../domain/entities/open_session.dart';
 import '../../../evidence/application/evidence_link_resolver.dart';
+import '../../../receipt_printing/application/receipt_printing.dart';
 import 'check_out_helpers.dart';
 import 'evidence_launcher.dart';
 import 'session_tile.dart';
@@ -30,6 +31,7 @@ class SessionsList extends StatelessWidget {
     this.openingSessionId,
     this.onOpenEvidence,
     this.evidenceLinks,
+    this.receiptPrinting,
   });
 
   final PaymentMethod? rememberedMethod;
@@ -37,6 +39,7 @@ class SessionsList extends StatelessWidget {
   final bool canReprint;
   final EvidenceLauncher? onOpenEvidence;
   final EvidenceLinkResolver? evidenceLinks;
+  final ReceiptPrinting? receiptPrinting;
   final int? openingSessionId;
   final Future<void> Function(
     BuildContext context,
@@ -120,6 +123,7 @@ class SessionsList extends StatelessWidget {
       busy: session.id == openingSessionId,
       onOpenEvidence: onOpenEvidence,
       evidenceLinks: evidenceLinks,
+      receiptPrinting: receiptPrinting,
       onCharge: () => onCheckOut(context, session, plate),
     );
   }

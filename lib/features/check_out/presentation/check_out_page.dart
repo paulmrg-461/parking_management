@@ -38,6 +38,7 @@ import '../../loyalty/domain/entities/loyalty_status.dart';
 import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../shifts/application/shift_cubit.dart';
+import '../../receipt_printing/application/receipt_printing.dart';
 import '../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../notifications/presentation/realtime_activity_listener.dart';
@@ -75,6 +76,7 @@ class CheckOutPage extends StatefulWidget {
     this.fiscalConfig,
     this.evidenceLinks,
     this.feedbackLinks,
+    this.receiptPrinting,
   });
 
   /// Plate to filter by (e.g. arriving from the vehicle history).
@@ -111,6 +113,9 @@ class CheckOutPage extends StatefulWidget {
 
   /// Builds the receipt's survey link; injected by the router.
   final FeedbackLinkResolver? feedbackLinks;
+
+  /// Printing adapters injected by the router; null disables printing.
+  final ReceiptPrinting? receiptPrinting;
 
   @override
   State<CheckOutPage> createState() => _CheckOutPageState();
@@ -232,6 +237,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
                 openingSessionId: _openingSessionId,
                 onOpenEvidence: widget.onOpenEvidence,
                 evidenceLinks: widget.evidenceLinks,
+                receiptPrinting: widget.receiptPrinting,
               ),
             ),
           ],
@@ -610,7 +616,11 @@ class _CheckOutPageState extends State<CheckOutPage> {
     return showReceiptSummary(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: widget.receiptPrinting,
+      ),
       nextActionLabel: context.l10n.receiptNewCharge,
       onNextAction: () {
         // Back to a clean list with the cursor ready for the next plate.

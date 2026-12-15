@@ -35,6 +35,7 @@ import '../application/check_in_holds.dart';
 import '../application/known_plates.dart';
 import '../application/plate_memory_service.dart';
 import '../../loyalty/application/loyalty_status_cubit.dart';
+import '../../receipt_printing/application/receipt_printing.dart';
 import '../../loyalty/domain/entities/loyalty_status.dart';
 import '../../pricing/application/price_quote_cubit.dart';
 import '../application/vehicle_lookup_cubit.dart';
@@ -70,6 +71,7 @@ class CheckInPage extends StatefulWidget {
     this.knownPlates,
     this.plateMemory,
     this.evidenceLinks,
+    this.receiptPrinting,
     this.recordVideo,
   });
 
@@ -103,6 +105,9 @@ class CheckInPage extends StatefulWidget {
 
   /// Builds the receipt's token evidence link; injected by the router.
   final EvidenceLinkResolver? evidenceLinks;
+
+  /// Printing adapters injected by the router; null disables printing.
+  final ReceiptPrinting? receiptPrinting;
 
   /// Test seam: records (or picks) the optional evidence video.
   final Future<XFile?> Function()? recordVideo;
@@ -527,7 +532,11 @@ class _CheckInPageState extends State<CheckInPage> {
     await showReceipt(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: widget.receiptPrinting,
+      ),
     );
     if (mounted) {
       _plateFocus.requestFocus();
@@ -588,6 +597,7 @@ class _CheckInPageState extends State<CheckInPage> {
                   onMarkExit: widget.onMarkExit,
                   onRegister: _plateFocus.requestFocus,
                   evidenceLinks: widget.evidenceLinks,
+                  receiptPrinting: widget.receiptPrinting,
                 ),
             ],
           ),

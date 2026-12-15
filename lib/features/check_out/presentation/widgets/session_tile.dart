@@ -12,6 +12,7 @@ import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../evidence/presentation/receipt_evidence_url.dart';
 import '../../../evidence/application/evidence_link_resolver.dart';
+import '../../../receipt_printing/application/receipt_printing.dart';
 import 'evidence_launcher.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../domain/entities/open_session.dart';
@@ -26,6 +27,7 @@ class SessionTile extends StatelessWidget {
     this.busy = false,
     this.onOpenEvidence,
     this.evidenceLinks,
+    this.receiptPrinting,
   });
 
   final OpenSession session;
@@ -34,6 +36,7 @@ class SessionTile extends StatelessWidget {
   final bool canReprint;
   final EvidenceLauncher? onOpenEvidence;
   final EvidenceLinkResolver? evidenceLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   /// Its charge flow is running: the button shows progress and is disabled.
   final bool busy;
@@ -189,7 +192,11 @@ class SessionTile extends StatelessWidget {
     return showReceipt(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: receiptPrinting,
+      ),
     );
   }
 }

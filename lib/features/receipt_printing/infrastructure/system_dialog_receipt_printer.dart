@@ -11,7 +11,7 @@ import '../../../core/receipt/receipt_labels.dart';
 import '../../../core/utils/cop_formatter.dart';
 import '../../settings/domain/entities/parking_settings.dart';
 import '../../settings/domain/repositories/parking_settings_repository.dart';
-import '../domain/repositories/receipt_printer.dart';
+import '../domain/ports/receipt_printer.dart';
 
 /// Prints a receipt through the OS print/share dialog by rendering it to a
 /// PDF (works on Android and web). The operator can then pick a system

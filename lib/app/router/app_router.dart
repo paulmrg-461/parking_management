@@ -73,6 +73,8 @@ import '../../features/damage_comparison/presentation/damage_comparison_page.dar
 import '../../features/pass_renewal/presentation/pass_renewal_page.dart';
 import '../../features/policies/application/policies_cubit.dart';
 import '../../features/policies/presentation/policies_page.dart';
+import '../../features/receipt_printing/application/receipt_printing.dart';
+import '../../features/receipt_printing/domain/ports/receipt_printer.dart';
 import '../../features/records/application/records_cubit.dart';
 import '../../features/records/presentation/records_page.dart';
 import '../../features/home/application/dashboard_cubit.dart';
@@ -306,6 +308,7 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           evidenceLinks: serviceLocator.isRegistered<EvidenceLinkResolver>()
               ? serviceLocator<EvidenceLinkResolver>()
               : null,
+          receiptPrinting: _receiptPrintingOrNull(),
         ),
       ),
     ),
@@ -363,6 +366,7 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           feedbackLinks: serviceLocator.isRegistered<FeedbackLinkResolver>()
               ? serviceLocator<FeedbackLinkResolver>()
               : null,
+          receiptPrinting: _receiptPrintingOrNull(),
           onOpenEvidence:
               serviceLocator.isRegistered<SessionEvidenceRepository>()
               ? (context, sessionId, plate) => showSessionEvidence(
@@ -509,6 +513,7 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           feedbackLinks: serviceLocator.isRegistered<FeedbackLinkResolver>()
               ? serviceLocator<FeedbackLinkResolver>()
               : null,
+          receiptPrinting: _receiptPrintingOrNull(),
         ),
       ),
     ),
@@ -601,3 +606,14 @@ GoRoute _deferred(
   builder: (context, state) =>
       DeferredPage(loader: loader, builder: (_) => build()),
 );
+
+ReceiptPrinting? _receiptPrintingOrNull() {
+  if (!serviceLocator.isRegistered<ReceiptPrinter>() ||
+      !serviceLocator.isRegistered<BluetoothPrinterScanner>()) {
+    return null;
+  }
+  return ReceiptPrinting(
+    printer: serviceLocator<ReceiptPrinter>(),
+    scanner: serviceLocator<BluetoothPrinterScanner>(),
+  );
+}

@@ -25,6 +25,7 @@ import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../evidence/application/session_evidence_loader.dart';
 import '../../../evidence/presentation/session_evidence_sheet.dart';
+import '../../../receipt_printing/application/receipt_printing.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../application/history_action_result.dart';
 import '../../application/vehicle_history_cubit.dart';
@@ -40,6 +41,7 @@ class HistorySessionTile extends StatelessWidget {
     this.phone,
     this.evidenceLoader,
     this.feedbackLinks,
+    this.receiptPrinting,
   });
 
   final VehicleHistorySession session;
@@ -48,6 +50,7 @@ class HistorySessionTile extends StatelessWidget {
   final String? phone;
   final SessionEvidenceLoader? evidenceLoader;
   final FeedbackLinkResolver? feedbackLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   ReceiptData _receiptFor(FiscalDocSummary? fiscal, String? feedbackUrl) =>
       ReceiptData(
@@ -166,7 +169,11 @@ class HistorySessionTile extends StatelessWidget {
     await showReceiptSummary(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: receiptPrinting,
+      ),
     );
   }
 

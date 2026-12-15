@@ -15,6 +15,7 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../evidence/application/evidence_link_resolver.dart';
 import '../../../evidence/presentation/receipt_evidence_url.dart';
+import '../../../receipt_printing/application/receipt_printing.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../application/check_in_cubit.dart';
 import '../../domain/entities/parking_session.dart';
@@ -107,6 +108,7 @@ class OpenSessionsSliver extends StatelessWidget {
     this.onMarkExit,
     this.onRegister,
     this.evidenceLinks,
+    this.receiptPrinting,
   });
 
   final MarkExitCallback? onMarkExit;
@@ -115,6 +117,7 @@ class OpenSessionsSliver extends StatelessWidget {
   final VoidCallback? onRegister;
 
   final EvidenceLinkResolver? evidenceLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   static const _stateHeight = 260.0;
 
@@ -139,6 +142,7 @@ class OpenSessionsSliver extends StatelessWidget {
             session: state.sessions[index],
             onMarkExit: onMarkExit,
             evidenceLinks: evidenceLinks,
+            receiptPrinting: receiptPrinting,
           ),
         );
       },
@@ -178,11 +182,13 @@ class SessionTile extends StatelessWidget {
     required this.session,
     this.onMarkExit,
     this.evidenceLinks,
+    this.receiptPrinting,
   });
 
   final ParkingSession session;
   final MarkExitCallback? onMarkExit;
   final EvidenceLinkResolver? evidenceLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   bool get _pending => session.status == ParkingSessionStatus.pendingSync;
 
@@ -245,7 +251,11 @@ class SessionTile extends StatelessWidget {
     await showReceipt(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: receiptPrinting,
+      ),
     );
   }
 }

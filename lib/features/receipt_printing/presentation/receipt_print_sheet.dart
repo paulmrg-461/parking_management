@@ -1,26 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../app/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/receipt/receipt_data.dart';
 import '../../../../core/receipt/receipt_labels.dart';
 import '../../../../core/widgets/submission_feedback.dart';
 import '../application/printer_cubit.dart';
+import '../application/receipt_printing.dart';
 import '../domain/entities/print_outcome.dart';
-import '../domain/repositories/receipt_printer.dart';
+import '../domain/ports/receipt_printer.dart';
 
-/// Opens the print sheet for [data], resolving the printer adapters from the
-/// composition root. Called from the receipt's "Imprimir" action.
-Future<void> showReceiptPrintSheet(BuildContext context, ReceiptData data) {
+/// Opens the print sheet for [data] with the adapters injected by the router.
+/// Without them (tests, early boot) there is nothing to print.
+Future<void> showReceiptPrintSheet(
+  BuildContext context,
+  ReceiptData data, {
+  ReceiptPrinting? printing,
+}) {
+  if (printing == null) {
+    return Future.value();
+  }
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => ReceiptPrintSheet(
       data: data,
-      printer: serviceLocator<ReceiptPrinter>(),
-      scanner: serviceLocator<BluetoothPrinterScanner>(),
+      printer: printing.printer,
+      scanner: printing.scanner,
     ),
   );
 }
