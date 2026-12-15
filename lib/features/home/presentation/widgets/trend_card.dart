@@ -11,7 +11,7 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../../check_out/domain/entities/dashboard_trend.dart';
 import '../../application/dashboard_cubit.dart';
 import '../../../lots/presentation/lot_role_context.dart';
-import 'kpi_icon.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import 'metric_stat.dart';
 import 'quiet_note.dart';
 import 'trend_chart.dart';
@@ -58,7 +58,7 @@ class TrendCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const KpiIcon(icon: Icons.show_chart),
+                    const IconTile(icon: Icons.show_chart),
                     const SizedBox(width: Space.sm),
                     Expanded(
                       child: Column(

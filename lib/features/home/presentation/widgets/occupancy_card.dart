@@ -10,7 +10,7 @@ import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../check_out/domain/entities/capacity_snapshot.dart';
 import '../../application/dashboard_cubit.dart';
-import 'kpi_header.dart';
+import '../../../../core/widgets/kpi_header.dart';
 
 /// Occupancy KPI: the number, the configured spots and a bar. Failures stay
 /// inline (with a retry) so the actions keep working offline.

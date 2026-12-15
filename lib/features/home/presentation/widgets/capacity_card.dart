@@ -7,7 +7,7 @@ import '../../../check_out/domain/entities/capacity_snapshot.dart';
 import '../../application/dashboard_cubit.dart';
 import 'capacity_reservations.dart';
 import 'capacity_row.dart';
-import 'kpi_header.dart';
+import '../../../../core/widgets/kpi_header.dart';
 
 /// Space configuration vs. what is inside: cars + pickups, motorcycles and
 /// cars that left their keys. `0` appears as "no limit" with no bar.

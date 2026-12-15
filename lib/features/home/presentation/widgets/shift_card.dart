@@ -7,7 +7,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../shifts/application/shift_cubit.dart';
-import 'kpi_icon.dart';
+import '../../../../core/widgets/icon_tile.dart';
 
 /// Compact shift state on Home: open/close from the cash screen.
 class ShiftCard extends StatelessWidget {
@@ -38,7 +38,7 @@ class ShiftCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  KpiIcon(icon: open ? Icons.point_of_sale : Icons.lock_open),
+                  IconTile(icon: open ? Icons.point_of_sale : Icons.lock_open),
                   const SizedBox(width: Space.sm),
                   Expanded(
                     child: Text(

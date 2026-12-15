@@ -6,7 +6,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../application/dashboard_cubit.dart';
-import 'kpi_header.dart';
+import '../../../../core/widgets/kpi_header.dart';
 import 'metric_stat.dart';
 
 /// Today's revenue and traffic for the active site. Renders nothing until the
