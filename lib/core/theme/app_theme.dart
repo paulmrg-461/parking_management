@@ -28,9 +28,15 @@ abstract final class AppTheme {
     final fieldFill = light
         ? scheme.surfaceContainerLow
         : scheme.surfaceContainerHighest.withValues(alpha: 0.45);
+    final canvas = Color.lerp(
+      scheme.surface,
+      scheme.primaryContainer,
+      light ? 0.06 : 0.1,
+    )!;
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      scaffoldBackgroundColor: canvas,
       extensions: [light ? StatusColors.light : StatusColors.dark],
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
@@ -101,7 +107,7 @@ abstract final class AppTheme {
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        backgroundColor: canvas,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
