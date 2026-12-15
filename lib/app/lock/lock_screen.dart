@@ -94,132 +94,175 @@ class _LockScreenState extends State<LockScreen> {
     final scheme = theme.colorScheme;
     final remaining = (_maxAttempts - _attempts).clamp(0, _maxAttempts);
     return Positioned.fill(
-      child: ColoredBox(
-        color: scheme.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(scheme.surface, scheme.primaryContainer, 0.35)!,
+              scheme.surface,
+            ],
+          ),
+        ),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(Space.lg),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.lg),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.lock_clock,
-                                size: Space.xl,
-                                color: scheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: Space.md),
-                          Text(
-                            l10n.lockTitle,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: Space.xs),
-                          Text(
-                            l10n.lockHint,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: Space.sm),
-                          Center(
-                            child: Chip(
-                              avatar: const Icon(
-                                Icons.person_outline,
-                                size: 18,
-                              ),
-                              label: Text(widget.username),
-                            ),
-                          ),
-                          const SizedBox(height: Space.md),
-                          TextFormField(
-                            key: const Key('lock_pin'),
-                            controller: _pin,
-                            focusNode: _focus,
-                            autofocus: true,
-                            obscureText: true,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.done,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(6),
-                            ],
-                            decoration: InputDecoration(
-                              labelText: l10n.loginPin,
-                              prefixIcon: const Icon(Icons.lock_outline),
-                            ),
-                            onFieldSubmitted: (_) => _unlock(),
-                            validator: (value) =>
-                                (value ?? '').trim().length == 6
-                                ? null
-                                : l10n.pinInvalid,
-                          ),
-                          if (_error case final error?) ...[
-                            const SizedBox(height: Space.sm),
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                error,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: scheme.error),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(Radii.lg),
+                    boxShadow: [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.1),
+                        blurRadius: 28,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.lg),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: Container(
+                                width: Space.xxl + Space.lg,
+                                height: Space.xxl + Space.lg,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(Radii.lg),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      scheme.primaryContainer,
+                                      Color.lerp(
+                                        scheme.primaryContainer,
+                                        scheme.secondaryContainer,
+                                        0.6,
+                                      )!,
+                                    ],
+                                  ),
+                                  border: Border.all(
+                                    color: scheme.primary.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.lock_clock,
+                                  size: Space.xl + Space.xs,
+                                  color: scheme.onPrimaryContainer,
+                                ),
                               ),
                             ),
+                            const SizedBox(height: Space.md),
                             Text(
-                              l10n.lockAttemptsLeft(remaining),
+                              l10n.lockTitle,
                               textAlign: TextAlign.center,
-                              style: theme.textTheme.labelSmall?.copyWith(
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: Space.xs),
+                            Text(
+                              l10n.lockHint,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
                             ),
+                            const SizedBox(height: Space.sm),
+                            Center(
+                              child: Chip(
+                                avatar: const Icon(
+                                  Icons.person_outline,
+                                  size: 18,
+                                ),
+                                label: Text(widget.username),
+                              ),
+                            ),
+                            const SizedBox(height: Space.md),
+                            TextFormField(
+                              key: const Key('lock_pin'),
+                              controller: _pin,
+                              focusNode: _focus,
+                              autofocus: true,
+                              obscureText: true,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(6),
+                              ],
+                              decoration: InputDecoration(
+                                labelText: l10n.loginPin,
+                                prefixIcon: const Icon(Icons.lock_outline),
+                              ),
+                              onFieldSubmitted: (_) => _unlock(),
+                              validator: (value) =>
+                                  (value ?? '').trim().length == 6
+                                  ? null
+                                  : l10n.pinInvalid,
+                            ),
+                            if (_error case final error?) ...[
+                              const SizedBox(height: Space.sm),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  error,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: scheme.error),
+                                ),
+                              ),
+                              Text(
+                                l10n.lockAttemptsLeft(remaining),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: Space.md),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: Layout.primaryAction,
+                              ),
+                              child: FilledButton.icon(
+                                key: const Key('lock_unlock'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(
+                                    Layout.primaryAction,
+                                  ),
+                                ),
+                                onPressed: _submitting ? null : _unlock,
+                                icon: _submitting
+                                    ? const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.lock_open),
+                                label: Text(l10n.lockUnlock),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _submitting
+                                  ? null
+                                  : () => confirmLogout(context),
+                              child: Text(l10n.lockLogout),
+                            ),
                           ],
-                          const SizedBox(height: Space.md),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: Layout.minTouch,
-                            ),
-                            child: FilledButton.icon(
-                              key: const Key('lock_unlock'),
-                              onPressed: _submitting ? null : _unlock,
-                              icon: _submitting
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.lock_open),
-                              label: Text(l10n.lockUnlock),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _submitting
-                                ? null
-                                : () => confirmLogout(context),
-                            child: Text(l10n.lockLogout),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
