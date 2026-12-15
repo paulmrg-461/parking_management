@@ -691,7 +691,7 @@ class _CheckInPageState extends State<CheckInPage> {
   Widget _buildPlateField(BuildContext context) => PlateInputField(
     controller: _plateController,
     focusNode: _plateFocus,
-    autofocus: isDesktopLike,
+    autofocusOnDesktop: true,
     onChanged: _onPlateChanged,
     onSubmitted: _onPlateSubmitted,
     formatHint: true,

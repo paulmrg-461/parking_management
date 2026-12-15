@@ -103,4 +103,24 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
+
+  testWidgets('Success: Enter reports the search once', (tester) async {
+    var submitted = 0;
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: SearchField(
+            label: 'Buscar',
+            onChanged: (_) {},
+            onSubmitted: (_) => submitted++,
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'abc');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    expect(submitted, 1);
+  });
 }

@@ -6,6 +6,7 @@ import '../l10n/region_labels.dart';
 import '../region/country.dart';
 import '../region/lot_region.dart';
 import '../region/plate_rules.dart';
+import '../utils/platform_hints.dart';
 import 'app_icon_button.dart';
 import 'plate_text.dart';
 
@@ -43,6 +44,7 @@ class PlateInputField extends StatelessWidget {
     this.onScan,
     this.onKeypad,
     this.autofocus = false,
+    this.autofocusOnDesktop = false,
     this.label,
     this.validator,
     this.country,
@@ -61,6 +63,10 @@ class PlateInputField extends StatelessWidget {
   /// Opens the on-screen keypad for touch devices; hidden when null.
   final VoidCallback? onKeypad;
   final bool autofocus;
+
+  /// Takes focus on keyboard-first platforms (`isDesktopLike`) without
+  /// changing touch devices; Enter always calls [onSubmitted].
+  final bool autofocusOnDesktop;
   final String? label;
   final String? Function(String?)? validator;
 
@@ -98,7 +104,7 @@ class PlateInputField extends StatelessWidget {
     return TextFormField(
       controller: controller,
       focusNode: focusNode,
-      autofocus: autofocus,
+      autofocus: autofocus || (autofocusOnDesktop && isDesktopLike),
       style: PlateText.styleFor(context, PlateSize.large),
       textCapitalization: TextCapitalization.characters,
       textInputAction: TextInputAction.search,
