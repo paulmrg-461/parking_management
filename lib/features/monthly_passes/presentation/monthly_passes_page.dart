@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/error/failure.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/network/connectivity_cubit.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/state/action_result.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/receipt/payment_method.dart';
@@ -22,16 +22,12 @@ import '../../../core/widgets/list_page_scaffold.dart';
 import '../../../core/widgets/metric_card.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/search_field.dart';
-import '../../../app/di/injection.dart';
-import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
-import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../core/widgets/plate_text.dart';
 import '../../../core/widgets/status_chip.dart';
-import '../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../settings/application/whatsapp_mode.dart';
 import '../../settings/domain/whatsapp_url.dart';
 import 'customer_message.dart';
@@ -420,23 +416,22 @@ class _MonthlyPassTile extends StatelessWidget {
   }
 
   Future<void> _queueReminder(BuildContext context) async {
-    final l10n = context.l10n;
-    if (!serviceLocator.isRegistered<CustomerMessageRepository>()) {
+    final cubit = context.read<MonthlyPassesCubit>();
+    final result = await cubit.enqueueExpiryReminder(
+      phone: phone!,
+      plate: plate,
+      endDateLabel: Formatters.date(monthlyPass.endDate),
+    );
+    if (!context.mounted) {
       return;
     }
-    try {
-      await serviceLocator<CustomerMessageRepository>().enqueueWhatsapp(
-        phone: phone!,
-        template: 'pass_expiry',
-        params: [plate, Formatters.date(monthlyPass.endDate)],
-      );
-      if (context.mounted) {
-        showInfoSnack(context, l10n.whatsappQueued);
-      }
-    } on Failure catch (failure) {
-      if (context.mounted) {
-        showErrorSnack(context, l10n.failure(failure));
-      }
+    switch (result) {
+      case ActionOk():
+        showInfoSnack(context, context.l10n.whatsappQueued);
+      case ActionFailed(:final failure):
+        showErrorSnack(context, context.l10n.failure(failure));
+      case ActionUnavailable():
+        break;
     }
   }
 
@@ -674,7 +669,7 @@ class _PendingPaymentTile extends StatelessWidget {
   Future<void> _pay(BuildContext context) async {
     final cubit = context.read<MonthlyPassesCubit>();
     final online = _readOnline(context);
-    final fiscal = await _fiscalConfig();
+    final fiscal = await cubit.paymentFiscalConfig();
     if (!context.mounted) return;
     final choice = await showDialog<({PaymentMethod method, FiscalCustomer? customer})>(
       context: context,
@@ -682,37 +677,13 @@ class _PendingPaymentTile extends StatelessWidget {
     );
     if (choice != null && context.mounted) {
       await cubit.registerPayment(payment.id, choice.method.wire);
-      await _issueFiscal(payment.id, fiscal, choice.customer, online);
+      await cubit.issuePaymentFiscal(
+        payment.id,
+        config: fiscal,
+        customer: choice.customer,
+        online: online,
+      );
     }
-  }
-
-  Future<FiscalConfig?> _fiscalConfig() async {
-    if (!serviceLocator.isRegistered<InvoicingRepository>()) {
-      return null;
-    }
-    try {
-      final config = await serviceLocator<InvoicingRepository>().config();
-      return config.enabled ? config : null;
-    } on Failure {
-      return null;
-    }
-  }
-
-  Future<void> _issueFiscal(
-    int paymentId,
-    FiscalConfig? config,
-    FiscalCustomer? customer,
-    bool online,
-  ) async {
-    if (config == null || !serviceLocator.isRegistered<IssueFiscalDocument>()) {
-      return;
-    }
-    await serviceLocator<IssueFiscalDocument>().forPassPayment(
-      paymentId,
-      config: config,
-      customer: customer,
-      online: online,
-    );
   }
 }
 

@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/presentation/monthly_passes_page.dart';
-import 'package:parking_management/app/di/injection.dart';
-import 'package:parking_management/features/customer_messages/domain/repositories/customer_message_repository.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
 import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass.dart';
@@ -37,6 +35,7 @@ void main() {
     bool passRenewalLinks = false,
     bool onlinePayments = false,
     List<PassRenewalOfferSummary> offers = const [],
+    FakeCustomerMessageRepository? messages,
   }) async {
     repository = FakeMonthlyPassRepository()
       ..listError = listError
@@ -78,9 +77,10 @@ void main() {
                         ),
                       ],
                 ),
-                tariffs == null
+                tariffs: tariffs == null
                     ? null
                     : (FakeTariffRepository()..tariffs = tariffs),
+                customerMessages: messages,
               ),
             ),
             BlocProvider<BrandingCubit>.value(value: branding),
@@ -202,10 +202,13 @@ void main() {
     tester,
   ) async {
     final messages = FakeCustomerMessageRepository();
-    serviceLocator.registerSingleton<CustomerMessageRepository>(messages);
-    addTearDown(serviceLocator.reset);
 
-    await pumpPage(tester, ownerPhone: '+57 300 111 2233', whatsappAuto: true);
+    await pumpPage(
+      tester,
+      ownerPhone: '+57 300 111 2233',
+      whatsappAuto: true,
+      messages: messages,
+    );
 
     await tester.tap(find.byTooltip('Avisar por WhatsApp'));
     await tester.pumpAndSettle();

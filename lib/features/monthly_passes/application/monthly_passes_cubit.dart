@@ -1,8 +1,14 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/state/action_result.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/sync/client_ref.dart';
+import '../../customer_messages/domain/repositories/customer_message_repository.dart';
+import '../../invoicing/application/issue_fiscal_document.dart';
+import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/domain/entities/fiscal_settings.dart';
+import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
 import '../../vehicles/domain/repositories/vehicle_repository.dart';
 import '../../tariffs/domain/entities/tariff.dart';
@@ -182,12 +188,83 @@ final class MonthlyPassesFailure extends MonthlyPassesState {
 }
 
 class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
-  MonthlyPassesCubit(this._repository, this._vehicles, [this._tariffs])
-    : super(const MonthlyPassesInitial());
+  MonthlyPassesCubit(
+    this._repository,
+    this._vehicles, {
+    TariffRepository? tariffs,
+    CustomerMessageRepository? customerMessages,
+    InvoicingRepository? invoicing,
+    IssueFiscalDocument? issueFiscalDocument,
+  }) : _tariffs = tariffs,
+       _customerMessages = customerMessages,
+       _invoicing = invoicing,
+       _issueFiscal = issueFiscalDocument,
+       super(const MonthlyPassesInitial());
 
   final MonthlyPassRepository _repository;
   final VehicleRepository _vehicles;
   final TariffRepository? _tariffs;
+  final CustomerMessageRepository? _customerMessages;
+  final InvoicingRepository? _invoicing;
+  final IssueFiscalDocument? _issueFiscal;
+
+  /// Queues the pass expiry reminder for the WhatsApp dispatcher. Offline or
+  /// without the messaging port it reports unavailable and changes nothing.
+  Future<ActionResult<void>> enqueueExpiryReminder({
+    required String phone,
+    required String plate,
+    required String endDateLabel,
+  }) async {
+    final messages = _customerMessages;
+    if (messages == null) {
+      return const ActionUnavailable();
+    }
+    try {
+      await messages.enqueueWhatsapp(
+        phone: phone,
+        template: 'pass_expiry',
+        params: [plate, endDateLabel],
+      );
+      return const ActionOk<void>(null);
+    } on Failure catch (failure) {
+      return ActionFailed(failure);
+    }
+  }
+
+  /// Fiscal config for the desk payment dialog; null when unavailable,
+  /// disabled or failed (the payment keeps working without a receipt).
+  Future<FiscalConfig?> paymentFiscalConfig() async {
+    final invoicing = _invoicing;
+    if (invoicing == null) {
+      return null;
+    }
+    try {
+      final config = await invoicing.config();
+      return config.enabled ? config : null;
+    } on Failure {
+      return null;
+    }
+  }
+
+  /// Best effort: the payment is already registered; fiscal issuance never
+  /// throws into the money flow.
+  Future<void> issuePaymentFiscal(
+    int paymentId, {
+    FiscalConfig? config,
+    FiscalCustomer? customer,
+    required bool online,
+  }) async {
+    final issue = _issueFiscal;
+    if (issue == null || config == null) {
+      return;
+    }
+    await issue.forPassPayment(
+      paymentId,
+      config: config,
+      customer: customer,
+      online: online,
+    );
+  }
 
   Future<void> load({int? vehicleId}) async {
     emit(const MonthlyPassesLoading());
