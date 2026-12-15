@@ -3032,3 +3032,14 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   re-export); `LoyaltyChoice` moved to `loyalty/domain/entities/`.
   `knownViolations` has 18 entries left, all ARC-03.
 - `FakeKeyValueStore` accepts `putError` for failure tests.
+
+## ARC-03 (2026-12-15)
+
+- All `lib/features/*/presentation` files are free of `domain/repositories`
+  imports and `serviceLocator`; `test/architecture/layer_rules_test.dart`
+  passes with an empty `knownViolations`.
+- Shared `ActionResult<T>` in `core/state/action_result.dart`; vehicle history
+  and monthly passes expose typed action methods on their cubits.
+- `ReceiptPrinter`/`BluetoothPrinterScanner` moved to
+  `receipt_printing/domain/ports/` (old repository file re-exports).
+- `BrowserWebPushService` lives in notifications infrastructure.

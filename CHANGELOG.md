@@ -27,6 +27,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   check-in, check-out and loyalty presentation; evidence opens through an
   injected launcher and `PlateImageCapture`/`LoyaltyChoice` live in
   `domain/ports` and `domain/entities` (ARC-02).
+- **Presentation no longer imports repositories or `serviceLocator`**: every
+  feature now goes through application use cases/cubits (evidence loader,
+  feedback/evidence link resolvers, vehicle-history actions, monthly-pass
+  actions, notifications web push, LPR gate cubits, receipt printing adapters,
+  spot map summary); `knownViolations` in the architecture guard is empty
+  (ARC-03).
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
