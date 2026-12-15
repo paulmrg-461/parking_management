@@ -4,6 +4,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/dialog_header.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_input.dart';
@@ -271,7 +272,10 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     final l10n = context.l10n;
     final due = _due;
     return AlertDialog(
-      title: Text(l10n.checkOutSettlement),
+      title: DialogHeader(
+        icon: Icons.payments_outlined,
+        title: l10n.checkOutSettlement,
+      ),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -279,7 +283,12 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.checkOutConfirm(widget.plate)),
+              Text(
+                l10n.checkOutConfirm(widget.plate),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
               if (!widget.online) _buildOfflineHint(context),
               const SizedBox(height: Space.sm),
               if (_preview case final preview?)
@@ -388,6 +397,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         ),
         FilledButton.icon(
           key: const Key('checkout_confirm'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
           onPressed: _confirm,
           icon: const Icon(Icons.check),
           label: Text(
