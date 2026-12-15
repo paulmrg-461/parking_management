@@ -20,7 +20,7 @@ class BookingForecastCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
+        color: theme.cardTheme.color ?? scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: scheme.outlineVariant),
       ),
@@ -29,7 +29,19 @@ class BookingForecastCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.insights_outlined, color: scheme.primary),
+              Container(
+                width: Layout.iconTileSm,
+                height: Layout.iconTileSm,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                ),
+                child: Icon(
+                  Icons.insights_outlined,
+                  size: 18,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
               const SizedBox(width: Space.sm),
               Text(
                 l10n.publicForecastTitle,

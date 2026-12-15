@@ -224,6 +224,7 @@ class _DurationPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final until = DateTime.now().add(Duration(hours: hours));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,6 +246,22 @@ class _DurationPicker extends StatelessWidget {
                 selected: hours == value,
                 showCheckmark: false,
                 materialTapTargetSize: MaterialTapTargetSize.padded,
+                selectedColor: scheme.primaryContainer,
+                backgroundColor: scheme.surfaceContainerHigh,
+                side: BorderSide(
+                  color: hours == value
+                      ? scheme.primary.withValues(alpha: 0.55)
+                      : scheme.outlineVariant,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                labelStyle: theme.textTheme.labelLarge?.copyWith(
+                  color: hours == value
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
                 onSelected: (_) => onHours(value),
               ),
           ],
@@ -280,7 +297,7 @@ class _SubmitButton extends StatelessWidget {
           : const Icon(Icons.event_available),
       label: Text(submitting ? l10n.bookingSubmitting : l10n.bookingSubmit),
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(Layout.minTouch + Space.xs),
+        minimumSize: const Size.fromHeight(Layout.primaryAction),
       ),
     );
   }

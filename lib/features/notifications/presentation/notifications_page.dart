@@ -333,9 +333,22 @@ class _InboxState extends State<_Inbox> {
         SectionHeader(
           icon: group.icon,
           title: group.label(context),
-          action: Text(
-            '${group.items.length}',
-            style: Theme.of(context).textTheme.labelMedium,
+          action: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.sm,
+              vertical: Space.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+            child: Text(
+              '${group.items.length}',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: Space.sm),
@@ -374,12 +387,22 @@ class _FilterRow extends StatelessWidget {
           ChoiceChip(
             selected: !unreadOnly,
             showCheckmark: false,
+            selectedColor: Theme.of(context).colorScheme.primaryContainer,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
             label: Text(l10n.notificationsAll),
             onSelected: (_) => onChanged(false),
           ),
           ChoiceChip(
             selected: unreadOnly,
             showCheckmark: false,
+            selectedColor: Theme.of(context).colorScheme.primaryContainer,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
             avatar: unreadCount == 0
                 ? null
                 : CircleAvatar(
@@ -481,14 +504,17 @@ class _NotificationTile extends StatelessWidget {
           horizontal: Space.md,
           vertical: Space.xs,
         ),
-        leading: CircleAvatar(
-          backgroundColor: unread
-              ? scheme.primary
-              : scheme.surfaceContainerHighest,
+        leading: Container(
+          width: Layout.iconTile,
+          height: Layout.iconTile,
+          decoration: BoxDecoration(
+            color: unread ? scheme.primary : scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(Radii.md),
+          ),
           child: Icon(
             _iconFor(notification.type),
-            size: Space.md,
-            color: unread ? scheme.onPrimary : scheme.onSurfaceVariant,
+            size: Layout.navIcon,
+            color: unread ? scheme.onPrimary : scheme.onPrimaryContainer,
           ),
         ),
         title: Text(
