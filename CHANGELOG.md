@@ -55,6 +55,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   duration chips, forecast/lookup/no-space cards, notification tiles and
   bottom navigation count pills; check-out settlement gets a dialog header
   and 52 dp primary action, receipt summaries get a compact success badge.
+- **Fourth UI pass**: soft primary-tinted canvas behind white cards, larger
+  halo empty/error illustrations, selected sidebar/drawer pills with tonal
+  gradients and a gradient expected-cash hero in the open shift.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

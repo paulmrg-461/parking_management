@@ -3077,3 +3077,10 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   leading tiles; booking duration chips; feedback stars larger and CTA 52 dp;
   payment dialog uses `DialogHeader` + 52 dp confirm; receipt summary compact
   success badge.
+
+## UI polish pass 4 (2026-12-15)
+
+- Theme scaffold/app bar receive a subtle primary-tinted canvas; cards stay
+  white. `EmptyState`/`ErrorState` use 80 dp gradient halo circles.
+- `SidebarItem`/drawer tiles use `primaryContainer` selected pills; shift
+  expected-cash hero uses a primary/secondary gradient.
