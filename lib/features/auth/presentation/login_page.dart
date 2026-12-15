@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,7 +50,9 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
     TextInput.finishAutofillContext();
-    unawaited(cubit.login(_usernameController.text.trim(), _pinController.text.trim()));
+    unawaited(
+      cubit.login(_usernameController.text.trim(), _pinController.text.trim()),
+    );
   }
 
   String? _pin(String? value) {
@@ -254,16 +257,32 @@ class _FormCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final surface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.lg),
-        side: BorderSide(color: scheme.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(padding: const EdgeInsets.all(Space.lg), child: child),
+      child: Material(
+        color: surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.lg),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.8)),
+        ),
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: const EdgeInsets.all(Space.lg), child: child),
+      ),
     );
   }
 }
@@ -277,60 +296,82 @@ class _BrandPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
-    final onPanel = scheme.onPrimary;
+    final dark = theme.brightness == Brightness.dark;
+    final panel = dark ? scheme.primaryContainer : scheme.primary;
+    final onPanel = dark ? scheme.onPrimaryContainer : scheme.onPrimary;
+    final deep = Color.lerp(panel, scheme.scrim, dark ? 0.35 : 0.32)!;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            scheme.primary,
-            Color.alphaBlend(
-              scheme.primary.withValues(alpha: 0.72),
-              scheme.surface,
-            ),
-          ],
+          colors: [panel, deep],
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xxl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            _Logo(size: 64, background: scheme.surface),
-            const Spacer(),
-            Semantics(
-              header: true,
-              child: Builder(
-                builder: (context) => Text(
-                  context.read<BrandingCubit>().state.titleFor(l10n),
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    color: onPanel,
-                    fontWeight: FontWeight.w800,
+            Positioned(
+              top: -Space.xxl * 2,
+              right: -Space.xxl,
+              child: _PanelGlow(color: onPanel, diameter: Space.xxl * 4),
+            ),
+            Positioned(
+              bottom: -Space.xxl * 1.5,
+              left: -Space.xl,
+              child: _PanelGlow(color: onPanel, diameter: Space.xxl * 3.5),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Space.xxl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Logo(
+                    size: 64,
+                    background: dark
+                        ? scheme.surface
+                        : scheme.surfaceContainerLowest,
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: Space.sm),
-            Text(
-              l10n.loginSubtitle,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: onPanel.withValues(alpha: 0.9),
-              ),
-            ),
-            const SizedBox(height: Space.xl),
-            _Feature(icon: Icons.login, label: l10n.loginFeatureCheckIn),
-            _Feature(icon: Icons.point_of_sale, label: l10n.loginFeatureCash),
-            _Feature(
-              icon: Icons.insights_outlined,
-              label: l10n.loginFeatureReports,
-            ),
-            const Spacer(),
-            Text(
-              l10n.appTitle,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: onPanel.withValues(alpha: 0.75),
-                letterSpacing: 1.2,
+                  const Spacer(),
+                  Semantics(
+                    header: true,
+                    child: Builder(
+                      builder: (context) => Text(
+                        context.read<BrandingCubit>().state.titleFor(l10n),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          color: onPanel,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  Text(
+                    l10n.loginSubtitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: onPanel.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  const SizedBox(height: Space.xl),
+                  _Feature(icon: Icons.login, label: l10n.loginFeatureCheckIn),
+                  _Feature(
+                    icon: Icons.point_of_sale,
+                    label: l10n.loginFeatureCash,
+                  ),
+                  _Feature(
+                    icon: Icons.insights_outlined,
+                    label: l10n.loginFeatureReports,
+                  ),
+                  const Spacer(),
+                  Text(
+                    l10n.appTitle,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: onPanel.withValues(alpha: 0.75),
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -338,6 +379,25 @@ class _BrandPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PanelGlow extends StatelessWidget {
+  const _PanelGlow({required this.color, required this.diameter});
+
+  final Color color;
+  final double diameter;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: diameter,
+      height: diameter,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.06),
+      ),
+    ),
+  );
 }
 
 class _Feature extends StatelessWidget {
@@ -355,11 +415,12 @@ class _Feature extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 32,
-            height: 32,
+            width: Layout.iconTileSm,
+            height: Layout.iconTileSm,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(Radii.sm),
+              border: Border.all(color: color.withValues(alpha: 0.18)),
             ),
             child: Icon(icon, size: 18, color: color),
           ),
@@ -390,10 +451,7 @@ class _InlineBrand extends StatelessWidget {
     return BlocBuilder<BrandingCubit, BrandingState>(
       builder: (context, branding) => Column(
         children: [
-          _Logo(
-            size: 64,
-            background: theme.colorScheme.surfaceContainerHighest,
-          ),
+          _Logo(size: 64, background: theme.colorScheme.primaryContainer),
           const SizedBox(height: Space.md),
           Semantics(
             header: true,
@@ -436,6 +494,16 @@ class _Logo extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(
+            color: theme.colorScheme.primary.withValues(alpha: 0.18),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: theme.colorScheme.shadow.withValues(alpha: 0.12),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: switch (branding.logoOrNull) {
           final bytes? => Image.memory(
