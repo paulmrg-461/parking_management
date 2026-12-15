@@ -1,6 +1,6 @@
 # UI-13: Helper text for online-payment grace and minimum fields
 
-Priority P2 | Size S | Depends on: none | Status: todo
+Priority P2 | Size S | Depends on: none | Status: done
 
 ## Goal
 The online-payment grace-minutes and minimum-amount fields explain themselves
@@ -29,8 +29,8 @@ rules, SQL.
    text test still scrolls without overflow.
 
 ## Acceptance criteria
-- [ ] Both fields show helper text in es and en.
-- [ ] Settings page tests green, including the 360 dp test.
+- [x] Both fields show helper text in es and en.
+- [x] Settings page tests green, including the 360 dp test.
 
 ## Tests to add
 Two assertions in `settings_page_test.dart`.

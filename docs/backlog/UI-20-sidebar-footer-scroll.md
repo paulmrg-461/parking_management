@@ -1,6 +1,6 @@
 # UI-20: Sidebar footer scrolls on very short desktop windows
 
-Priority P3 | Size S | Depends on: none | Status: todo
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 On short desktop windows the sidebar footer (user, theme, site, logout) stays
@@ -24,7 +24,7 @@ Touch: those two files + a widget test.
 3. Verify the collapsed (84 dp) sidebar too.
 
 ## Acceptance criteria
-- [ ] No overflow at 1100x420; tooltips still present in collapsed mode.
+- [x] No overflow at 1100x420; tooltips still present in collapsed mode.
 
 ## Tests to add
 Overflow test (step 1).

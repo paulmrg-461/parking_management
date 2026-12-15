@@ -3043,3 +3043,14 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - `ReceiptPrinter`/`BluetoothPrinterScanner` moved to
   `receipt_printing/domain/ports/` (old repository file re-exports).
 - `BrowserWebPushService` lives in notifications infrastructure.
+
+## UI polish batch (2026-12-15)
+
+- Theme: vibrant seed `#1D4ED8`, filled rounded inputs, flat white cards,
+  hairline app bar, 72 dp navigation bar, filled `StatusChip` pills and tonal
+  `EmptyState` icons (`core/theme/app_theme.dart`, `core/widgets/`).
+- Restyled: login brand panel/form card, home primary actions + KpiIcon,
+  sidebar brand mark; sidebar footer/nav scroll together below 560 dp height.
+- Completed UI backlog: UI-02, UI-04, UI-09, UI-11, UI-13, UI-14, UI-15,
+  UI-16, UI-17, UI-18, UI-20. Added `PlateGate`, `settingsUnsavedChanges` /
+  online-payment helper l10n keys; `PhotoStrip` accepts optional title/keys.

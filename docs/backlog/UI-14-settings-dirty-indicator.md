@@ -1,6 +1,6 @@
 # UI-14: Reactive "unsaved changes" indicator in the settings save bar
 
-Priority P2 | Size M | Depends on: ARC-10 (easier after the controllers holder) | Status: todo
+Priority P2 | Size M | Depends on: ARC-10 (easier after the controllers holder) | Status: done
 
 ## Goal
 The save bar shows when the form differs from the saved settings, updating as
@@ -27,8 +27,8 @@ l10n (`settingsUnsavedChanges`), tests.
 4. Reuse the same dirty source for the leave-confirm.
 
 ## Acceptance criteria
-- [ ] Indicator reacts per keystroke; hidden when clean.
-- [ ] Leave-confirm unchanged in behavior.
+- [x] Indicator reacts per keystroke; hidden when clean.
+- [x] Leave-confirm unchanged in behavior.
 
 ## Tests to add
 Widget tests (step 1) in `test/features/settings`.

@@ -158,16 +158,16 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | todo |
 | [ARC-13](ARC-13-check-in-form-controller.md) | `CheckInFormController` | flutter | M | none | todo |
 | [UI-01](UI-01-money-text-uses-money.md) | `MoneyText` -> `Money.format` | ui-kit | S | none | done (country/currency change) |
-| [UI-02](UI-02-search-field-icon-buttons.md) | SearchField buttons -> `AppIconButton` | ui-kit | S | none | todo |
+| [UI-02](UI-02-search-field-icon-buttons.md) | SearchField buttons -> `AppIconButton` | ui-kit | S | none | done |
 | [UI-03](UI-03-desktop-autofocus-enter-contract.md) | `isDesktopLike` to core + Enter/autofocus contract | ui-kit | M | UI-02 | todo |
-| [UI-04](UI-04-shared-plate-gate.md) | Shared `PlateGate` card | ui-kit | M | none | todo |
+| [UI-04](UI-04-shared-plate-gate.md) | Shared `PlateGate` card | ui-kit | M | none | done |
 | [UI-05](UI-05-shared-error-banner.md) | Shared live-region `ErrorBanner` | ui-kit | S | none | done |
 | [UI-06](UI-06-copyable-code-widget.md) | `CopyableCode` widget | ui-kit | S | none | done |
 | [UI-07](UI-07-compact-error-state.md) | Compact inline `ErrorState` | ui-kit | S | none | done |
-| [UI-09](UI-09-layout-tokens.md) | Layout tokens (side panel, primary action, chart, icons) | ui-kit | M | none | todo |
-| [UI-11](UI-11-exit-photos-photo-strip.md) | Exit-photo chips -> `PhotoStrip` | ui | S | none | todo |
-| [UI-13](UI-13-online-payment-helper-text.md) | Helper text for online-payment grace/min fields | settings | S | none | todo |
-| [UI-14](UI-14-settings-dirty-indicator.md) | Reactive "unsaved changes" in settings save bar | settings | M | ARC-10 | todo |
+| [UI-09](UI-09-layout-tokens.md) | Layout tokens (side panel, primary action, chart, icons) | ui-kit | M | none | done |
+| [UI-11](UI-11-exit-photos-photo-strip.md) | Exit-photo chips -> `PhotoStrip` | ui | S | none | done |
+| [UI-13](UI-13-online-payment-helper-text.md) | Helper text for online-payment grace/min fields | settings | S | none | done |
+| [UI-14](UI-14-settings-dirty-indicator.md) | Reactive "unsaved changes" in settings save bar | settings | M | ARC-10 | done |
 | [SEC-05](SEC-05-platform-admin-error-code.md) | Specific "platform admin required" error | sql/flutter | M | none | todo |
 | [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | todo |
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | todo |
@@ -191,12 +191,12 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-08](UI-08-shared-kpi-header.md) | `KpiHeader` to `core/widgets` | ui-kit | S | none | todo |
 | [UI-10](UI-10-spot-cell-long-stay-flag.md) | `SpotCellView` long-stay flag | ui | S | none | todo |
 | [UI-12](UI-12-payment-sheet-sticky-cta.md) | Payment dialog as bottom sheet with sticky "Cobrar" | ui | L | design | blocked: needs design decision |
-| [UI-15](UI-15-shift-history-empty-cta.md) | CTA on shift-history empty state | ui | S | none | todo |
-| [UI-16](UI-16-remaining-literal-sizes.md) | Last literal sizes (7/28/64, SectionHeader 2/32) | ui-kit | S | UI-09 | todo |
-| [UI-17](UI-17-ui-kit-wrap-pattern-doc.md) | Document "Wrap not Row" pattern | docs | S | none | todo |
-| [UI-18](UI-18-slot-group-header-libres.md) | Slot group header "N libres" | ui | S | none | todo |
+| [UI-15](UI-15-shift-history-empty-cta.md) | CTA on shift-history empty state | ui | S | none | done |
+| [UI-16](UI-16-remaining-literal-sizes.md) | Last literal sizes (7/28/64, SectionHeader 2/32) | ui-kit | S | UI-09 | done |
+| [UI-17](UI-17-ui-kit-wrap-pattern-doc.md) | Document "Wrap not Row" pattern | docs | S | none | done |
+| [UI-18](UI-18-slot-group-header-libres.md) | Slot group header "N libres" | ui | S | none | done |
 | [UI-19](UI-19-portuguese-translation.md) | Portuguese (pt-BR) translation | l10n | L | none | todo (future) |
-| [UI-20](UI-20-sidebar-footer-scroll.md) | Sidebar footer scrolls on short windows | ui | S | none | todo |
+| [UI-20](UI-20-sidebar-footer-scroll.md) | Sidebar footer scrolls on short windows | ui | S | none | done |
 | [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | blocked: needs user decision |
 | [SEC-07](SEC-07-remove-legacy-evidence-path.md) | Remove legacy evidence/feedback id+plate path | sql/edge/flutter | M | retention window | blocked: wait for retention window to expire |
 | [SEC-09](SEC-09-public-tariff-estimate.md) | Booking price estimate from a public tariff RPC | sql/flutter | M | none | todo |

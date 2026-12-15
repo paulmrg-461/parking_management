@@ -1,6 +1,6 @@
 # UI-04: Shared `PlateGate` card
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 One reusable card that asks the customer for the plate before showing evidence
@@ -32,9 +32,9 @@ wrappers or are deleted), their pages (`public_evidence_page.dart`,
 5. Delete dead code and the old widget tests (migrate their assertions).
 
 ## Acceptance criteria
-- [ ] One gate implementation under `lib/core/widgets`.
-- [ ] Both public pages work as before (existing page tests pass).
-- [ ] Semantics: error is a live region; button >= 48 dp.
+- [x] One gate implementation under `lib/core/widgets`.
+- [x] Both public pages work as before (existing page tests pass).
+- [x] Semantics: error is a live region; button >= 48 dp.
 
 ## Tests to add
 `test/core/widgets/plate_gate_test.dart`.

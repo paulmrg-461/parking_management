@@ -33,6 +33,16 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   actions, notifications web push, LPR gate cubits, receipt printing adapters,
   spot map summary); `knownViolations` in the architecture guard is empty
   (ARC-03).
+- **UI refresh**: vivid M3 palette with filled rounded inputs, flat white cards
+  and a hairline app bar; gradient primary actions and tinted icon tiles on the
+  home dashboard; richer login brand panel and elevated form card; filled
+  status pills; tonal empty-state icons; branded sidebar mark; scrollable
+  sidebar footer on short windows (UI-20); 48 dp search actions (UI-02);
+  shared `PlateGate` (UI-04); exit-photo thumbnails with 48 dp remove
+  (UI-11); "N libres" bay group headers (UI-18); online-payment helper text
+  (UI-13); reactive unsaved-changes indicator (UI-14); shift-history empty
+  CTAs (UI-15); centralized layout/icon tokens (UI-09, UI-16) and UI-kit
+  dense-row docs (UI-17).
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

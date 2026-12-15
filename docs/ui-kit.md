@@ -30,8 +30,9 @@ Every data screen maps its cubit state to one of four explicit views:
 | `EmptyState` / `ErrorState` | The empty and error states above. |
 | `ErrorBanner` | A rejection with no field of its own (server refused the form): error container, icon, text in a live region. |
 | `CopyableCode` | A short code shown large with a copy button and a snack confirmation; the caller passes the localized label, tooltip and message. |
-| `StatusChip` | Semantic state label (success / warning / pending / neutral). |
+| `StatusChip` | Filled semantic status pill (success / warning / pending / neutral); foreground/background pairs come from `StatusColors`. |
 | `SearchField` | List search with desktop autofocus, `Esc` to clear and optional plate keypad. |
+| `PlateGate` | Access card for public pages that ask for the plate (evidence, feedback): tonal badge, plate field, live-region error and busy CTA. |
 | `MoneyText` | Money in the site currency (see `docs/database.md`, `0068`). |
 | `AppIconButton` | Icon action with a required tooltip and a 48 dp target. Use it instead of `IconButton(visualDensity: compact)` in rows (check-out reprint, history actions). |
 | `PlateText` / `PlateText.styleFor` | The only plate typography (monospace, tabular). Dense places (slot cells, list rows) copy `styleFor` at a smaller size; never set `fontFamily: 'monospace'` by hand. |
@@ -88,6 +89,11 @@ Every data screen maps its cubit state to one of four explicit views:
   `/check-in?spot=<id>`).
 - **Inbox**: notifications are grouped by day (today / yesterday / earlier),
   with an unread filter and an empty state that links to records.
+- **Dense rows**: a row with a title, several tags and several actions uses
+  `Wrap(spacing: Space.xs, runSpacing: Space.xs)` for tags and actions; never
+  a single `Row` of 4+ children. Test at 360 dp and 1.6x text (see
+  `vehicle_history_page_test.dart`, "a closed session with every chip and
+  action fits 360 dp").
 
 When a new screen needs a new pattern, add it here and in `core/widgets`
 instead of copying a private widget into a feature.
