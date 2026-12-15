@@ -118,7 +118,7 @@ class MetricCard extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Layout.minTouch),
         child: Material(
-          color: scheme.surfaceContainerLow,
+          color: theme.cardTheme.color ?? scheme.surfaceContainerLow,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.md),
             side: BorderSide(color: scheme.outlineVariant),

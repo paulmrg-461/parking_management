@@ -5,8 +5,8 @@ import '../theme/tokens.dart';
 
 enum StatusTone { success, warning, pending, neutral }
 
-/// Compact outlined status label. Text uses the status color directly on
-/// the surface, which [StatusColors] guarantees at ≥ 4.5:1.
+/// Compact filled status pill. Foreground/background pairs come from
+/// [StatusColors], which guarantee ≥ 4.5:1 for every tone.
 class StatusChip extends StatelessWidget {
   const StatusChip({
     super.key,
@@ -19,33 +19,46 @@ class StatusChip extends StatelessWidget {
   final StatusTone tone;
   final IconData? icon;
 
-  Color _color(BuildContext context) {
+  ({Color background, Color foreground}) _colors(BuildContext context) {
     final status = StatusColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return switch (tone) {
-      StatusTone.success => status.success,
-      StatusTone.warning => status.warning,
-      StatusTone.pending => status.pending,
-      StatusTone.neutral => Theme.of(context).colorScheme.onSurfaceVariant,
+      StatusTone.success => (
+        background: status.success,
+        foreground: status.onSuccess,
+      ),
+      StatusTone.warning => (
+        background: status.warning,
+        foreground: status.onWarning,
+      ),
+      StatusTone.pending => (
+        background: status.pending,
+        foreground: status.onPending,
+      ),
+      StatusTone.neutral => (
+        background: scheme.surfaceContainerHigh,
+        foreground: scheme.onSurfaceVariant,
+      ),
     };
   }
 
   @override
   Widget build(BuildContext context) {
-    final color = _color(context);
+    final colors = _colors(context);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: Space.sm,
         vertical: Space.xs,
       ),
       decoration: BoxDecoration(
-        border: Border.all(color: color),
+        color: colors.background,
         borderRadius: BorderRadius.circular(Radii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: color),
+            Icon(icon, size: 16, color: colors.foreground),
             const SizedBox(width: Space.xs),
           ],
           Flexible(
@@ -53,8 +66,10 @@ class StatusChip extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: color),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colors.foreground,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
