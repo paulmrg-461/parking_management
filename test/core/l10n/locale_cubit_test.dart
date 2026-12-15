@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +34,7 @@ void main() {
 
   test('Security: an unknown stored value follows the system', () {
     final store = FakeKeyValueStore();
-    store.put('preferences', 'locale', 'fr');
+    unawaited(store.put('preferences', 'locale', 'fr'));
     final cubit = LocaleCubit(store)..restore();
     addTearDown(cubit.close);
 

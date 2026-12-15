@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -70,7 +71,7 @@ class _PublicWaitlistCardState extends State<PublicWaitlistCard> {
     _started = true;
     final cubit = _maybeCubit(context);
     if (cubit != null && cubit.state is PublicWaitlistLoading) {
-      cubit.load(widget.lotId);
+      unawaited(cubit.load(widget.lotId));
     }
   }
 

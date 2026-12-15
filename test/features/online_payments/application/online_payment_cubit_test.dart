@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -152,7 +153,7 @@ void main() {
       expect(ready.status, PaymentStatus.approved);
       expect(ready.isApproved, isTrue);
       expect(repository.statusCalls, 1);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -172,7 +173,7 @@ void main() {
       expect(callsAfterWindow, lessThanOrEqualTo(61));
       async.elapse(const Duration(seconds: 60));
       expect(repository.statusCalls, callsAfterWindow);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -189,7 +190,7 @@ void main() {
       cubit.track(reference: 'PM-1A2B3C4D5E6F', plate: 'ABC123');
       async.elapse(const Duration(seconds: 4));
       final calls = repository.statusCalls;
-      cubit.close();
+      unawaited(cubit.close());
       async.elapse(const Duration(seconds: 60));
       expect(repository.statusCalls, calls);
     });

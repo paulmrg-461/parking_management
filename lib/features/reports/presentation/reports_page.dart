@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -92,11 +93,13 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   void _load() {
-    context.read<ReportsCubit>().loadReports(
-      startDate: _range.start,
-      endDate: _range.end,
-      allLots: _allLots,
-      comparisonMonths: _comparisonMonths,
+    unawaited(
+      context.read<ReportsCubit>().loadReports(
+        startDate: _range.start,
+        endDate: _range.end,
+        allLots: _allLots,
+        comparisonMonths: _comparisonMonths,
+      ),
     );
   }
 
@@ -275,8 +278,10 @@ class _ReportsPageState extends State<ReportsPage> {
                     loaded: loaded,
                     onMonthsChanged: (months) {
                       setState(() => _comparisonMonths = months);
-                      context.read<ReportsCubit>().loadComparison(
-                        months: months,
+                      unawaited(
+                        context.read<ReportsCubit>().loadComparison(
+                          months: months,
+                        ),
                       );
                     },
                   ),

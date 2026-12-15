@@ -47,19 +47,19 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
   StreamSubscription<bool>? _scanningSub;
 
   void startScan() {
-    _resultsSub?.cancel();
-    _scanningSub?.cancel();
+    unawaited(_resultsSub?.cancel());
+    unawaited(_scanningSub?.cancel());
     _resultsSub = _scanner.results.listen(
       (printers) => emit(state.copyWith(printers: printers)),
     );
     _scanningSub = _scanner.isScanning.listen(
       (scanning) => emit(state.copyWith(scanning: scanning)),
     );
-    _scanner.startScan();
+    unawaited(_scanner.startScan());
   }
 
   void stopScan() {
-    _scanner.stopScan();
+    unawaited(_scanner.stopScan());
   }
 
   Future<void> print(
@@ -89,9 +89,9 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
   }
 
   @override
-  Future<void> close() {
-    _resultsSub?.cancel();
-    _scanningSub?.cancel();
-    return super.close();
+  Future<void> close() async {
+    await _resultsSub?.cancel();
+    await _scanningSub?.cancel();
+    await super.close();
   }
 }

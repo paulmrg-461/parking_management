@@ -249,8 +249,11 @@ void main() {
             if (offline)
               BlocProvider<ConnectivityCubit>(
                 lazy: false,
-                create: (_) =>
-                    ConnectivityCubit(_OfflineConnectivity())..start(),
+                create: (_) {
+                  final cubit = ConnectivityCubit(_OfflineConnectivity());
+                  unawaited(cubit.start());
+                  return cubit;
+                },
               ),
           ],
           child: CheckOutPage(

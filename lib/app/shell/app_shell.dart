@@ -232,7 +232,7 @@ class _NarrowShellState extends State<_NarrowShell> {
 
   void _showEmergency() {
     _scaffoldKey.currentState?.closeDrawer();
-    showEmergencyDialog(context);
+    unawaited(showEmergencyDialog(context));
   }
 
   void _navigate(String path) {
@@ -256,7 +256,7 @@ class _NarrowShellState extends State<_NarrowShell> {
         onEmergency: _showEmergency,
         onLogout: () {
           _scaffoldKey.currentState?.closeDrawer();
-          confirmLogout(context);
+          unawaited(confirmLogout(context));
         },
       ),
       body: widget.content,

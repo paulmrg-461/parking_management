@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -51,7 +52,7 @@ class _VehicleHistoryPageState extends State<VehicleHistoryPage> {
       _controller.text = plate;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          context.read<VehicleHistoryCubit>().search(plate);
+          unawaited(context.read<VehicleHistoryCubit>().search(plate));
         }
       });
     }
@@ -66,7 +67,7 @@ class _VehicleHistoryPageState extends State<VehicleHistoryPage> {
   void _search() {
     final plate = _controller.text.trim();
     if (plate.isNotEmpty) {
-      context.read<VehicleHistoryCubit>().search(plate);
+      unawaited(context.read<VehicleHistoryCubit>().search(plate));
     }
   }
 

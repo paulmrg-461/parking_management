@@ -543,6 +543,25 @@ reservations never read them; the board merges `bay_occupancy()` separately.
 - Next: the hub firmware (wave 6) and the physical pilot. Tasks 1.1-5.5 and
   7.1-7.3 are done.
 
+## P2 batch (2026-12-15)
+
+- **Review findings closed**: `ALLOWED_ORIGINS` and `VAPID_*` are now passed to
+  the `functions` container (compose) and documented in `.env.example` /
+  `docs/infrastructure.md`; a lock screen wrong PIN counts in the stored
+  verifier (`username\nencoded\nfailures`) across restarts and erases it
+  after 5 failures (`LocalPinVerifier.maxFailures`, must reconnect online);
+  `add-country-currency` archived with `openspec archive`.
+- **ARC-06**: `cancel_subscriptions`, `close_sinks` and `discarded_futures` are
+  enabled in `analysis_options.yaml` with 0 findings. Side effects (cubit
+  loads, navigation, haptics, clipboard, SemanticsService) are wrapped in
+  `unawaited(...)`; `PrinterCubit.close`, `ReportAssistantCubit.close` and the
+  notifications `StreamController.onCancel` now await their shutdown.
+- **ARC-07**: `test/architecture/layer_rules_test.dart` enforces the dependency
+  rule (no infrastructure in application/presentation, no serviceLocator or
+  domain/repositories in presentation, pure-Dart domain). 44 existing
+  violations live in `knownViolations` with their backlog task (ARC-01/02/03);
+  the test fails on a new violation or a stale entry.
+
 ## P2 batch (2026-12-10)
 
 - **UI-05/06/07**: `ErrorBanner` (`core/widgets`) replaces

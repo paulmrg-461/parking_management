@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -39,11 +40,13 @@ class _PricingSimulationSheetState extends State<PricingSimulationSheet> {
   bool _includeDraft = false;
 
   void _run() {
-    context.read<PricingSimulationCubit>().run(
-      days: _days,
-      candidates: _includeDraft && widget.draft != null
-          ? [widget.draft!]
-          : null,
+    unawaited(
+      context.read<PricingSimulationCubit>().run(
+        days: _days,
+        candidates: _includeDraft && widget.draft != null
+            ? [widget.draft!]
+            : null,
+      ),
     );
   }
 

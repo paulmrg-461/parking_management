@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -106,7 +107,7 @@ void main() {
         repository,
         pollInterval: const Duration(seconds: 3),
       );
-      cubit.load(_token);
+      unawaited(cubit.load(_token));
       async.flushMicrotasks();
       cubit.track(_token);
       async.elapse(const Duration(seconds: 30));
@@ -114,7 +115,7 @@ void main() {
       final ready = cubit.state as PassRenewalReady;
       expect(ready.offer.status, PassRenewalStatus.paid);
       expect(repository.loadCalls, lessThanOrEqualTo(3));
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -127,7 +128,7 @@ void main() {
         repository,
         pollInterval: const Duration(seconds: 3),
       );
-      cubit.load(_token);
+      unawaited(cubit.load(_token));
       async.flushMicrotasks();
       cubit.track(_token);
       async.elapse(const Duration(seconds: 400));
@@ -135,7 +136,7 @@ void main() {
       expect(calls, lessThanOrEqualTo(62));
       async.elapse(const Duration(seconds: 60));
       expect(repository.loadCalls, calls);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -146,12 +147,12 @@ void main() {
         repository,
         pollInterval: const Duration(seconds: 3),
       );
-      cubit.load(_token);
+      unawaited(cubit.load(_token));
       async.flushMicrotasks();
       cubit.track(_token);
       async.elapse(const Duration(seconds: 4));
       final calls = repository.loadCalls;
-      cubit.close();
+      unawaited(cubit.close());
       async.elapse(const Duration(seconds: 60));
       expect(repository.loadCalls, calls);
     });

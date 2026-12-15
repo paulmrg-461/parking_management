@@ -44,11 +44,11 @@ void main() {
           BarrierCommandStatus.executed,
         ];
       final cubit = BarrierCubit(repository);
-      cubit.load();
+      unawaited(cubit.load());
       async.flushMicrotasks();
-      cubit.openManually(
+      unawaited(cubit.openManually(
         const OpenBarrierRequest(deviceId: 1, reason: 'Cliente sin ticket'),
-      );
+      ));
       async.flushMicrotasks();
       var state = cubit.state as BarrierLoaded;
       expect(state.tracking?.status, BarrierCommandStatus.queued);
@@ -62,7 +62,7 @@ void main() {
       state = cubit.state as BarrierLoaded;
       expect(state.tracking?.status, BarrierCommandStatus.executed);
       expect(cubit.isTracking, isFalse);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -109,12 +109,12 @@ void main() {
       final repository = FakeBarrierRepository()
         ..pollStatuses = const [BarrierCommandStatus.queued];
       final cubit = BarrierCubit(repository);
-      cubit.load();
+      unawaited(cubit.load());
       async.flushMicrotasks();
       repository.commandGate = Completer<void>();
-      cubit.openManually(
+      unawaited(cubit.openManually(
         const OpenBarrierRequest(deviceId: 1, reason: 'Cliente sin ticket'),
-      );
+      ));
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 5));
       async.flushMicrotasks();
@@ -122,7 +122,7 @@ void main() {
       repository.commandGate!.complete();
       async.flushMicrotasks();
       expect(repository.commandCalls, 1);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -131,11 +131,11 @@ void main() {
       final repository = FakeBarrierRepository()
         ..pollStatuses = const [BarrierCommandStatus.delivered];
       final cubit = BarrierCubit(repository);
-      cubit.load();
+      unawaited(cubit.load());
       async.flushMicrotasks();
-      cubit.openManually(
+      unawaited(cubit.openManually(
         const OpenBarrierRequest(deviceId: 1, reason: 'Cliente sin ticket'),
-      );
+      ));
       async.flushMicrotasks();
       repository.commandError = const NetworkFailure('offline');
       async.elapse(const Duration(seconds: 1));
@@ -143,7 +143,7 @@ void main() {
       final state = cubit.state as BarrierLoaded;
       expect(state.submission, isA<SubmissionFailed>());
       expect(cubit.isTracking, isFalse);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -152,17 +152,17 @@ void main() {
       final repository = FakeBarrierRepository()
         ..pollStatuses = const [BarrierCommandStatus.delivered];
       final cubit = BarrierCubit(repository);
-      cubit.load();
+      unawaited(cubit.load());
       async.flushMicrotasks();
-      cubit.openManually(
+      unawaited(cubit.openManually(
         const OpenBarrierRequest(deviceId: 1, reason: 'Cliente sin ticket'),
-      );
+      ));
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 41));
       async.flushMicrotasks();
       expect(cubit.isTracking, isFalse);
       expect(repository.commandCalls, BarrierCubit.maxPolls);
-      cubit.close();
+      unawaited(cubit.close());
     });
   });
 
@@ -184,13 +184,13 @@ void main() {
       final repository = FakeBarrierRepository()
         ..pollStatuses = const [BarrierCommandStatus.queued];
       final cubit = BarrierCubit(repository);
-      cubit.load();
+      unawaited(cubit.load());
       async.flushMicrotasks();
-      cubit.openManually(
+      unawaited(cubit.openManually(
         const OpenBarrierRequest(deviceId: 1, reason: 'Cliente sin ticket'),
-      );
+      ));
       async.flushMicrotasks();
-      cubit.close();
+      unawaited(cubit.close());
       async.elapse(const Duration(seconds: 5));
       async.flushMicrotasks();
       expect(repository.commandCalls, 0);

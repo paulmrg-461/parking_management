@@ -320,9 +320,9 @@ class _UserTile extends StatelessWidget {
 
   void _onAction(BuildContext context, String action) {
     if (action == 'pin') {
-      _resetPin(context);
+      unawaited(_resetPin(context));
     } else if (action == 'delete') {
-      _delete(context);
+      unawaited(_delete(context));
     }
   }
 

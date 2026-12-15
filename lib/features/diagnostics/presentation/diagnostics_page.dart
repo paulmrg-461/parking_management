@@ -491,28 +491,30 @@ class _ErrorTile extends StatelessWidget {
   }
 
   void _showDetail(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.l10n.diagnosticsErrorDetail),
-        content: SingleChildScrollView(
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert({
-              'message': report.message,
-              'platform': report.platform,
-              'actor': report.actor,
-              'context': report.context,
-              if (report.stack != null) 'stack': report.stack,
-            }),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.l10n.diagnosticsErrorDetail),
+          content: SingleChildScrollView(
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert({
+                'message': report.message,
+                'platform': report.platform,
+                'actor': report.actor,
+                'context': report.context,
+                if (report.stack != null) 'stack': report.stack,
+              }),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(context.l10n.actionClose),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(context.l10n.actionClose),
-          ),
-        ],
       ),
     );
   }

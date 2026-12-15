@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -183,16 +184,16 @@ void main() {
         repository,
         pollInterval: const Duration(seconds: 30),
       );
-      cubit.load(1);
+      unawaited(cubit.load(1));
       async.flushMicrotasks();
-      cubit.lookup(7, '3001112233');
+      unawaited(cubit.lookup(7, '3001112233'));
       async.flushMicrotasks();
       final before = repository.lookups;
 
       async.elapse(const Duration(seconds: 31));
       expect(repository.lookups, before + 1);
 
-      cubit.close();
+      unawaited(cubit.close());
       async.flushMicrotasks();
       async.elapse(const Duration(minutes: 2));
       expect(repository.lookups, before + 1);

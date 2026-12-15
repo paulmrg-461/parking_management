@@ -23,6 +23,8 @@ class _FakeConnectivity implements ConnectivityService {
 
   @override
   Stream<bool> get onConnectivityChanged => changes.stream;
+
+  Future<void> close() => changes.close();
 }
 
 /// Scriptable replayer: pops one outcome per call (null = success).
@@ -97,6 +99,7 @@ PendingMutation _checkOut({
 class _Harness {
   _Harness({List<MutationReplayer> replayers = const [], bool online = true})
     : connectivity = _FakeConnectivity(online: online) {
+    addTearDown(connectivity.close);
     service = SyncService(outbox, connectivity, replayers, clock: () => now);
   }
 
@@ -114,7 +117,9 @@ void main() {
         final inner = FakeSyncOutbox();
         final scoped = UserScopedSyncOutbox(inner, () async => 'beto');
         final vehicles = _FakeReplayer(MutationEntity.vehicle);
-        final service = SyncService(scoped, _FakeConnectivity(), [vehicles]);
+        final connectivity = _FakeConnectivity();
+        addTearDown(connectivity.close);
+        final service = SyncService(scoped, connectivity, [vehicles]);
         await inner.enqueue(_vehicleUpdate(1));
 
         await service.flush();

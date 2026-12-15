@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,7 +35,7 @@ class _ShiftPageState extends State<ShiftPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final cubit = context.read<ShiftCubit>();
       if (cubit.state.status == ShiftStatus.initial) {
-        cubit.load(admin: widget.isAdmin);
+        unawaited(cubit.load(admin: widget.isAdmin));
       }
     });
   }
@@ -53,7 +54,7 @@ class _ShiftPageState extends State<ShiftPage> {
     if (message == null) {
       return;
     }
-    SemanticsService.announce(message, Directionality.of(context));
+    unawaited(SemanticsService.announce(message, Directionality.of(context)));
     showInfoSnack(context, message);
   }
 

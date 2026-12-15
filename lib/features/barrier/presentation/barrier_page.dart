@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +38,7 @@ class _BarrierPageState extends State<BarrierPage> {
   void initState() {
     super.initState();
     _cubit = context.read<BarrierCubit>();
-    _cubit.load();
+    unawaited(_cubit.load());
   }
 
   Future<void> _open(Barrier barrier) async {

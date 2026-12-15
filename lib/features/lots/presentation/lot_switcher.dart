@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -77,7 +78,7 @@ Future<void> showLotSwitcher(
               subtitle: Text(lot.code),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                cubit.select(lot.id);
+                unawaited(cubit.select(lot.id));
               },
             ),
         ],

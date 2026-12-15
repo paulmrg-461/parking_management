@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -23,7 +24,7 @@ class _CredentialsDialog extends StatelessWidget {
   final MerchantCredentials credentials;
 
   void _copy(BuildContext context, String value) {
-    Clipboard.setData(ClipboardData(text: value));
+    unawaited(Clipboard.setData(ClipboardData(text: value)));
     showInfoSnack(context, context.l10n.merchantCredentialsCopy);
   }
 

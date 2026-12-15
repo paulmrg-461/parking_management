@@ -76,6 +76,32 @@ void main() {
       expect(await pins.verify('juan', '123456'), isNull);
     });
 
+    test('Security: wrong attempts are counted across restarts', () async {
+      await pins.remember('juan', '123456');
+      expect(await pins.verify('juan', '000000'), isFalse);
+      expect(await pins.verify('juan', '111111'), isFalse);
+
+      // A new instance over the same store (app restarted) keeps the count.
+      final restarted = LocalPinVerifier(store, hasher);
+      expect(await restarted.verify('juan', '222222'), isFalse);
+      expect(await restarted.verify('juan', '333333'), isFalse);
+      expect(await restarted.verify('juan', '444444'), isFalse);
+
+      // Fifth failure erases the verifier: offline unlock is gone.
+      expect(store.value, isNull);
+      expect(await restarted.verify('juan', '123456'), isNull);
+    });
+
+    test('Success: a correct PIN resets the failure counter', () async {
+      await pins.remember('juan', '123456');
+      for (var i = 0; i < 4; i++) {
+        expect(await pins.verify('juan', '000000'), isFalse);
+      }
+      expect(await pins.verify('juan', '123456'), isTrue);
+      expect(await pins.verify('juan', '000000'), isFalse);
+      expect(await pins.verify('juan', '123456'), isTrue);
+    });
+
     test('Security: another user\'s verifier never unlocks', () async {
       await pins.remember('ana', '123456');
 

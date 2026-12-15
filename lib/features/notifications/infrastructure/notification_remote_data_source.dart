@@ -100,6 +100,7 @@ class SupabaseNotificationRemoteDataSource
         .subscribe();
     controller.onCancel = () async {
       await _client.removeChannel(channel);
+      await controller.close();
     };
     return controller.stream;
   }

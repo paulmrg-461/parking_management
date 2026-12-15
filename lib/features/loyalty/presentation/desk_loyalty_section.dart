@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/error/failure.dart';
@@ -109,7 +110,7 @@ class _DeskLoyaltySectionState extends State<DeskLoyaltySection> {
                   ? null
                   : (value) {
                       if (value) {
-                        _choose(LoyaltyChoice.redeem);
+                        unawaited(_choose(LoyaltyChoice.redeem));
                       }
                     },
               title: Text(l10n.loyaltyUseReward),

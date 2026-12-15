@@ -180,7 +180,7 @@ class _AuditPageState extends State<AuditPage> {
                   onClear: filtered
                       ? () {
                           _search.clear();
-                          context.read<AuditCubit>().load(clearFilters: true);
+                          unawaited(context.read<AuditCubit>().load(clearFilters: true));
                         }
                       : null,
                   clearLabel: l10n.actionClearFilters,

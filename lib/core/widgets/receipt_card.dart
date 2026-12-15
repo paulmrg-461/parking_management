@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../fare/fare_adjustment.dart';
@@ -285,7 +286,7 @@ class ReceiptSummaryDialog extends StatelessWidget {
 
   void _openReceipt(BuildContext context) {
     Navigator.of(context).pop();
-    showReceipt(context, data, onPrint: onPrint);
+    unawaited(showReceipt(context, data, onPrint: onPrint));
   }
 }
 

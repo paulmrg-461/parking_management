@@ -128,7 +128,7 @@ class _ReservationsPageState extends State<ReservationsPage> {
     if (message == null) {
       return;
     }
-    SemanticsService.announce(message, Directionality.of(context));
+    unawaited(SemanticsService.announce(message, Directionality.of(context)));
     showInfoSnack(context, message);
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -519,7 +520,7 @@ class _NotificationTile extends StatelessWidget {
 
   void _open(BuildContext context, bool unread) {
     if (unread) {
-      context.read<NotificationsCubit>().markRead(notification.id);
+      unawaited(context.read<NotificationsCubit>().markRead(notification.id));
     }
     final route = routeForNotification(notification);
     if (route != null) {

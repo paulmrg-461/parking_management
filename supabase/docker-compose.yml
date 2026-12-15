@@ -487,6 +487,15 @@ services:
       # Optional: Cloudflare Turnstile secret for the public-booking function.
       # Empty keeps the function inert (it forwards to the anonymous RPC).
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Staff Edge Functions CORS allowlist (admin-users, report-assistant):
+      # comma-separated origins, e.g. "https://app.example.com". Empty keeps
+      # the legacy "*" (logged once); public functions always allow "*".
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      # Optional: Web Push (VAPID) keys used by push-dispatch. Empty disables
+      # web push; the public key must also be passed to the Flutter web build.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@parking.local}
       # Optional: WhatsApp Cloud API, drained by whatsapp-dispatch. Empty keeps
       # the function inert (it answers {configured:false} and rows stay queued).
       WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}

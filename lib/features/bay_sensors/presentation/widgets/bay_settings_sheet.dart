@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,7 +17,7 @@ Future<void> showBaySettingsSheet(
   BuildContext context,
   BaySettingsCubit cubit,
 ) {
-  cubit.load();
+  unawaited(cubit.load());
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -163,13 +164,15 @@ class _SettingsFormState extends State<_SettingsForm> {
   }
 
   void _save() {
-    context.read<BaySettingsCubit>().save(
-      BaySensorSettings(
-        debounceSeconds: _debounce,
-        staleMinutes: _stale,
-        flapPerHour: _flap,
-        mismatchGraceMinutes: _grace,
-        cooldownMinutes: _cooldown,
+    unawaited(
+      context.read<BaySettingsCubit>().save(
+        BaySensorSettings(
+          debounceSeconds: _debounce,
+          staleMinutes: _stale,
+          flapPerHour: _flap,
+          mismatchGraceMinutes: _grace,
+          cooldownMinutes: _cooldown,
+        ),
       ),
     );
   }

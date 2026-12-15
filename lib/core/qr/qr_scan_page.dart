@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -29,7 +30,7 @@ class _QrScanPageState extends State<_QrScanPage> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    unawaited(_controller.dispose());
     super.dispose();
   }
 
@@ -43,7 +44,7 @@ class _QrScanPageState extends State<_QrScanPage> {
     }
     // One result only: pop immediately so the operator does not scan twice.
     _handled = true;
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     Navigator.of(context).pop(value);
   }
 

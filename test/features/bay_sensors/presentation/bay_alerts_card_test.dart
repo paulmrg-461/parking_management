@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,11 @@ BayMismatch mismatch({int id = 1, BayMismatchKind? kind, String? plate}) =>
 
 Widget card(FakeBayRepository repository) => testApp(
   BlocProvider<BayOccupancyCubit>(
-    create: (_) => BayOccupancyCubit(repository)..load(),
+    create: (_) {
+      final cubit = BayOccupancyCubit(repository);
+      unawaited(cubit.load());
+      return cubit;
+    },
     child: const Scaffold(body: BayAlertsCard()),
   ),
 );

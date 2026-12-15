@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -68,10 +69,10 @@ void main() {
         repository,
         refreshInterval: const Duration(seconds: 60),
       );
-      cubit.load(1);
+      unawaited(cubit.load(1));
       async.elapse(const Duration(minutes: 3));
       expect(repository.quoteCalls, greaterThanOrEqualTo(3));
-      cubit.close();
+      unawaited(cubit.close());
       final calls = repository.quoteCalls;
       async.elapse(const Duration(minutes: 5));
       expect(repository.quoteCalls, calls);

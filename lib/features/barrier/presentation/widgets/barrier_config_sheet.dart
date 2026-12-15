@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
@@ -171,17 +172,19 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
   }
 
   void _save() {
-    widget.cubit.saveConfig(
-      BarrierConfigUpdate(
-        deviceId: widget.barrier.deviceId,
-        direction: _direction,
-        openOnCheckin: _openOnCheckin,
-        openOnPaidExit: _openOnPaidExit,
-        openForPassEntry: _pass,
-        openHoldMs: _hold,
-        maxOpenSeconds: _maxOpen,
-        postClearDelayMs: _postClear,
-        commandTtlSeconds: _ttl,
+    unawaited(
+      widget.cubit.saveConfig(
+        BarrierConfigUpdate(
+          deviceId: widget.barrier.deviceId,
+          direction: _direction,
+          openOnCheckin: _openOnCheckin,
+          openOnPaidExit: _openOnPaidExit,
+          openForPassEntry: _pass,
+          openHoldMs: _hold,
+          maxOpenSeconds: _maxOpen,
+          postClearDelayMs: _postClear,
+          commandTtlSeconds: _ttl,
+        ),
       ),
     );
     Navigator.of(context).pop();

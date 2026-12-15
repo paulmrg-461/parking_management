@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -39,7 +40,9 @@ class _MerchantSettlementSectionState extends State<MerchantSettlementSection> {
     _end = DateTime(now.year, now.month + 1, 0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<MerchantSettlementCubit>().load(start: _start, end: _end);
+        unawaited(
+          context.read<MerchantSettlementCubit>().load(start: _start, end: _end),
+        );
       }
     });
   }

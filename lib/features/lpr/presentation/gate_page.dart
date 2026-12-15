@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -52,7 +53,7 @@ class _GatePageState extends State<GatePage> {
   void initState() {
     super.initState();
     _cubit = context.read<LprInboxCubit>();
-    _cubit.load();
+    unawaited(_cubit.load());
     _cubit.startPolling();
   }
 

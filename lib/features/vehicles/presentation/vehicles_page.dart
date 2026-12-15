@@ -238,14 +238,14 @@ class _VehicleTile extends StatelessWidget {
     final categories = state is VehiclesLoaded
         ? state.categories
         : const <Category>[];
-    showDialog<void>(
+    unawaited(showDialog<void>(
       context: context,
       builder: (_) => EditVehicleDialog(
         existing: vehicle,
         categories: categories,
         onSave: cubit.update,
       ),
-    );
+    ));
   }
 
   @override

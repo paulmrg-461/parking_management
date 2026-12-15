@@ -457,7 +457,7 @@ class _CheckInPageState extends State<CheckInPage> {
     switch (state.submission) {
       case SubmissionSucceeded<ParkingSession>(:final result):
         LocalActivity.remember('check_in', result.id);
-        HapticFeedback.mediumImpact();
+        unawaited(HapticFeedback.mediumImpact());
         _resetForm();
         _plateFocus.requestFocus();
         setState(() => _lastPlate = result.plate);
@@ -466,7 +466,9 @@ class _CheckInPageState extends State<CheckInPage> {
         unawaited(_loadKnownPlates());
         unawaited(context.read<DashboardCubit>().load());
         final message = _successMessage(context, result);
-        SemanticsService.announce(message, Directionality.of(context));
+        unawaited(
+          SemanticsService.announce(message, Directionality.of(context)),
+        );
         showInfoSnack(context, message);
         unawaited(_showReceipt(context, result));
       case SubmissionFailed(:final message, :final failure):

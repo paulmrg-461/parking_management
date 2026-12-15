@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -13,7 +14,8 @@ Widget section(
   int spotId = 10,
   bool canEdit = true,
 }) {
-  final cubit = BaySensorsCubit(repository)..load();
+  final cubit = BaySensorsCubit(repository);
+  unawaited(cubit.load());
   return testApp(
     Scaffold(
       body: SingleChildScrollView(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -69,11 +70,13 @@ class SyncBadge extends StatelessWidget {
   }
 
   void _showDetails(BuildContext context, SyncStatusCubit cubit) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) =>
-          BlocProvider.value(value: cubit, child: const _SyncDetailsSheet()),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) =>
+            BlocProvider.value(value: cubit, child: const _SyncDetailsSheet()),
+      ),
     );
   }
 }

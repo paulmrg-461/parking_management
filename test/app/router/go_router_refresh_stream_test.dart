@@ -16,6 +16,7 @@ void main() {
 
     expect(notifications, 2);
     refresh.dispose();
+    await controller.close();
   });
 
   test('Failure: stream errors do not crash nor notify', () async {
@@ -29,6 +30,7 @@ void main() {
 
     expect(notifications, 0);
     refresh.dispose();
+    await controller.close();
   });
 
   test(
@@ -43,6 +45,7 @@ void main() {
       expect(controller.hasListener, isFalse);
       controller.add(1);
       await Future<void>.delayed(Duration.zero);
+      await controller.close();
     },
   );
 }

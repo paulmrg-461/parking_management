@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -63,9 +64,9 @@ class _GateSettingsViewState extends State<_GateSettingsView> {
   @override
   void initState() {
     super.initState();
-    context.read<LprSettingsCubit>().load();
-    context.read<CategoriesCubit>().load();
-    context.read<UsersCubit>().load();
+    unawaited(context.read<LprSettingsCubit>().load());
+    unawaited(context.read<CategoriesCubit>().load());
+    unawaited(context.read<UsersCubit>().load());
   }
 
   @override
@@ -288,9 +289,11 @@ class _SettingsFormState extends State<_SettingsForm> {
                       ? null
                       : (value) {
                           if (value == null) return;
-                          context.read<LprSettingsCubit>().setDirection(
-                            camera.deviceId,
-                            value,
+                          unawaited(
+                            context.read<LprSettingsCubit>().setDirection(
+                              camera.deviceId,
+                              value,
+                            ),
                           );
                         },
                 ),
@@ -335,16 +338,18 @@ class _SettingsFormState extends State<_SettingsForm> {
   }
 
   void _save() {
-    context.read<LprSettingsCubit>().save(
-      LprSettingsUpdate(
-        mode: _mode,
-        minConfidence: _minConfidence,
-        autoConfidence: _autoConfidence,
-        minVotes: _minVotes,
-        voteWindowSeconds: _voteWindow,
-        cooldownSeconds: _cooldown,
-        defaultCategoryId: _categoryId,
-        actingUserId: _actingUserId,
+    unawaited(
+      context.read<LprSettingsCubit>().save(
+        LprSettingsUpdate(
+          mode: _mode,
+          minConfidence: _minConfidence,
+          autoConfidence: _autoConfidence,
+          minVotes: _minVotes,
+          voteWindowSeconds: _voteWindow,
+          cooldownSeconds: _cooldown,
+          defaultCategoryId: _categoryId,
+          actingUserId: _actingUserId,
+        ),
       ),
     );
   }

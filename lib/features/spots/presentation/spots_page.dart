@@ -53,7 +53,7 @@ class _SpotsPageState extends State<SpotsPage> {
 
   void _openSensorSettings(BuildContext context) {
     try {
-      showBaySettingsSheet(context, context.read<BaySettingsCubit>());
+      unawaited(showBaySettingsSheet(context, context.read<BaySettingsCubit>()));
     } on ProviderNotFoundException {
       // Isolated tests: no settings cubit to open.
     }

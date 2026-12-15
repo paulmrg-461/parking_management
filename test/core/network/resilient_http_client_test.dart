@@ -86,12 +86,14 @@ void main() {
         uploadTimeoutPerMb: const Duration(seconds: 5),
       );
       Object? error;
-      client
-          .post(Uri.parse('https://example.test/storage/v1/object/evidence/a'))
-          .catchError((Object e) {
-        error = e;
-        return http.Response('', 500);
-      });
+      unawaited(
+        client
+            .post(Uri.parse('https://example.test/storage/v1/object/evidence/a'))
+            .catchError((Object e) {
+          error = e;
+          return http.Response('', 500);
+        }),
+      );
       async.elapse(const Duration(seconds: 11));
       expect(error, isA<TimeoutException>());
     });

@@ -10,6 +10,22 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-12-09 (security and reliability hardening)
 
 ### Security
+- **Staff CORS allowlist and Web Push keys reach the functions container**:
+  `ALLOWED_ORIGINS` and `VAPID_*` are forwarded by compose and documented
+  (empty `ALLOWED_ORIGINS` keeps `*` with a warning).
+- **Offline unlock attempts survive restarts**: a wrong PIN on the lock screen
+  increments a counter stored with the PBKDF2 verifier and erases it after five
+  failures, so offline brute force is bounded across app restarts.
+
+### Changed
+- **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
+  `discarded_futures` are enabled; fire-and-forget UI effects are explicit
+  `unawaited(...)` and stream controllers/subscriptions are closed.
+- **Architecture guard test**: `test/architecture/layer_rules_test.dart`
+  enforces the dependency rule; the 44 remaining violations are tracked in
+  `knownViolations` with their ARC-01/02/03 task.
+
+### Security
 - **Hive boxes are encrypted at rest**: the outbox (plates and amounts),
   cached sessions, vehicles, passes, settings and notifications use
   `HiveAesCipher` with a key in the platform secret store; existing plain boxes

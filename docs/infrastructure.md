@@ -74,6 +74,7 @@ it; `docker compose down -v` deletes it.
 | Auth | `DISABLE_SIGNUP`, `PASSWORD_MIN_LENGTH`, `RATE_LIMIT_HEADER` | PINs are 6 digits. |
 | Functions | `FUNCTIONS_VERIFY_JWT` | Keep the default; functions verify the caller themselves. |
 | Push | `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*` | Optional; in-app works without them. |
+| Staff CORS | `ALLOWED_ORIGINS` | Comma-separated origins allowed to call `admin-users` and `report-assistant`. Empty keeps `*` (logged once). |
 | Storage | `GLOBAL_S3_BUCKET`, keys, `FILE_SIZE_LIMIT` | Local filesystem driver by default. |
 
 Flutter build-time configuration is **not** read from `.env`; pass

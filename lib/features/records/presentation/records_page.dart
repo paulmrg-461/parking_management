@@ -131,7 +131,7 @@ class _RecordsPageState extends State<RecordsPage> {
       open(context, plate);
       return;
     }
-    context.push('/history?plate=${Uri.encodeQueryComponent(plate)}');
+    unawaited(context.push('/history?plate=${Uri.encodeQueryComponent(plate)}'));
   }
 
   @override
@@ -194,7 +194,7 @@ class _RecordsPageState extends State<RecordsPage> {
                       : null,
                   onClear: filtered
                       ? () {
-                          cubit.setRange(null, null);
+                          unawaited(cubit.setRange(null, null));
                           unawaited(cubit.load(query: ''));
                         }
                       : null,

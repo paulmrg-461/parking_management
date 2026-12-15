@@ -31,6 +31,8 @@ class _Tokens implements PushTokenSource {
 
   @override
   Stream<String> get onTokenRefresh => refresh.stream;
+
+  Future<void> close() => refresh.close();
 }
 
 class _Repository extends FakeNotificationRepository {
@@ -62,6 +64,8 @@ void main() {
     tokens = _Tokens();
     push = FcmPushService(repository, _config, tokens);
   });
+
+  tearDown(() => tokens.close());
 
   test(
     'Success: stop unregisters the token and start registers again',

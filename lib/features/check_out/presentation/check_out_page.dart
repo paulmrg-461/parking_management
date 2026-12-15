@@ -323,7 +323,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     final message = result.pendingSync
         ? l10n.checkOutQueued(result.plate)
         : '${l10n.receiptDoneTitle}: ${result.plate}';
-    SemanticsService.announce(message, Directionality.of(context));
+    unawaited(SemanticsService.announce(message, Directionality.of(context)));
     if (result.pendingSync) {
       showInfoSnack(context, message);
     }

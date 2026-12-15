@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
@@ -289,8 +290,11 @@ void main() {
             BlocProvider<DashboardCubit>.value(value: dashboard),
             if (offline)
               BlocProvider<ConnectivityCubit>(
-                create: (_) =>
-                    ConnectivityCubit(_OfflineConnectivity())..start(),
+                create: (_) {
+                  final cubit = ConnectivityCubit(_OfflineConnectivity());
+                  unawaited(cubit.start());
+                  return cubit;
+                },
               ),
             BlocProvider<VehicleLookupCubit>(
               create: (_) => VehicleLookupCubit(

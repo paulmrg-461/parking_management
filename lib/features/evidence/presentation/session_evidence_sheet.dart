@@ -161,8 +161,10 @@ class _SessionEvidenceSheetState extends State<SessionEvidenceSheet> {
                             key: const Key('evidence_compare'),
                             onPressed: () {
                               Navigator.of(context).pop();
-                              context.push(
-                                '/damage-comparison?session=${widget.sessionId}',
+                              unawaited(
+                                context.push(
+                                  '/damage-comparison?session=${widget.sessionId}',
+                                ),
                               );
                             },
                             icon: const Icon(Icons.compare_outlined),

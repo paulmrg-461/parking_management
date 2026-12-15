@@ -212,7 +212,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   }
 
   void cancel() {
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
     _subscription = null;
     _running = false;
     final current = state;
@@ -236,8 +236,8 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   }
 
   @override
-  Future<void> close() {
-    _subscription?.cancel();
-    return super.close();
+  Future<void> close() async {
+    await _subscription?.cancel();
+    await super.close();
   }
 }

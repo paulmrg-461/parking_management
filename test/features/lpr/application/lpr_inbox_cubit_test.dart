@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -102,14 +103,14 @@ void main() {
     fakeAsync((async) {
       final repository = FakeLprRepository();
       final cubit = LprInboxCubit(repository);
-      cubit.load();
+      unawaited(cubit.load());
       async.flushMicrotasks();
       expect(repository.listCalls, 1);
       cubit.startPolling();
       async.elapse(const Duration(seconds: 10));
       async.flushMicrotasks();
       expect(repository.listCalls, 2);
-      cubit.close();
+      unawaited(cubit.close());
       async.elapse(const Duration(seconds: 30));
       async.flushMicrotasks();
       expect(repository.listCalls, 2);

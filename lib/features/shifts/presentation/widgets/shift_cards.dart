@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -38,7 +39,9 @@ class _OpenShiftFormState extends State<OpenShiftForm> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    context.read<ShiftCubit>().open(Money.parse(_controller.text.trim()) ?? 0);
+    unawaited(
+      context.read<ShiftCubit>().open(Money.parse(_controller.text.trim()) ?? 0),
+    );
   }
 
   @override
