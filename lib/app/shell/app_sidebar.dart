@@ -122,47 +122,113 @@ class _AppSidebarState extends State<AppSidebar> {
             ),
             const SizedBox(height: Space.xs),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: _collapsed ? Space.xs : Space.sm,
-                ),
-                children: [
-                  ..._group(context, l10n.navGroupOperation, primary),
-                  if (management.isNotEmpty) ...[
-                    if (_collapsed) ...[
-                      const Divider(
-                        height: Space.lg,
-                        indent: Space.sm,
-                        endIndent: Space.sm,
-                      ),
-                      ..._groupItems(context, management),
-                    ] else ...[
-                      const SizedBox(height: Space.sm),
-                      ManagementSection(
-                        label: l10n.navGroupManagement,
-                        open: _managementOpen,
-                        count: management.length,
-                        hasActive: management.any(
-                          (destination) => destination.matches(widget.location),
-                        ),
-                        onTap: _toggleManagement,
-                        children: _accordionItems(context, management),
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: Space.md),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) =>
+                    constraints.maxHeight < 560
+                    ? _scrollableBody(context, l10n, primary, management)
+                    : _pinnedBody(context, l10n, primary, management),
               ),
             ),
-            Divider(
-              height: 1,
-              color: scheme.outlineVariant.withValues(alpha: 0.5),
-            ),
-            _footer(context),
           ],
         ),
       ),
     );
+  }
+
+  /// Regular heights: navigation scrolls while the footer stays pinned.
+  Widget _pinnedBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<AppDestination> primary,
+    List<AppDestination> management,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.symmetric(
+              horizontal: _collapsed ? Space.xs : Space.sm,
+            ),
+            children: [
+              ..._group(context, l10n.navGroupOperation, primary),
+              ..._managementItems(context, l10n, management),
+              const SizedBox(height: Space.md),
+            ],
+          ),
+        ),
+        Divider(
+          height: 1,
+          color: scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+        _footer(context),
+      ],
+    );
+  }
+
+  /// Very short windows: navigation and footer scroll as one column so the
+  /// user, theme and logout controls always stay reachable.
+  Widget _scrollableBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<AppDestination> primary,
+    List<AppDestination> management,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      key: const Key('sidebar_scroll'),
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: _collapsed ? Space.xs : Space.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._group(context, l10n.navGroupOperation, primary),
+                ..._managementItems(context, l10n, management),
+                const SizedBox(height: Space.md),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          _footer(context),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _managementItems(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<AppDestination> management,
+  ) {
+    if (management.isEmpty) {
+      return const [];
+    }
+    if (_collapsed) {
+      return [
+        const Divider(height: Space.lg, indent: Space.sm, endIndent: Space.sm),
+        ..._groupItems(context, management),
+      ];
+    }
+    return [
+      const SizedBox(height: Space.sm),
+      ManagementSection(
+        label: l10n.navGroupManagement,
+        open: _managementOpen,
+        count: management.length,
+        hasActive: management.any(
+          (destination) => destination.matches(widget.location),
+        ),
+        onTap: _toggleManagement,
+        children: _accordionItems(context, management),
+      ),
+    ];
   }
 
   Widget _header(BuildContext context) {
