@@ -30,10 +30,23 @@ class BookingCancelled extends StatelessWidget {
           padding: const EdgeInsets.all(Space.lg),
           children: [
             const SizedBox(height: Space.xxl),
-            Icon(
-              Icons.event_busy_outlined,
-              size: Space.xxl + Space.lg,
-              color: scheme.primary,
+            Center(
+              child: Container(
+                width: Space.xxl + Space.xxl,
+                height: Space.xxl + Space.xxl,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                  ),
+                ),
+                child: Icon(
+                  Icons.event_busy_outlined,
+                  size: Space.xl + Space.sm,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
             ),
             const SizedBox(height: Space.md),
             Text(
@@ -96,10 +109,23 @@ class BookingConfirmation extends StatelessWidget {
           padding: const EdgeInsets.all(Space.md),
           children: [
             const SizedBox(height: Space.xl),
-            Icon(
-              Icons.check_circle,
-              size: Space.xxl + Space.lg,
-              color: status.success,
+            Center(
+              child: Container(
+                width: Space.xxl + Space.xxl,
+                height: Space.xxl + Space.xxl,
+                decoration: BoxDecoration(
+                  color: status.success.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: status.success.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: Space.xl + Space.sm,
+                  color: status.success,
+                ),
+              ),
             ),
             const SizedBox(height: Space.md),
             Text(

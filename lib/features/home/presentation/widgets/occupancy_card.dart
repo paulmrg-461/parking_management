@@ -19,24 +19,42 @@ class OccupancyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KpiHeader(
-              icon: Icons.local_parking_rounded,
-              title: context.l10n.homeOccupancy,
-              trailing: AppIconButton(
-                icon: Icons.refresh,
-                tooltip: context.l10n.homeRefreshTooltip,
-                onPressed: context.read<DashboardCubit>().load,
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(
+                scheme.surfaceContainerLowest,
+                scheme.primaryContainer,
+                0.35,
+              )!,
+              scheme.surfaceContainerLowest,
+            ],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              KpiHeader(
+                icon: Icons.local_parking_rounded,
+                title: context.l10n.homeOccupancy,
+                trailing: AppIconButton(
+                  icon: Icons.refresh,
+                  tooltip: context.l10n.homeRefreshTooltip,
+                  onPressed: context.read<DashboardCubit>().load,
+                ),
               ),
-            ),
-            const SizedBox(height: Space.sm),
-            const _OccupancyBody(),
-          ],
+              const SizedBox(height: Space.sm),
+              const _OccupancyBody(),
+            ],
+          ),
         ),
       ),
     );
