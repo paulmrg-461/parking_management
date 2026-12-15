@@ -82,13 +82,20 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
+    bool leftKeys = false,
+    int? spotId,
+    XFile? video,
   }) async {
+    if (state.submission.isInProgress) return;
     emit(state.copyWith(submission: const SubmissionInProgress()));
     try {
       final session = await _createCheckIn(
         plate: plate,
         photos: photos,
         newVehicle: newVehicle,
+        leftKeys: leftKeys,
+        spotId: spotId,
+        video: video,
       );
       emit(
         state.copyWith(

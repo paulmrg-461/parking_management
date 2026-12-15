@@ -13,7 +13,7 @@ types:
         index: 1
   User:
     typeId: 1
-    nextIndex: 5
+    nextIndex: 6
     fields:
       id:
         index: 0
@@ -25,6 +25,8 @@ types:
         index: 3
       isActive:
         index: 4
+      isPlatformAdmin:
+        index: 5
   UserRole:
     typeId: 2
     nextIndex: 2
@@ -43,15 +45,19 @@ types:
         index: 1
   Category:
     typeId: 4
-    nextIndex: 2
+    nextIndex: 4
     fields:
       id:
         index: 0
       name:
         index: 1
+      capacity:
+        index: 2
+      version:
+        index: 3
   Tariff:
     typeId: 5
-    nextIndex: 7
+    nextIndex: 8
     fields:
       id:
         index: 0
@@ -67,6 +73,8 @@ types:
         index: 5
       active:
         index: 6
+      version:
+        index: 7
   TariffType:
     typeId: 6
     nextIndex: 4
@@ -81,7 +89,7 @@ types:
         index: 3
   Vehicle:
     typeId: 7
-    nextIndex: 5
+    nextIndex: 8
     fields:
       id:
         index: 0
@@ -93,9 +101,15 @@ types:
         index: 3
       brand:
         index: 4
+      ownerPhone:
+        index: 5
+      ownerName:
+        index: 6
+      version:
+        index: 7
   MonthlyPass:
     typeId: 8
-    nextIndex: 6
+    nextIndex: 8
     fields:
       id:
         index: 0
@@ -109,9 +123,13 @@ types:
         index: 4
       active:
         index: 5
+      autoRenew:
+        index: 6
+      autoRenewPaymentMethod:
+        index: 7
   ParkingSettings:
     typeId: 9
-    nextIndex: 7
+    nextIndex: 29
     fields:
       name:
         index: 0
@@ -127,3 +145,47 @@ types:
         index: 5
       logoVersion:
         index: 6
+      evidenceRetentionDays:
+        index: 7
+      whatsappAuto:
+        index: 8
+      carCapacity:
+        index: 9
+      motoCapacity:
+        index: 10
+      keyCapacity:
+        index: 11
+      carOutOfService:
+        index: 12
+      motoOutOfService:
+        index: 13
+      legalPolicy:
+        index: 14
+      currency:
+        index: 15
+      minAppVersion:
+        index: 16
+      policePhone:
+        index: 17
+      reservationGraceMinutes:
+        index: 18
+      coverPath:
+        index: 19
+      coverVersion:
+        index: 20
+      version:
+        index: 21
+      onlinePaymentsEnabled:
+        index: 22
+      onlinePaymentGraceMinutes:
+        index: 23
+      onlinePaymentMinAmount:
+        index: 24
+      passRenewalEnabled:
+        index: 25
+      passRenewalPaymentLinks:
+        index: 26
+      passRenewalCadence:
+        index: 27
+      country:
+        index: 28

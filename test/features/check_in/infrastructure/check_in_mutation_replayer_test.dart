@@ -15,6 +15,7 @@ class _FakeRemote implements CheckInRemoteDataSource {
   String? plate;
   List<XFile>? photos;
   NewVehicleInfo? newVehicle;
+  bool? leftKeysUsed;
   String? idempotencyKey;
   DateTime? clientEntryTime;
 
@@ -23,12 +24,17 @@ class _FakeRemote implements CheckInRemoteDataSource {
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
+    bool leftKeys = false,
+    int? spotId,
+    XFile? video,
     String? idempotencyKey,
     DateTime? clientEntryTime,
+    int? lotId,
   }) async {
     this.plate = plate;
     this.photos = photos;
     this.newVehicle = newVehicle;
+    leftKeysUsed = leftKeys;
     this.idempotencyKey = idempotencyKey;
     this.clientEntryTime = clientEntryTime;
     if (error != null) {
@@ -63,6 +69,16 @@ class _FakePhotos implements PendingPhotoStorage {
   Future<List<XFile>> load(List<String> refs) async => [
     for (final ref in refs) XFile(ref),
   ];
+
+  @override
+  Future<String?> persistVideo({
+    required String clientRef,
+    required XFile video,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<XFile?> loadVideo(String? ref) async =>
+      ref == null ? null : XFile(ref);
 }
 
 PendingMutation _queued(String payload) => PendingMutation(
@@ -81,8 +97,12 @@ void main() {
     final remote = _FakeRemote();
     final photos = _FakePhotos();
 
-    await CheckInMutationReplayer(remote, photos).replay(_queued(_withVehicle));
+    final version = await CheckInMutationReplayer(
+      remote,
+      photos,
+    ).replay(_queued(_withVehicle));
 
+    expect(version, isNull);
     expect(remote.plate, 'XYZ999');
     expect(remote.photos!.single.path, '/tmp/a.jpg');
     expect(
@@ -121,4 +141,17 @@ void main() {
       expect(photos.deleted, ['ref-2']);
     },
   );
+
+  test('Success: a queued entry with keys replays left_keys', () async {
+    final remote = _FakeRemote();
+    final photos = _FakePhotos();
+
+    await CheckInMutationReplayer(remote, photos).replay(
+      _queued(
+        '{"plate":"ABC123","photo_paths":[],"client_ref":"ref-keys","left_keys":true}',
+      ),
+    );
+
+    expect(remote.leftKeysUsed, isTrue);
+  });
 }

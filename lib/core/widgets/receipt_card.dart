@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../fare/fare_adjustment.dart';
 import '../l10n/l10n.dart';
 import '../receipt/receipt_data.dart';
 import '../theme/status_colors.dart';
+import 'qr_code.dart';
 import '../theme/tokens.dart';
+import '../receipt/payment_method.dart';
 import '../utils/formatters.dart';
 
 export '../receipt/receipt_data.dart';
@@ -27,21 +31,39 @@ Future<void> showReceiptSummary(
   BuildContext context,
   ReceiptData data, {
   Future<void> Function()? onPrint,
+  String? nextActionLabel,
+  VoidCallback? onNextAction,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => ReceiptSummaryDialog(data: data, onPrint: onPrint),
+    builder: (_) => ReceiptSummaryDialog(
+      data: data,
+      onPrint: onPrint,
+      nextActionLabel: nextActionLabel,
+      onNextAction: onNextAction,
+    ),
   );
 }
 
 /// Compact post-action summary (check-in or check-out): formatted dates,
-/// duration, a pretty amount and a "Generar recibo" button.
+/// duration, a pretty amount, and print / view-receipt actions.
 class ReceiptSummaryDialog extends StatelessWidget {
-  const ReceiptSummaryDialog({super.key, required this.data, this.onPrint});
+  const ReceiptSummaryDialog({
+    super.key,
+    required this.data,
+    this.onPrint,
+    this.nextActionLabel,
+    this.onNextAction,
+  });
 
   final ReceiptData data;
   final Future<void> Function()? onPrint;
+
+  /// Optional "keep working" action (e.g. charge the next car). It closes the
+  /// summary first, then runs [onNextAction].
+  final String? nextActionLabel;
+  final VoidCallback? onNextAction;
 
   @override
   Widget build(BuildContext context) {
@@ -108,12 +130,90 @@ class ReceiptSummaryDialog extends StatelessWidget {
                   value: l10n.sessionPhotos(data.photoCount!),
                 ),
               const SizedBox(height: Space.md),
+              if (data.isCheckOut &&
+                  !data.pendingSync &&
+                  data.pricingLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.md),
+                  child: ReceiptRow(
+                    label: l10n.receiptRateLine(data.pricingLabel!),
+                    value: data.pricingDelta == 0
+                        ? ''
+                        : '${data.pricingDelta > 0 ? '+' : '-'}'
+                              '${Formatters.money(data.pricingDelta.abs())}',
+                  ),
+                ),
+              if (data.isCheckOut &&
+                  !data.pendingSync &&
+                  data.grossAmount != null) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.md),
+                  child: ReceiptRow(
+                    label: l10n.fareGross,
+                    value: Formatters.money(data.grossAmount!),
+                  ),
+                ),
+                for (final line in data.adjustments)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.xs),
+                    child: ReceiptRow(
+                      label: line.type == FareAdjustmentType.reward
+                          ? l10n.loyaltyRewardLine
+                          : l10n.fareAdjustmentMerchant(line.label),
+                      value: '-${Formatters.money(line.amount)}',
+                    ),
+                  ),
+              ],
+              if (!data.pendingSync && data.loyaltyRequired != null)
+                ReceiptRow(
+                  label: data.loyaltyRewardEarned
+                      ? l10n.loyaltyRewardEarned
+                      : l10n.loyaltyVisitOf(
+                          (data.loyaltyVisits ?? 0) + 1,
+                          data.loyaltyRequired!,
+                        ),
+                  value: '',
+                ),
               if (data.pendingSync)
                 _PendingNotice(message: l10n.receiptQueued, status: status)
               else if (data.isCheckOut && data.amountCharged != null)
                 _AmountBlock(
                   amount: data.amountCharged!,
                   label: l10n.receiptAmount,
+                ),
+              if (data.isCheckOut &&
+                  !data.pendingSync &&
+                  data.discountAmount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.md),
+                  child: ReceiptRow(
+                    label: l10n.receiptDiscount,
+                    value: '-${Formatters.money(data.discountAmount)}',
+                  ),
+                ),
+              if (data.isCheckOut &&
+                  !data.pendingSync &&
+                  data.paymentMethod != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.md),
+                  child: ReceiptRow(
+                    label: l10n.receiptPayment,
+                    value: paymentMethodLabel(
+                      l10n,
+                      data.paymentMethod,
+                      cardType: data.cardType,
+                    ),
+                  ),
+                ),
+              if (data.isCheckOut &&
+                  !data.pendingSync &&
+                  data.onlinePaidAmount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.md),
+                  child: ReceiptRow(
+                    label: l10n.receiptPaidOnline,
+                    value: Formatters.money(data.onlinePaidAmount),
+                  ),
                 ),
               if (data.isCheckOut &&
                   !data.pendingSync &&
@@ -130,23 +230,11 @@ class ReceiptSummaryDialog extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: Space.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.receiptClose),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      showReceipt(context, data, onPrint: onPrint);
-                    },
-                    icon: const Icon(Icons.receipt_long),
-                    label: Text(l10n.receiptGenerate),
-                  ),
-                ],
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: Space.sm,
+                runSpacing: Space.xs,
+                children: _actions(context),
               ),
             ],
           ),
@@ -154,6 +242,58 @@ class ReceiptSummaryDialog extends StatelessWidget {
       ),
     );
   }
+
+  /// With a printer the primary action prints the ticket and the full
+  /// receipt becomes a secondary "Ver recibo"; otherwise generating the
+  /// receipt stays the primary action.
+  List<Widget> _actions(BuildContext context) {
+    final l10n = context.l10n;
+    final printTicket = onPrint;
+    return [
+      if (nextActionLabel != null && onNextAction != null)
+        FilledButton.tonalIcon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            onNextAction!();
+          },
+          icon: const Icon(Icons.play_arrow),
+          label: Text(nextActionLabel!),
+        ),
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(l10n.receiptClose),
+      ),
+      if (printTicket == null)
+        FilledButton.icon(
+          onPressed: () => _openReceipt(context),
+          icon: const Icon(Icons.receipt_long),
+          label: Text(l10n.receiptGenerate),
+        )
+      else ...[
+        TextButton.icon(
+          onPressed: () => _openReceipt(context),
+          icon: const Icon(Icons.receipt_long),
+          label: Text(l10n.receiptView),
+        ),
+        FilledButton.icon(
+          onPressed: () => _closeThenPrint(context, printTicket),
+          icon: const Icon(Icons.print),
+          label: Text(l10n.printReceipt),
+        ),
+      ],
+    ];
+  }
+
+  void _openReceipt(BuildContext context) {
+    Navigator.of(context).pop();
+    unawaited(showReceipt(context, data, onPrint: onPrint));
+  }
+}
+
+/// Closes the dialog first: the print sheet must not stack behind it.
+void _closeThenPrint(BuildContext context, Future<void> Function() onPrint) {
+  Navigator.of(context).pop();
+  WidgetsBinding.instance.addPostFrameCallback((_) => onPrint());
 }
 
 class _ReceiptDialog extends StatelessWidget {
@@ -189,7 +329,7 @@ class _ReceiptDialog extends StatelessWidget {
                   const SizedBox(height: Space.lg),
                   if (onPrint != null) ...[
                     OutlinedButton.icon(
-                      onPressed: () => onPrint!(),
+                      onPressed: () => _closeThenPrint(context, onPrint!),
                       icon: const Icon(Icons.print),
                       label: Text(l10n.printReceipt),
                     ),
@@ -262,10 +402,70 @@ class ReceiptCard extends StatelessWidget {
               value: l10n.sessionPhotos(data.photoCount!),
             ),
         ],
+        if (data.isCheckOut && !data.pendingSync && data.pricingLabel != null)
+          ReceiptRow(
+            label: l10n.receiptRateLine(data.pricingLabel!),
+            value: data.pricingDelta == 0
+                ? ''
+                : '${data.pricingDelta > 0 ? '+' : '-'}'
+                      '${Formatters.money(data.pricingDelta.abs())}',
+          ),
+        if (data.isCheckOut && !data.pendingSync && data.grossAmount != null) ...[
+          ReceiptRow(
+            label: l10n.fareGross,
+            value: Formatters.money(data.grossAmount!),
+          ),
+          for (final line in data.adjustments)
+            ReceiptRow(
+              label: line.type == FareAdjustmentType.reward
+                          ? l10n.loyaltyRewardLine
+                          : l10n.fareAdjustmentMerchant(line.label),
+              value: '-${Formatters.money(line.amount)}',
+            ),
+        ],
+        if (!data.pendingSync && data.loyaltyRequired != null)
+          ReceiptRow(
+            label: data.loyaltyRewardEarned
+                ? l10n.loyaltyRewardEarned
+                : l10n.loyaltyVisitOf(
+                    (data.loyaltyVisits ?? 0) + 1,
+                    data.loyaltyRequired!,
+                  ),
+            value: '',
+          ),
         if (data.pendingSync)
           _PendingNotice(message: l10n.receiptQueued, status: status)
         else if (data.isCheckOut && data.amountCharged != null)
           _AmountBlock(amount: data.amountCharged!, label: l10n.receiptAmount),
+        if (data.isCheckOut && !data.pendingSync && data.discountAmount > 0)
+          ReceiptRow(
+            label: l10n.receiptDiscount,
+            value: '-${Formatters.money(data.discountAmount)}',
+          ),
+        if (data.isCheckOut && !data.pendingSync && data.paymentMethod != null)
+          ReceiptRow(
+            label: l10n.receiptPayment,
+            value: paymentMethodLabel(
+              l10n,
+              data.paymentMethod,
+              cardType: data.cardType,
+            ),
+          ),
+        if (data.isCheckOut && !data.pendingSync && data.onlinePaidAmount > 0)
+          ReceiptRow(
+            label: l10n.receiptPaidOnline,
+            value: Formatters.money(data.onlinePaidAmount),
+          ),
+        if (data.isCheckOut && !data.pendingSync && data.cashReceived != null)
+          ReceiptRow(
+            label: l10n.receiptCashReceived,
+            value: Formatters.money(data.cashReceived!),
+          ),
+        if (data.isCheckOut && !data.pendingSync && data.cashChange != null)
+          ReceiptRow(
+            label: l10n.receiptChange,
+            value: Formatters.money(data.cashChange!),
+          ),
         if (data.isCheckOut && !data.pendingSync && data.ticketNumber != null)
           Padding(
             padding: const EdgeInsets.only(top: Space.md),
@@ -279,6 +479,99 @@ class ReceiptCard extends StatelessWidget {
               ),
             ),
           ),
+        if (data.isCheckOut &&
+            (data.fiscalNumber != null || data.fiscalPending)) ...[
+          const SizedBox(height: Space.md),
+          Text(
+            data.fiscalType == 'invoice'
+                ? l10n.fiscalInvoiceTitle
+                : l10n.fiscalPosTitle,
+            style: theme.textTheme.labelLarge,
+          ),
+          if (data.fiscalNumber != null)
+            ReceiptRow(label: l10n.receiptTicket, value: data.fiscalNumber!),
+          if (data.cufe != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: Text(
+                '${l10n.fiscalCufe}: ${data.cufe}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          if (data.fiscalPending)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: Text(l10n.receiptFiscalPending),
+            ),
+          if (data.fiscalQr != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: QrCode(data: data.fiscalQr!, size: 88),
+            ),
+        ],
+        if (!data.isCheckOut) ...[
+          const SizedBox(height: Space.md),
+          Center(
+            child: Semantics(
+              label: l10n.receiptQrHint,
+              child: QrCode(
+                data: data.plate,
+                size: 176,
+                semanticLabel: l10n.receiptQrHint,
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            l10n.receiptQrHint,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (!data.pendingSync && data.evidenceUrl != null) ...[
+          const SizedBox(height: Space.md),
+          Center(
+            child: Semantics(
+              label: l10n.receiptEvidenceHint,
+              child: QrCode(
+                data: data.evidenceUrl!,
+                size: 88,
+                semanticLabel: l10n.receiptEvidenceHint,
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            l10n.receiptEvidenceHint,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (!data.pendingSync && data.feedbackUrl != null) ...[
+          const SizedBox(height: Space.md),
+          Center(
+            child: Semantics(
+              label: l10n.receiptFeedbackHint,
+              child: QrCode(
+                data: data.feedbackUrl!,
+                size: 88,
+                semanticLabel: l10n.receiptFeedbackHint,
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            l10n.receiptFeedbackHint,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         const SizedBox(height: Space.lg),
         const Divider(height: 1),
         const SizedBox(height: Space.sm),
@@ -313,7 +606,9 @@ class _Header extends StatelessWidget {
     final circleColor = data.pendingSync
         ? status.pending.withValues(alpha: 0.15)
         : scheme.primaryContainer;
-    final iconColor = data.pendingSync ? status.pending : scheme.onPrimaryContainer;
+    final iconColor = data.pendingSync
+        ? status.pending
+        : scheme.onPrimaryContainer;
 
     final kicker = data.isCheckOut
         ? l10n.receiptDoneTitle
@@ -375,13 +670,16 @@ class ReceiptRow extends StatelessWidget {
     final labelStyle = emphasized
         ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)
         : theme.textTheme.bodyMedium;
-    final effectiveValueStyle = (emphasized
-            ? theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              )
-            : theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500))
-        ?.merge(valueStyle);
+    final effectiveValueStyle =
+        (emphasized
+                ? theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  )
+                : theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ))
+            ?.merge(valueStyle);
 
     return MergeSemantics(
       child: Padding(
@@ -506,9 +804,7 @@ class _DashedDivider extends StatelessWidget {
     return ExcludeSemantics(
       child: CustomPaint(
         size: const Size(double.infinity, 1),
-        painter: _DashPainter(
-          Theme.of(context).colorScheme.outlineVariant,
-        ),
+        painter: _DashPainter(Theme.of(context).colorScheme.outlineVariant),
       ),
     );
   }
@@ -530,7 +826,11 @@ class _DashPainter extends CustomPainter {
     var x = 0.0;
     while (x < size.width) {
       final end = (x + dashWidth).clamp(0.0, size.width);
-      canvas.drawLine(Offset(x, size.height / 2), Offset(end, size.height / 2), paint);
+      canvas.drawLine(
+        Offset(x, size.height / 2),
+        Offset(end, size.height / 2),
+        paint,
+      );
       x += dashWidth + dashGap;
     }
   }

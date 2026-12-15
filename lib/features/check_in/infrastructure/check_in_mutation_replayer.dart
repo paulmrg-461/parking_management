@@ -16,7 +16,7 @@ class CheckInMutationReplayer extends MutationReplayer {
   MutationEntity get entity => MutationEntity.checkIn;
 
   @override
-  Future<void> replay(PendingMutation mutation) async {
+  Future<int?> replay(PendingMutation mutation) async {
     final payload = mutation.decodePayload();
     final clientRef = payload['client_ref'] as String;
     final paths = (payload['photo_paths'] as List<dynamic>).cast<String>();
@@ -24,13 +24,19 @@ class CheckInMutationReplayer extends MutationReplayer {
       plate: payload['plate'] as String,
       photos: await _photos.load(paths),
       newVehicle: _newVehicleFrom(payload),
+      leftKeys: payload['left_keys'] == true,
+      spotId: (payload['spot_id'] as num?)?.toInt(),
+      video: await _photos.loadVideo(payload['video_ref'] as String?),
       idempotencyKey: clientRef,
       clientEntryTime: switch (payload['client_entry_time']) {
         final String value => DateTime.parse(value),
         _ => null, // legacy queue entry written before this field existed
       },
+      lotId: (payload['lot_id'] as num?)?.toInt(),
     );
     await _photos.deleteFor(clientRef);
+    // Check-ins are safe by idempotency, not by version: nothing to return.
+    return null;
   }
 
   @override

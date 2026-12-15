@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import '../../../core/fare/fare_adjustment.dart';
 import '../../../core/receipt/receipt_data.dart';
+import '../../../core/receipt/receipt_labels.dart';
 import '../../../core/utils/cop_formatter.dart';
 import '../../settings/domain/entities/parking_settings.dart';
 
@@ -15,42 +17,179 @@ class EscPosGenerator {
 
   /// [settings] is null when nothing was ever cached: the header then falls
   /// back to `PARQUEADERO` so printing never fails.
-  List<int> build(ReceiptData data, ParkingSettings? settings) {
+  /// ESC/POS QR (GS ( k, model 2). Cheap 80 mm printers support it; the plate
+  /// is ASCII so the code page does not matter.
+  void _qr(List<int> bytes, String text) {
+    final payload = utf8.encode(text);
+    final length = payload.length + 3;
+    bytes.addAll([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
+    bytes.addAll([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06]);
+    bytes.addAll([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);
+    bytes.addAll([
+      0x1D,
+      0x28,
+      0x6B,
+      length & 0xFF,
+      (length >> 8) & 0xFF,
+      0x31,
+      0x50,
+      0x30,
+      ...payload,
+    ]);
+    bytes.addAll([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
+    bytes.addAll([0x0A, 0x0A]);
+  }
+
+  List<int> build(
+    ReceiptData data,
+    ParkingSettings? settings, [
+    ReceiptLabels labels = ReceiptLabels.spanish,
+  ]) {
     final bytes = <int>[];
 
     bytes.addAll(_init);
     _text(bytes, _header(settings), align: 1, bold: true, doubleSize: true);
     _text(
       bytes,
-      data.isCheckOut ? 'RECIBO DE SALIDA' : 'RECIBO DE ENTRADA',
+      data.isCheckOut ? labels.checkOutTitle : labels.checkInTitle,
       align: 1,
     );
     _text(bytes, data.plate, align: 1, bold: true, doubleSize: true);
     _rule(bytes);
 
-    _row(bytes, 'Placa', data.plate);
-    _row(bytes, 'Entrada', _dateTime(data.entryTime));
+    _row(bytes, labels.plate, data.plate);
+    _row(bytes, labels.entry, _dateTime(data.entryTime));
     if (data.isCheckOut && data.exitTime != null) {
-      _row(bytes, 'Salida', _dateTime(data.exitTime!));
-      _row(bytes, 'Tiempo', _duration(data.exitTime!.difference(data.entryTime)));
+      _row(bytes, labels.exit, _dateTime(data.exitTime!));
+      _row(
+        bytes,
+        labels.duration,
+        _duration(data.exitTime!.difference(data.entryTime)),
+      );
     } else if (data.photoCount != null) {
-      _row(bytes, 'Fotos', '${data.photoCount}');
+      _row(bytes, labels.photos, '${data.photoCount}');
+    }
+
+    if (data.isCheckOut && !data.pendingSync && data.pricingLabel != null) {
+      _row(bytes, labels.pricingRule, data.pricingLabel!);
+    }
+    if (!data.pendingSync && data.loyaltyRequired != null) {
+      _row(
+        bytes,
+        '',
+        data.loyaltyRewardEarned
+            ? labels.loyaltyRewardEarned
+            : labels.loyaltyVisit(
+                (data.loyaltyVisits ?? 0) + 1,
+                data.loyaltyRequired!,
+              ),
+      );
+    }
+    if (data.isCheckOut && !data.pendingSync && data.grossAmount != null) {
+      _row(bytes, labels.gross, CopFormatter.format(data.grossAmount!));
+      for (final line in data.adjustments) {
+        _row(
+          bytes,
+          line.type == FareAdjustmentType.reward
+              ? labels.loyaltyReward
+              : '${labels.benefit} ${line.label}',
+          '-${CopFormatter.format(line.amount)}',
+        );
+      }
     }
 
     if (data.pendingSync) {
-      _text(bytes, 'PENDIENTE DE SINCRONIZAR', align: 1, bold: true);
+      _text(bytes, labels.pendingSync, align: 1, bold: true);
     } else if (data.isCheckOut && data.amountCharged != null) {
       _rule(bytes);
-      _row(bytes, 'Total', CopFormatter.format(data.amountCharged!), bold: true);
+      _row(
+        bytes,
+        labels.total,
+        CopFormatter.format(data.amountCharged!),
+        bold: true,
+      );
+    }
+
+    if (data.isCheckOut && !data.pendingSync && data.discountAmount > 0) {
+      _row(
+        bytes,
+        labels.discount,
+        '-${CopFormatter.format(data.discountAmount)}',
+      );
+    }
+
+    if (data.isCheckOut && !data.pendingSync && data.paymentMethod != null) {
+      _row(
+        bytes,
+        labels.payment,
+        labels.paymentMethod(data.paymentMethod!, data.cardType),
+      );
+    }
+
+    if (data.isCheckOut && !data.pendingSync && data.onlinePaidAmount > 0) {
+      _row(bytes, labels.onlinePaid, CopFormatter.format(data.onlinePaidAmount));
+    }
+    if (data.isCheckOut && !data.pendingSync && data.cashReceived != null) {
+      _row(bytes, labels.received, CopFormatter.format(data.cashReceived!));
+    }
+    if (data.isCheckOut && !data.pendingSync && data.cashChange != null) {
+      _row(bytes, labels.change, CopFormatter.format(data.cashChange!));
     }
 
     if (data.isCheckOut && !data.pendingSync && data.ticketNumber != null) {
-      _row(bytes, 'Ticket', data.ticketNumber!);
+      _row(bytes, labels.ticket, data.ticketNumber!);
     }
 
-    _rule(bytes);
-    _text(bytes, 'Generado el ${_dateTime(DateTime.now())}', align: 1);
-    _text(bytes, 'Gracias por su visita', align: 1);
+    if (data.isCheckOut &&
+        (data.fiscalNumber != null || data.fiscalPending)) {
+      _rule(bytes);
+      _text(
+        bytes,
+        data.fiscalType == 'invoice'
+            ? labels.fiscalInvoice
+            : labels.fiscalPos,
+        align: 1,
+      );
+      if (data.fiscalNumber != null) {
+        _row(bytes, labels.ticket, data.fiscalNumber!);
+      }
+      if (data.cufe != null) {
+        _text(bytes, '${labels.cufeLabel} ${data.cufe}', align: 1);
+      }
+      if (data.fiscalPending) {
+        _text(bytes, labels.fiscalPendingLabel, align: 1);
+      }
+      if (data.fiscalQr != null) {
+        _qr(bytes, data.fiscalQr!);
+      }
+    }
+
+    if (!data.isCheckOut) {
+      _qr(bytes, data.plate);
+      _text(bytes, labels.scanHint, align: 1);
+    }
+    if (data.evidenceUrl != null) {
+      _rule(bytes);
+      _qr(bytes, data.evidenceUrl!);
+      _text(bytes, labels.evidenceHint, align: 1);
+    }
+    if (data.feedbackUrl != null) {
+      _rule(bytes);
+      _qr(bytes, data.feedbackUrl!);
+      _text(bytes, labels.feedbackHint, align: 1);
+    }
+    if (!data.isCheckOut ||
+        data.evidenceUrl != null ||
+        data.feedbackUrl != null) {
+      _rule(bytes);
+    }
+
+    _text(
+      bytes,
+      '${labels.generatedOn} ${_dateTime(DateTime.now())}',
+      align: 1,
+    );
+    _text(bytes, labels.thanks, align: 1);
     _footer(bytes, settings);
     _feed(bytes, 2);
     bytes.addAll(_cut);
@@ -67,9 +206,11 @@ class EscPosGenerator {
     if (settings == null) {
       return;
     }
-    final lines = [settings.address, settings.schedule, settings.phone]
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty);
+    final lines = [
+      settings.address,
+      settings.schedule,
+      settings.phone,
+    ].map((line) => line.trim()).where((line) => line.isNotEmpty);
     for (final line in lines) {
       _text(out, line, align: 1);
     }

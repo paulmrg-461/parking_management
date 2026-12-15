@@ -1,6 +1,7 @@
-import 'package:dio/dio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/network/dio_error_mapper.dart';
+import '../../../core/network/supabase_error_mapper.dart';
+import '../../../core/network/versioned_write.dart';
 import '../domain/entities/tariff.dart';
 import 'models/tariff_dto.dart';
 
@@ -9,62 +10,73 @@ abstract class TariffRemoteDataSource {
 
   Future<Tariff> create(Map<String, dynamic> payload);
 
-  Future<Tariff> update(int id, Map<String, dynamic> payload);
+  Future<Tariff> update(
+    int id,
+    Map<String, dynamic> payload, {
+    int? baseVersion,
+  });
 
-  Future<void> delete(int id);
+  Future<void> delete(int id, {int? baseVersion});
 }
 
-class DioTariffRemoteDataSource implements TariffRemoteDataSource {
-  DioTariffRemoteDataSource(this._dio);
+class SupabaseTariffRemoteDataSource implements TariffRemoteDataSource {
+  SupabaseTariffRemoteDataSource(this._client);
 
-  final Dio _dio;
+  final SupabaseClient _client;
 
-  static const _path = '/api/tariffs';
+  static const _table = 'tariffs';
 
   @override
   Future<List<Tariff>> list() async {
     try {
-      final response = await _dio.get(_path);
-      final data = response.data as List<dynamic>;
-      return data
-          .map(
-            (item) =>
-                TariffDto.fromJson(item as Map<String, dynamic>).toDomain(),
-          )
-          .toList();
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      final rows = await _client.from(_table).select().order('id');
+      return rows.map((row) => TariffDto.fromJson(row).toDomain()).toList();
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 
   @override
   Future<Tariff> create(Map<String, dynamic> payload) async {
     try {
-      final response = await _dio.post(_path, data: payload);
-      return TariffDto.fromJson(response.data as Map<String, dynamic>)
-          .toDomain();
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      final row = await _client.from(_table).insert(payload).select().single();
+      return TariffDto.fromJson(row).toDomain();
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 
   @override
-  Future<Tariff> update(int id, Map<String, dynamic> payload) async {
+  Future<Tariff> update(
+    int id,
+    Map<String, dynamic> payload, {
+    int? baseVersion,
+  }) async {
     try {
-      final response = await _dio.patch('$_path/$id', data: payload);
-      return TariffDto.fromJson(response.data as Map<String, dynamic>)
-          .toDomain();
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      final row = await updateVersioned(
+        _client,
+        _table,
+        payload: payload,
+        match: {'id': id},
+        baseVersion: baseVersion,
+      );
+      return TariffDto.fromJson(row).toDomain();
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 
   @override
-  Future<void> delete(int id) async {
+  Future<void> delete(int id, {int? baseVersion}) async {
     try {
-      await _dio.delete('$_path/$id');
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      await deleteVersioned(
+        _client,
+        _table,
+        match: {'id': id},
+        baseVersion: baseVersion,
+      );
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 }

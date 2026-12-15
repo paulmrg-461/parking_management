@@ -23,6 +23,7 @@ class _FakeVehicleRepository implements VehicleRepository {
   Future<PagedResult<Vehicle>> listPage({
     int offset = 0,
     int limit = defaultPageSize,
+    String? query,
   }) => throw UnimplementedError();
 
   @override
@@ -48,7 +49,7 @@ class _FakeVehicleRepository implements VehicleRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> delete(int id) => throw UnimplementedError();
+  Future<void> delete(int id, {int? baseVersion}) => throw UnimplementedError();
 }
 
 class _FakeCategoryRepository implements CategoryRepository {
@@ -70,10 +71,15 @@ class _FakeCategoryRepository implements CategoryRepository {
   Future<Category> create(String name) => throw UnimplementedError();
 
   @override
-  Future<Category> update(int id, String name) => throw UnimplementedError();
+  Future<Category> update(int id, String name, {int? baseVersion}) =>
+      throw UnimplementedError();
 
   @override
-  Future<void> delete(int id) => throw UnimplementedError();
+  Future<Category> setCapacity(int id, int capacity, {int? baseVersion}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> delete(int id, {int? baseVersion}) => throw UnimplementedError();
 }
 
 void main() {

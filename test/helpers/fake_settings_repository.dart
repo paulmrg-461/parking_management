@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:parking_management/core/error/failure.dart';
 
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
+import 'package:parking_management/features/settings/domain/entities/region_status.dart';
 import 'package:parking_management/features/settings/domain/repositories/parking_settings_repository.dart';
 
 /// In-memory port fake for [SettingsCubit] tests.
@@ -16,6 +17,17 @@ class FakeParkingSettingsRepository implements ParkingSettingsRepository {
   Failure? loadError;
   Failure? saveError;
   Failure? logoError;
+  RegionStatus region = const RegionStatus(country: 'CO', currency: 'COP');
+  Failure? regionError;
+
+  @override
+  Future<RegionStatus> regionStatus() async {
+    final error = regionError;
+    if (error != null) {
+      throw error;
+    }
+    return region;
+  }
 
   @override
   Future<ParkingSettings> load() async {
@@ -43,6 +55,28 @@ class FakeParkingSettingsRepository implements ParkingSettingsRepository {
   @override
   Future<Uint8List?> loadLogo(int version) async =>
       version == settings.logoVersion ? logoBytes : null;
+
+  String defaultPolicy = 'POLITICAS {{parking}}';
+  Failure? resetError;
+
+  @override
+  Future<String> resetLegalPolicy() async {
+    final error = resetError;
+    if (error != null) {
+      throw error;
+    }
+    return defaultPolicy;
+  }
+
+  @override
+  Future<ParkingSettings> uploadCover(Uint8List bytes) async {
+    final error = logoError;
+    if (error != null) {
+      throw error;
+    }
+    settings = settings.copyWith(coverPath: 'cover_1', coverVersion: 1);
+    return settings;
+  }
 
   @override
   Future<ParkingSettings> uploadLogo(Uint8List bytes) async {

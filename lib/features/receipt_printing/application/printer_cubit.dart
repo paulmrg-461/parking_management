@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 
 import '../../../core/receipt/receipt_data.dart';
+import '../../../core/receipt/receipt_labels.dart';
 import '../domain/entities/bluetooth_printer.dart';
 import '../domain/entities/print_outcome.dart';
 import '../domain/repositories/receipt_printer.dart';
@@ -46,22 +47,26 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
   StreamSubscription<bool>? _scanningSub;
 
   void startScan() {
-    _resultsSub?.cancel();
-    _scanningSub?.cancel();
+    unawaited(_resultsSub?.cancel());
+    unawaited(_scanningSub?.cancel());
     _resultsSub = _scanner.results.listen(
       (printers) => emit(state.copyWith(printers: printers)),
     );
     _scanningSub = _scanner.isScanning.listen(
       (scanning) => emit(state.copyWith(scanning: scanning)),
     );
-    _scanner.startScan();
+    unawaited(_scanner.startScan());
   }
 
   void stopScan() {
-    _scanner.stopScan();
+    unawaited(_scanner.stopScan());
   }
 
-  Future<void> print(BluetoothPrinter printer, ReceiptData data) async {
+  Future<void> print(
+    BluetoothPrinter printer,
+    ReceiptData data,
+    ReceiptLabels labels,
+  ) async {
     if (state.printing) {
       return;
     }
@@ -72,7 +77,7 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
         printing: true,
       ),
     );
-    final outcome = await _scanner.print(printer, data);
+    final outcome = await _scanner.print(printer, data, labels);
     emit(
       PrinterState(
         printers: state.printers,
@@ -84,9 +89,9 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
   }
 
   @override
-  Future<void> close() {
-    _resultsSub?.cancel();
-    _scanningSub?.cancel();
-    return super.close();
+  Future<void> close() async {
+    await _resultsSub?.cancel();
+    await _scanningSub?.cancel();
+    await super.close();
   }
 }

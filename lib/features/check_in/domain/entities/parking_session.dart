@@ -9,6 +9,10 @@ class ParkingSession extends Equatable {
     required this.status,
     required this.entryTime,
     required this.photoCount,
+    this.leftKeys = false,
+    this.spotId,
+    this.spotCode,
+    this.videoCount = 0,
   });
 
   final int id;
@@ -17,6 +21,26 @@ class ParkingSession extends Equatable {
   final DateTime entryTime;
   final int photoCount;
 
+  /// The customer left the keys at the desk.
+  final bool leftKeys;
+
+  /// Physical bay assigned by the server (map sites only).
+  final int? spotId;
+  final String? spotCode;
+
+  /// Optional walk-around evidence video attached at check-in.
+  final int videoCount;
+
   @override
-  List<Object?> get props => [id, plate, status, entryTime, photoCount];
+  List<Object?> get props => [
+    id,
+    plate,
+    status,
+    entryTime,
+    photoCount,
+    leftKeys,
+    spotId,
+    spotCode,
+    videoCount,
+  ];
 }

@@ -1,0 +1,12 @@
+{
+  "tasks": {
+    "test": "deno test --allow-env --allow-read",
+    "eval:live": "deno run --allow-env --allow-read --allow-net report-assistant/eval_live.ts",
+    "eval:damage": "deno run --allow-env --allow-read --allow-net damage-compare/eval/live.ts",
+    "eval:record": "deno run --allow-env --allow-read --allow-write --allow-net report-assistant/eval_record.ts"
+  },
+  "imports": {
+    "@supabase/functions-js": "jsr:@supabase/functions-js@^2",
+    "@supabase/server": "npm:@supabase/server@^1"
+  }
+}

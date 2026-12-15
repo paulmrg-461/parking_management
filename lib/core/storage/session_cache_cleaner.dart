@@ -1,28 +1,26 @@
 import 'package:hive_ce/hive_ce.dart';
 
-import '../network/etag_cache_interceptor.dart';
-
 /// Drops reference data cached for the previous user on logout.
 ///
-/// The outbox is intentionally NOT cleared: queued work belongs to the device
-/// and must still be replayed (a 403 is dead-lettered, not retried forever).
+/// The outbox is intentionally NOT cleared: queued work must still be
+/// replayed. Each entry is stamped with the user who queued it and only that
+/// user's session replays it (`UserScopedSyncOutbox`), so it waits on disk
+/// until they sign in again; the next user never sends it with their token.
 class SessionCacheCleaner {
-  SessionCacheCleaner(this._etagCache);
+  const SessionCacheCleaner();
 
   /// Hive boxes holding reference data. Branding/settings are deliberately
-  /// kept: they belong to the parking lot, not to the signed-in user, and
-  /// clearing them would blank the offline UI between shifts.
+  /// kept: they belong to the parking lot, not to the signed-in user.
   static const cacheBoxNames = [
     'vehicles',
     'categories',
     'tariffs',
     'monthly_passes',
+    'notifications',
+    'vehicle_history',
   ];
 
-  final EtagCacheInterceptor _etagCache;
-
   Future<void> clear() async {
-    _etagCache.clear();
     for (final name in cacheBoxNames) {
       await Hive.deleteBoxFromDisk(name);
     }

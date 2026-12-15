@@ -18,6 +18,7 @@ class FakeVehicleRepository implements VehicleRepository {
   final List<(int, int)> pageRequests = [];
   final List<int> deleted = [];
   CreateVehicleCommand? created;
+  UpdateVehicleCommand? updated;
 
   @override
   Future<List<Vehicle>> list() async =>
@@ -27,14 +28,25 @@ class FakeVehicleRepository implements VehicleRepository {
   Future<PagedResult<Vehicle>> listPage({
     int offset = 0,
     int limit = defaultPageSize,
+    String? query,
   }) async {
     pageRequests.add((offset, limit));
     if (listError != null) {
       throw listError!;
     }
+    final term = query?.trim().toUpperCase() ?? '';
+    final matched = term.isEmpty
+        ? vehicles
+        : [
+            for (final vehicle in vehicles)
+              if (vehicle.plate.toUpperCase().contains(term) ||
+                  (vehicle.ownerName ?? '').toUpperCase().contains(term) ||
+                  (vehicle.ownerPhone ?? '').contains(term))
+                vehicle,
+          ];
     return PagedResult(
-      vehicles.skip(offset).take(limit).toList(),
-      total: total,
+      matched.skip(offset).take(limit).toList(),
+      total: total ?? matched.length,
     );
   }
 
@@ -56,6 +68,8 @@ class FakeVehicleRepository implements VehicleRepository {
       id: vehicles.length + 100,
       plate: command.plate,
       categoryId: command.categoryId,
+      ownerName: command.ownerName,
+      ownerPhone: command.ownerPhone,
     );
     vehicles.add(vehicle);
     return vehicle;
@@ -64,7 +78,28 @@ class FakeVehicleRepository implements VehicleRepository {
   @override
   Future<Vehicle> update(UpdateVehicleCommand command) async {
     _throwIfWriteFails();
-    return vehicles.firstWhere((v) => v.id == command.id);
+    updated = command;
+    final index = vehicles.indexWhere((v) => v.id == command.id);
+    final existing = vehicles[index];
+    final merged = Vehicle(
+      id: existing.id,
+      plate: existing.plate,
+      categoryId: command.categoryId ?? existing.categoryId,
+      color: command.color ?? existing.color,
+      brand: command.brand ?? existing.brand,
+      ownerName: command.ownerName == null
+          ? existing.ownerName
+          : (command.ownerName!.trim().isEmpty
+                ? null
+                : command.ownerName!.trim()),
+      ownerPhone: command.ownerPhone == null
+          ? existing.ownerPhone
+          : (command.ownerPhone!.trim().isEmpty
+                ? null
+                : command.ownerPhone!.trim()),
+    );
+    vehicles[index] = merged;
+    return merged;
   }
 
   @override

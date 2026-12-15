@@ -18,10 +18,15 @@ class _FakeRemote implements VehicleRemoteDataSource {
   Future<PagedResult<Vehicle>> listPage({
     required int limit,
     required int offset,
+    String? query,
   }) async => const PagedResult([]);
 
   @override
-  Future<Vehicle> update(int id, Map<String, dynamic> payload) async {
+  Future<Vehicle> update(
+    int id,
+    Map<String, dynamic> payload, {
+    int? baseVersion,
+  }) async {
     if (error != null) {
       throw error!;
     }
@@ -30,7 +35,7 @@ class _FakeRemote implements VehicleRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id) async => deletedId = id;
+  Future<void> delete(int id, {int? baseVersion}) async => deletedId = id;
 
   @override
   Future<Vehicle> create(Map<String, dynamic> payload) async =>

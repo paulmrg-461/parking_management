@@ -26,7 +26,7 @@ class GoRouterRefreshStream extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _subscription.cancel();
+    unawaited(_subscription.cancel());
     super.dispose();
   }
 }

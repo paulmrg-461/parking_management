@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
@@ -10,6 +12,9 @@ import '../domain/commands/update_vehicle_command.dart';
 import '../domain/entities/vehicle.dart';
 import '../domain/repositories/vehicle_repository.dart';
 import '../../../core/state/resilient_cubit.dart';
+
+/// What the last successful write did, so the page can confirm it correctly.
+enum VehiclesAction { created, updated }
 
 sealed class VehiclesState extends Equatable {
   const VehiclesState();
@@ -36,6 +41,8 @@ final class VehiclesLoaded extends VehiclesState {
     this.total,
     this.loadingMore = false,
     this.submission = const SubmissionIdle(),
+    this.query = '',
+    this.lastAction,
   });
 
   final List<Vehicle> vehicles;
@@ -44,6 +51,12 @@ final class VehiclesLoaded extends VehiclesState {
   final int? total;
   final bool loadingMore;
   final Submission submission;
+
+  /// Active plate search (`''` = no filter).
+  final String query;
+
+  /// Last successful create/update, cleared by the next load.
+  final VehiclesAction? lastAction;
 
   bool get hasMore => total != null && total! > vehicles.length;
 
@@ -55,6 +68,8 @@ final class VehiclesLoaded extends VehiclesState {
     int? total,
     bool? loadingMore,
     Submission? submission,
+    String? query,
+    VehiclesAction? lastAction,
   }) => VehiclesLoaded(
     vehicles: vehicles ?? this.vehicles,
     categories: categories,
@@ -62,6 +77,8 @@ final class VehiclesLoaded extends VehiclesState {
     total: total ?? this.total,
     loadingMore: loadingMore ?? this.loadingMore,
     submission: submission ?? this.submission,
+    query: query ?? this.query,
+    lastAction: lastAction ?? this.lastAction,
   );
 
   @override
@@ -72,6 +89,8 @@ final class VehiclesLoaded extends VehiclesState {
     total,
     loadingMore,
     submission,
+    query,
+    lastAction,
   ];
 }
 
@@ -93,20 +112,50 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
     this._repository,
     this._categories, {
     this.pageSize = defaultPageSize,
+    this.searchDebounce = const Duration(milliseconds: 300),
   }) : super(const VehiclesInitial());
 
   final VehicleRepository _repository;
   final CategoryRepository _categories;
   final int pageSize;
+  final Duration searchDebounce;
 
-  Future<void> load() async {
+  Timer? _searchTimer;
+  int _searchToken = 0;
+
+  String get _query {
+    final current = state;
+    return current is VehiclesLoaded ? current.query : '';
+  }
+
+  Future<void> load() => _loadPage(_query);
+
+  /// Debounced plate search; the list reloads from the server on each term.
+  void search(String raw) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(searchDebounce, () => _loadPage(raw.trim()));
+  }
+
+  Future<void> _loadPage(String query) async {
+    final token = ++_searchToken;
     emit(const VehiclesLoading());
     final categories = _loadCategories();
     try {
-      final page = await _repository.listPage(offset: 0, limit: pageSize);
-      emit(_loaded(page, await categories));
+      final page = await _repository.listPage(
+        offset: 0,
+        limit: pageSize,
+        query: query.isEmpty ? null : query,
+      );
+      final loadedCategories = await categories;
+      if (token != _searchToken) {
+        return;
+      }
+      emit(_loaded(page, loadedCategories, query: query));
     } on Failure catch (failure) {
       categories.ignore();
+      if (token != _searchToken) {
+        return;
+      }
       emit(VehiclesFailure.of(failure));
     }
   }
@@ -121,6 +170,7 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
       final page = await _repository.listPage(
         offset: current.vehicles.length,
         limit: pageSize,
+        query: current.query.isEmpty ? null : current.query,
       );
       emit(
         current.copyWith(
@@ -139,30 +189,47 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
     }
   }
 
-  Future<void> create(CreateVehicleCommand command) =>
-      _submit(() => _repository.create(command));
+  Future<void> create(CreateVehicleCommand command) => _submit(
+    () => _repository.create(command),
+    reportSuccess: true,
+    actionType: VehiclesAction.created,
+  );
 
-  Future<void> update(UpdateVehicleCommand command) =>
-      _submit(() => _repository.update(command));
+  Future<void> update(UpdateVehicleCommand command) => _submit(
+    () => _repository.update(command),
+    reportSuccess: true,
+    actionType: VehiclesAction.updated,
+  );
 
   Future<void> delete(int id) => _submit(() => _repository.delete(id));
 
   /// Keeps the list on screen while [action] runs; afterwards the first page
   /// is refetched. Failures surface as [SubmissionFailed].
-  Future<void> _submit(Future<Object?> Function() action) async {
+  Future<void> _submit(
+    Future<Object?> Function() action, {
+    bool reportSuccess = false,
+    VehiclesAction? actionType,
+  }) async {
     final current = state;
     if (current is! VehiclesLoaded) {
       return;
     }
     emit(current.copyWith(submission: const SubmissionInProgress()));
     try {
-      await action();
-      final page = await _repository.listPage(offset: 0, limit: pageSize);
+      final result = await action();
+      final page = await _repository.listPage(
+        offset: 0,
+        limit: pageSize,
+        query: current.query.isEmpty ? null : current.query,
+      );
       emit(
         current.copyWith(
           vehicles: page.items,
           total: page.total,
-          submission: const SubmissionIdle(),
+          submission: reportSuccess
+              ? SubmissionSucceeded<Object?>(result)
+              : const SubmissionIdle(),
+          lastAction: reportSuccess ? actionType : null,
         ),
       );
     } on Failure catch (failure) {
@@ -181,8 +248,9 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
 
   VehiclesLoaded _loaded(
     PagedResult<Vehicle> page,
-    List<Category> categories,
-  ) => VehiclesLoaded(
+    List<Category> categories, {
+    String query = '',
+  }) => VehiclesLoaded(
     vehicles: page.items,
     categories: categories,
     categoryNames: {
@@ -190,5 +258,12 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
         if (category.id != null) category.id!: category.name,
     },
     total: page.total,
+    query: query,
   );
+
+  @override
+  Future<void> close() {
+    _searchTimer?.cancel();
+    return super.close();
+  }
 }
