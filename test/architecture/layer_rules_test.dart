@@ -85,8 +85,6 @@ const knownViolations = <String>{
   'B|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
   'C|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
   'C|lib/features/settings/presentation/settings_page.dart', // ARC-03
-  'B|lib/features/vehicle_history/presentation/widgets/history_session_tile.dart', // ARC-03
-  'C|lib/features/vehicle_history/presentation/widgets/history_session_tile.dart', // ARC-03
 };
 
 void main() {
