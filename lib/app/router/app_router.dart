@@ -79,6 +79,7 @@ import '../../features/lots/presentation/lot_role_context.dart';
 import '../../features/reservations/application/spot_holds_cubit.dart';
 import '../../features/lots/presentation/lots_page.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
+import '../../features/notifications/application/web_push_service.dart';
 import '../../features/notifications/presentation/notifications_page.dart';
 import '../../features/shifts/application/shift_cubit.dart';
 import '../../features/shifts/presentation/shift_page.dart';
@@ -456,7 +457,11 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
     ),
     GoRoute(
       path: 'notifications',
-      builder: (context, state) => const NotificationsPage(),
+      builder: (context, state) => NotificationsPage(
+        webPush: serviceLocator.isRegistered<WebPushService>()
+            ? serviceLocator<WebPushService>()
+            : null,
+      ),
     ),
     GoRoute(
       path: 'shift',

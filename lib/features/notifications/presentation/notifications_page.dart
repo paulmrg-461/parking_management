@@ -13,7 +13,6 @@ import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/submission_feedback.dart';
-import '../../../app/di/injection.dart';
 import '../application/notifications_cubit.dart';
 import '../application/web_push_service.dart';
 import '../domain/entities/app_notification.dart';
@@ -23,10 +22,13 @@ import 'notification_routes.dart';
 /// a tonal icon per notification type and an empty state that points to the
 /// records page. Tapping a row marks it read and deep-links by type.
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, this.onOpenRecords});
+  const NotificationsPage({super.key, this.onOpenRecords, this.webPush});
 
   /// Test seam: receives the CTA tap instead of navigating with the router.
   final VoidCallback? onOpenRecords;
+
+  /// Browser push service injected by the router; null hides the toggle.
+  final WebPushService? webPush;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -106,7 +108,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
         body: Column(
           children: [
-            const WebPushToggle(),
+            WebPushToggle(service: widget.webPush),
             Expanded(
               child: BlocBuilder<NotificationsCubit, NotificationsState>(
                 builder: (context, state) => switch (state.status) {
@@ -138,7 +140,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
 /// Browser-only push switch. Rendered only when the build carries a VAPID
 /// public key and the runtime can subscribe; hidden everywhere else.
 class WebPushToggle extends StatefulWidget {
-  const WebPushToggle({super.key});
+  const WebPushToggle({super.key, this.service});
+
+  final WebPushService? service;
 
   @override
   State<WebPushToggle> createState() => _WebPushToggleState();
@@ -156,11 +160,8 @@ class _WebPushToggleState extends State<WebPushToggle> {
   }
 
   Future<void> _load() async {
-    if (!serviceLocator.isRegistered<WebPushService>()) {
-      return;
-    }
-    final service = serviceLocator<WebPushService>();
-    if (!service.supported) {
+    final service = widget.service;
+    if (service == null || !service.supported) {
       return;
     }
     final enabled = await service.isEnabled();

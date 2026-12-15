@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:parking_management/features/notifications/application/web_push_service.dart';
+import 'package:parking_management/features/notifications/infrastructure/browser_web_push_service.dart';
 import 'package:parking_management/features/notifications/domain/entities/web_push_subscription.dart';
 import 'package:parking_management/features/notifications/domain/repositories/web_push_repository.dart';
 import 'package:parking_management/features/notifications/infrastructure/web_push/web_push_registrar.dart';

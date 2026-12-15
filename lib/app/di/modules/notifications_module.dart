@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/notifications/application/notifications_cubit.dart';
 import '../../../features/notifications/application/web_push_service.dart';
+import '../../../features/notifications/infrastructure/browser_web_push_service.dart';
 import '../../../features/notifications/domain/repositories/notification_repository.dart';
 import '../../../features/notifications/infrastructure/notification_local_data_source.dart';
 import '../../../features/notifications/infrastructure/notification_remote_data_source.dart';
