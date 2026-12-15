@@ -8,6 +8,7 @@ import 'package:parking_management/core/widgets/error_state.dart';
 import 'package:parking_management/core/widgets/skeleton.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
 import 'package:parking_management/features/settings/application/settings_cubit.dart';
+import 'package:parking_management/features/spots/application/load_spot_map_summary.dart';
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
 import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
 import 'package:parking_management/features/settings/presentation/settings_page.dart';
@@ -51,7 +52,7 @@ Future<void> pumpPage(
         SettingsPage(
           pickLogo: pickLogo,
           pickCover: pickCover ?? () async => Uint8List.fromList(_logoBytes),
-          spots: spots,
+          spotMap: spots == null ? null : LoadSpotMapSummary(spots),
         ),
       ),
     ),

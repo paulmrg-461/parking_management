@@ -76,7 +76,6 @@ Set<String> violationsOf(String path, String source) {
 
 /// `rule|path` -> owning backlog task.
 const knownViolations = <String>{
-  'C|lib/features/settings/presentation/settings_page.dart', // ARC-03
 };
 
 void main() {

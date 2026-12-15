@@ -25,8 +25,7 @@ import '../../../core/utils/policy_template.dart';
 import '../../../core/widgets/submission_listener.dart';
 import '../application/branding_cubit.dart';
 import '../application/settings_cubit.dart';
-import '../../check_out/domain/entities/slot_board.dart';
-import '../../spots/domain/repositories/spot_repository.dart';
+import '../../spots/application/load_spot_map_summary.dart';
 import '../domain/entities/parking_settings.dart';
 import '../domain/entities/region_status.dart';
 import 'settings_validators.dart';
@@ -38,11 +37,16 @@ import 'widgets/settings_section_index.dart';
 
 /// Admin-only form for the singleton parking identity plus logo upload.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.pickLogo, this.pickCover, this.spots});
+  const SettingsPage({
+    super.key,
+    this.pickLogo,
+    this.pickCover,
+    this.spotMap,
+  });
 
   /// Optional map access: when the site already drew bays, out-of-service is
   /// per bay and the count fields are hidden.
-  final SpotRepository? spots;
+  final LoadSpotMapSummary? spotMap;
 
   /// Test seam: returns the picked logo bytes (or null when cancelled).
   final Future<Uint8List?> Function()? pickLogo;
@@ -206,28 +210,20 @@ class _SettingsPageState extends State<SettingsPage> {
   /// Bay counts per group, so the form can explain that out-of-service is per
   /// bay once a map exists. Best effort: without a map the counters stay.
   Future<void> _loadSpotCounts() async {
-    final repository = widget.spots;
-    if (repository == null) {
+    final loader = widget.spotMap;
+    if (loader == null) {
       return;
     }
-    try {
-      final spots = await repository.list();
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _carBays = spots.where((spot) => spot.group == SlotGroup.car).length;
-        _carBaysOut = spots
-            .where((spot) => spot.group == SlotGroup.car && !spot.active)
-            .length;
-        _motoBays = spots.where((spot) => spot.group == SlotGroup.moto).length;
-        _motoBaysOut = spots
-            .where((spot) => spot.group == SlotGroup.moto && !spot.active)
-            .length;
-      });
-    } catch (_) {
-      // The counts are explanatory only; the form keeps working.
+    final summary = await loader();
+    if (!mounted) {
+      return;
     }
+    setState(() {
+      _carBays = summary.carBays;
+      _carBaysOut = summary.carOutOfService;
+      _motoBays = summary.motoBays;
+      _motoBaysOut = summary.motoOutOfService;
+    });
   }
 
   /// Every editable field, so "unsaved changes" needs no per-field listener.
