@@ -8,7 +8,6 @@ import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
 import '../../../spots/domain/entities/parking_spot.dart';
 import '../../../spots/presentation/widgets/spot_cell_view.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import 'long_stay_badge.dart';
 import 'slot_sheets.dart';
 
@@ -17,14 +16,12 @@ class SpotCell extends StatelessWidget {
     super.key,
     required this.spot,
     this.session,
-    this.reservations,
     this.sensor,
     this.size = SpotCellView.cellSize,
   });
 
   final ParkingSpot spot;
   final SlotSession? session;
-  final ReservationRepository? reservations;
   final BayReading? sensor;
   final double size;
 

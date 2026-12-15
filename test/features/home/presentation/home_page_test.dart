@@ -26,6 +26,7 @@ import 'package:parking_management/features/home/presentation/widgets/slot_board
 import 'package:parking_management/features/home/presentation/widgets/slot_board_card.dart';
 import 'package:parking_management/features/reservations/domain/entities/reservation.dart';
 import 'package:parking_management/features/spots/domain/entities/parking_spot.dart';
+import 'package:parking_management/features/reservations/application/spot_holds_cubit.dart';
 import 'package:parking_management/features/reservations/domain/repositories/reservation_repository.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
 
@@ -102,8 +103,12 @@ Future<FakeCheckOutRepository> _pump(
             BlocProvider(create: (_) => DashboardCubit(sessions, cache: cache)),
             if (sensors != null)
               BlocProvider<BayOccupancyCubit>.value(value: sensors),
+            if (reservations != null)
+              BlocProvider<SpotHoldsCubit>(
+                create: (_) => SpotHoldsCubit(reservations),
+              ),
           ],
-          child: HomePage(reservations: reservations),
+          child: const HomePage(),
         ),
         routes: [
           GoRoute(

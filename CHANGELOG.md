@@ -18,6 +18,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   failures, so offline brute force is bounded across app restarts.
 
 ### Changed
+- **Home holds go through a cubit**: `SpotHoldsCubit` releases the reservation
+  behind a hold on the space board; home presentation no longer imports
+  `ReservationRepository` (ARC-01).
+### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
   `unawaited(...)` and stream controllers/subscriptions are closed.

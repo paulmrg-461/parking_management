@@ -59,6 +59,7 @@ import '../../features/lots/application/effective_role.dart';
 import '../../features/lots/application/effective_role_cubit.dart';
 import '../../features/lots/application/lots_cubit.dart';
 import '../../features/lots/presentation/lot_role_context.dart';
+import '../../features/reservations/application/spot_holds_cubit.dart';
 import '../../features/lots/presentation/lots_page.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
 import '../../features/notifications/presentation/notifications_page.dart';
@@ -233,6 +234,10 @@ GoRouter buildRouter(
                 BlocProvider<BayOccupancyCubit>(
                   create: (_) => serviceLocator<BayOccupancyCubit>(),
                 ),
+              if (serviceLocator.isRegistered<SpotHoldsCubit>())
+                BlocProvider<SpotHoldsCubit>(
+                  create: (_) => serviceLocator<SpotHoldsCubit>(),
+                ),
             ],
             child: AppShell(location: state.uri.path, child: child),
           ),
@@ -245,11 +250,7 @@ GoRouter buildRouter(
 
 GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
   path: homePath,
-  builder: (context, state) => HomePage(
-    reservations: serviceLocator.isRegistered<ReservationRepository>()
-        ? serviceLocator<ReservationRepository>()
-        : null,
-  ),
+  builder: (context, state) => const HomePage(),
   routes: [
     GoRoute(
       path: 'check-in',

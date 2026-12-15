@@ -543,6 +543,17 @@ reservations never read them; the board merges `bay_occupancy()` separately.
 - Next: the hub firmware (wave 6) and the physical pilot. Tasks 1.1-5.5 and
   7.1-7.3 are done.
 
+## P2 batch (2026-12-15) — layering
+
+- **ARC-01**: home presentation no longer touches `ReservationRepository`.
+  `SpotHoldsCubit` (`reservations/application/spot_holds_cubit.dart`) matches
+  the hold (plate + expiry within a minute, else plate) and releases it; the
+  sheet reads the cubit via `showHoldSheet` (optional, so tests without it stay
+  read-only). Removed the repository parameter from 11 home files and 11
+  entries from the architecture test's `knownViolations` (34 left: ARC-02/03).
+  `printer`-style pattern gotcha: `case final Type(:final x)` is invalid; use
+  `case Type(:final x)`.
+
 ## P2 batch (2026-12-15)
 
 - **Review findings closed**: `ALLOWED_ORIGINS` and `VAPID_*` are now passed to
