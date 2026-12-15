@@ -18,12 +18,20 @@ class KpiIcon extends StatelessWidget {
       width: diameter,
       height: diameter,
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(Radii.md),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primaryContainer,
+            Color.lerp(scheme.primaryContainer, scheme.secondaryContainer, 0.6)!,
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.12)),
       ),
       child: Icon(
         icon,
-        size: Space.lg - Space.xs,
+        size: Space.md + Space.xs,
         color: scheme.onPrimaryContainer,
       ),
     );

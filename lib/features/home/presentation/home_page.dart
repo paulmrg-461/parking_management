@@ -364,7 +364,19 @@ class _QuickAction extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: scheme.primary),
+                Container(
+                  width: Layout.iconTileSm,
+                  height: Layout.iconTileSm,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: Layout.navIcon,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
                 const SizedBox(width: Space.sm),
                 Expanded(
                   child: Text(
