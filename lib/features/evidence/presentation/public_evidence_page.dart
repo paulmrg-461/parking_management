@@ -8,10 +8,10 @@ import '../../../core/error/failure.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../../core/widgets/plate_gate.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../application/evidence_cubit.dart';
 import 'widgets/evidence_body.dart';
-import 'widgets/evidence_plate_gate.dart';
 
 /// Public, plate-keyed evidence page opened by the QR/link on the receipt.
 /// No login: the link carries the session and the plate is the access key.
@@ -111,12 +111,18 @@ class _PublicEvidencePageState extends State<PublicEvidencePage> {
       body: BlocBuilder<EvidenceCubit, EvidenceState>(
         builder: (context, state) {
           if ((_key ?? '').trim().isEmpty) {
-            return EvidencePlateGate(
-              sessionInvalid:
-                  widget.sessionId == null || widget.sessionId! <= 0,
+            final invalid =
+                widget.sessionId == null || widget.sessionId! <= 0;
+            return PlateGate(
+              title: l10n.evidenceGateTitle,
+              helper: l10n.evidenceGateHint,
+              submitLabel: l10n.evidenceUnlock,
+              fieldKey: const Key('evidence_plate'),
+              submitKey: const Key('evidence_unlock'),
               controller: _plate,
-              onUnlock: _unlock,
-              error: _plateMissing ? l10n.evidencePlateRequired : null,
+              onSubmit: (_) => _unlock(),
+              errorMessage: _plateMissing ? l10n.evidencePlateRequired : null,
+              blockedMessage: invalid ? l10n.evidenceInvalid : null,
             );
           }
           return switch (state.status) {
