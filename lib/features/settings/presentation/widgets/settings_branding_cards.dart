@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../application/branding_cubit.dart';
 
 /// Current logo preview with the upload action.
@@ -35,8 +36,22 @@ class SettingsLogoCard extends StatelessWidget {
                       height: Layout.logoPreview,
                       padding: const EdgeInsets.all(Space.sm),
                       decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            scheme.primaryContainer,
+                            Color.lerp(
+                              scheme.primaryContainer,
+                              scheme.secondaryContainer,
+                              0.6,
+                            )!,
+                          ],
+                        ),
                         borderRadius: BorderRadius.circular(Radii.md),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.14),
+                        ),
                       ),
                       child: bytes == null
                           ? Icon(
@@ -121,7 +136,7 @@ class SettingsCoverCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.panorama_outlined, color: scheme.primary),
+                const IconTile(icon: Icons.panorama_outlined),
                 const SizedBox(width: Space.sm),
                 Expanded(
                   child: Text(
