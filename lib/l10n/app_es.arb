@@ -1462,6 +1462,18 @@
       }
     }
   },
+  "slotBoardFreeTotal": "{count} libres de {total}",
+  "@slotBoardFreeTotal": {
+    "description": "Screen-reader label of a bay group header: free bays out of total capacity.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "slotBoardAll": "Todos",
   "slotBoardCars": "Carros",
   "slotBoardMotos": "Motos",

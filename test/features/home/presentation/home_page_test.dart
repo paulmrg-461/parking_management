@@ -794,9 +794,16 @@ void main() {
     );
 
     // 4 configured - 1 occupied - 1 in maintenance = 2 free.
-    expect(find.text('2 libres'), findsOneWidget);
+    expect(find.text('2 libres'), findsNWidgets(2));
     expect(find.text('Mantenimiento'), findsOneWidget);
-    expect(find.text('2 / 4'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.semanticsLabel == 'Carros y camionetas: 2 libres de 4',
+      ),
+      findsOneWidget,
+    );
 
     // The dashboard counts only usable spots (8 - 2 = 6).
     expect(find.text('3 / 6'), findsWidgets);

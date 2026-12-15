@@ -2520,6 +2520,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String slotBoardFreeTotal(int count, int total) {
+    return '$count free of $total';
+  }
+
+  @override
   String get slotBoardAll => 'All';
 
   @override

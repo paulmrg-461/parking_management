@@ -4502,6 +4502,12 @@ abstract class AppLocalizations {
   /// **'{count} libres'**
   String slotBoardFree(int count);
 
+  /// Screen-reader label of a bay group header: free bays out of total capacity.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} libres de {total}'**
+  String slotBoardFreeTotal(int count, int total);
+
   /// No description provided for @slotBoardAll.
   ///
   /// In es, this message translates to:

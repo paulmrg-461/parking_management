@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/theme/tokens.dart';
 import 'package:parking_management/core/widgets/search_field.dart';
 
 import '../../helpers/test_app.dart';
@@ -68,5 +69,38 @@ void main() {
 
     expect(values.last, '');
     expect(find.byType(SearchField), findsOneWidget);
+  });
+
+  testWidgets('Success: keypad and clear buttons meet the 48 dp target', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: SearchField(
+            label: 'Buscar',
+            onChanged: (_) {},
+            onKeypad: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'abc');
+    await tester.pump();
+
+    for (final tooltip in ['Teclado en pantalla', 'Eliminar']) {
+      final size = tester.getSize(find.byTooltip(tooltip));
+      expect(size.width, greaterThanOrEqualTo(Layout.minTouch), reason: tooltip);
+      expect(
+        size.height,
+        greaterThanOrEqualTo(Layout.minTouch),
+        reason: tooltip,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

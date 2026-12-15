@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
+import 'app_icon_button.dart';
 
 /// The search field currently on screen (`null` when the page has none), so
 /// the global Ctrl/Cmd+K shortcut knows where to send focus.
@@ -129,16 +130,16 @@ class _SearchFieldState extends State<SearchField> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (widget.onKeypad != null)
-                      IconButton(
+                      AppIconButton(
+                        icon: Icons.keyboard_outlined,
                         tooltip: context.l10n.plateKeypadTooltip,
-                        icon: const Icon(Icons.keyboard_outlined),
                         onPressed: widget.onKeypad,
                       ),
                     if (_controller.text.isNotEmpty)
-                      IconButton(
+                      AppIconButton(
+                        icon: Icons.clear,
                         tooltip: MaterialLocalizations.of(context)
                             .deleteButtonTooltip,
-                        icon: const Icon(Icons.clear),
                         onPressed: _clear,
                       ),
                   ],
