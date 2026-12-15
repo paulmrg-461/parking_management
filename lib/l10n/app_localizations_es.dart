@@ -2363,6 +2363,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsSaved => 'Configuración guardada';
 
   @override
+  String get settingsUnsavedChanges => 'Cambios sin guardar';
+
+  @override
   String get settingsCoverSection => 'Portada de la página pública';
 
   @override

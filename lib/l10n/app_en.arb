@@ -1273,6 +1273,7 @@
   "settingsWebsite": "Website",
   "settingsWhatsapp": "WhatsApp number",
   "settingsSaved": "Settings saved",
+  "settingsUnsavedChanges": "Unsaved changes",
   "settingsCoverSection": "Public page cover",
   "settingsCoverHint": "A wide photo of the lot is shown on the booking page.",
   "settingsCoverConfigured": "Cover set. You can replace it at any time.",

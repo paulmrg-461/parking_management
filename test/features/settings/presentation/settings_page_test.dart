@@ -618,4 +618,28 @@ void main() {
       findsNWidgets(2),
     );
   });
+
+  testWidgets('Success: unsaved changes appear and disappear reactively', (
+    tester,
+  ) async {
+    final repository = FakeParkingSettingsRepository(_configured);
+    await pumpPage(tester, repository: repository);
+    expect(find.text('Cambios sin guardar'), findsNothing);
+
+    final name = find.byKey(const Key('settings_name'));
+    await tester.enterText(name, 'Parqueadero Nuevo');
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios sin guardar'), findsOneWidget);
+
+    await tester.enterText(name, 'Parqueadero Central');
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios sin guardar'), findsNothing);
+
+    await tester.enterText(name, 'Parqueadero Nuevo');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios sin guardar'), findsNothing);
+    expect(repository.settings.name, 'Parqueadero Nuevo');
+  });
 }

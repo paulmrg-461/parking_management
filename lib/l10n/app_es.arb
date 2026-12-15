@@ -1321,6 +1321,7 @@
   "settingsWebsite": "Sitio web",
   "settingsWhatsapp": "Número de WhatsApp",
   "settingsSaved": "Configuración guardada",
+  "settingsUnsavedChanges": "Cambios sin guardar",
   "settingsCoverSection": "Portada de la página pública",
   "settingsCoverHint": "Una foto ancha del parqueadero se muestra en la página de reservas.",
   "settingsCoverConfigured": "Portada configurada. Puedes reemplazarla cuando quieras.",

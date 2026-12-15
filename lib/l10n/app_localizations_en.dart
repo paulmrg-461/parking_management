@@ -2340,6 +2340,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSaved => 'Settings saved';
 
   @override
+  String get settingsUnsavedChanges => 'Unsaved changes';
+
+  @override
   String get settingsCoverSection => 'Public page cover';
 
   @override

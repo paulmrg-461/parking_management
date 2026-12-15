@@ -4190,6 +4190,12 @@ abstract class AppLocalizations {
   /// **'Configuración guardada'**
   String get settingsSaved;
 
+  /// No description provided for @settingsUnsavedChanges.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambios sin guardar'**
+  String get settingsUnsavedChanges;
+
   /// No description provided for @settingsCoverSection.
   ///
   /// In es, this message translates to:

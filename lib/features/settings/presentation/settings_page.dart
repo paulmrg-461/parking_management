@@ -96,6 +96,7 @@ class _SettingsPageState extends State<SettingsPage> {
   var _seeded = false;
   bool _whatsappAuto = false;
   List<String>? _baseline;
+  final _dirtyNotifier = ValueNotifier<bool>(false);
   int _carBays = 0;
   int _carBaysOut = 0;
   int _motoBays = 0;
@@ -123,6 +124,29 @@ class _SettingsPageState extends State<SettingsPage> {
     _onlineGrace = TextEditingController();
     _onlineMin = TextEditingController();
     _passCadence = TextEditingController();
+    for (final controller in [
+      _name,
+      _address,
+      _schedule,
+      _phone,
+      _website,
+      _whatsapp,
+      _policePhone,
+      _evidenceRetention,
+      _grace,
+      _carCapacity,
+      _motoCapacity,
+      _keyCapacity,
+      _carOutOfService,
+      _motoOutOfService,
+      _legalPolicy,
+      _minVersion,
+      _onlineGrace,
+      _onlineMin,
+      _passCadence,
+    ]) {
+      controller.addListener(_recomputeDirty);
+    }
     unawaited(context.read<SettingsCubit>().load());
     unawaited(_loadSpotCounts());
   }
@@ -148,6 +172,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _onlineGrace.dispose();
     _onlineMin.dispose();
     _passCadence.dispose();
+    _dirtyNotifier.dispose();
     super.dispose();
   }
 
@@ -257,6 +282,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
   bool get _dirty => _baseline != null && !listEquals(_snapshot(), _baseline!);
 
+  void _recomputeDirty() {
+    if (!mounted) {
+      return;
+    }
+    final dirty = _dirty;
+    if (_dirtyNotifier.value != dirty) {
+      _dirtyNotifier.value = dirty;
+    }
+  }
+
   /// Settings are a form; leaving by accident should not drop the edits.
   Future<void> _confirmLeave(BuildContext context) async {
     if (!_dirty) {
@@ -308,10 +343,12 @@ class _SettingsPageState extends State<SettingsPage> {
     _country = settings.country;
     _whatsappAuto = settings.whatsappAuto;
     _baseline = _snapshot();
+    _recomputeDirty();
   }
 
   void _onSaved(BuildContext context, Object? result) {
     _baseline = _snapshot();
+    _recomputeDirty();
     showInfoSnack(context, context.l10n.settingsSaved);
     unawaited(context.read<BrandingCubit>().load());
   }
@@ -557,7 +594,10 @@ class _SettingsPageState extends State<SettingsPage> {
             key: const Key('settings_whatsapp_auto'),
             contentPadding: EdgeInsets.zero,
             value: _whatsappAuto,
-            onChanged: (value) => setState(() => _whatsappAuto = value),
+            onChanged: (value) {
+              setState(() => _whatsappAuto = value);
+              _recomputeDirty();
+            },
             title: Text(l10n.settingsWhatsappAuto),
             subtitle: Text(l10n.settingsWhatsappAutoHint),
           ),
@@ -572,7 +612,10 @@ class _SettingsPageState extends State<SettingsPage> {
             contentPadding: EdgeInsets.zero,
             value: _onlineEnabled,
             onChanged: _colombian
-                ? (value) => setState(() => _onlineEnabled = value)
+                ? (value) {
+                    setState(() => _onlineEnabled = value);
+                    _recomputeDirty();
+                  }
                 : null,
             title: Text(l10n.settingsOnlinePayments),
             subtitle: Text(
@@ -642,12 +685,15 @@ class _SettingsPageState extends State<SettingsPage> {
             key: const Key('settings_pass_renewal_enabled'),
             contentPadding: EdgeInsets.zero,
             value: _passRenewalEnabled,
-            onChanged: (value) => setState(() {
-              _passRenewalEnabled = value;
-              if (!value) {
-                _passRenewalLinks = false;
-              }
-            }),
+            onChanged: (value) {
+              setState(() {
+                _passRenewalEnabled = value;
+                if (!value) {
+                  _passRenewalLinks = false;
+                }
+              });
+              _recomputeDirty();
+            },
             title: Text(l10n.settingsPassRenewal),
             subtitle: Text(l10n.settingsPassRenewalHint),
           ),
@@ -656,7 +702,10 @@ class _SettingsPageState extends State<SettingsPage> {
             contentPadding: EdgeInsets.zero,
             value: _passRenewalLinks,
             onChanged: _passRenewalEnabled && _onlineEnabled && _colombian
-                ? (value) => setState(() => _passRenewalLinks = value)
+                ? (value) {
+                    setState(() => _passRenewalLinks = value);
+                    _recomputeDirty();
+                  }
                 : null,
             title: Text(l10n.settingsPassRenewalLinks),
             subtitle: Text(l10n.settingsPassRenewalLinksHint),
@@ -748,9 +797,13 @@ class _SettingsPageState extends State<SettingsPage> {
         ? state.settings
         : ParkingSettings.defaults();
     final saving = state is SettingsLoaded && state.submission.isInProgress;
-    return SettingsSaveBar(
-      saving: saving,
-      onSave: () => _save(context, settings),
+    return ValueListenableBuilder<bool>(
+      valueListenable: _dirtyNotifier,
+      builder: (context, dirty, _) => SettingsSaveBar(
+        saving: saving,
+        dirty: dirty,
+        onSave: () => _save(context, settings),
+      ),
     );
   }
 
@@ -763,6 +816,7 @@ class _SettingsPageState extends State<SettingsPage> {
         return;
       }
       setState(() => _legalPolicy.text = template);
+      _recomputeDirty();
       showInfoSnack(context, l10n.settingsLegalResetDone);
     } on Failure catch (failure) {
       if (context.mounted) {
@@ -906,6 +960,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       _dropColombianOnly();
     });
+    _recomputeDirty();
   }
 
   void _pickCurrency(Currency currency) {
@@ -913,6 +968,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _currency = currency.code;
       _dropColombianOnly();
     });
+    _recomputeDirty();
   }
 
   void _dropColombianOnly() {
