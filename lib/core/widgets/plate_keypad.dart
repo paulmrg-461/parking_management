@@ -169,7 +169,7 @@ class _KeyButton extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: SizedBox(
-        height: 52,
+        height: Layout.primaryAction,
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
@@ -198,7 +198,7 @@ class _KeyAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: Layout.primaryAction,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),

@@ -50,8 +50,8 @@ class StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 7,
-    height: 7,
+    width: Layout.statusDot,
+    height: Layout.statusDot,
     decoration: BoxDecoration(color: color, shape: BoxShape.circle),
   );
 }

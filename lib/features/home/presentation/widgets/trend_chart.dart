@@ -11,7 +11,7 @@ import '../../../check_out/domain/entities/dashboard_trend.dart';
 /// so the series stays readable.
 class TrendChart extends StatelessWidget {
   /// Plot height shared with [TrendSkeleton] so loading does not shift.
-  static const height = Space.xxl * 2 + Space.lg;
+  static const height = Layout.chartHeight;
 
   const TrendChart({super.key, required this.days});
 

@@ -57,7 +57,7 @@ class BookingCancelled extends StatelessWidget {
               icon: const Icon(Icons.add),
               label: Text(l10n.bookingAnother),
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
+                minimumSize: const Size.fromHeight(Layout.primaryAction),
               ),
             ),
           ],

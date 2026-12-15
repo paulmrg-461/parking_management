@@ -74,7 +74,7 @@ class _HomePageState extends State<HomePage> {
 }
 
 /// Width of the "inside" side panel on wide screens (see `Layout`).
-const _sidePanelWidth = Layout.sidebar + Space.xl * 2 + Space.sm;
+const _sidePanelWidth = Layout.sidePanel;
 
 class _Dashboard extends StatelessWidget {
   const _Dashboard({required this.session});

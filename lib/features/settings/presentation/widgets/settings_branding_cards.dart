@@ -31,8 +31,8 @@ class SettingsLogoCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 64,
-                      height: 64,
+                      width: Layout.logoPreview,
+                      height: Layout.logoPreview,
                       padding: const EdgeInsets.all(Space.sm),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer,
