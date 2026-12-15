@@ -3084,3 +3084,10 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   white. `EmptyState`/`ErrorState` use 80 dp gradient halo circles.
 - `SidebarItem`/drawer tiles use `primaryContainer` selected pills; shift
   expected-cash hero uses a primary/secondary gradient.
+
+## Payment sheet (UI-12, 2026-12-15)
+
+- `showCheckoutDialog` chooses `showModalBottomSheet` below 600 dp (scrollable
+  content + sticky Cancel/Cobrar bar, keyboard inset padding) and keeps
+  `AlertDialog` on wider screens. Shared `_fields`/`_confirmButton` helpers;
+  `checkout_confirm` key preserved. UI-12 closed in backlog.

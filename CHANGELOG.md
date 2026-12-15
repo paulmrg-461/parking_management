@@ -58,6 +58,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Fourth UI pass**: soft primary-tinted canvas behind white cards, larger
   halo empty/error illustrations, selected sidebar/drawer pills with tonal
   gradients and a gradient expected-cash hero in the open shift.
+- **Phone settlement bottom sheet**: below 600 dp the check-out payment flow
+  opens as a scrollable modal bottom sheet with a sticky Cancel / `Cobrar $X`
+  bar; wider screens keep the centered dialog (UI-12).
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

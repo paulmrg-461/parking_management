@@ -190,7 +190,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-12](ARC-12-flutter-stable-channel.md) | Move from Flutter beta to stable | build | M | SDK constraint | blocked: waits for stable to reach the SDK constraint |
 | [UI-08](UI-08-shared-kpi-header.md) | `KpiHeader` to `core/widgets` | ui-kit | S | none | done |
 | [UI-10](UI-10-spot-cell-long-stay-flag.md) | `SpotCellView` long-stay flag | ui | S | none | done |
-| [UI-12](UI-12-payment-sheet-sticky-cta.md) | Payment dialog as bottom sheet with sticky "Cobrar" | ui | L | design | blocked: needs design decision |
+| [UI-12](UI-12-payment-sheet-sticky-cta.md) | Payment dialog as bottom sheet with sticky "Cobrar" | ui | L | design | done |
 | [UI-15](UI-15-shift-history-empty-cta.md) | CTA on shift-history empty state | ui | S | none | done |
 | [UI-16](UI-16-remaining-literal-sizes.md) | Last literal sizes (7/28/64, SectionHeader 2/32) | ui-kit | S | UI-09 | done |
 | [UI-17](UI-17-ui-kit-wrap-pattern-doc.md) | Document "Wrap not Row" pattern | docs | S | none | done |
