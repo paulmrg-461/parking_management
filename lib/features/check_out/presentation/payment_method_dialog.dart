@@ -11,7 +11,7 @@ import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../loyalty/presentation/desk_loyalty_section.dart';
 import '../../merchants/presentation/desk_merchant_section.dart';
-import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../domain/entities/check_out_preview.dart';
 import 'widgets/cash_payment_box.dart';
 import 'widgets/exit_photos_section.dart';

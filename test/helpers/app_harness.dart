@@ -33,7 +33,7 @@ import 'package:parking_management/features/pass_renewal/application/pass_renewa
 import 'package:parking_management/features/lots/application/effective_role_cubit.dart';
 import 'package:parking_management/features/lots/application/lots_cubit.dart';
 import 'package:parking_management/features/lots/domain/entities/parking_lot.dart';
-import 'package:parking_management/features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 import 'package:parking_management/features/notifications/application/notifications_cubit.dart';
 import 'package:parking_management/features/reservations/application/reservations_cubit.dart';
 import 'package:parking_management/features/shifts/application/shift_cubit.dart';

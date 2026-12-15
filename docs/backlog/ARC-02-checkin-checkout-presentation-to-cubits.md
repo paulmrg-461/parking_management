@@ -1,6 +1,6 @@
 # ARC-02: Check-in, check-out and loyalty presentation without repositories or serviceLocator
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 Remove direct domain-repository imports and `serviceLocator` lookups from the
@@ -51,9 +51,9 @@ Out of scope: ARC-04 (orchestration move), UI/visual changes, home (ARC-01).
 7. Re-run the grep from step 1: only `lib/app/router` may still use the locator.
 
 ## Acceptance criteria
-- [ ] The grep from step 1 returns no hit in those three presentation folders.
-- [ ] Check-in and check-out behave identically (existing tests green).
-- [ ] New services/use cases have success and failure tests.
+- [x] The grep from step 1 returns no hit in those three presentation folders.
+- [x] Check-in and check-out behave identically (existing tests green).
+- [x] New services/use cases have success and failure tests.
 
 ## Tests to add
 One unit test per new service/use case; one widget test proving the page

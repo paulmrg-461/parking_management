@@ -6,7 +6,7 @@ import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../application/plate_scanning_cubit.dart';
 import '../domain/normalize_plate.dart';
-import '../domain/repositories/plate_image_capture.dart';
+import '../domain/ports/plate_image_capture.dart';
 
 /// Captures a vehicle plate via camera OCR, with an always-reachable manual
 /// entry fallback. Pops the confirmed, normalized candidate plate.

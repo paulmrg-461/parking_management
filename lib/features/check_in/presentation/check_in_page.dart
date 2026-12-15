@@ -21,18 +21,18 @@ import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
-import '../../../app/di/injection.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../plate_scanning/application/plate_scanning_cubit.dart';
-import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../plate_scanning/presentation/inline_plate_scan.dart';
 import '../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../reservations/domain/entities/reservation.dart';
-import '../../reservations/domain/repositories/reservation_repository.dart';
-import '../../vehicles/domain/repositories/vehicle_repository.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../notifications/presentation/realtime_activity_listener.dart';
 import '../application/check_in_cubit.dart';
+import '../application/check_in_holds.dart';
+import '../application/known_plates.dart';
+import '../application/plate_memory_service.dart';
 import '../../loyalty/application/loyalty_status_cubit.dart';
 import '../../loyalty/domain/entities/loyalty_status.dart';
 import '../../pricing/application/price_quote_cubit.dart';
@@ -65,9 +65,10 @@ class CheckInPage extends StatefulWidget {
     this.initialPlate,
     this.initialSpotId,
     this.onMarkExit,
-    this.reservations,
+    this.holds,
+    this.knownPlates,
+    this.plateMemory,
     this.recordVideo,
-    this.vehicles,
   });
 
   /// Camera port (injected by the router from get_it; fakes in tests).
@@ -90,10 +91,13 @@ class CheckInPage extends StatefulWidget {
 
   /// Active holds, so the operator can cancel one when the customer does not
   /// arrive. Optional in tests.
-  final ReservationRepository? reservations;
+  final CheckInHolds? holds;
 
   /// Known plates for the quick suggestions under the field. Optional.
-  final VehicleRepository? vehicles;
+  final KnownPlates? knownPlates;
+
+  /// Remembers the last plate checked in on this device. Optional.
+  final PlateMemoryService? plateMemory;
 
   /// Test seam: records (or picks) the optional evidence video.
   final Future<XFile?> Function()? recordVideo;
@@ -123,7 +127,7 @@ class _CheckInPageState extends State<CheckInPage> {
   bool _sessionsOpen = true;
   bool _leftKeys = false;
   List<Reservation> _activeHolds = const [];
-  late final _knownPlates = KnownPlates(widget.vehicles);
+  late final _knownPlates = widget.knownPlates ?? KnownPlates(null);
 
   bool get _photoLimitReached => _photos.length >= EvidencePolicy.maxPhotos;
 
@@ -209,7 +213,7 @@ class _CheckInPageState extends State<CheckInPage> {
   }
 
   void _restoreLastPlate() {
-    final stored = LastPlateStore.read();
+    final stored = widget.plateMemory?.readLastPlate();
     if (stored != null && mounted) {
       setState(() => _lastPlate = stored);
     }
@@ -246,12 +250,12 @@ class _CheckInPageState extends State<CheckInPage> {
   }
 
   Future<void> _loadHolds() async {
-    final repository = widget.reservations;
-    if (repository == null) {
+    final holdsService = widget.holds;
+    if (holdsService == null) {
       return;
     }
     try {
-      final holds = await repository.listActive();
+      final holds = await holdsService.active();
       if (mounted) {
         setState(() => _activeHolds = holds);
       }
@@ -302,12 +306,12 @@ class _CheckInPageState extends State<CheckInPage> {
         destructive: true,
       ),
     );
-    final repository = widget.reservations;
-    if (!confirmed || !mounted || repository == null) {
+    final holdsService = widget.holds;
+    if (!confirmed || !mounted || holdsService == null) {
       return;
     }
     try {
-      await repository.cancel(hold.id);
+      await holdsService.cancel(hold.id);
       await _loadHolds();
       if (mounted) {
         showInfoSnack(context, l10n.reservationCancelled);
@@ -337,9 +341,6 @@ class _CheckInPageState extends State<CheckInPage> {
 
   /// The loyalty chip is a read-only convenience; a missing cubit is fine.
   void _refreshLoyalty(String plate) {
-    if (!serviceLocator.isRegistered<LoyaltyStatusCubit>()) {
-      return;
-    }
     try {
       unawaited(context.read<LoyaltyStatusCubit>().load(plate));
     } on ProviderNotFoundException {
@@ -348,14 +349,20 @@ class _CheckInPageState extends State<CheckInPage> {
   }
 
   LoyaltyStatus? get _loyaltyStatus {
-    if (!serviceLocator.isRegistered<LoyaltyStatusCubit>()) {
-      return null;
-    }
     try {
       final state = context.read<LoyaltyStatusCubit>().state;
       return state is LoyaltyStatusReady ? state.status : null;
     } on ProviderNotFoundException {
       return null;
+    }
+  }
+
+  bool _hasLoyalty(BuildContext context) {
+    try {
+      context.read<LoyaltyStatusCubit>();
+      return true;
+    } on ProviderNotFoundException {
+      return false;
     }
   }
 
@@ -461,7 +468,10 @@ class _CheckInPageState extends State<CheckInPage> {
         _resetForm();
         _plateFocus.requestFocus();
         setState(() => _lastPlate = result.plate);
-        unawaited(LastPlateStore.write(result.plate));
+        final memory = widget.plateMemory;
+        if (memory != null) {
+          unawaited(memory.writeLastPlate(result.plate));
+        }
         unawaited(_loadHolds());
         unawaited(_loadKnownPlates());
         unawaited(context.read<DashboardCubit>().load());
@@ -703,7 +713,7 @@ class _CheckInPageState extends State<CheckInPage> {
     final plate = _plateController.text;
     final inside = _openSessionFor(plate);
     return PlateHints(
-      showLoyalty: serviceLocator.isRegistered<LoyaltyStatusCubit>(),
+      showLoyalty: _hasLoyalty(context),
       suggestions: _knownPlates.suggestionsFor(plate),
       onPick: _pickPlate,
       insidePlate: inside?.plate,

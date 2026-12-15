@@ -12,10 +12,10 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/search_field.dart';
 import '../../../../core/widgets/skeleton.dart';
-import '../../../evidence/domain/repositories/session_evidence_repository.dart';
 import '../../application/check_out_cubit.dart';
 import '../../domain/entities/open_session.dart';
 import 'check_out_helpers.dart';
+import 'evidence_launcher.dart';
 import 'session_tile.dart';
 
 /// Rebuilds only when what it renders changes (not on submission status).
@@ -27,13 +27,13 @@ class SessionsList extends StatelessWidget {
     required this.onCheckOut,
     required this.canReprint,
     this.openingSessionId,
-    this.evidenceRepository,
+    this.onOpenEvidence,
   });
 
   final PaymentMethod? rememberedMethod;
   final ValueChanged<PaymentMethod> onMethodChosen;
   final bool canReprint;
-  final SessionEvidenceRepository? evidenceRepository;
+  final EvidenceLauncher? onOpenEvidence;
   final int? openingSessionId;
   final Future<void> Function(
     BuildContext context,
@@ -115,7 +115,7 @@ class SessionsList extends StatelessWidget {
       plate: plate,
       canReprint: canReprint,
       busy: session.id == openingSessionId,
-      evidenceRepository: evidenceRepository,
+      onOpenEvidence: onOpenEvidence,
       onCharge: () => onCheckOut(context, session, plate),
     );
   }

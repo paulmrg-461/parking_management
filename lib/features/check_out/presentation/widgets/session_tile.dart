@@ -10,9 +10,9 @@ import '../../../../core/widgets/app_icon_button.dart';
 import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/status_chip.dart';
-import '../../../evidence/domain/repositories/session_evidence_repository.dart';
 import '../../../evidence/presentation/receipt_evidence_url.dart';
 import '../../../evidence/presentation/session_evidence_sheet.dart';
+import 'evidence_launcher.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../domain/entities/open_session.dart';
 
@@ -24,14 +24,14 @@ class SessionTile extends StatelessWidget {
     required this.onCharge,
     required this.canReprint,
     this.busy = false,
-    this.evidenceRepository,
+    this.onOpenEvidence,
   });
 
   final OpenSession session;
   final String plate;
   final VoidCallback onCharge;
   final bool canReprint;
-  final SessionEvidenceRepository? evidenceRepository;
+  final EvidenceLauncher? onOpenEvidence;
 
   /// Its charge flow is running: the button shows progress and is disabled.
   final bool busy;
@@ -129,12 +129,18 @@ class SessionTile extends StatelessWidget {
                     label: Text(l10n.sessionEvidenceShort(session.photoCount)),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => showSessionEvidence(
-                      context,
-                      sessionId: session.id,
-                      plate: plate,
-                      repository: evidenceRepository,
-                    ),
+                    onPressed: () {
+                      final launcher = onOpenEvidence;
+                      unawaited(
+                        launcher != null
+                            ? launcher(context, session.id, plate)
+                            : showSessionEvidence(
+                                context,
+                                sessionId: session.id,
+                                plate: plate,
+                              ),
+                      );
+                    },
                   ),
               ],
             ),

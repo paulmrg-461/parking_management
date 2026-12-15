@@ -2,6 +2,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../core/lot/lot_session.dart';
+import '../../../core/storage/key_value_store.dart';
+import '../../../features/check_in/application/plate_memory_service.dart';
 
 import '../../../core/sync/pending_photo_storage.dart';
 import '../../../core/sync/sync_outbox.dart';
@@ -32,6 +34,9 @@ void registerCheckInModule(GetIt sl) {
     )
     ..registerFactory<CheckInCubit>(
       () => CheckInCubit(sl<CreateCheckIn>(), sl<CheckInRepository>()),
+    )
+    ..registerLazySingleton<PlateMemoryService>(
+      () => PlateMemoryService(sl<KeyValueStore>()),
     )
     ..registerFactory<VehicleLookupCubit>(
       () =>

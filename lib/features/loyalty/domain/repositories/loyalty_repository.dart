@@ -1,16 +1,10 @@
 import '../entities/loyalty_account.dart';
+import '../entities/loyalty_choice.dart';
 import '../entities/loyalty_report.dart';
 import '../entities/loyalty_settings.dart';
 import '../entities/loyalty_status.dart';
 
-/// The operator's redemption choice, stored before check-out.
-enum LoyaltyChoice {
-  redeem,
-  skip,
-  auto;
-
-  String get wire => name;
-}
+export '../entities/loyalty_choice.dart';
 
 /// Result of a manual progress correction.
 class LoyaltyAdjustResult {

@@ -3021,3 +3021,14 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   `NORTH` lot, `norte2`/audit users or test vehicles; clean `E2E*` rows after
   running the e2e suite. The public evidence container
   (`parking-evidence-web`, port 8080) must stay up for shared links in dev.
+
+## ARC-02 (2026-12-15)
+
+- Check-in/check-out/loyalty presentation no longer imports
+  `domain/repositories` or `serviceLocator`: `PlateMemoryService`,
+  `KnownPlates`, `CheckInHolds`, `CheckOutPreferences`, `DeskOptionsService`
+  and `FiscalConfigLoader` in `application/`; the router injects them.
+- `PlateImageCapture` moved to `plate_scanning/domain/ports/` (old file is a
+  re-export); `LoyaltyChoice` moved to `loyalty/domain/entities/`.
+  `knownViolations` has 18 entries left, all ARC-03.
+- `FakeKeyValueStore` accepts `putError` for failure tests.

@@ -20,6 +20,9 @@ import 'package:parking_management/features/check_in/application/vehicle_lookup_
 import 'package:parking_management/features/check_in/domain/entities/new_vehicle_info.dart';
 import 'package:parking_management/features/check_in/domain/entities/parking_session.dart';
 import 'package:parking_management/features/check_in/domain/repositories/check_in_repository.dart';
+import 'package:parking_management/features/check_in/application/check_in_holds.dart';
+import 'package:parking_management/features/check_in/application/known_plates.dart';
+import 'package:parking_management/features/check_in/application/plate_memory_service.dart';
 import 'package:parking_management/features/check_in/presentation/check_in_page.dart';
 import 'package:parking_management/features/loyalty/application/loyalty_status_cubit.dart';
 import 'package:parking_management/app/di/injection.dart';
@@ -32,7 +35,7 @@ import 'package:parking_management/features/home/application/dashboard_cubit.dar
 import 'package:parking_management/features/reservations/domain/repositories/reservation_repository.dart';
 import 'package:parking_management/features/plate_scanning/application/plate_scanning_cubit.dart';
 import 'package:parking_management/features/plate_scanning/domain/entities/plate_scan_result.dart';
-import 'package:parking_management/features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_scanner.dart';
 import 'package:parking_management/features/vehicles/domain/commands/create_vehicle_command.dart';
 import 'package:parking_management/features/vehicles/domain/commands/update_vehicle_command.dart';
@@ -317,13 +320,17 @@ void main() {
             initialPlate: initialPlate,
             initialSpotId: initialSpotId,
             onMarkExit: onMarkExit,
-            reservations: reservations,
+            holds: reservations == null ? null : CheckInHolds(reservations),
+            plateMemory: serviceLocator.isRegistered<KeyValueStore>()
+                ? PlateMemoryService(serviceLocator<KeyValueStore>())
+                : null,
             recordVideo: recordVideo,
-            vehicles:
-                vehicles ??
-                (withVehicles
-                    ? _FakeVehicleRepository(plates: knownPlates)
-                    : null),
+            knownPlates: KnownPlates(
+              vehicles ??
+                  (withVehicles
+                      ? _FakeVehicleRepository(plates: knownPlates)
+                      : null),
+            ),
           ),
         ),
       ),

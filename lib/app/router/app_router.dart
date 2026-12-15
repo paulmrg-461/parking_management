@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/qr/qr_decoder.dart';
+import '../../core/storage/key_value_store.dart';
 import '../../core/receipt/evidence_link.dart';
 import '../../core/receipt/feedback_link.dart';
 import '../../features/public_booking/application/public_booking_cubit.dart';
@@ -24,10 +25,17 @@ import '../../features/auth/application/auth_cubit.dart';
 import '../../features/auth/domain/entities/user.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/check_in/application/check_in_cubit.dart';
+import '../../features/check_in/application/check_in_holds.dart';
+import '../../features/check_in/application/known_plates.dart';
+import '../../features/check_in/application/plate_memory_service.dart';
 import '../../features/check_in/application/vehicle_lookup_cubit.dart';
 import '../../features/check_in/presentation/check_in_page.dart';
 import '../../features/check_out/application/check_out_cubit.dart';
+import '../../features/check_out/application/check_out_preferences.dart';
+import '../../features/check_out/application/desk_options_service.dart';
 import '../../features/check_out/presentation/check_out_page.dart';
+import '../../features/loyalty/domain/repositories/loyalty_repository.dart';
+import '../../features/merchants/domain/repositories/merchant_repository.dart';
 import '../../features/about/presentation/about_developer_page.dart';
 import '../../features/evidence/application/evidence_cubit.dart';
 import '../../features/feedback/application/public_feedback_cubit.dart';
@@ -47,6 +55,10 @@ import '../../features/lpr/presentation/gate_page.dart';
 import '../../features/lpr/presentation/gate_settings_page.dart';
 import '../../features/barrier/application/barrier_cubit.dart';
 import '../../features/barrier/presentation/barrier_page.dart';
+import '../../features/damage_comparison/application/attach_exit_evidence.dart';
+import '../../features/invoicing/application/fiscal_config_loader.dart';
+import '../../features/invoicing/application/issue_fiscal_document.dart';
+import '../../features/invoicing/domain/repositories/invoicing_repository.dart';
 import '../../features/damage_comparison/application/damage_comparison_cubit.dart';
 import '../../features/damage_comparison/presentation/damage_comparison_page.dart';
 import '../../features/pass_renewal/presentation/pass_renewal_page.dart';
@@ -69,7 +81,7 @@ import '../../features/vehicle_history/application/vehicle_history_cubit.dart';
 import '../../features/vehicle_history/presentation/vehicle_history_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/plate_scanning/application/plate_scanning_cubit.dart';
-import '../../features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../features/plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../features/plate_scanning/domain/repositories/plate_scanner.dart';
 import '../../features/plate_scanning/presentation/plate_scan_page.dart';
 import '../../features/reservations/application/reservations_cubit.dart';
@@ -278,8 +290,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           canScan: serviceLocator<PlateScanner>().isSupported,
           initialPlate: state.uri.queryParameters['plate'],
           initialSpotId: int.tryParse(state.uri.queryParameters['spot'] ?? ''),
-          reservations: serviceLocator<ReservationRepository>(),
-          vehicles: serviceLocator<VehicleRepository>(),
+          holds: CheckInHolds(serviceLocator<ReservationRepository>()),
+          knownPlates: KnownPlates(serviceLocator<VehicleRepository>()),
+          plateMemory: serviceLocator<PlateMemoryService>(),
         ),
       ),
     ),
@@ -312,6 +325,25 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           scanPlate: state.uri.queryParameters['scan'],
           capture: serviceLocator<PlateImageCapture>(),
           qrDecoder: serviceLocator<QrDecoder>(),
+          deskOptions: DeskOptionsService(
+            merchants: serviceLocator.isRegistered<MerchantRepository>()
+                ? serviceLocator<MerchantRepository>()
+                : null,
+            loyalty: serviceLocator.isRegistered<LoyaltyRepository>()
+                ? serviceLocator<LoyaltyRepository>()
+                : null,
+          ),
+          preferences: CheckOutPreferences(serviceLocator<KeyValueStore>()),
+          attachExitEvidence: serviceLocator.isRegistered<AttachExitEvidence>()
+              ? serviceLocator<AttachExitEvidence>()
+              : null,
+          issueFiscalDocument:
+              serviceLocator.isRegistered<IssueFiscalDocument>()
+              ? serviceLocator<IssueFiscalDocument>()
+              : null,
+          fiscalConfig: serviceLocator.isRegistered<InvoicingRepository>()
+              ? FiscalConfigLoader(serviceLocator<InvoicingRepository>())
+              : null,
         ),
       ),
     ),

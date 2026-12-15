@@ -14,6 +14,7 @@ import 'package:parking_management/core/widgets/qr_code.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
 import 'package:parking_management/core/storage/key_value_store.dart';
 import 'package:parking_management/features/check_out/application/check_out_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_preferences.dart';
 import 'package:parking_management/features/notifications/application/notifications_cubit.dart';
 import 'package:parking_management/features/notifications/domain/entities/app_notification.dart';
 import 'package:parking_management/features/check_out/application/check_out_vehicle.dart';
@@ -30,7 +31,10 @@ import 'package:parking_management/features/check_out/domain/entities/occupancy_
 import 'package:parking_management/features/check_out/domain/repositories/check_out_repository.dart';
 import 'package:parking_management/features/check_out/presentation/check_out_page.dart';
 import 'package:parking_management/features/evidence/domain/repositories/session_evidence_repository.dart';
+import 'package:parking_management/features/damage_comparison/application/attach_exit_evidence.dart';
+import 'package:parking_management/features/evidence/presentation/session_evidence_sheet.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/application/fiscal_config_loader.dart';
 import 'package:parking_management/features/invoicing/domain/repositories/invoicing_repository.dart';
 import 'package:parking_management/features/auth/application/auth_cubit.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
@@ -260,7 +264,27 @@ void main() {
             initialQuery: initialQuery,
             scanPlate: initialScan,
             scanQr: scanQr,
-            evidenceRepository: evidence,
+            onOpenEvidence: evidence == null
+                ? null
+                : (context, sessionId, plate) => showSessionEvidence(
+                    context,
+                    sessionId: sessionId,
+                    plate: plate,
+                    repository: evidence,
+                  ),
+            preferences: serviceLocator.isRegistered<KeyValueStore>()
+                ? CheckOutPreferences(serviceLocator<KeyValueStore>())
+                : null,
+            attachExitEvidence: serviceLocator.isRegistered<AttachExitEvidence>()
+                ? serviceLocator<AttachExitEvidence>()
+                : null,
+            issueFiscalDocument:
+                serviceLocator.isRegistered<IssueFiscalDocument>()
+                ? serviceLocator<IssueFiscalDocument>()
+                : null,
+            fiscalConfig: serviceLocator.isRegistered<InvoicingRepository>()
+                ? FiscalConfigLoader(serviceLocator<InvoicingRepository>())
+                : null,
           ),
         ),
       ),

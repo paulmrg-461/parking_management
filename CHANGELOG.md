@@ -21,6 +21,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Home holds go through a cubit**: `SpotHoldsCubit` releases the reservation
   behind a hold on the space board; home presentation no longer imports
   `ReservationRepository` (ARC-01).
+- **Check-in and check-out presentation use cases**: `PlateMemoryService`,
+  `KnownPlates`, `CheckInHolds`, `CheckOutPreferences`, `DeskOptionsService`
+  and `FiscalConfigLoader` replace repository and `serviceLocator` lookups in
+  check-in, check-out and loyalty presentation; evidence opens through an
+  injected launcher and `PlateImageCapture`/`LoyaltyChoice` live in
+  `domain/ports` and `domain/entities` (ARC-02).
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
