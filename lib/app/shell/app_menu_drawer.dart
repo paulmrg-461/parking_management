@@ -124,11 +124,23 @@ class AppMenuDrawer extends StatelessWidget {
 
   Widget _tile(BuildContext context, AppDestination destination) {
     final selected = destination.matches(location);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListTile(
       key: ValueKey('drawer_item_${destination.path}'),
-      leading: Icon(selected ? destination.selectedIcon : destination.icon),
-      title: Text(destination.label(context.l10n)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
       selected: selected,
+      selectedColor: scheme.onPrimaryContainer,
+      selectedTileColor: scheme.primaryContainer,
+      leading: Icon(selected ? destination.selectedIcon : destination.icon),
+      title: Text(
+        destination.label(context.l10n),
+        style: theme.textTheme.labelLarge?.copyWith(
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
       onTap: () => onNavigate(destination.path),
     );
   }

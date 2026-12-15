@@ -528,8 +528,20 @@ class _ExpectedCashHero extends StatelessWidget {
       key: const Key('shift_expected_hero'),
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(Radii.md),
+        borderRadius: BorderRadius.circular(Radii.lg),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primaryContainer,
+            Color.lerp(
+              scheme.primaryContainer,
+              scheme.secondaryContainer,
+              0.55,
+            )!,
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
       ),
       child: Row(
         children: [
