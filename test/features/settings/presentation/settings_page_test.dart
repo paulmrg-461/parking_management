@@ -570,4 +570,52 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Success: online payment fields explain their meaning', (
+    tester,
+  ) async {
+    final repository = FakeParkingSettingsRepository(
+      _configured.copyWith(onlinePaymentsEnabled: true),
+    );
+    await pumpPage(tester, repository: repository);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_online_grace')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Minutos que tiene el cliente para salir después de pagar en línea.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Valor mínimo aceptado en línea, en la moneda de la sede.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Failure: disabled online fields explain why they are locked', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      repository: FakeParkingSettingsRepository(_configured),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_online_grace')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Activa los pagos en línea para editar estos valores.'),
+      findsNWidgets(2),
+    );
+  });
 }

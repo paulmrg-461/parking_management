@@ -4726,6 +4726,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only available for sites in Colombia using pesos (COP)';
 
   @override
+  String get settingsOnlineGraceHelper =>
+      'Minutes the customer has to exit after paying online.';
+
+  @override
+  String get settingsOnlineMinHelper =>
+      'Smallest amount accepted online, in the site currency.';
+
+  @override
+  String get settingsOnlineDisabledHint =>
+      'Turn on online payments to edit these values.';
+
+  @override
   String get notifTypeOnlinePayment => 'Online payment';
 
   @override
@@ -5958,6 +5970,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get damageAddPhoto => 'Take photo';
+
+  @override
+  String damagePhotosMaxReached(int max) {
+    return 'Maximum $max exit photos';
+  }
 
   @override
   String damagePhotosCount(int count) {

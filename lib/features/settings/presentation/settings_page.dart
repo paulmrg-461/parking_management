@@ -594,6 +594,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: l10n.settingsOnlineGraceMinutes,
+                    helperText: _onlineEnabled && _colombian
+                        ? l10n.settingsOnlineGraceHelper
+                        : l10n.settingsOnlineDisabledHint,
+                    helperMaxLines: 2,
                   ),
                   validator: (value) {
                     final minutes = int.tryParse((value ?? '').trim());
@@ -613,6 +617,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   inputFormatters: moneyInputFormatters(),
                   decoration: InputDecoration(
                     labelText: l10n.settingsOnlineMinAmount,
+                    helperText: _onlineEnabled && _colombian
+                        ? l10n.settingsOnlineMinHelper
+                        : l10n.settingsOnlineDisabledHint,
+                    helperMaxLines: 2,
                   ),
                   validator: (value) {
                     final amount = Money.parse((value ?? '').trim());

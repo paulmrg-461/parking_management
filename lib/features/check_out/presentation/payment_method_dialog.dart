@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 
@@ -127,7 +129,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   bool _lostTicket = false;
   final Map<_Field, String> _errors = {};
   final _fiscalKey = GlobalKey<FiscalCustomerFormState>();
-  final List<XFile> _exitPhotos = [];
+  final List<({XFile file, Uint8List bytes})> _exitPhotos = [];
   bool _capturing = false;
 
   @override
@@ -218,8 +220,12 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     setState(() => _capturing = true);
     try {
       final image = await capture.capture();
-      if (image != null && mounted) {
-        setState(() => _exitPhotos.add(image));
+      if (image == null) {
+        return;
+      }
+      final bytes = await image.readAsBytes();
+      if (mounted) {
+        setState(() => _exitPhotos.add((file: image, bytes: bytes)));
       }
     } finally {
       if (mounted) setState(() => _capturing = false);
@@ -256,7 +262,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       cardType: _selected == PaymentMethod.card ? _cardType : null,
       cashReceived: _selected == PaymentMethod.cash ? _cashReceived : null,
       fiscalCustomer: _fiscalKey.currentState?.customer,
-      exitPhotos: List.of(_exitPhotos),
+      exitPhotos: [for (final photo in _exitPhotos) photo.file],
     );
   }
 
@@ -313,7 +319,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
               if (widget.capture != null || !widget.exitPhotosEnabled)
                 ExitPhotosSection(
                   enabled: widget.exitPhotosEnabled,
-                  photos: _exitPhotos,
+                  photos: [for (final photo in _exitPhotos) photo.bytes],
                   capturing: _capturing,
                   onAdd: _addExitPhoto,
                   onRemove: (index) =>

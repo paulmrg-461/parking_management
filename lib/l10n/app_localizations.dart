@@ -8282,6 +8282,24 @@ abstract class AppLocalizations {
   /// **'Solo disponible para sedes en Colombia con pesos (COP)'**
   String get settingsOnlineCopOnly;
 
+  /// No description provided for @settingsOnlineGraceHelper.
+  ///
+  /// In es, this message translates to:
+  /// **'Minutos que tiene el cliente para salir después de pagar en línea.'**
+  String get settingsOnlineGraceHelper;
+
+  /// No description provided for @settingsOnlineMinHelper.
+  ///
+  /// In es, this message translates to:
+  /// **'Valor mínimo aceptado en línea, en la moneda de la sede.'**
+  String get settingsOnlineMinHelper;
+
+  /// No description provided for @settingsOnlineDisabledHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Activa los pagos en línea para editar estos valores.'**
+  String get settingsOnlineDisabledHint;
+
   /// No description provided for @notifTypeOnlinePayment.
   ///
   /// In es, this message translates to:
@@ -10477,6 +10495,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tomar foto'**
   String get damageAddPhoto;
+
+  /// No description provided for @damagePhotosMaxReached.
+  ///
+  /// In es, this message translates to:
+  /// **'Máximo {max} fotos de salida'**
+  String damagePhotosMaxReached(int max);
 
   /// No description provided for @damagePhotosCount.
   ///

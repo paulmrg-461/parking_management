@@ -2959,6 +2959,9 @@
   "settingsOnlineGraceMinutes": "Minutos para salir después de pagar",
   "settingsOnlineMinAmount": "Valor mínimo en línea",
   "settingsOnlineCopOnly": "Solo disponible para sedes en Colombia con pesos (COP)",
+  "settingsOnlineGraceHelper": "Minutos que tiene el cliente para salir después de pagar en línea.",
+  "settingsOnlineMinHelper": "Valor mínimo aceptado en línea, en la moneda de la sede.",
+  "settingsOnlineDisabledHint": "Activa los pagos en línea para editar estos valores.",
   "notifTypeOnlinePayment": "Pago en línea",
   "notifTypeOnlinePaymentReview": "Pago en línea por revisar",
   "reportOnlinePayments": "Pagos en línea",
@@ -3608,6 +3611,14 @@
   "damageExitFailed": "No se pudieron guardar las fotos de salida",
   "damageExitSkippedOffline": "Salida registrada sin conexión: las fotos de salida no se guardaron.",
   "damageAddPhoto": "Tomar foto",
+  "damagePhotosMaxReached": "Máximo {max} fotos de salida",
+  "@damagePhotosMaxReached": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "damagePhotosCount": "{count} foto(s)",
   "@damagePhotosCount": {
     "placeholders": {

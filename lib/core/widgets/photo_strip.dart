@@ -15,6 +15,10 @@ class PhotoStrip extends StatelessWidget {
     required this.max,
     required this.onAdd,
     required this.onRemove,
+    this.title,
+    this.addButtonKey,
+    this.addTooltip,
+    this.maxReachedLabel,
   });
 
   final List<Uint8List> photos;
@@ -23,6 +27,12 @@ class PhotoStrip extends StatelessWidget {
   /// `null` disables the add tile (e.g. while submitting).
   final VoidCallback? onAdd;
   final ValueChanged<int> onRemove;
+
+  /// Overrides the default "evidence photos (N/max)" heading.
+  final String? title;
+  final Key? addButtonKey;
+  final String? addTooltip;
+  final String? maxReachedLabel;
 
   bool get _full => photos.length >= max;
 
@@ -33,7 +43,7 @@ class PhotoStrip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.photosTitle(photos.length, max),
+          title ?? l10n.photosTitle(photos.length, max),
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: Space.sm),
@@ -47,14 +57,18 @@ class PhotoStrip extends StatelessWidget {
                 index: i + 1,
                 onRemove: () => onRemove(i),
               ),
-            _AddPhotoTile(onPressed: _full ? null : onAdd),
+            _AddPhotoTile(
+              buttonKey: addButtonKey,
+              onPressed: _full ? null : onAdd,
+              tooltip: addTooltip,
+            ),
           ],
         ),
         if (_full)
           Padding(
             padding: const EdgeInsets.only(top: Space.sm),
             child: Text(
-              l10n.photosMaxReached(max),
+              maxReachedLabel ?? l10n.photosMaxReached(max),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -64,18 +78,25 @@ class PhotoStrip extends StatelessWidget {
 }
 
 class _AddPhotoTile extends StatelessWidget {
-  const _AddPhotoTile({required this.onPressed});
+  const _AddPhotoTile({
+    required this.onPressed,
+    this.buttonKey,
+    this.tooltip,
+  });
 
   final VoidCallback? onPressed;
+  final Key? buttonKey;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    final label = context.l10n.addPhoto;
+    final label = tooltip ?? context.l10n.addPhoto;
     return SizedBox.square(
       dimension: Layout.thumbnail,
       child: Tooltip(
         message: label,
         child: OutlinedButton(
+          key: buttonKey,
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
             padding: EdgeInsets.zero,

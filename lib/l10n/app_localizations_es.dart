@@ -4769,6 +4769,18 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo disponible para sedes en Colombia con pesos (COP)';
 
   @override
+  String get settingsOnlineGraceHelper =>
+      'Minutos que tiene el cliente para salir después de pagar en línea.';
+
+  @override
+  String get settingsOnlineMinHelper =>
+      'Valor mínimo aceptado en línea, en la moneda de la sede.';
+
+  @override
+  String get settingsOnlineDisabledHint =>
+      'Activa los pagos en línea para editar estos valores.';
+
+  @override
   String get notifTypeOnlinePayment => 'Pago en línea';
 
   @override
@@ -6017,6 +6029,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get damageAddPhoto => 'Tomar foto';
+
+  @override
+  String damagePhotosMaxReached(int max) {
+    return 'Máximo $max fotos de salida';
+  }
 
   @override
   String damagePhotosCount(int count) {

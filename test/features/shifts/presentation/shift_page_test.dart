@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/money/currency.dart';
 import 'package:parking_management/core/money/money.dart';
+import 'package:parking_management/core/network/connectivity_cubit.dart';
+import 'package:parking_management/core/network/connectivity_service.dart';
 import 'package:parking_management/features/shifts/application/shift_cubit.dart';
 import 'package:parking_management/features/shifts/presentation/shift_page.dart';
 
@@ -402,4 +404,109 @@ void main() {
       expect(find.byKey(const Key('shift_expected_hero')), findsOneWidget);
     });
   });
+
+  testWidgets('Success: empty admin history offers to open a shift', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = FakeShiftRepository();
+    final cubit = ShiftCubit(repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(
+          value: cubit,
+          child: const ShiftPage(isAdmin: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final cta = find.byKey(const Key('shift_history_open_shift'));
+    await tester.ensureVisible(cta);
+    await tester.pumpAndSettle();
+    expect(cta, findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(cta).onPressed,
+      isNotNull,
+    );
+    await tester.tap(cta);
+    await tester.pumpAndSettle();
+    // The form at the top is now in view.
+    expect(find.text('Base inicial'), findsOneWidget);
+  });
+
+  testWidgets('Success: empty history with a filter offers to clear it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = FakeShiftRepository();
+    final cubit = ShiftCubit(repository);
+    addTearDown(cubit.close);
+    await cubit.load(
+      admin: true,
+      historyFrom: DateTime(2026, 1, 1),
+      historyTo: DateTime(2026, 1, 31),
+    );
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(
+          value: cubit,
+          child: const ShiftPage(isAdmin: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final cta = find.byKey(const Key('shift_history_clear_filter'));
+    await tester.ensureVisible(cta);
+    await tester.pumpAndSettle();
+    await tester.tap(cta);
+    await tester.pumpAndSettle();
+
+    expect(cubit.state.historyFrom, isNull);
+    expect(cubit.state.historyTo, isNull);
+  });
+
+  testWidgets('Security: offline disables opening a shift from empty history', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final connectivity = ConnectivityCubit(_OfflineConnectivity());
+    addTearDown(connectivity.close);
+    await connectivity.start();
+    final cubit = ShiftCubit(FakeShiftRepository());
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      testApp(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: cubit),
+            BlocProvider.value(value: connectivity),
+          ],
+          child: const ShiftPage(isAdmin: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final cta = find.byKey(const Key('shift_history_open_shift'));
+    await tester.ensureVisible(cta);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(cta).onPressed, isNull);
+  });
+}
+
+class _OfflineConnectivity implements ConnectivityService {
+  @override
+  Future<bool> isOnline() async => false;
+
+  @override
+  Stream<bool> get onConnectivityChanged => const Stream.empty();
 }
