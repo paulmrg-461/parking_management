@@ -43,23 +43,48 @@ class CheckInSubmitBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.md),
-        child: BlocBuilder<VehicleLookupCubit, VehicleLookupState>(
-          builder: (context, lookup) => BlocBuilder<CheckInCubit, CheckInState>(
-            buildWhen: (previous, current) =>
-                previous.submission.isInProgress !=
-                    current.submission.isInProgress ||
-                previous.sessions != current.sessions,
-            builder: (context, state) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!_online(context)) const _OfflineHint(),
-                _button(context, state, lookup),
-              ],
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        border: Border(
+          top: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.sm,
+            Space.md,
+            Space.md,
+          ),
+          child: BlocBuilder<VehicleLookupCubit, VehicleLookupState>(
+            builder: (context, lookup) =>
+                BlocBuilder<CheckInCubit, CheckInState>(
+                  buildWhen: (previous, current) =>
+                      previous.submission.isInProgress !=
+                          current.submission.isInProgress ||
+                      previous.sessions != current.sessions,
+                  builder: (context, state) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!_online(context)) const _OfflineHint(),
+                      _button(context, state, lookup),
+                    ],
+                  ),
+                ),
           ),
         ),
       ),
@@ -87,9 +112,15 @@ class CheckInSubmitBar extends StatelessWidget {
       categoryId: categoryId,
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: Layout.minTouch),
+      constraints: const BoxConstraints(minHeight: Layout.primaryAction),
       child: FilledButton.icon(
         key: const Key('check_in_submit'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(Layout.primaryAction),
+          textStyle: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
         onPressed: enabled ? () => onSubmit(lookup) : null,
         icon: submitting
             ? const SizedBox(

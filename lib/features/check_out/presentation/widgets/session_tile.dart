@@ -72,7 +72,24 @@ class SessionTile extends StatelessWidget {
               ),
         title: Align(
           alignment: AlignmentDirectional.centerStart,
-          child: PlateText(plate),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.sm,
+              vertical: Space.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: longStay
+                  ? scheme.tertiaryContainer
+                  : scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(Radii.sm),
+              border: Border.all(
+                color: (longStay ? scheme.tertiary : scheme.primary).withValues(
+                  alpha: 0.18,
+                ),
+              ),
+            ),
+            child: PlateText(plate),
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

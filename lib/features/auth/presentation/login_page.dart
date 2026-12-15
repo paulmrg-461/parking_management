@@ -642,8 +642,13 @@ class _SubmitSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: Layout.minTouch),
+              constraints: const BoxConstraints(
+                minHeight: Layout.primaryAction,
+              ),
               child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(Layout.primaryAction),
+                ),
                 onPressed: loading ? null : onSubmit,
                 child: loading
                     ? SizedBox.square(

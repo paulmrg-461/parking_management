@@ -134,9 +134,12 @@ class _PlateGateState extends State<PlateGate> {
         ),
       const SizedBox(height: Space.md),
       ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Layout.minTouch),
+        constraints: const BoxConstraints(minHeight: Layout.primaryAction),
         child: FilledButton.icon(
           key: widget.submitKey,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(Layout.primaryAction),
+          ),
           onPressed: widget.busy ? null : _submit,
           icon: widget.busy
               ? const SizedBox.square(

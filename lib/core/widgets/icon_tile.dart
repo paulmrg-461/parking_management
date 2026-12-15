@@ -4,12 +4,19 @@ import '../theme/tokens.dart';
 
 /// Tinted tile used as the leading icon of headers and KPI cards.
 class IconTile extends StatelessWidget {
-  const IconTile({super.key, required this.icon});
+  const IconTile({
+    super.key,
+    required this.icon,
+    this.size = defaultSize,
+    this.iconSize = 20,
+  });
 
   final IconData icon;
+  final double size;
+  final double iconSize;
 
   /// Tile side: 4.5 steps of the 8 pt grid, sized for a title row.
-  static const size = Space.xl + Space.xs;
+  static const defaultSize = Space.xl + Space.xs;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +42,7 @@ class IconTile extends StatelessWidget {
       ),
       child: Icon(
         icon,
-        size: Space.md + Space.xs,
+        size: iconSize,
         color: scheme.onPrimaryContainer,
       ),
     );
