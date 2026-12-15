@@ -14,6 +14,7 @@ import '../../../core/widgets/list_page_scaffold.dart';
 import '../../../core/widgets/submission_listener.dart';
 import '../application/categories_cubit.dart';
 import '../domain/entities/category.dart';
+import 'capacity_dialog.dart';
 import 'name_dialog.dart';
 
 class CategoriesPage extends StatefulWidget {
@@ -64,8 +65,14 @@ class _CategoriesPageState extends State<CategoriesPage> {
       context.read<CategoriesCubit>().load,
     ),
     CategoriesLoaded(:final categories) when categories.isEmpty => AsyncEmpty(
-      context.l10n.categoriesEmpty,
+      context.l10n.categoriesEmptyHint,
+      title: context.l10n.categoriesEmpty,
       icon: Icons.category_outlined,
+      action: FilledButton.icon(
+        onPressed: () => _showCreateDialog(context),
+        icon: const Icon(Icons.add),
+        label: Text(context.l10n.categoryAddTooltip),
+      ),
     ),
     CategoriesLoaded(:final categories) => AsyncReady(categories),
   };
@@ -103,16 +110,62 @@ class _CategoryTile extends StatelessWidget {
   final Category category;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.category_outlined),
-    title: Text(category.name),
-    trailing: AppIconButton(
-      icon: Icons.delete_outline,
-      tooltip: context.l10n.categoryDeleteTooltip(category.name),
-      onPressed: () => _confirmDelete(context),
-    ),
-    onTap: () => _rename(context),
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, Space.xs),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        onTap: () => _rename(context),
+        leading: CircleAvatar(
+          backgroundColor: scheme.surfaceContainerHighest,
+          child: Icon(
+            Icons.category_outlined,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        title: Text(
+          category.name,
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          category.capacity == 0
+              ? context.l10n.categoryCapacityUnlimited
+              : context.l10n.categoryCapacity(category.capacity),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconButton(
+              icon: Icons.groups_outlined,
+              tooltip: context.l10n.categoryCapacityTitle(category.name),
+              onPressed: () => _capacity(context),
+            ),
+            AppIconButton(
+              icon: Icons.delete_outline,
+              tooltip: context.l10n.categoryDeleteTooltip(category.name),
+              onPressed: () => _confirmDelete(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _capacity(BuildContext context) {
+    final cubit = context.read<CategoriesCubit>();
+    unawaited(
+      CapacityDialog.show(
+        context,
+        CapacityDialog(
+          category: category,
+          onSave: (capacity) => cubit.setCapacity(category, capacity),
+        ),
+      ),
+    );
+  }
 
   void _rename(BuildContext context) {
     final cubit = context.read<CategoriesCubit>();

@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/create_monthly_pass_command.dart';
+import 'package:parking_management/features/monthly_passes/domain/commands/update_monthly_pass_command.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass_payment.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/pass_renewal_offer_summary.dart';
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 
 import '../../../helpers/fake_monthly_pass_repository.dart';
@@ -35,7 +40,7 @@ void main() {
     expect(loaded().vehicles, hasLength(1));
   });
 
-  test('Success: create reloads the list with Idle submission', () async {
+  test('Success: create reloads the list and reports it', () async {
     await cubit.load();
 
     await cubit.create(
@@ -48,7 +53,8 @@ void main() {
     );
 
     expect(loaded().monthlyPasses, hasLength(2));
-    expect(loaded().submission, const SubmissionIdle());
+    expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+    expect(loaded().lastAction, MonthlyPassAction.created);
   });
 
   test('Failure: load failure emits failure state', () async {
@@ -84,11 +90,286 @@ void main() {
     },
   );
 
+  test('Success: collecting a pending pass payment removes it', () async {
+    repository.pending = [samplePayment];
+    await cubit.load();
+
+    expect(loaded().pendingPayments, [samplePayment]);
+
+    await cubit.registerPayment(samplePayment.id, 'cash');
+
+    expect(repository.paid, [samplePayment.id]);
+    expect(loaded().pendingPayments, isEmpty);
+  });
+
+  test('Success: a retried pass payment reuses its idempotency key', () async {
+    repository.pending = [samplePayment];
+    await cubit.load();
+    repository.writeError = const NetworkFailure('timeout');
+
+    await cubit.registerPayment(samplePayment.id, 'cash');
+    repository.writeError = null;
+    await cubit.registerPayment(samplePayment.id, 'cash');
+
+    expect(repository.paymentKeys, hasLength(2));
+    expect(repository.paymentKeys.first, isNotNull);
+    expect(repository.paymentKeys.last, repository.paymentKeys.first);
+    expect(repository.paid, [samplePayment.id]);
+  });
+
+  test('Failure: another payment or method is a new attempt', () async {
+    final second = MonthlyPassPayment(
+      id: 8,
+      monthlyPassId: 2,
+      vehicleId: 1,
+      plate: 'ABC123',
+      startDate: DateTime(2026, 2, 1),
+      endDate: DateTime(2026, 2, 28),
+      amount: 100000,
+      paymentMethod: 'cash',
+      status: 'pending',
+      dueDate: DateTime(2026, 2, 1),
+    );
+    repository.pending = [samplePayment, second];
+    await cubit.load();
+    repository.writeError = const NetworkFailure('timeout');
+
+    await cubit.registerPayment(samplePayment.id, 'cash');
+    await cubit.registerPayment(samplePayment.id, 'card');
+    repository.writeError = null;
+    await cubit.registerPayment(samplePayment.id, 'card');
+    await cubit.registerPayment(second.id, 'card');
+
+    final keys = repository.paymentKeys;
+    expect(keys[1], isNot(keys[0]));
+    expect(keys[2], keys[1]);
+    expect(keys[3], isNot(keys[2]));
+  });
+
+  test('Security: a double tap on collect registers the payment once', () async {
+    final gate = Completer<void>();
+    repository.pending = [samplePayment];
+    await cubit.load();
+    repository.paymentGate = gate.future;
+
+    final first = cubit.registerPayment(samplePayment.id, 'cash');
+    await pumpEventQueue();
+    await cubit.registerPayment(samplePayment.id, 'cash');
+    gate.complete();
+    await first;
+
+    expect(repository.paymentKeys, hasLength(1));
+    expect(repository.paid, [samplePayment.id]);
+  });
+
   test('Security: unknown vehicles fall back to the id label', () async {
     vehicles.listError = const NetworkFailure('offline');
 
     await cubit.load();
 
     expect(loaded().plateOf(_pass), 'Vehicle 1');
+  });
+
+  test('Success: toggling a pass keeps the submission idle for undo', () async {
+    await cubit.load();
+
+    await cubit.update(const UpdateMonthlyPassCommand(id: 1, active: false));
+
+    expect(loaded().submission, const SubmissionIdle());
+  });
+
+  group('committed mutation, failed refresh', () {
+    test('Failure: a refresh failure after create still reports success and keeps the list', () async {
+      await cubit.load();
+      repository.listError = const NetworkFailure('offline');
+
+      await cubit.create(
+        CreateMonthlyPassCommand(
+          vehicleId: 1,
+          startDate: DateTime(2026, 2),
+          endDate: DateTime(2026, 2, 28),
+          amount: 90000,
+        ),
+      );
+
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().lastAction, MonthlyPassAction.created);
+      expect(loaded().monthlyPasses, [_pass]);
+    });
+
+    test(
+      'Success: success is emitted before the lists are refreshed',
+      () async {
+        await cubit.load();
+        final states = <MonthlyPassesState>[];
+        final sub = cubit.stream.listen(states.add);
+
+        await cubit.delete(1);
+        await sub.cancel();
+
+        final loadedStates = states.whereType<MonthlyPassesLoaded>().toList();
+        final firstSuccess = loadedStates.indexWhere(
+          (s) => s.submission is SubmissionSucceeded,
+        );
+        expect(firstSuccess, greaterThan(0));
+        expect(
+          loadedStates.last.submission,
+          isA<SubmissionSucceeded<Object?>>(),
+        );
+      },
+    );
+
+    test(
+      'Security: a rejected mutation is a failure, never a success',
+      () async {
+        await cubit.load();
+        repository.writeError = const ValidationFailure('Forbidden');
+
+        await cubit.delete(1);
+
+        expect(loaded().submission, isA<SubmissionFailed>());
+      },
+    );
+  });
+
+  test('Success: passes and pending payments load in parallel', () async {
+    final gate = Completer<void>();
+    repository.listGate = gate.future;
+
+    final pending = cubit.load();
+    await pumpEventQueue();
+
+    expect(repository.pendingCalls, 1);
+    gate.complete();
+    await pending;
+    expect(loaded().monthlyPasses, isNotEmpty);
+  });
+
+  test('Success: load includes the renewal offers', () async {
+    repository.offers = const [
+      PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
+    ];
+    await cubit.load();
+
+    expect(loaded().offers[1]?.status, 'open');
+    expect(repository.offersCalls, greaterThanOrEqualTo(1));
+  });
+
+  test('Failure: a failed offers read never fails the page', () async {
+    repository.offersError = const NetworkFailure('offline');
+    await cubit.load();
+
+    expect(loaded().monthlyPasses, isNotEmpty);
+    expect(loaded().offers, isEmpty);
+  });
+
+  test('Success: sendRenewalLink reports it and refreshes the offers', () async {
+    await cubit.load();
+    repository.offers = const [
+      PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
+    ];
+
+    await cubit.sendRenewalLink(_pass);
+
+    expect(repository.renewalLinks, [1]);
+    expect(loaded().lastAction, MonthlyPassAction.renewalLinkSent);
+    expect(loaded().offers[1]?.status, 'open');
+  });
+
+  test('Failure: a refused renewal link keeps the list', () async {
+    await cubit.load();
+    repository.linkError = const ValidationFailure(
+      'MissingOwnerPhoneError',
+      'MissingOwnerPhoneError',
+    );
+
+    await cubit.sendRenewalLink(_pass);
+
+    expect(loaded().submission, isA<SubmissionFailed>());
+    expect(loaded().monthlyPasses, isNotEmpty);
+    expect(loaded().lastAction, isNot(MonthlyPassAction.renewalLinkSent));
+  });
+
+  test('Security: a double tap on create creates one pass', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.create(
+      CreateMonthlyPassCommand(
+        vehicleId: 1,
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        amount: 50000,
+      ),
+    );
+    await pumpEventQueue();
+    await cubit.create(
+      CreateMonthlyPassCommand(
+        vehicleId: 1,
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        amount: 50000,
+      ),
+    );
+    gate.complete();
+    await first;
+
+    expect(repository.createCalls, 1);
+  });
+
+  test('Security: a double tap on update writes once', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.update(
+      UpdateMonthlyPassCommand(id: _pass.id!, endDate: DateTime(2027, 1, 31)),
+    );
+    await pumpEventQueue();
+    await cubit.update(
+      UpdateMonthlyPassCommand(id: _pass.id!, endDate: DateTime(2027, 1, 31)),
+    );
+    gate.complete();
+    await first;
+
+    expect(repository.updateCalls, 1);
+  });
+
+  test('Security: a double tap on renew extends the period once', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.renew(_pass);
+    await pumpEventQueue();
+    await cubit.renew(_pass);
+    gate.complete();
+    await first;
+
+    expect(repository.updateCalls, 1);
+  });
+
+  test('Security: a double tap on delete deletes once', () async {
+    final gate = Completer<void>();
+    repository.writeGate = gate.future;
+    await cubit.load();
+
+    final first = cubit.delete(_pass.id!);
+    await pumpEventQueue();
+    await cubit.delete(_pass.id!);
+    gate.complete();
+    await first;
+
+    expect(repository.deleteCalls, 1);
+  });
+
+  test('Success: a second mutation works after the first completes', () async {
+    await cubit.load();
+
+    await cubit.delete(_pass.id!);
+    await cubit.delete(_pass.id!);
+
+    expect(repository.deleteCalls, 2);
   });
 }

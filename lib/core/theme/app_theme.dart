@@ -17,7 +17,7 @@ abstract final class AppTheme {
       seedColor: seed,
       brightness: brightness,
     );
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       extensions: [
@@ -38,11 +38,30 @@ abstract final class AppTheme {
           minimumSize: const Size.square(Layout.minTouch),
         ),
       ),
-      cardTheme: const CardThemeData(
+      // Flat cards with a hairline border read the same in light and dark
+      // (the default tonal shadow vanishes on dark surfaces).
+      cardTheme: CardThemeData(
+        elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(Radii.md)),
+          borderRadius: const BorderRadius.all(Radius.circular(Radii.md)),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
+      ),
+      dialogTheme: const DialogThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(Radii.lg)),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        showDragHandle: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.lg)),
+        ),
+      ),
+      appBarTheme: const AppBarTheme(scrolledUnderElevation: 1),
+      navigationBarTheme: const NavigationBarThemeData(
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -52,7 +71,17 @@ abstract final class AppTheme {
         minTileHeight: Layout.minTouch,
       ),
     );
+    return base.copyWith(textTheme: _textTheme(base.textTheme));
   }
+
+  /// One weight ramp for the whole app so screens stop hand-picking
+  /// `fontWeight` per widget: titles semibold, labels semibold, body regular.
+  static TextTheme _textTheme(TextTheme text) => text.copyWith(
+    titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+    titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    titleSmall: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+    labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+  );
 
   static ButtonStyle _buttonStyle() => const ButtonStyle(
     minimumSize: WidgetStatePropertyAll(Size(64, Layout.minTouch)),

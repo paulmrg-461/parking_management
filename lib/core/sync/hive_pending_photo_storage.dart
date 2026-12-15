@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../storage/hive_encryption.dart';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:hive_ce/hive_ce.dart';
@@ -11,7 +12,7 @@ import 'pending_photo_storage.dart';
 class HivePendingPhotoStorage implements PendingPhotoStorage {
   static const _boxName = 'pending_photos';
 
-  Future<Box<Uint8List>> _box() => Hive.openBox<Uint8List>(_boxName);
+  Future<Box<Uint8List>> _box() => openEncryptedBox<Uint8List>(_boxName);
 
   @override
   Future<List<String>> persist({
@@ -32,6 +33,26 @@ class HivePendingPhotoStorage implements PendingPhotoStorage {
   Future<List<XFile>> load(List<String> refs) async {
     final box = await _box();
     return [for (final ref in refs) _fileFor(ref, box.get(ref))];
+  }
+
+  @override
+  Future<String?> persistVideo({
+    required String clientRef,
+    required XFile video,
+  }) async {
+    final box = await _box();
+    final ref = '$clientRef/video${videoExtensionOf(video)}';
+    await box.put(ref, await video.readAsBytes());
+    return ref;
+  }
+
+  @override
+  Future<XFile?> loadVideo(String? ref) async {
+    if (ref == null) {
+      return null;
+    }
+    final box = await _box();
+    return _fileFor(ref, box.get(ref));
   }
 
   @override

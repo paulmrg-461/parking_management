@@ -1,45 +1,45 @@
-import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/network/auth_interceptor.dart';
 import '../../../core/network/connectivity_cubit.dart';
 import '../../../core/network/connectivity_service.dart';
-import '../../../core/network/dio_client.dart';
-import '../../../core/network/etag_cache_interceptor.dart';
-import '../../../core/network/session_reader.dart';
 import '../../../core/storage/hive_key_value_store.dart';
 import '../../../core/storage/key_value_store.dart';
+import '../../../core/l10n/locale_cubit.dart';
+import '../../../core/security/auto_lock_cubit.dart';
+import '../../../core/storage/session_cache_cleaner.dart';
+import '../../../core/theme/theme_cubit.dart';
+import '../../../core/sync/notifying_sync_outbox.dart';
 import '../../../core/sync/sync_outbox.dart';
-import '../../../features/auth/application/auth_cubit.dart';
+import '../../../core/sync/sync_service.dart';
+import '../../../core/sync/user_scoped_sync_outbox.dart';
+import '../../../features/auth/infrastructure/auth_local_data_source.dart';
 
 void registerCoreModule(GetIt sl, AppConfig config) {
   sl
     ..registerLazySingleton<AppConfig>(() => config)
-    // Conditional GETs for reference data that rarely changes.
-    ..registerLazySingleton<EtagCacheInterceptor>(
-      () => EtagCacheInterceptor(
-        cacheablePaths: const {'/api/categories', '/api/tariffs'},
-      ),
-    )
-    ..registerLazySingleton<DioClient>(
-      () => DioClient(
-        config.apiBaseUrl,
-        interceptors: [
-          AuthInterceptor(
-            sl<SessionReader>(),
-            // Resolved lazily: AuthCubit depends (indirectly) on Dio.
-            () => sl<AuthCubit>().sessionExpired(),
-          ),
-          sl<EtagCacheInterceptor>(),
-        ],
-      ),
-    )
-    ..registerLazySingleton<Dio>(() => sl<DioClient>().dio)
     ..registerLazySingleton<KeyValueStore>(HiveKeyValueStore.new)
+    ..registerLazySingleton<ThemeCubit>(() => ThemeCubit(sl<KeyValueStore>()))
+    ..registerLazySingleton<LocaleCubit>(() => LocaleCubit(sl<KeyValueStore>()))
+    ..registerLazySingleton<AutoLockCubit>(
+      () => AutoLockCubit(sl<KeyValueStore>()),
+    )
     ..registerLazySingleton<ConnectivityService>(ConnectivityPlusService.new)
     ..registerLazySingleton<ConnectivityCubit>(
       () => ConnectivityCubit(sl<ConnectivityService>()),
     )
-    ..registerLazySingleton<SyncOutbox>(HiveSyncOutbox.new);
+    // Every enqueue kicks a drain; SyncService is resolved lazily because it
+    // depends on this outbox. Entries are stamped with, and replayed only
+    // for, the signed-in user.
+    ..registerLazySingleton<SyncOutbox>(
+      () => NotifyingSyncOutbox(
+        UserScopedSyncOutbox(
+          HiveSyncOutbox(),
+          () async =>
+              (await sl<AuthLocalDataSource>().readSession())?.user.username,
+        ),
+        () => sl<SyncService>().onEnqueued(),
+      ),
+    )
+    ..registerLazySingleton<SessionCacheCleaner>(SessionCacheCleaner.new);
 }

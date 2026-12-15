@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+import '../../../core/storage/hive_encryption.dart';
 
 import '../domain/entities/vehicle.dart';
 
@@ -17,7 +18,7 @@ class HiveVehicleLocalDataSource implements VehicleLocalDataSource {
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
-  Future<Box<Vehicle>> _box() => Hive.openBox<Vehicle>(_boxName);
+  Future<Box<Vehicle>> _box() => openEncryptedBox<Vehicle>(_boxName);
 
   @override
   Future<void> cacheAll(List<Vehicle> vehicles) async {

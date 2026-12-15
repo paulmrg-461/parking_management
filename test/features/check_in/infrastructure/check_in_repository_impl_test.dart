@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/lot/lot_session.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/sync/file_pending_photo_storage.dart';
@@ -30,15 +31,26 @@ class _FakeRemote implements CheckInRemoteDataSource {
   final ParkingSession? sessionToReturn;
   final Failure? error;
   NewVehicleInfo? newVehicleUsed;
+  String? idempotencyKeyUsed;
+  DateTime? clientEntryTimeUsed;
+  int? lotIdUsed;
 
   @override
   Future<ParkingSession> createCheckIn({
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
+    bool leftKeys = false,
+    int? spotId,
+    XFile? video,
     String? idempotencyKey,
+    DateTime? clientEntryTime,
+    int? lotId,
   }) async {
     newVehicleUsed = newVehicle;
+    idempotencyKeyUsed = idempotencyKey;
+    clientEntryTimeUsed = clientEntryTime;
+    lotIdUsed = lotId;
     final error = this.error;
     if (error != null) {
       throw error;
@@ -89,6 +101,7 @@ void main() {
         remote,
         FakeSyncOutbox(),
         FilePendingPhotoStorage(),
+        LotSession(),
       );
 
       final result = await repository.createCheckIn(
@@ -100,6 +113,65 @@ void main() {
     },
   );
 
+  test('Success: the online first attempt sends an Idempotency-Key', () async {
+    final remote = _FakeRemote(sessionToReturn: session);
+    final repository = CheckInRepositoryImpl(
+      remote,
+      FakeSyncOutbox(),
+      FilePendingPhotoStorage(),
+      LotSession(),
+    );
+
+    await repository.createCheckIn(plate: 'ABC123', photos: const []);
+
+    expect(remote.idempotencyKeyUsed, isNotEmpty);
+    // Online check-ins keep the server's `now`; only replays carry a time.
+    expect(remote.clientEntryTimeUsed, isNull);
+  });
+
+  test(
+    'Failure: the queued replay reuses the first attempt Idempotency-Key',
+    () async {
+      final remote = _FakeRemote(error: const NetworkFailure('offline'));
+      final outbox = FakeSyncOutbox();
+      final repository = CheckInRepositoryImpl(
+        remote,
+        outbox,
+        FilePendingPhotoStorage(),
+        LotSession(),
+      );
+
+      await repository.createCheckIn(plate: 'ABC123', photos: const []);
+
+      final payload = jsonDecode(
+        outbox.enqueued.single.payloadJson!,
+      ) as Map<String, dynamic>;
+      expect(remote.idempotencyKeyUsed, isNotNull);
+      expect(payload['client_ref'], remote.idempotencyKeyUsed);
+    },
+  );
+
+  test('Success: the queued entry keeps the keys flag', () async {
+    final remote = _FakeRemote(error: const NetworkFailure('offline'));
+    final outbox = FakeSyncOutbox();
+    final repository = CheckInRepositoryImpl(
+      remote,
+      outbox,
+      FilePendingPhotoStorage(),
+      LotSession(),
+    );
+
+    await repository.createCheckIn(
+      plate: 'ABC123',
+      photos: const [],
+      leftKeys: true,
+    );
+
+    final payload =
+        jsonDecode(outbox.enqueued.single.payloadJson!) as Map<String, dynamic>;
+    expect(payload['left_keys'], isTrue);
+  });
+
   test(
     'Success: createCheckIn forwards new-vehicle data to the remote',
     () async {
@@ -108,6 +180,7 @@ void main() {
         remote,
         FakeSyncOutbox(),
         FilePendingPhotoStorage(),
+        LotSession(),
       );
       const info = NewVehicleInfo(categoryId: 3, color: 'Red');
 
@@ -130,6 +203,7 @@ void main() {
         remote,
         outbox,
         FilePendingPhotoStorage(),
+        LotSession(),
       );
       const info = NewVehicleInfo(categoryId: 3, color: 'Red', brand: 'Kia');
 
@@ -155,6 +229,7 @@ void main() {
       remote,
       outbox,
       FilePendingPhotoStorage(),
+      LotSession(),
     );
 
     await repository.createCheckIn(plate: 'ABC123', photos: const []);
@@ -169,10 +244,12 @@ void main() {
   test('Failure: NetworkFailure persists photos, queues a checkIn/create mutation, and returns an optimistic pending session', () async {
     final remote = _FakeRemote(error: const NetworkFailure('offline'));
     final outbox = FakeSyncOutbox();
+    final lots = LotSession()..select(2);
     final repository = CheckInRepositoryImpl(
       remote,
       outbox,
       FilePendingPhotoStorage(),
+      lots,
     );
     final photo = sourcePhoto('evidence.jpg', 'evidence-bytes');
 
@@ -211,6 +288,7 @@ void main() {
       remote,
       outbox,
       FilePendingPhotoStorage(),
+      LotSession(),
     );
     final photo = sourcePhoto('evidence.jpg', 'evidence-bytes');
 
@@ -235,6 +313,7 @@ void main() {
       remote,
       outbox,
       FilePendingPhotoStorage(),
+      LotSession(),
     );
 
     await expectLater(
@@ -255,6 +334,7 @@ void main() {
         remote,
         outbox,
         FilePendingPhotoStorage(),
+        LotSession(),
       );
 
       await expectLater(

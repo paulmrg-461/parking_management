@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/auth/application/auth_cubit.dart';
+import 'package:parking_management/features/auth/domain/entities/auth_session.dart';
+import 'package:parking_management/features/auth/domain/entities/user.dart';
 import 'package:parking_management/features/auth/presentation/login_page.dart';
+import 'package:parking_management/features/settings/application/branding_cubit.dart';
 
 import '../../../helpers/fake_auth_repository.dart';
+import '../../../helpers/fake_settings_repository.dart';
 import '../../../helpers/test_app.dart';
 
 Widget _wrap(AuthCubit cubit) {
@@ -17,12 +20,18 @@ Widget _wrap(AuthCubit cubit) {
     initialLocation: '/login',
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('home'))),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const Scaffold(body: Text('home')),
+      ),
     ],
   );
-  return BlocProvider<AuthCubit>.value(
-    value: cubit,
-    child: testRouterApp(router),
+  return BlocProvider<BrandingCubit>.value(
+    value: BrandingCubit(FakeParkingSettingsRepository()),
+    child: BlocProvider<AuthCubit>.value(
+      value: cubit,
+      child: testRouterApp(router),
+    ),
   );
 }
 
@@ -40,13 +49,18 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('Ingresar'), findsOneWidget);
     expect(find.text('Usuario'), findsOneWidget);
+    expect(find.text('Hecho por DevPaul'), findsOneWidget);
+    expect(
+      find.text('© 2026 DevPaul. Todos los derechos reservados.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Success: submits credentials and calls login', (tester) async {
     final repository = FakeAuthRepository();
     await tester.pumpWidget(_wrap(AuthCubit(repository)));
 
-    await _fill(tester, 'juan', '1234');
+    await _fill(tester, 'juan', '123456');
     await tester.tap(find.text('Ingresar'));
     await tester.pumpAndSettle();
 
@@ -59,7 +73,7 @@ void main() {
     final repository = FakeAuthRepository();
     await tester.pumpWidget(_wrap(AuthCubit(repository)));
 
-    await _fill(tester, 'juan', '1234');
+    await _fill(tester, 'juan', '123456');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
@@ -90,13 +104,74 @@ void main() {
     );
     await tester.pumpWidget(_wrap(AuthCubit(repository)));
 
-    await _fill(tester, 'juan', '0000');
+    await _fill(tester, 'juan', '000000');
     await tester.tap(find.text('Ingresar'));
     await tester.pumpAndSettle();
 
     final error = find.text('Usuario o PIN incorrectos');
     expect(error, findsOneWidget);
-    expect(tester.getSemantics(error), containsSemantics(isLiveRegion: true));
+    expect(tester.getSemantics(error), isSemantics(isLiveRegion: true));
+  });
+
+  testWidgets('Security: an expired token explains why the login is back', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(
+      sessionToRestore: const AuthSession(
+        user: User(
+          id: 1,
+          username: 'juan',
+          displayName: 'Juan',
+          role: UserRole.admin,
+        ),
+        token: 'token',
+      ),
+    );
+    final cubit = AuthCubit(repository);
+    await cubit.restore();
+    await cubit.sessionExpired();
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(_wrap(cubit));
+
+    expect(
+      find.text('Tu sesión expiró. Ingresa de nuevo para continuar.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Success: the PIN is hidden until the eye reveals it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(AuthCubit(FakeAuthRepository())));
+
+    TextField pinField() =>
+        tester.widget<TextField>(find.byType(TextField).at(1));
+
+    expect(pinField().obscureText, isTrue);
+
+    await tester.tap(find.byTooltip('Mostrar PIN'));
+    await tester.pumpAndSettle();
+    expect(pinField().obscureText, isFalse);
+
+    await tester.tap(find.byTooltip('Ocultar PIN'));
+    await tester.pumpAndSettle();
+    expect(pinField().obscureText, isTrue);
+  });
+
+  testWidgets('Success: wide screens add the brand panel and its features', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(AuthCubit(FakeAuthRepository())));
+
+    expect(find.text('Acceso de operador'), findsOneWidget);
+    expect(find.text('Entradas y salidas en segundos'), findsOneWidget);
+    expect(find.text('Caja y turnos cuadrados'), findsOneWidget);
+    expect(find.text('Reportes en tiempo real'), findsOneWidget);
+    expect(find.text('Conexión protegida'), findsOneWidget);
   });
 
   testWidgets('A11y: button shows a spinner and is disabled while signing in', (
@@ -106,7 +181,7 @@ void main() {
     final repository = FakeAuthRepository(gate: gate.future);
     await tester.pumpWidget(_wrap(AuthCubit(repository)));
 
-    await _fill(tester, 'juan', '1234');
+    await _fill(tester, 'juan', '123456');
     await tester.tap(find.text('Ingresar'));
     await tester.pump();
 
@@ -128,5 +203,23 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+  testWidgets('A11y: login fits a 320 dp phone with large text and keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(_wrap(AuthCubit(FakeAuthRepository())));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ingresar'), findsOneWidget);
+    await tester.ensureVisible(find.text('Ingresar'));
+    expect(tester.takeException(), isNull);
   });
 }

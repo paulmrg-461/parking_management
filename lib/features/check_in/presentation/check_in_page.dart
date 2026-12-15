@@ -1,20 +1,55 @@
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../../core/l10n/failure_messages.dart';
+import '../../../core/error/failure.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/realtime/local_activity.dart';
 import '../../../core/state/submission.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/plate_input_field.dart';
+import '../../../core/widgets/plate_keypad.dart';
+import '../../evidence/presentation/receipt_evidence_url.dart';
+import '../../../core/widgets/receipt_card.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
+import '../../emergency/presentation/emergency_action.dart';
+import '../../../app/di/injection.dart';
+import '../../home/application/dashboard_cubit.dart';
+import '../../plate_scanning/application/plate_scanning_cubit.dart';
 import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../plate_scanning/presentation/inline_plate_scan.dart';
+import '../../receipt_printing/presentation/receipt_print_sheet.dart';
+import '../../reservations/domain/entities/reservation.dart';
+import '../../reservations/domain/repositories/reservation_repository.dart';
+import '../../vehicles/domain/repositories/vehicle_repository.dart';
+import '../../notifications/presentation/notification_bell.dart';
+import '../../notifications/presentation/realtime_activity_listener.dart';
 import '../application/check_in_cubit.dart';
+import '../../loyalty/application/loyalty_status_cubit.dart';
+import '../../loyalty/domain/entities/loyalty_status.dart';
+import '../../pricing/application/price_quote_cubit.dart';
 import '../application/vehicle_lookup_cubit.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
 import '../domain/evidence_policy.dart';
+import 'widgets/check_in_helpers.dart';
+import 'widgets/evidence_section.dart';
+import 'widgets/holds_sheet.dart';
+import 'widgets/open_sessions_section.dart';
+import 'widgets/plate_helpers.dart';
+import 'widgets/plate_memory.dart';
+import 'widgets/registration_form.dart';
+import 'widgets/session_pulse.dart';
+import 'widgets/spot_section.dart';
+import 'widgets/submit_bar.dart';
 import 'widgets/vehicle_lookup_section.dart';
 
 /// Captures a check-in: a scanned or manually entered plate plus optional
@@ -23,7 +58,17 @@ import 'widgets/vehicle_lookup_section.dart';
 /// looked up (debounced) so a registered vehicle is shown read-only and an
 /// unknown one can be registered with the check-in.
 class CheckInPage extends StatefulWidget {
-  const CheckInPage({super.key, required this.capture, this.canScan = true});
+  const CheckInPage({
+    super.key,
+    required this.capture,
+    this.canScan = true,
+    this.initialPlate,
+    this.initialSpotId,
+    this.onMarkExit,
+    this.reservations,
+    this.recordVideo,
+    this.vehicles,
+  });
 
   /// Camera port (injected by the router from get_it; fakes in tests).
   final PlateImageCapture capture;
@@ -32,55 +77,254 @@ class CheckInPage extends StatefulWidget {
   /// button is hidden and the plate is typed.
   final bool canScan;
 
+  /// Plate to prefill (e.g. from a reservation): the vehicle lookup runs as
+  /// soon as the page opens, saving a retype.
+  final String? initialPlate;
+
+  /// Bay tapped on the home slot board (`/check-in?spot=<id>`): preselected
+  /// once the vehicle's group shows it as free.
+  final int? initialSpotId;
+
+  /// Opens check-out for an open session (injectable for widget tests).
+  final MarkExitCallback? onMarkExit;
+
+  /// Active holds, so the operator can cancel one when the customer does not
+  /// arrive. Optional in tests.
+  final ReservationRepository? reservations;
+
+  /// Known plates for the quick suggestions under the field. Optional.
+  final VehicleRepository? vehicles;
+
+  /// Test seam: records (or picks) the optional evidence video.
+  final Future<XFile?> Function()? recordVideo;
+
   @override
   State<CheckInPage> createState() => _CheckInPageState();
 }
 
-/// A captured photo plus its bytes, decoded once for the thumbnail.
-class _Photo {
-  const _Photo(this.file, this.bytes);
-
-  final XFile file;
-  final Uint8List bytes;
-}
-
 class _CheckInPageState extends State<CheckInPage> {
   static const _lookupDebounce = Duration(milliseconds: 500);
-  static const _thumbnailSize = 80.0;
 
   final _plateController = TextEditingController();
+  final _plateFocus = FocusNode();
   final _colorController = TextEditingController();
   final _brandController = TextEditingController();
-  final List<_Photo> _photos = [];
+  final List<CheckInPhoto> _photos = [];
   Timer? _debounce;
   int? _categoryId;
+  int? _quoteCategoryId;
+  int? _spotId;
+
+  /// Bay requested by the deep link; re-applied when the category changes
+  /// and consumed by a successful check-in.
+  int? _requestedSpotId;
+  XFile? _video;
+  String? _lastPlate;
+  bool _sessionsOpen = true;
+  bool _leftKeys = false;
+  List<Reservation> _activeHolds = const [];
+  late final _knownPlates = KnownPlates(widget.vehicles);
 
   bool get _photoLimitReached => _photos.length >= EvidencePolicy.maxPhotos;
 
   @override
   void initState() {
     super.initState();
+    _requestedSpotId = widget.initialSpotId;
+    _spotId = _requestedSpotId;
     unawaited(context.read<CheckInCubit>().loadOpenSessions());
+    unawaited(_loadHolds());
+    // Fresh capacity snapshot so full categories are disabled in the
+    // registration dropdown even on a deep link.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _refreshDashboard();
+      _restoreLastPlate();
+      _prefillPlate();
+    });
+  }
+
+  @override
+  void didUpdateWidget(CheckInPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final spot = widget.initialSpotId;
+    if (spot != null && spot != oldWidget.initialSpotId) {
+      setState(() => _requestedSpotId = _spotId = spot);
+    }
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
     _plateController.dispose();
+    _plateFocus.dispose();
     _colorController.dispose();
     _brandController.dispose();
     super.dispose();
   }
 
-  Future<void> _scanPlate(BuildContext context) async {
-    final result = await context.push<String>('/scan');
-    if (result != null && mounted) {
-      setState(() => _plateController.text = result);
-      _lookupNow();
+  Future<void> _scanPlate() async {
+    final cubit = context.read<PlateScanningCubit>();
+    final image = await captureAndScan(cubit, widget.capture);
+    if (image != null && mounted && !_photoLimitReached) {
+      final bytes = await image.readAsBytes();
+      if (mounted && !_photoLimitReached) {
+        setState(() => _photos.add(CheckInPhoto(image, bytes)));
+      }
+    }
+  }
+
+  void _onPlateDetected(String plate) {
+    if (!mounted) {
+      return;
+    }
+    setState(() => _plateController.text = plate);
+    _lookupNow();
+  }
+
+  void _onPlateUnreadable(String message, String prefill) {
+    if (!mounted) {
+      return;
+    }
+    if (prefill.isNotEmpty) {
+      setState(() => _plateController.text = prefill);
+    }
+    _plateFocus.requestFocus();
+    showErrorSnack(context, message);
+  }
+
+  void _prefillPlate() {
+    final plate = widget.initialPlate?.trim();
+    if (plate == null || plate.isEmpty) {
+      return;
+    }
+    _plateController.text = plate;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _lookupNow();
+      }
+    });
+  }
+
+  void _restoreLastPlate() {
+    final stored = LastPlateStore.read();
+    if (stored != null && mounted) {
+      setState(() => _lastPlate = stored);
+    }
+  }
+
+  void _repeatLastPlate() {
+    final plate = _lastPlate;
+    if (plate == null) {
+      return;
+    }
+    setState(() => _plateController.text = plate);
+    _lookupNow();
+    _plateFocus.requestFocus();
+  }
+
+  /// The customer shows the code from the web confirmation: list the active
+  /// holds so reception can pick one instead of asking for the plate.
+  Future<void> _pickHoldByCode() async {
+    await _loadHolds();
+    if (!mounted) {
+      return;
+    }
+    final selected = await showModalBottomSheet<Reservation>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => HoldsSheet(holds: _activeHolds),
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() => _plateController.text = selected.plate);
+    _plateFocus.requestFocus();
+    _lookupNow();
+  }
+
+  Future<void> _loadHolds() async {
+    final repository = widget.reservations;
+    if (repository == null) {
+      return;
+    }
+    try {
+      final holds = await repository.listActive();
+      if (mounted) {
+        setState(() => _activeHolds = holds);
+      }
+    } catch (_) {
+      // The hold banner is an extra; check-in keeps working without it.
+    }
+  }
+
+  /// The check-in form only needs the capacity snapshot (full categories).
+  /// When the shell already loaded the dashboard, refresh that one value
+  /// instead of re-fetching the six KPI reads.
+  void _refreshDashboard() {
+    try {
+      final dashboard = context.read<DashboardCubit>();
+      if (dashboard.state is DashboardLoaded) {
+        unawaited(dashboard.refreshCapacity());
+      } else {
+        unawaited(dashboard.load());
+      }
+    } on ProviderNotFoundException {
+      // Isolated tests may not provide the dashboard cubit.
+    }
+  }
+
+  Future<void> _loadKnownPlates() async {
+    if (await _knownPlates.load() && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _pickPlate(String plate) {
+    _plateController.value = TextEditingValue(
+      text: plate,
+      selection: TextSelection.collapsed(offset: plate.length),
+    );
+    _onPlateChanged(plate);
+    _lookupNow();
+  }
+
+  Future<void> _cancelHold(Reservation hold) async {
+    final l10n = context.l10n;
+    final confirmed = await ConfirmDialog.show(
+      context,
+      ConfirmDialog(
+        title: l10n.reservationCancelTitle,
+        body: l10n.reservationCancelBody(hold.plate),
+        confirmLabel: l10n.reservationCancel,
+        destructive: true,
+      ),
+    );
+    final repository = widget.reservations;
+    if (!confirmed || !mounted || repository == null) {
+      return;
+    }
+    try {
+      await repository.cancel(hold.id);
+      await _loadHolds();
+      if (mounted) {
+        showInfoSnack(context, l10n.reservationCancelled);
+      }
+    } on Failure catch (failure) {
+      if (mounted) {
+        showErrorSnack(context, context.l10n.failure(failure));
+      }
     }
   }
 
   void _onPlateChanged(String _) {
+    setState(() {});
+    final typed = _plateController.text.replaceAll(RegExp(r'\s'), '');
+    if (typed.length >= 2 && !_knownPlates.loaded && !_knownPlates.loading) {
+      unawaited(_loadKnownPlates());
+    }
     _debounce?.cancel();
     _debounce = Timer(_lookupDebounce, _lookupNow);
   }
@@ -88,6 +332,31 @@ class _CheckInPageState extends State<CheckInPage> {
   void _lookupNow() {
     _debounce?.cancel();
     unawaited(context.read<VehicleLookupCubit>().lookup(_plateController.text));
+    _refreshLoyalty(_plateController.text);
+  }
+
+  /// The loyalty chip is a read-only convenience; a missing cubit is fine.
+  void _refreshLoyalty(String plate) {
+    if (!serviceLocator.isRegistered<LoyaltyStatusCubit>()) {
+      return;
+    }
+    try {
+      unawaited(context.read<LoyaltyStatusCubit>().load(plate));
+    } on ProviderNotFoundException {
+      // No chip in this context.
+    }
+  }
+
+  LoyaltyStatus? get _loyaltyStatus {
+    if (!serviceLocator.isRegistered<LoyaltyStatusCubit>()) {
+      return null;
+    }
+    try {
+      final state = context.read<LoyaltyStatusCubit>().state;
+      return state is LoyaltyStatusReady ? state.status : null;
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   Future<void> _addPhoto() async {
@@ -100,12 +369,42 @@ class _CheckInPageState extends State<CheckInPage> {
     }
     final bytes = await image.readAsBytes();
     if (mounted && !_photoLimitReached) {
-      setState(() => _photos.add(_Photo(image, bytes)));
+      setState(() => _photos.add(CheckInPhoto(image, bytes)));
     }
   }
 
   void _removePhoto(int index) {
     setState(() => _photos.removeAt(index));
+  }
+
+  Future<XFile?> _defaultRecordVideo() {
+    final picker = ImagePicker();
+    return picker.pickVideo(
+      source: ImageSource.camera,
+      maxDuration: const Duration(seconds: EvidencePolicy.maxVideoSeconds),
+    );
+  }
+
+  Future<void> _pickVideo() async {
+    try {
+      final video = await (widget.recordVideo ?? _defaultRecordVideo)();
+      if (video == null || !mounted) {
+        return;
+      }
+      if (await video.length() > EvidencePolicy.maxVideoBytes) {
+        if (mounted) {
+          showErrorSnack(context, context.l10n.errorVideoTooLarge);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() => _video = video);
+      }
+    } catch (_) {
+      if (mounted) {
+        showErrorSnack(context, context.l10n.videoPickFailed);
+      }
+    }
   }
 
   void _submit(BuildContext context, VehicleLookupState lookup) {
@@ -114,6 +413,9 @@ class _CheckInPageState extends State<CheckInPage> {
         plate: _plateController.text,
         photos: [for (final photo in _photos) photo.file],
         newVehicle: lookup is VehicleLookupNotFound ? _newVehicleInfo() : null,
+        leftKeys: _leftKeys,
+        spotId: _spotId,
+        video: _video,
       ),
     );
   }
@@ -135,13 +437,6 @@ class _CheckInPageState extends State<CheckInPage> {
     return text.isEmpty ? null : text;
   }
 
-  bool _canSubmit(bool submitting, VehicleLookupState lookup) {
-    if (submitting || lookup is VehicleLookupLoading) {
-      return false;
-    }
-    return lookup is! VehicleLookupNotFound || _categoryId != null;
-  }
-
   void _resetForm() {
     _debounce?.cancel();
     _plateController.clear();
@@ -150,6 +445,10 @@ class _CheckInPageState extends State<CheckInPage> {
     setState(() {
       _photos.clear();
       _categoryId = null;
+      _spotId = null;
+      _requestedSpotId = null;
+      _video = null;
+      _leftKeys = false;
     });
     context.read<VehicleLookupCubit>().reset();
   }
@@ -157,39 +456,125 @@ class _CheckInPageState extends State<CheckInPage> {
   void _onSubmission(BuildContext context, CheckInState state) {
     switch (state.submission) {
       case SubmissionSucceeded<ParkingSession>(:final result):
+        LocalActivity.remember('check_in', result.id);
+        unawaited(HapticFeedback.mediumImpact());
         _resetForm();
-        showInfoSnack(context, 'Check-in created for ${result.plate}');
-      case SubmissionFailed(:final message):
-        showErrorSnack(context, message);
+        _plateFocus.requestFocus();
+        setState(() => _lastPlate = result.plate);
+        unawaited(LastPlateStore.write(result.plate));
+        unawaited(_loadHolds());
+        unawaited(_loadKnownPlates());
+        unawaited(context.read<DashboardCubit>().load());
+        final message = _successMessage(context, result);
+        unawaited(
+          SemanticsService.announce(message, Directionality.of(context)),
+        );
+        showInfoSnack(context, message);
+        unawaited(_showReceipt(context, result));
+      case SubmissionFailed(:final message, :final failure):
+        showErrorSnack(context, context.l10n.errorText(message, failure));
       default:
         break;
     }
   }
 
+  /// Queued entries say so: the operator must not think the server has it.
+  String _successMessage(BuildContext context, ParkingSession result) {
+    final l10n = context.l10n;
+    if (result.status == ParkingSessionStatus.pendingSync) {
+      return l10n.checkInQueued(result.plate);
+    }
+    final spot = result.spotCode;
+    return spot == null
+        ? l10n.checkInSuccess(result.plate)
+        : l10n.checkInSuccessSpot(result.plate, spot);
+  }
+
+  /// The ticket the customer keeps: it carries the exit QR and can be printed
+  /// right away.
+  Future<void> _showReceipt(BuildContext context, ParkingSession result) async {
+    final evidenceUrl = result.status == ParkingSessionStatus.pendingSync
+        ? null
+        : await receiptEvidenceUrl(result.id);
+    if (!context.mounted) {
+      return;
+    }
+    final data = ReceiptData(
+      kind: ReceiptKind.checkIn,
+      plate: result.plate,
+      entryTime: result.entryTime,
+      photoCount: result.photoCount,
+      pendingSync: result.status == ParkingSessionStatus.pendingSync,
+      loyaltyVisits: _loyaltyStatus?.visits,
+      loyaltyRequired: _loyaltyStatus?.required,
+      evidenceUrl: evidenceUrl,
+    );
+    await showReceipt(
+      context,
+      data,
+      onPrint: () => showReceiptPrintSheet(context, data),
+    );
+    if (mounted) {
+      _plateFocus.requestFocus();
+    }
+  }
+
+  void _refreshFromActivity() {
+    unawaited(context.read<CheckInCubit>().loadOpenSessions());
+    unawaited(_loadHolds());
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return RealtimeActivityListener(
+      onActivity: _refreshFromActivity,
+      child: _scaffold(context, l10n),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, AppLocalizations l10n) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Check-in'),
-        actions: const [SyncBadge()],
+        title: Text(l10n.checkInTitle),
+        actions: const [NotificationBell(), EmergencyAction(), SyncBadge()],
       ),
-      body: BlocListener<CheckInCubit, CheckInState>(
-        listenWhen: (previous, current) =>
-            submissionJustFailed(previous.submission, current.submission) ||
-            submissionJustSucceeded(previous.submission, current.submission),
-        listener: _onSubmission,
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.all(16),
-              sliver: SliverToBoxAdapter(child: _buildForm(context)),
-            ),
-            const SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverToBoxAdapter(child: _SessionsHeader()),
-            ),
-            const _OpenSessionsSliver(),
-          ],
+      bottomNavigationBar: CheckInSubmitBar(
+        plate: _plateController.text,
+        categoryId: _categoryId,
+        onSubmit: (lookup) => _submit(context, lookup),
+      ),
+      body: PlateScanListener(
+        onDetected: _onPlateDetected,
+        onUnreadable: _onPlateUnreadable,
+        child: BlocListener<CheckInCubit, CheckInState>(
+          listenWhen: (previous, current) =>
+              submissionJustFailed(previous.submission, current.submission) ||
+              submissionJustSucceeded(previous.submission, current.submission),
+          listener: _onSubmission,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(Space.md),
+                sliver: SliverToBoxAdapter(child: _buildForm(context)),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                sliver: SliverToBoxAdapter(
+                  child: SessionsHeader(
+                    open: _sessionsOpen,
+                    onToggle: () =>
+                        setState(() => _sessionsOpen = !_sessionsOpen),
+                  ),
+                ),
+              ),
+              if (_sessionsOpen)
+                OpenSessionsSliver(
+                  onMarkExit: widget.onMarkExit,
+                  onRegister: _plateFocus.requestFocus,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -197,246 +582,172 @@ class _CheckInPageState extends State<CheckInPage> {
 
   Widget _buildForm(BuildContext context) {
     return BlocConsumer<VehicleLookupCubit, VehicleLookupState>(
-      listenWhen: (previous, current) => current is VehicleLookupNotFound,
-      listener: (context, _) => setState(() => _categoryId = null),
+      listenWhen: (previous, current) =>
+          current is VehicleLookupNotFound || current is VehicleLookupFound,
+      listener: (context, lookup) {
+        if (lookup is VehicleLookupFound) {
+          _refreshQuote(lookup.vehicle.categoryId);
+          return;
+        }
+        setState(() {
+          _categoryId = null;
+          _spotId = _requestedSpotId;
+        });
+      },
       builder: (context, lookup) => _buildFormFields(context, lookup),
     );
   }
 
+  /// Open session for the typed plate, if the local list knows it.
+  ParkingSession? _openSessionFor(String plate) {
+    try {
+      return openSessionIn(context.watch<CheckInCubit>().state.sessions, plate);
+    } on ProviderNotFoundException {
+      // Isolated tests may not provide the sessions cubit.
+      return null;
+    }
+  }
+
   Widget _buildFormFields(BuildContext context, VehicleLookupState lookup) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.canScan) ...[
-          FilledButton.icon(
-            onPressed: () => _scanPlate(context),
-            icon: const Icon(Icons.camera_alt),
-            label: const Text('Scan plate'),
-          ),
-          const SizedBox(height: 8),
-        ],
-        TextField(
-          controller: _plateController,
-          decoration: const InputDecoration(labelText: 'Plate'),
-          textCapitalization: TextCapitalization.characters,
-          textInputAction: TextInputAction.done,
-          onChanged: _onPlateChanged,
-          onSubmitted: (_) => _lookupNow(),
+        SectionHeader(
+          icon: Icons.directions_car_outlined,
+          title: l10n.checkInVehicleSection,
+          subtitle: l10n.checkInVehicleHint,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
+        SessionPulse(holds: _activeHolds.length),
+        const SizedBox(height: Space.sm),
+        PlateActions(
+          canScan: widget.canScan,
+          onScan: _scanPlate,
+          holdCount: _activeHolds.length,
+          onFindHold: _pickHoldByCode,
+        ),
+        _buildPlateField(context),
+        _buildPlateHints(context),
+        const SizedBox(height: Space.sm),
         VehicleLookupSection(state: lookup, registration: _buildRegistration),
-        const SizedBox(height: 16),
-        _buildPhotos(context),
-        const SizedBox(height: 16),
-        BlocSelector<CheckInCubit, CheckInState, bool>(
-          selector: (state) => state.submission.isInProgress,
-          builder: (context, submitting) =>
-              _buildSubmit(context, submitting, lookup),
+        SpotSection(
+          lookup: lookup,
+          categoryId: _categoryId,
+          selectedId: _spotId,
+          onSelected: (id) => setState(() => _spotId = id),
+          onStale: () => setState(() => _spotId = null),
+        ),
+        SwitchListTile(
+          key: const Key('check_in_left_keys'),
+          contentPadding: EdgeInsets.zero,
+          value: _leftKeys,
+          onChanged: (value) => setState(() => _leftKeys = value),
+          title: Text(l10n.checkInLeftKeys),
+          subtitle: Text(l10n.checkInLeftKeysHint),
+          secondary: const Icon(Icons.key_outlined),
+        ),
+        const SizedBox(height: Space.md),
+        EvidenceSection(
+          photos: _photos,
+          video: _video,
+          onAddPhoto: _addPhoto,
+          onRemovePhoto: _removePhoto,
+          onPickVideo: _pickVideo,
+          onRemoveVideo: () => setState(() => _video = null),
         ),
       ],
     );
   }
 
-  Widget _buildPhotos(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Evidence photos (${_photos.length}/${EvidencePolicy.maxPhotos})'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < _photos.length; i++)
-              _buildThumbnail(context, i),
-            OutlinedButton(
-              onPressed: _photoLimitReached ? null : _addPhoto,
-              child: const Icon(Icons.add_a_photo, semanticLabel: 'Add photo'),
-            ),
-          ],
-        ),
-        if (_photoLimitReached)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Maximum ${EvidencePolicy.maxPhotos} photos per check-in',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-      ],
+  /// Desktop/web take the cursor on open (type the plate right away); touch
+  /// devices do not, so the keyboard never pops up uninvited.
+  Widget _buildPlateField(BuildContext context) => PlateInputField(
+    controller: _plateController,
+    focusNode: _plateFocus,
+    autofocus: isDesktopLike,
+    onChanged: _onPlateChanged,
+    onSubmitted: _onPlateSubmitted,
+    formatHint: true,
+    onKeypad: () => showPlateKeypad(
+      context,
+      controller: _plateController,
+      maxLength: PlateInputField.maxLength,
+      onChanged: _onPlateChanged,
+    ),
+  );
+
+  /// Enter looks the plate up; Enter again on a resolved, submittable plate
+  /// registers the entry (no mouse needed for a repeat customer).
+  void _onPlateSubmitted(String _) {
+    final lookup = context.read<VehicleLookupCubit>().state;
+    final state = context.read<CheckInCubit>().state;
+    final typed = _plateController.text.replaceAll(RegExp(r'\s'), '');
+    final resolved =
+        lookup is VehicleLookupFound &&
+        lookup.vehicle.plate.toUpperCase() == typed.toUpperCase();
+    final ready = canSubmitCheckIn(
+      state: state,
+      lookup: lookup,
+      plate: typed,
+      categoryId: _categoryId,
     );
+    if (resolved && ready) {
+      _submit(context, lookup);
+    } else {
+      _lookupNow();
+    }
   }
 
-  Widget _buildThumbnail(BuildContext context, int index) {
-    final cacheWidth = (_thumbnailSize * MediaQuery.devicePixelRatioOf(context))
-        .round();
-    return SizedBox(
-      width: _thumbnailSize,
-      height: _thumbnailSize,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.memory(
-              _photos[index].bytes,
-              fit: BoxFit.cover,
-              cacheWidth: cacheWidth,
-              gaplessPlayback: true,
-            ),
-          ),
-          Positioned(
-            right: 0,
-            top: 0,
-            child: GestureDetector(
-              onTap: () => _removePhoto(index),
-              child: const CircleAvatar(
-                radius: 10,
-                child: Icon(
-                  Icons.close,
-                  size: 14,
-                  semanticLabel: 'Remove photo',
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubmit(
-    BuildContext context,
-    bool submitting,
-    VehicleLookupState lookup,
-  ) {
-    return FilledButton(
-      onPressed: _canSubmit(submitting, lookup)
-          ? () => _submit(context, lookup)
-          : null,
-      child: submitting
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Text('Submit check-in'),
-    );
-  }
-
-  Widget _buildRegistration(VehicleLookupNotFound lookup) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'New vehicle',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<int>(
-          key: ObjectKey(lookup),
-          initialValue: _categoryId,
-          decoration: const InputDecoration(
-            labelText: 'Category',
-            helperText: 'Required to register this plate',
-          ),
-          items: [
-            for (final category in lookup.categories)
-              if (category.id != null)
-                DropdownMenuItem(
-                  value: category.id,
-                  child: Text(category.name),
-                ),
-          ],
-          onChanged: (value) => setState(() => _categoryId = value),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _colorController,
-          decoration: const InputDecoration(labelText: 'Color (optional)'),
-          textCapitalization: TextCapitalization.words,
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _brandController,
-          decoration: const InputDecoration(labelText: 'Brand (optional)'),
-          textCapitalization: TextCapitalization.words,
-        ),
-      ],
-    );
-  }
-}
-
-class _SessionsHeader extends StatelessWidget {
-  const _SessionsHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Divider(height: 32),
-        Text('Open sessions', style: TextStyle(fontWeight: FontWeight.bold)),
-        SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-/// Lazily built list of open sessions; rebuilds only when the list (or its
-/// load status) changes, never on form submissions.
-class _OpenSessionsSliver extends StatelessWidget {
-  const _OpenSessionsSliver();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<CheckInCubit, CheckInState>(
-      buildWhen: (previous, current) =>
-          previous.status != current.status ||
-          previous.sessions != current.sessions,
-      builder: (context, state) {
-        if (state.status == SessionsStatus.loading && state.sessions.isEmpty) {
-          return const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          );
+  Widget _buildPlateHints(BuildContext context) {
+    final plate = _plateController.text;
+    final inside = _openSessionFor(plate);
+    return PlateHints(
+      showLoyalty: serviceLocator.isRegistered<LoyaltyStatusCubit>(),
+      suggestions: _knownPlates.suggestionsFor(plate),
+      onPick: _pickPlate,
+      insidePlate: inside?.plate,
+      onChargeInside: () =>
+          (widget.onMarkExit ?? markExit)(context, inside!.plate),
+      repeatPlate: plate.trim().isEmpty ? _lastPlate : null,
+      onRepeat: _repeatLastPlate,
+      hold: holdForPlate(_activeHolds, plate),
+      onCancelHold: () {
+        final hold = holdForPlate(_activeHolds, plate);
+        if (hold != null) {
+          unawaited(_cancelHold(hold));
         }
-        if (state.sessions.isEmpty) {
-          return SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(state.loadError ?? 'No open sessions'),
-            ),
-          );
-        }
-        return SliverList.builder(
-          itemCount: state.sessions.length,
-          itemBuilder: (context, index) =>
-              _SessionTile(session: state.sessions[index]),
-        );
       },
     );
   }
-}
 
-class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session});
+  Widget _buildRegistration(VehicleLookupNotFound lookup) => RegistrationForm(
+    lookup: lookup,
+    categoryId: _categoryId,
+    onCategory: _selectCategory,
+    colorController: _colorController,
+    brandController: _brandController,
+  );
 
-  final ParkingSession session;
+  void _selectCategory(int? id) {
+    setState(() {
+      _categoryId = id;
+      _spotId = _requestedSpotId;
+    });
+    _refreshQuote(id);
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(session.plate),
-      subtitle: Text(
-        'Entry: ${session.entryTime.toLocal()} · Photos: ${session.photoCount}',
-      ),
-      trailing: session.status == ParkingSessionStatus.pendingSync
-          ? const Chip(label: Text('Pending sync'))
-          : null,
-    );
+  /// The check-in price chip is a convenience: a missing cubit (isolated
+  /// tests) or a failed quote never blocks the form.
+  void _refreshQuote(int? categoryId) {
+    if (categoryId == null || categoryId == _quoteCategoryId) {
+      return;
+    }
+    _quoteCategoryId = categoryId;
+    try {
+      unawaited(context.read<PriceQuoteCubit>().load(categoryId));
+    } on ProviderNotFoundException {
+      // No chip in this context.
+    }
   }
 }

@@ -4,26 +4,87 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/presentation/monthly_passes_page.dart';
+import 'package:parking_management/app/di/injection.dart';
+import 'package:parking_management/features/customer_messages/domain/repositories/customer_message_repository.dart';
+import 'package:parking_management/features/settings/application/branding_cubit.dart';
+import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass_payment.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/pass_renewal_offer_summary.dart';
+import 'package:parking_management/features/tariffs/domain/entities/tariff.dart';
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 
+import '../../../helpers/fake_customer_message_repository.dart';
 import '../../../helpers/fake_monthly_pass_repository.dart';
+import '../../../helpers/fake_settings_repository.dart';
+import '../../../helpers/fake_tariff_repository.dart';
 import '../../../helpers/fake_vehicle_repository.dart';
 import '../../../helpers/test_app.dart';
 
 void main() {
   late FakeMonthlyPassRepository repository;
 
-  Future<void> pumpPage(WidgetTester tester, {Failure? listError}) async {
-    repository = FakeMonthlyPassRepository()..listError = listError;
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    Failure? listError,
+    String? ownerPhone,
+    bool whatsappAuto = false,
+    List<Vehicle>? vehicles,
+    List<MonthlyPass>? passes,
+    List<MonthlyPassPayment>? pending,
+    List<Tariff>? tariffs,
+    String? ownerName,
+    bool passRenewalLinks = false,
+    bool onlinePayments = false,
+    List<PassRenewalOfferSummary> offers = const [],
+  }) async {
+    repository = FakeMonthlyPassRepository()
+      ..listError = listError
+      ..offers = offers;
+    if (passes != null) {
+      repository.passes = passes;
+    }
+    if (pending != null) {
+      repository.pending = pending;
+    }
+    final branding = BrandingCubit(
+      FakeParkingSettingsRepository(
+        ParkingSettings(
+          whatsappAuto: whatsappAuto,
+          passRenewalEnabled: passRenewalLinks,
+          passRenewalPaymentLinks: passRenewalLinks,
+          onlinePaymentsEnabled: onlinePayments || passRenewalLinks,
+        ),
+      ),
+    );
+    addTearDown(branding.close);
+    await branding.load();
     await tester.pumpWidget(
       testApp(
-        BlocProvider<MonthlyPassesCubit>(
-          create: (_) => MonthlyPassesCubit(
-            repository,
-            FakeVehicleRepository(const [
-              Vehicle(id: 1, plate: 'ABC123', categoryId: 1),
-            ]),
-          ),
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<MonthlyPassesCubit>(
+              create: (_) => MonthlyPassesCubit(
+                repository,
+                FakeVehicleRepository(
+                  vehicles ??
+                      [
+                        Vehicle(
+                          id: 1,
+                          plate: 'ABC123',
+                          categoryId: 1,
+                          ownerPhone: ownerPhone,
+                          ownerName: ownerName,
+                        ),
+                      ],
+                ),
+                tariffs == null
+                    ? null
+                    : (FakeTariffRepository()..tariffs = tariffs),
+              ),
+            ),
+            BlocProvider<BrandingCubit>.value(value: branding),
+          ],
           child: const MonthlyPassesPage(),
         ),
       ),
@@ -39,6 +100,8 @@ void main() {
     expect(find.text('Mensualidades'), findsOneWidget);
     expect(find.text('ABC123'), findsOneWidget);
     expect(find.text('1/1/2026 – 31/1/2026 · \$100.000'), findsOneWidget);
+    // The sample pass ended in January, so it is shown as expired.
+    expect(find.text('Vencida'), findsOneWidget);
   });
 
   testWidgets('Failure: a failed toggle keeps the list and shows a SnackBar', (
@@ -110,5 +173,267 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
+  testWidgets(
+    'Success: a pass with a customer phone offers the WhatsApp notice',
+    (tester) async {
+      await pumpPage(tester, ownerPhone: '+57 300 111 2233');
+
+      expect(find.byTooltip('Avisar por WhatsApp'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Success: the pass shows the owner name when known', (
+    tester,
+  ) async {
+    await pumpPage(tester, ownerName: 'Paul Realpe');
+
+    expect(find.text('Propietario: Paul Realpe'), findsOneWidget);
+  });
+
+  testWidgets('Security: no phone means no WhatsApp action', (tester) async {
+    await pumpPage(tester);
+
+    expect(find.byTooltip('Avisar por WhatsApp'), findsNothing);
+  });
+
+  testWidgets('Success: automated mode queues the reminder instead of wa.me', (
+    tester,
+  ) async {
+    final messages = FakeCustomerMessageRepository();
+    serviceLocator.registerSingleton<CustomerMessageRepository>(messages);
+    addTearDown(serviceLocator.reset);
+
+    await pumpPage(tester, ownerPhone: '+57 300 111 2233', whatsappAuto: true);
+
+    await tester.tap(find.byTooltip('Avisar por WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(messages.sent, hasLength(1));
+    expect(messages.sent.single.template, 'pass_expiry');
+    expect(messages.sent.single.params.first, 'ABC123');
+    expect(find.text('Mensaje en cola de WhatsApp'), findsOneWidget);
+  });
+
+  testWidgets('Success: the plate search narrows the passes', (tester) async {
+    await pumpPage(
+      tester,
+      vehicles: const [
+        Vehicle(id: 1, plate: 'ABC123', categoryId: 1),
+        Vehicle(id: 2, plate: 'XYZ999', categoryId: 1),
+      ],
+      passes: [
+        samplePass,
+        MonthlyPass(
+          id: 2,
+          vehicleId: 2,
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 1, 31),
+          amount: 100000,
+        ),
+      ],
+    );
+
+    await tester.enterText(find.byType(TextField), 'xyz');
+    await tester.pumpAndSettle();
+
+    expect(find.text('ABC123'), findsNothing);
+    expect(find.text('XYZ999'), findsOneWidget);
+  });
+
+  testWidgets('Success: the owner search matches names and phones', (
+    tester,
+  ) async {
+    await pumpPage(tester, ownerName: 'Juan Perez', ownerPhone: '3001112233');
+
+    await tester.enterText(find.byType(TextField), 'juan');
+    await tester.pumpAndSettle();
+    expect(find.text('ABC123'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField), '300111');
+    await tester.pumpAndSettle();
+    expect(find.text('ABC123'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('ABC123'), findsNothing);
+  });
+
+  testWidgets('Success: the monthly tariff prefills the new pass amount', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      tariffs: const [
+        Tariff(id: 9, categoryId: 1, type: TariffType.monthly, amount: 120000),
+      ],
+    );
+
+    await tester.tap(find.byTooltip('Agregar mensualidad'));
+    await tester.pumpAndSettle();
+
+    final amount = tester.widget<TextFormField>(
+      find.byKey(const Key('monthly_pass_amount')),
+    );
+    expect(amount.controller?.text, '120000');
+  });
+
+  testWidgets('Success: the active filter hides expired passes', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await pumpPage(
+      tester,
+      vehicles: const [
+        Vehicle(id: 1, plate: 'ABC123', categoryId: 1),
+        Vehicle(id: 2, plate: 'XYZ999', categoryId: 1),
+      ],
+      passes: [
+        samplePass,
+        MonthlyPass(
+          id: 2,
+          vehicleId: 2,
+          startDate: now.subtract(const Duration(days: 2)),
+          endDate: now.add(const Duration(days: 20)),
+          amount: 100000,
+        ),
+      ],
+    );
+
+    expect(find.text('ABC123'), findsOneWidget);
+    expect(find.text('XYZ999'), findsOneWidget);
+
+    await tester.tap(find.text('Solo vigentes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ABC123'), findsNothing);
+    expect(find.text('XYZ999'), findsOneWidget);
+    expect(find.text('1 mensualidades'), findsOneWidget);
+  });
+
+  testWidgets('Success: pending payments are summarized', (tester) async {
+    await pumpPage(tester, pending: [samplePayment]);
+
+    expect(find.text('Pagos pendientes'), findsWidgets);
+    expect(find.text('1'), findsWidgets);
+    expect(find.text('\$100.000'), findsWidgets);
+  });
+
+  testWidgets('Failure: a search with no matches explains itself', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.enterText(find.byType(TextField), 'QQQ');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ninguna mensualidad coincide con «QQQ»'), findsOneWidget);
+  });
+
+  testWidgets('Success: collecting a pending payment is confirmed', (
+    tester,
+  ) async {
+    await pumpPage(tester, pending: [samplePayment]);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Cobrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pago de mensualidad registrado'), findsOneWidget);
+    expect(repository.paid, [7]);
+  });
+
+  testWidgets('Success: an expiring pass can be renewed in place', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    expect(find.text('Renovar 30 días'), findsOneWidget);
+    await tester.tap(find.text('Renovar 30 días'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Renovar la mensualidad?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Renovar 30 días'));
+    await tester.pumpAndSettle();
+
+    final update = repository.updates.single;
+    expect(update.startDate, isNotNull);
+    expect(update.endDate!.difference(update.startDate!).inDays, 29);
+    expect(find.text('Mensualidad renovada 30 días'), findsOneWidget);
+  });
+
+  testWidgets('Empty: no passes offers the first one', (tester) async {
+    await pumpPage(tester, passes: []);
+
+    expect(find.text('Aún no hay mensualidades'), findsOneWidget);
+    expect(
+      find.text(
+        'Crea una mensualidad para cobrar por adelantado y agilizar la salida.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Agregar mensualidad'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('Success: an open offer shows the link-sent chip', (tester) async {
+    await pumpPage(
+      tester,
+      ownerPhone: '3001112233',
+      passRenewalLinks: true,
+      offers: const [
+        PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
+      ],
+    );
+
+    expect(find.text('Enlace enviado'), findsOneWidget);
+  });
+
+  testWidgets('Success: a paid offer shows the renewed-online chip', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      ownerPhone: '3001112233',
+      passRenewalLinks: true,
+      offers: const [
+        PassRenewalOfferSummary(monthlyPassId: 1, status: 'paid'),
+      ],
+    );
+
+    expect(find.text('Renovada en línea'), findsOneWidget);
+  });
+
+  testWidgets('Security: the renewal action is hidden without a phone', (
+    tester,
+  ) async {
+    await pumpPage(tester, passRenewalLinks: true);
+
+    expect(find.byIcon(Icons.link), findsNothing);
+  });
+
+  testWidgets('Security: the renewal action is hidden when links are off', (
+    tester,
+  ) async {
+    await pumpPage(tester, ownerPhone: '3001112233', whatsappAuto: true);
+
+    expect(find.byIcon(Icons.link), findsNothing);
+  });
+
+  testWidgets('Success: sending the link queues it on WhatsApp', (tester) async {
+    await pumpPage(
+      tester,
+      ownerPhone: '3001112233',
+      passRenewalLinks: true,
+    );
+
+    await tester.tap(find.byIcon(Icons.link));
+    await tester.pumpAndSettle();
+
+    expect(repository.renewalLinks, [1]);
+    expect(find.text('Enlace en cola de WhatsApp'), findsOneWidget);
   });
 }

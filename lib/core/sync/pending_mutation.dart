@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 
 /// Which aggregate a queued mutation targets. Persisted as `.name`, which is
 /// byte-identical to the legacy string values, so old queues still parse.
-enum MutationEntity { vehicle, tariff, category, checkIn, checkOut }
+enum MutationEntity { vehicle, tariff, category, checkIn, checkOut, settings }
 
 /// What to do with the entity. Persisted as `.name` (legacy compatible).
 enum MutationOperation { create, update, delete, close }
@@ -29,12 +29,19 @@ class PendingMutation extends Equatable {
     this.lastError,
     this.nextAttemptAt,
     this.deadLettered = false,
+    this.baseVersion,
+    this.baseSnapshotJson,
+    this.needsResolution = false,
+    this.conflictKind,
+    this.serverJson,
+    this.userKey,
   });
 
   final MutationEntity entityType;
   final MutationOperation operation;
 
-  /// The server-assigned id, or `null` for a `checkIn` `create` mutation.
+  /// The server-assigned id, or `null` for a `checkIn` `create` mutation and
+  /// for `settings` updates (the record is a singleton).
   final int? entityId;
 
   /// `jsonEncode`-d payload map; `null` for `delete`.
@@ -46,8 +53,106 @@ class PendingMutation extends Equatable {
   /// Earliest time the next replay may run (exponential backoff).
   final DateTime? nextAttemptAt;
 
-  /// Parked for the operator to resolve; never replayed automatically.
+  /// An unrecoverable failure: shown, never retried.
   final bool deadLettered;
+
+  /// The row version the edit was based on (`null` for a legacy entry).
+  final int? baseVersion;
+
+  /// The cached row (JSON) at the moment of the edit, for the merge.
+  final String? baseSnapshotJson;
+
+  /// Parked for the operator: never replayed until they choose.
+  final bool needsResolution;
+
+  /// `edited` (someone changed a field we also changed) or `deleted`.
+  final String? conflictKind;
+
+  /// The row the server had when the conflict was detected.
+  final String? serverJson;
+
+  /// Who queued the entry: the normalized username of the signed-in user
+  /// (`public.users.id` is missing on the fallback profile, the username is
+  /// always there). Only that user's session replays it. `null` for entries
+  /// written by builds older than the per-user outbox (see
+  /// `UserScopedSyncOutbox`).
+  final String? userKey;
+
+  /// Stamps the owner unless one is already recorded.
+  PendingMutation ownedBy(String user) =>
+      userKey != null ? this : _copyWithOwner(user);
+
+  /// Marker stored in [lastError] when a legacy entry (no [userKey]) is parked
+  /// for manual review instead of being replayed by an arbitrary user.
+  static const legacyOwnerUnknown = 'LegacyOwnerUnknown';
+
+  /// Whether [user]'s session may replay this entry: only their own. Legacy,
+  /// unowned entries are never replayed automatically.
+  bool replayableBy(String user) => userKey == user;
+
+  /// Whether this is a pending entry written before owners were recorded.
+  bool get isLegacyPending => userKey == null && state == 'pending';
+
+  /// Parks a legacy entry for manual review.
+  PendingMutation asLegacyDeadLetter() =>
+      recordFailure(legacyOwnerUnknown, deadLettered: true);
+
+  /// Returns a dead letter to the queue with a clean retry state.
+  PendingMutation retried() => _copy(
+    attempts: 0,
+    lastError: null,
+    nextAttemptAt: null,
+    deadLettered: false,
+  );
+
+  /// `pending`, `conflict` or `deadLetter` (the only three shapes a queue
+  /// entry can have).
+  String get state => needsResolution
+      ? 'conflict'
+      : deadLettered
+      ? 'deadLetter'
+      : 'pending';
+
+  Map<String, dynamic>? decodeBaseSnapshot() => baseSnapshotJson == null
+      ? null
+      : jsonDecode(baseSnapshotJson!) as Map<String, dynamic>;
+
+  Map<String, dynamic>? decodeServerRow() => serverJson == null
+      ? null
+      : jsonDecode(serverJson!) as Map<String, dynamic>;
+
+  /// Parks this entry as a conflict (the operator decides what to keep).
+  PendingMutation asConflict({
+    required String kind,
+    Map<String, dynamic>? serverRow,
+  }) => _copy(
+    attempts: attempts,
+    lastError: lastError,
+    nextAttemptAt: null,
+    deadLettered: false,
+    baseVersion: baseVersion,
+    baseSnapshotJson: baseSnapshotJson,
+    needsResolution: true,
+    conflictKind: kind,
+    serverJson: serverRow == null ? null : jsonEncode(serverRow),
+  );
+
+  /// Sends the merged fields from a newer base (after an auto-merge or a
+  /// "keep mine" choice).
+  PendingMutation rebased({
+    required int baseVersion,
+    required String? payloadJson,
+    required String baseSnapshotJson,
+  }) => PendingMutation(
+    entityType: entityType,
+    operation: operation,
+    entityId: entityId,
+    payloadJson: payloadJson,
+    enqueuedAt: enqueuedAt,
+    baseVersion: baseVersion,
+    baseSnapshotJson: baseSnapshotJson,
+    userKey: userKey,
+  );
 
   /// The decoded payload map (empty for payload-less mutations).
   Map<String, dynamic> decodePayload() => payloadJson == null
@@ -67,34 +172,46 @@ class PendingMutation extends Equatable {
   );
 
   /// Returns a copy whose payload is replaced by [payloadJson].
-  PendingMutation withPayload(String payloadJson) => PendingMutation(
-    entityType: entityType,
-    operation: operation,
-    entityId: entityId,
-    payloadJson: payloadJson,
-    enqueuedAt: enqueuedAt,
+  PendingMutation withPayload(String payloadJson) => _copy(
     attempts: attempts,
     lastError: lastError,
     nextAttemptAt: nextAttemptAt,
     deadLettered: deadLettered,
+    payloadJson: payloadJson,
   );
 
   PendingMutation _copy({
     required int attempts,
-    required String lastError,
+    required String? lastError,
     required DateTime? nextAttemptAt,
     required bool deadLettered,
+    String? payloadJson,
+    int? baseVersion,
+    bool clearBaseVersion = false,
+    String? baseSnapshotJson,
+    bool? needsResolution,
+    String? conflictKind,
+    String? serverJson,
   }) => PendingMutation(
     entityType: entityType,
     operation: operation,
     entityId: entityId,
-    payloadJson: payloadJson,
+    payloadJson: payloadJson ?? this.payloadJson,
     enqueuedAt: enqueuedAt,
     attempts: attempts,
     lastError: lastError,
     nextAttemptAt: nextAttemptAt,
     deadLettered: deadLettered,
+    baseVersion: clearBaseVersion ? null : (baseVersion ?? this.baseVersion),
+    baseSnapshotJson: baseSnapshotJson ?? this.baseSnapshotJson,
+    needsResolution: needsResolution ?? this.needsResolution,
+    conflictKind: conflictKind ?? this.conflictKind,
+    serverJson: serverJson ?? this.serverJson,
+    userKey: userKey,
   );
+
+  PendingMutation _copyWithOwner(String owner) =>
+      PendingMutation.fromJson({...toJson(), 'userKey': owner});
 
   Map<String, dynamic> toJson() => {
     'entityType': entityType.name,
@@ -105,7 +222,15 @@ class PendingMutation extends Equatable {
     'attempts': attempts,
     'lastError': lastError,
     'nextAttemptAt': nextAttemptAt?.toIso8601String(),
-    'deadLettered': deadLettered,
+    // An older build ignores the conflict fields; writing `deadLettered` for
+    // a parked conflict keeps it from replaying blindly.
+    'deadLettered': deadLettered || needsResolution,
+    'baseVersion': baseVersion,
+    'baseSnapshotJson': baseSnapshotJson,
+    'needsResolution': needsResolution,
+    'conflictKind': conflictKind,
+    'serverJson': serverJson,
+    'userKey': userKey,
   };
 
   factory PendingMutation.fromJson(Map<String, dynamic> json) =>
@@ -118,7 +243,17 @@ class PendingMutation extends Equatable {
         attempts: json['attempts'] as int? ?? 0,
         lastError: json['lastError'] as String?,
         nextAttemptAt: _parseDate(json['nextAttemptAt']),
-        deadLettered: json['deadLettered'] as bool? ?? false,
+        // An entry parked as a conflict is not a dead letter, even though its
+        // JSON says so for older builds.
+        deadLettered:
+            (json['deadLettered'] as bool? ?? false) &&
+            !(json['needsResolution'] as bool? ?? false),
+        baseVersion: json['baseVersion'] as int?,
+        baseSnapshotJson: json['baseSnapshotJson'] as String?,
+        needsResolution: json['needsResolution'] as bool? ?? false,
+        conflictKind: json['conflictKind'] as String?,
+        serverJson: json['serverJson'] as String?,
+        userKey: json['userKey'] as String?,
       );
 
   static T _parse<T extends Enum>(List<T> values, Object? raw) {
@@ -143,5 +278,11 @@ class PendingMutation extends Equatable {
     lastError,
     nextAttemptAt,
     deadLettered,
+    baseVersion,
+    baseSnapshotJson,
+    needsResolution,
+    conflictKind,
+    serverJson,
+    userKey,
   ];
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -40,7 +41,7 @@ class PlateScanListener extends StatelessWidget {
   void _listener(BuildContext context, PlateScanningState state) {
     switch (state) {
       case PlateScanningSuccess(:final candidatePlate):
-        HapticFeedback.mediumImpact();
+        unawaited(HapticFeedback.mediumImpact());
         onDetected(candidatePlate);
       case PlateScanningFailure(:final message, :final failure):
         onUnreadable(context.l10n.errorText(message, failure), '');

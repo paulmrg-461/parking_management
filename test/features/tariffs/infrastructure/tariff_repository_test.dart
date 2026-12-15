@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/lot/lot_session.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:parking_management/app/di/hive_registrar.g.dart';
@@ -18,6 +19,8 @@ class _FakeRemote implements TariffRemoteDataSource {
 
   final bool failWithNetwork;
   int deleteCalls = 0;
+  int? sentBaseVersion;
+  VersionConflictFailure? conflict;
 
   @override
   Future<List<Tariff>> list() async {
@@ -25,7 +28,13 @@ class _FakeRemote implements TariffRemoteDataSource {
       throw const NetworkFailure('offline');
     }
     return const [
-      Tariff(id: 1, categoryId: 1, type: TariffType.hourly, amount: 3000),
+      Tariff(
+        id: 1,
+        categoryId: 1,
+        type: TariffType.hourly,
+        amount: 3000,
+        version: 2,
+      ),
     ];
   }
 
@@ -35,7 +44,16 @@ class _FakeRemote implements TariffRemoteDataSource {
   }
 
   @override
-  Future<Tariff> update(int id, Map<String, dynamic> payload) async {
+  Future<Tariff> update(
+    int id,
+    Map<String, dynamic> payload, {
+    int? baseVersion,
+  }) async {
+    sentBaseVersion = baseVersion;
+    final error = conflict;
+    if (error != null) {
+      throw error;
+    }
     if (failWithNetwork) {
       throw const NetworkFailure('offline');
     }
@@ -50,7 +68,7 @@ class _FakeRemote implements TariffRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id) async {
+  Future<void> delete(int id, {int? baseVersion}) async {
     if (failWithNetwork) {
       throw const NetworkFailure('offline');
     }
@@ -77,8 +95,11 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  TariffRepositoryImpl repository(_FakeRemote remote) =>
-      TariffRepositoryImpl(remote, HiveTariffLocalDataSource(), outbox);
+  TariffRepositoryImpl repository(_FakeRemote remote) => TariffRepositoryImpl(
+    remote,
+    HiveTariffLocalDataSource(LotSession()),
+    outbox,
+  );
 
   test('list returns remote tariffs and caches them', () async {
     final result = await repository(_FakeRemote()).list();
@@ -87,7 +108,7 @@ void main() {
   });
 
   test('list falls back to the local cache on network failure', () async {
-    final local = HiveTariffLocalDataSource();
+    final local = HiveTariffLocalDataSource(LotSession());
     await TariffRepositoryImpl(_FakeRemote(), local, outbox).list();
 
     final offline = TariffRepositoryImpl(
@@ -109,7 +130,7 @@ void main() {
   });
 
   test('update queues the mutation and returns an optimistic result on network failure', () async {
-    final local = HiveTariffLocalDataSource();
+    final local = HiveTariffLocalDataSource(LotSession());
     await TariffRepositoryImpl(_FakeRemote(), local, outbox).list();
 
     final offline = TariffRepositoryImpl(
@@ -132,7 +153,7 @@ void main() {
   });
 
   test('delete removes the local cache entry and queues the mutation on network failure', () async {
-    final local = HiveTariffLocalDataSource();
+    final local = HiveTariffLocalDataSource(LotSession());
     await TariffRepositoryImpl(_FakeRemote(), local, outbox).list();
 
     final offline = TariffRepositoryImpl(
@@ -155,7 +176,7 @@ void main() {
     () async {
       final offline = TariffRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
-        HiveTariffLocalDataSource(),
+        HiveTariffLocalDataSource(LotSession()),
         outbox,
       );
 
@@ -170,7 +191,7 @@ void main() {
   test(
     'Security: offline update never invents categoryId 0 in the cache',
     () async {
-      final local = HiveTariffLocalDataSource();
+      final local = HiveTariffLocalDataSource(LotSession());
       final offline = TariffRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         local,
@@ -182,6 +203,32 @@ void main() {
         throwsA(isA<NetworkFailure>()),
       );
       expect(await local.readAll(), isEmpty);
+    },
+  );
+
+  test(
+    'Success: an edit sends the cached version and parks a conflict',
+    () async {
+      final local = HiveTariffLocalDataSource(LotSession());
+      final remote = _FakeRemote();
+      final repository = TariffRepositoryImpl(remote, local, outbox);
+      await repository.list();
+
+      await repository.update(const UpdateTariffCommand(id: 1, amount: 5000));
+      expect(remote.sentBaseVersion, 2);
+
+      remote.conflict = VersionConflictFailure({
+        'id': 1,
+        'category_id': 1,
+        'type': 'hourly',
+        'amount': 4000,
+        'version': 3,
+      });
+      await expectLater(
+        repository.update(const UpdateTariffCommand(id: 1, amount: 6000)),
+        throwsA(isA<VersionConflictFailure>()),
+      );
+      expect((await outbox.listConflicts()).single.value.entityId, 1);
     },
   );
 }

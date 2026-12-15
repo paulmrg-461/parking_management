@@ -1,10 +1,18 @@
+import 'dart:async';
 import 'package:cross_file/cross_file.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/categories/domain/entities/category.dart';
+import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
+import 'package:parking_management/core/theme/tokens.dart';
+import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
+import 'package:parking_management/features/spots/domain/entities/parking_spot.dart';
+import 'package:parking_management/features/check_out/domain/entities/occupancy_snapshot.dart';
 import 'package:parking_management/features/categories/domain/repositories/category_repository.dart';
 import 'package:parking_management/features/check_in/application/check_in_cubit.dart';
 import 'package:parking_management/features/check_in/application/create_check_in.dart';
@@ -13,7 +21,15 @@ import 'package:parking_management/features/check_in/domain/entities/new_vehicle
 import 'package:parking_management/features/check_in/domain/entities/parking_session.dart';
 import 'package:parking_management/features/check_in/domain/repositories/check_in_repository.dart';
 import 'package:parking_management/features/check_in/presentation/check_in_page.dart';
+import 'package:parking_management/features/loyalty/application/loyalty_status_cubit.dart';
+import 'package:parking_management/app/di/injection.dart';
 import 'package:parking_management/core/error/failure.dart';
+import 'package:parking_management/core/network/connectivity_cubit.dart';
+import 'package:parking_management/core/network/connectivity_service.dart';
+import 'package:parking_management/core/storage/key_value_store.dart';
+import 'package:parking_management/core/widgets/qr_code.dart';
+import 'package:parking_management/features/home/application/dashboard_cubit.dart';
+import 'package:parking_management/features/reservations/domain/repositories/reservation_repository.dart';
 import 'package:parking_management/features/plate_scanning/application/plate_scanning_cubit.dart';
 import 'package:parking_management/features/plate_scanning/domain/entities/plate_scan_result.dart';
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_image_capture.dart';
@@ -23,12 +39,31 @@ import 'package:parking_management/features/vehicles/domain/commands/update_vehi
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 import 'package:parking_management/features/vehicles/domain/repositories/vehicle_repository.dart';
 
+import '../../../helpers/fake_check_out_repository.dart';
+import '../../../helpers/fake_reservation_repository.dart';
+import '../../../helpers/fake_key_value_store.dart';
+import '../../../helpers/fake_loyalty_repository.dart';
 import '../../../helpers/test_app.dart';
 import '../../../helpers/test_png.dart';
 
+class _OfflineConnectivity implements ConnectivityService {
+  @override
+  Future<bool> isOnline() async => false;
+
+  @override
+  Stream<bool> get onConnectivityChanged => const Stream.empty();
+}
+
 class _FakeCheckInRepository implements CheckInRepository {
+  bool createPending = false;
+  Failure? listError;
+  int listCalls = 0;
   int createCalls = 0;
+  Failure? createError;
   String? lastPlate;
+  bool? lastLeftKeys;
+  int? lastSpotId;
+  XFile? lastVideo;
   NewVehicleInfo? lastNewVehicle;
   List<XFile> lastPhotos = const [];
 
@@ -37,22 +72,39 @@ class _FakeCheckInRepository implements CheckInRepository {
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
+    bool leftKeys = false,
+    int? spotId,
+    XFile? video,
   }) async {
     createCalls++;
     lastPlate = plate;
+    lastLeftKeys = leftKeys;
+    lastSpotId = spotId;
+    lastVideo = video;
     lastNewVehicle = newVehicle;
     lastPhotos = photos;
+    final error = createError;
+    if (error != null) throw error;
     return ParkingSession(
       id: 2,
       plate: plate,
-      status: ParkingSessionStatus.open,
+      status: createPending
+          ? ParkingSessionStatus.pendingSync
+          : ParkingSessionStatus.open,
       entryTime: DateTime(2026, 1, 1),
       photoCount: 0,
     );
   }
 
   @override
-  Future<List<ParkingSession>> listOpenSessions() async => [
+  Future<List<ParkingSession>> listOpenSessions() async {
+    listCalls++;
+    final error = listError;
+    if (error != null) throw error;
+    return _openSessions();
+  }
+
+  List<ParkingSession> _openSessions() => [
     ParkingSession(
       id: 1,
       plate: 'OPEN01',
@@ -64,6 +116,11 @@ class _FakeCheckInRepository implements CheckInRepository {
 }
 
 class _FakeVehicleRepository implements VehicleRepository {
+  _FakeVehicleRepository({this.plates = const []});
+
+  final List<String> plates;
+  int listPageCalls = 0;
+
   static const known = Vehicle(
     id: 7,
     plate: 'ABC123',
@@ -76,7 +133,15 @@ class _FakeVehicleRepository implements VehicleRepository {
   Future<PagedResult<Vehicle>> listPage({
     int offset = 0,
     int limit = defaultPageSize,
-  }) => throw UnimplementedError();
+    String? query,
+  }) async {
+    listPageCalls++;
+    final items = [
+      for (final (index, value) in plates.indexed)
+        Vehicle(id: index + 1, plate: value, categoryId: 1),
+    ];
+    return PagedResult(items, total: items.length);
+  }
 
   @override
   Future<Vehicle?> findByPlate(String plate) async =>
@@ -94,24 +159,35 @@ class _FakeVehicleRepository implements VehicleRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> delete(int id) => throw UnimplementedError();
+  Future<void> delete(int id, {int? baseVersion}) => throw UnimplementedError();
 }
 
 class _FakeCategoryRepository implements CategoryRepository {
-  @override
-  Future<List<Category>> list() async => const [
+  _FakeCategoryRepository({this.categories = _twoCategories});
+
+  static const _twoCategories = [
     Category(id: 1, name: 'Car'),
     Category(id: 2, name: 'Motorcycle'),
   ];
+
+  final List<Category> categories;
+
+  @override
+  Future<List<Category>> list() async => categories;
 
   @override
   Future<Category> create(String name) => throw UnimplementedError();
 
   @override
-  Future<Category> update(int id, String name) => throw UnimplementedError();
+  Future<Category> update(int id, String name, {int? baseVersion}) =>
+      throw UnimplementedError();
 
   @override
-  Future<void> delete(int id) => throw UnimplementedError();
+  Future<Category> setCapacity(int id, int capacity, {int? baseVersion}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> delete(int id, {int? baseVersion}) => throw UnimplementedError();
 }
 
 class _FakeCapture implements PlateImageCapture {
@@ -149,6 +225,7 @@ class _FakeScanner implements PlateScanner {
 
 void main() {
   late _FakeCheckInRepository checkIns;
+  late FakeCheckOutRepository occupancy;
   late List<MethodCall> platformCalls;
 
   setUp(() {
@@ -168,8 +245,41 @@ void main() {
     bool canScan = true,
     bool photos = false,
     _FakeScanner? scanner,
+    List<CategoryOccupancySnapshot> occupancyCategories = const [],
+    CapacitySnapshot space = CapacitySnapshot.empty,
+    SlotBoard? board,
+    String? initialPlate,
+    void Function(BuildContext context, String plate)? onMarkExit,
+    ReservationRepository? reservations,
+    List<String> knownPlates = const [],
+    _FakeVehicleRepository? vehicles,
+    bool preloadDashboard = false,
+    bool withVehicles = true,
+    Future<XFile?> Function()? recordVideo,
+    int? initialSpotId,
+    List<Category>? categories,
+    Size size = const Size(800, 1600),
+    LoyaltyStatusCubit? loyalty,
+    bool offline = false,
+    Failure? listError,
+    bool pendingResult = false,
   }) async {
-    checkIns = _FakeCheckInRepository();
+    // Tall viewport: the form, the keys switch and the sessions accordion must
+    // fit without fighting the CustomScrollView while tapping.
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    checkIns = _FakeCheckInRepository()
+      ..listError = listError
+      ..createPending = pendingResult;
+    occupancy = FakeCheckOutRepository(categories: occupancyCategories)
+      ..capacityToReturn = space
+      ..slotBoardToReturn = board ?? SlotBoard.empty;
+    final dashboard = DashboardCubit(occupancy);
+    addTearDown(dashboard.close);
+    if (preloadDashboard) {
+      await dashboard.load();
+    }
     await tester.pumpWidget(
       testApp(
         MultiBlocProvider(
@@ -177,20 +287,43 @@ void main() {
             BlocProvider<CheckInCubit>(
               create: (_) => CheckInCubit(CreateCheckIn(checkIns), checkIns),
             ),
+            BlocProvider<DashboardCubit>.value(value: dashboard),
+            if (offline)
+              BlocProvider<ConnectivityCubit>(
+                create: (_) {
+                  final cubit = ConnectivityCubit(_OfflineConnectivity());
+                  unawaited(cubit.start());
+                  return cubit;
+                },
+              ),
             BlocProvider<VehicleLookupCubit>(
               create: (_) => VehicleLookupCubit(
                 _FakeVehicleRepository(),
-                _FakeCategoryRepository(),
+                categories == null
+                    ? _FakeCategoryRepository()
+                    : _FakeCategoryRepository(categories: categories),
               ),
             ),
             BlocProvider<PlateScanningCubit>(
               create: (_) =>
                   PlateScanningCubit(scanner ?? _FakeScanner(plate: 'ABC123')),
             ),
+            if (loyalty != null)
+              BlocProvider<LoyaltyStatusCubit>.value(value: loyalty),
           ],
           child: CheckInPage(
             capture: _FakeCapture(returnsPhoto: photos),
             canScan: canScan,
+            initialPlate: initialPlate,
+            initialSpotId: initialSpotId,
+            onMarkExit: onMarkExit,
+            reservations: reservations,
+            recordVideo: recordVideo,
+            vehicles:
+                vehicles ??
+                (withVehicles
+                    ? _FakeVehicleRepository(plates: knownPlates)
+                    : null),
           ),
         ),
       ),
@@ -209,11 +342,21 @@ void main() {
   Finder submitButton() =>
       find.widgetWithText(FilledButton, 'Registrar entrada');
 
+  /// The form scrolls; make the submit button visible before tapping it.
+  Future<void> tapSubmit(WidgetTester tester) async {
+    await tester.ensureVisible(submitButton());
+    await tester.pumpAndSettle();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+  }
+
   bool submitEnabled(WidgetTester tester) =>
       tester.widget<FilledButton>(submitButton()).onPressed != null;
 
-  Finder categoryField() =>
-      find.widgetWithText(DropdownButtonFormField<int>, 'Categoría');
+  /// With five or fewer categories the form shows one chip per category.
+  Finder categoryChip(int id) => find.byKey(ValueKey('check_in_category_$id'));
+
+  Finder categoryField() => categoryChip(1);
 
   Future<void> scrollTo(WidgetTester tester, Finder finder) =>
       tester.scrollUntilVisible(
@@ -221,6 +364,36 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+
+  testWidgets('Success: a full category chip is disabled', (tester) async {
+    await pumpPage(
+      tester,
+      occupancyCategories: const [
+        CategoryOccupancySnapshot(
+          categoryId: 1,
+          name: 'Car',
+          count: 1,
+          capacity: 1,
+          isFull: true,
+        ),
+      ],
+    );
+
+    await enterPlate(tester, 'NEW999');
+    await scrollTo(tester, categoryField());
+
+    expect(find.text('Car · La categoría está llena'), findsOneWidget);
+    expect(find.text('Motorcycle'), findsOneWidget);
+
+    await tester.tap(find.text('Car · La categoría está llena'));
+    await tester.pumpAndSettle();
+
+    // A disabled chip does not select anything.
+    final chip = tester.widget<ChoiceChip>(categoryChip(1));
+    expect(chip.onSelected, isNull);
+    expect(chip.selected, isFalse);
+    expect(submitEnabled(tester), isFalse);
+  });
 
   testWidgets('Success: renders the open sessions list and the check-in form', (
     tester,
@@ -249,8 +422,7 @@ void main() {
     expect(categoryField(), findsNothing);
     expect(submitEnabled(tester), isTrue);
 
-    await tester.tap(submitButton());
-    await tester.pumpAndSettle();
+    await tapSubmit(tester);
 
     expect(checkIns.createCalls, 1);
     expect(checkIns.lastNewVehicle, isNull);
@@ -262,23 +434,82 @@ void main() {
     await pumpPage(tester);
     await enterPlate(tester, 'abc123');
 
-    await tester.tap(submitButton());
-    await tester.pumpAndSettle();
+    await tapSubmit(tester);
 
     expect(find.text('Entrada registrada: ABC123'), findsOneWidget);
+    expect(hapticFired(), isTrue);
+    // The ticket with its exit QR and a print action is shown.
+    expect(find.byType(QrCode), findsOneWidget);
+    expect(find.text('Imprimir'), findsOneWidget);
+
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+
     final field = tester.widget<TextField>(plateField());
     expect(field.controller!.text, isEmpty);
     expect(field.focusNode!.hasFocus, isTrue);
-    expect(hapticFired(), isTrue);
+    // The plate is offered again for the next entry.
+    expect(find.text('Repetir entrada ABC123'), findsOneWidget);
   });
+
+  testWidgets('Success: the last plate can be repeated with one tap', (
+    tester,
+  ) async {
+    final store = FakeKeyValueStore()
+      ..values['preferences/last_plate'] = 'ABC123';
+    serviceLocator.registerSingleton<KeyValueStore>(store);
+    addTearDown(serviceLocator.reset);
+
+    await pumpPage(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Repetir entrada ABC123'), findsOneWidget);
+    await tester.tap(find.text('Repetir entrada ABC123'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(plateField()).controller!.text, 'ABC123');
+  });
+
+  testWidgets(
+    'Success: a registered entry refreshes the vehicles-inside count',
+    (tester) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'abc123');
+
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+
+      // One snapshot on open (for the capacity-aware category dropdown) plus
+      // one refresh after the successful entry.
+      expect(occupancy.occupancyCalls, 2);
+    },
+  );
+
+  testWidgets(
+    'Failure: a rejected entry leaves the vehicles-inside count untouched',
+    (tester) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'abc123');
+      checkIns.createError = const ValidationFailure(
+        'Session already open for this plate',
+      );
+
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Session already open for this plate'), findsOneWidget);
+      // Only the snapshot taken when the page opened; a rejected entry never
+      // refreshes occupancy.
+      expect(occupancy.occupancyCalls, 1);
+    },
+  );
 
   testWidgets('Failure: an empty plate is validated inline, never sent', (
     tester,
   ) async {
     await pumpPage(tester);
 
-    await tester.tap(submitButton());
-    await tester.pumpAndSettle();
+    await tapSubmit(tester);
 
     expect(find.text('Ingresa la placa'), findsOneWidget);
     expect(checkIns.createCalls, 0);
@@ -311,7 +542,7 @@ void main() {
       await pumpPage(tester);
       await enterPlate(tester, 'XYZ999');
 
-      await tester.tap(categoryField());
+      await tester.ensureVisible(categoryChip(2));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Motorcycle').last);
       await tester.pumpAndSettle();
@@ -327,6 +558,7 @@ void main() {
 
       expect(submitEnabled(tester), isTrue);
       await tester.ensureVisible(submitButton());
+      await tester.pumpAndSettle();
       await tester.tap(submitButton());
       await tester.pumpAndSettle();
 
@@ -382,8 +614,7 @@ void main() {
     await tester.tap(find.byTooltip('Agregar foto'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(submitButton());
-    await tester.tap(submitButton());
-    await tester.pumpAndSettle();
+    await tapSubmit(tester);
 
     expect(checkIns.lastPhotos, hasLength(1));
   });
@@ -431,5 +662,740 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
+  testWidgets('Success: an initial plate is prefilled and looked up', (
+    tester,
+  ) async {
+    await pumpPage(tester, initialPlate: 'abc123');
+
+    expect(tester.widget<TextField>(plateField()).controller!.text, 'abc123');
+    expect(find.text('Vehículo registrado'), findsOneWidget);
+  });
+
+  testWidgets('Success: the plate is normalized to uppercase without spaces', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.enterText(plateField(), 'ab 123');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(plateField()).controller!.text, 'AB123');
+  });
+
+  testWidgets('Security: the plate field cannot exceed the column width', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.enterText(plateField(), 'A' * 25);
+    await tester.pump();
+
+    expect(tester.widget<TextField>(plateField()).controller!.text, 'A' * 20);
+  });
+
+  testWidgets('Success: a plate already inside is flagged before submitting', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.enterText(plateField(), 'open01');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('ya figura dentro'), findsOneWidget);
+  });
+
+  testWidgets('Failure: an unknown plate has no duplicate warning', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.enterText(plateField(), 'ZZZ999');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('ya figura dentro'), findsNothing);
+  });
+
+  testWidgets('Success: vehicles inside collapse and can be marked for exit', (
+    tester,
+  ) async {
+    String? marked;
+    await pumpPage(tester, onMarkExit: (_, plate) => marked = plate);
+
+    expect(find.text('OPEN01'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sessions_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('OPEN01'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('sessions_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('OPEN01'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Marcar salida'));
+    await tester.pumpAndSettle();
+    expect(marked, 'OPEN01');
+  });
+
+  testWidgets('Success: the keys switch travels with the check-in', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await enterPlate(tester, 'abc123');
+
+    await tester.ensureVisible(find.byKey(const Key('check_in_left_keys')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('check_in_left_keys')));
+    await tester.pump();
+    await tapSubmit(tester);
+
+    expect(checkIns.lastLeftKeys, isTrue);
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+
+    // A fresh entry starts unchecked.
+    expect(
+      tester
+          .widget<SwitchListTile>(find.byKey(const Key('check_in_left_keys')))
+          .value,
+      isFalse,
+    );
+  });
+
+  testWidgets('Success: a full car group disables every car category', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      occupancyCategories: const [
+        CategoryOccupancySnapshot(
+          categoryId: 1,
+          name: 'Car',
+          count: 4,
+          capacity: 0,
+          isFull: false,
+        ),
+        CategoryOccupancySnapshot(
+          categoryId: 2,
+          name: 'Motorcycle',
+          count: 0,
+          capacity: 0,
+          isFull: false,
+        ),
+      ],
+      space: const CapacitySnapshot(carOpen: 4, carCapacity: 4),
+    );
+
+    await enterPlate(tester, 'NEW999');
+    await scrollTo(tester, categoryField());
+
+    expect(find.text('Car · La categoría está llena'), findsOneWidget);
+    expect(find.text('Motorcycle'), findsOneWidget);
+  });
+
+  testWidgets('Success: category options show the remaining spaces', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      space: const CapacitySnapshot(carOpen: 1, carCapacity: 4, carReserved: 1),
+    );
+
+    await enterPlate(tester, 'NEW999');
+    await scrollTo(tester, categoryField());
+
+    expect(find.text('Car · quedan 2'), findsOneWidget);
+    // Motorcycles have no configured limit, so the option stays plain.
+    expect(find.text('Motorcycle'), findsOneWidget);
+  });
+
+  testWidgets('Success: a hold is picked by its code from check-in', (
+    tester,
+  ) async {
+    final holds = FakeReservationRepository([
+      sampleReservation(id: 7, plate: 'CODE07', categoryName: 'car'),
+      sampleReservation(id: 9, plate: 'CODE09', categoryName: 'moto'),
+    ]);
+    await pumpPage(tester, reservations: holds);
+    await scrollTo(tester, find.byKey(const Key('check_in_hold_lookup')));
+
+    await tester.tap(find.byKey(const Key('check_in_hold_lookup')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reservas activas'), findsOneWidget);
+    expect(find.text('#7'), findsOneWidget);
+    expect(find.text('CODE09'), findsOneWidget);
+
+    await tester.tap(find.text('CODE07'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'CODE07',
+    );
+  });
+
+  testWidgets('Success: an active hold can be cancelled from check-in', (
+    tester,
+  ) async {
+    final holds = FakeReservationRepository([
+      sampleReservation(plate: 'OPEN01'),
+    ]);
+    await pumpPage(tester, reservations: holds);
+
+    await enterPlate(tester, 'open01');
+    expect(find.text('Reserva activa'), findsOneWidget);
+
+    await tester.tap(find.text('Cancelar reserva'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancelar reserva'));
+    await tester.pumpAndSettle();
+
+    expect(holds.cancelledId, 1);
+    expect(find.text('Reserva activa'), findsNothing);
+    expect(find.text('Reserva cancelada'), findsOneWidget);
+  });
+
+  testWidgets('Success: two letters suggest a known plate', (tester) async {
+    await pumpPage(tester, knownPlates: ['ABC123', 'ABX999']);
+
+    await enterPlate(tester, 'AB');
+
+    expect(find.widgetWithText(ActionChip, 'ABC123'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'ABX999'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ActionChip, 'ABC123'));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('ABC123'), findsWidgets);
+    expect(find.widgetWithText(ActionChip, 'ABC123'), findsNothing);
+  });
+
+  testWidgets('Failure: a single letter does not suggest plates', (
+    tester,
+  ) async {
+    await pumpPage(tester, knownPlates: ['ABC123']);
+
+    await enterPlate(tester, 'A');
+
+    expect(find.byType(ActionChip), findsNothing);
+  });
+
+  testWidgets('Success: known plates load only after the second character', (
+    tester,
+  ) async {
+    final vehicles = _FakeVehicleRepository(plates: ['ABC123']);
+    await pumpPage(tester, vehicles: vehicles);
+
+    expect(vehicles.listPageCalls, 0);
+
+    await tester.enterText(plateField(), 'A');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(vehicles.listPageCalls, 0);
+
+    await tester.enterText(plateField(), 'AB');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(vehicles.listPageCalls, 1);
+  });
+
+  testWidgets('Success: a loaded dashboard refreshes only capacity', (
+    tester,
+  ) async {
+    await pumpPage(tester, preloadDashboard: true);
+
+    // The preloaded dashboard did one occupancy read; opening check-in only
+    // adds a capacity read, not the whole six-request dashboard load.
+    expect(occupancy.occupancyCalls, 1);
+    expect(occupancy.capacityCalls, 2);
+  });
+
+  testWidgets('Security: suggestions stay off without a repository', (
+    tester,
+  ) async {
+    await pumpPage(tester, knownPlates: const ['ABC123'], withVehicles: false);
+
+    await enterPlate(tester, 'ABC');
+
+    expect(find.byType(ActionChip), findsNothing);
+  });
+
+  testWidgets('Success: out-of-service spots reduce the remaining spaces', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      space: const CapacitySnapshot(carCapacity: 4, carOutOfService: 2),
+    );
+
+    await enterPlate(tester, 'NEW998');
+    await scrollTo(tester, categoryField());
+
+    expect(find.text('Car · quedan 2'), findsOneWidget);
+  });
+
+  testWidgets('Success: the on-screen keypad fills the plate', (tester) async {
+    await pumpPage(tester);
+
+    final keypadButton = find.byTooltip('Teclado en pantalla');
+    await tester.ensureVisible(keypadButton);
+    await tester.pumpAndSettle();
+    await tester.tap(keypadButton);
+    await tester.pumpAndSettle();
+
+    for (final key in ['A', 'B', 'C', '1', '2', '3']) {
+      await tester.tap(find.widgetWithText(OutlinedButton, key));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('ABC123'), findsWidgets);
+  });
+
+  testWidgets('Success: the picker offers the group bays and sends one', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      board: const SlotBoard(
+        spots: [
+          ParkingSpot(id: 1, code: 'A1', group: SlotGroup.car, row: 0, col: 0),
+          ParkingSpot(id: 2, code: 'A2', group: SlotGroup.car, row: 0, col: 1),
+          ParkingSpot(
+            id: 3,
+            code: 'A3',
+            group: SlotGroup.car,
+            row: 1,
+            col: 0,
+            active: false,
+          ),
+        ],
+      ),
+    );
+
+    await enterPlate(tester, 'ABC123');
+    expect(
+      find.widgetWithText(ChoiceChip, 'Automático (primer libre)'),
+      findsOneWidget,
+    );
+    expect(find.text('A1'), findsOneWidget);
+    expect(find.text('A2'), findsOneWidget);
+    // Out of service is drawn but cannot be picked.
+    expect(find.text('A3'), findsOneWidget);
+    expect(find.text('Mant.'), findsOneWidget);
+
+    await tester.tap(find.text('A3'));
+    await tester.pump();
+    expect(find.text('Espacio A3'), findsNothing);
+
+    await tester.tap(find.text('A2'));
+    await tester.pump();
+    expect(find.text('Espacio A2'), findsOneWidget);
+    await tapSubmit(tester);
+
+    expect(checkIns.lastSpotId, 2);
+  });
+
+  testWidgets('Success: automatic keeps the first free spot', (tester) async {
+    await pumpPage(
+      tester,
+      board: const SlotBoard(
+        spots: [
+          ParkingSpot(id: 1, code: 'A1', group: SlotGroup.car, row: 0, col: 0),
+        ],
+      ),
+    );
+
+    await enterPlate(tester, 'ABC123');
+    await tapSubmit(tester);
+
+    expect(checkIns.lastSpotId, isNull);
+  });
+
+  testWidgets('Success: an optional evidence video is attached', (
+    tester,
+  ) async {
+    final video = XFile.fromData(
+      Uint8List.fromList([1, 2, 3]),
+      name: 'walkaround.mp4',
+      mimeType: 'video/mp4',
+    );
+    await pumpPage(tester, recordVideo: () async => video);
+
+    await enterPlate(tester, 'ABC123');
+    final record = find.byKey(const Key('check_in_record_video'));
+    await tester.ensureVisible(record);
+    await tester.pumpAndSettle();
+    await tester.tap(record);
+    await tester.pumpAndSettle();
+    expect(find.text('Video listo'), findsOneWidget);
+
+    await tapSubmit(tester);
+
+    expect(checkIns.lastVideo, video);
+  });
+
+  testWidgets('Failure: the video can be removed before submitting', (
+    tester,
+  ) async {
+    final video = XFile.fromData(
+      Uint8List.fromList([1, 2, 3]),
+      name: 'walkaround.mp4',
+    );
+    await pumpPage(tester, recordVideo: () async => video);
+
+    final record = find.byKey(const Key('check_in_record_video'));
+    await tester.ensureVisible(record);
+    await tester.pumpAndSettle();
+    await tester.tap(record);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('check_in_remove_video')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Video listo'), findsNothing);
+    expect(find.byKey(const Key('check_in_record_video')), findsOneWidget);
+  });
+
+  group('UX batch', () {
+    testWidgets('Success: the submit sits in a sticky bottom bar', (
+      tester,
+    ) async {
+      await pumpPage(tester, size: const Size(400, 700));
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.bottomNavigationBar, isNotNull);
+      // Visible without scrolling, pinned to the bottom of a short phone.
+      final bottom = tester.getBottomLeft(submitButton()).dy;
+      expect(bottom, greaterThan(700 - Layout.minTouch - Space.md * 2));
+      expect(bottom, lessThanOrEqualTo(700));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Failure: the sticky submit stays disabled without a plate '
+        'category for a new vehicle', (tester) async {
+      await pumpPage(tester, size: const Size(400, 700));
+
+      await enterPlate(tester, 'NEW777');
+
+      expect(submitEnabled(tester), isFalse);
+      await tester.tap(find.text('Car'));
+      await tester.pump();
+      expect(submitEnabled(tester), isTrue);
+    });
+
+    testWidgets('Success: a plate inside offers Cobrar and blocks the entry', (
+      tester,
+    ) async {
+      String? charged;
+      await pumpPage(tester, onMarkExit: (_, plate) => charged = plate);
+
+      await enterPlate(tester, 'open01');
+
+      expect(submitEnabled(tester), isFalse);
+      await tester.tap(find.byKey(const Key('check_in_charge_inside')));
+      await tester.pumpAndSettle();
+      expect(charged, 'OPEN01');
+    });
+
+    testWidgets('A11y: the already-inside warning is a live region', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpPage(tester);
+
+      await enterPlate(tester, 'open01');
+
+      final warning = find.ancestor(
+        of: find.textContaining('ya figura dentro'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && (widget.properties.liveRegion ?? false),
+        ),
+      );
+      expect(warning, findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('Success: few categories render as chips with availability', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        space: const CapacitySnapshot(carOpen: 1, carCapacity: 4),
+      );
+
+      await enterPlate(tester, 'NEW999');
+
+      expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+      expect(find.widgetWithText(ChoiceChip, 'Car · quedan 3'), findsOneWidget);
+      await tester.tap(find.text('Motorcycle'));
+      await tester.pump();
+      expect(tester.widget<ChoiceChip>(categoryChip(2)).selected, isTrue);
+    });
+
+    testWidgets('Failure: more than five categories fall back to a dropdown', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        categories: [
+          for (var id = 1; id <= 6; id++) Category(id: id, name: 'Cat $id'),
+        ],
+      );
+
+      await enterPlate(tester, 'NEW999');
+
+      expect(categoryChip(1), findsNothing);
+      expect(
+        find.widgetWithText(DropdownButtonFormField<int>, 'Categoría'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Success: the scan action is a labelled tonal button', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      final scan = find.byKey(const Key('check_in_scan_plate'));
+      expect(
+        find.descendant(of: scan, matching: find.text('Escanear placa')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSize(scan).height,
+        greaterThanOrEqualTo(Layout.minTouch),
+      );
+    });
+
+    testWidgets('Success: a spot from the board is preselected', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        initialSpotId: 2,
+        board: const SlotBoard(
+          spots: [
+            ParkingSpot(
+              id: 1,
+              code: 'A1',
+              group: SlotGroup.car,
+              row: 0,
+              col: 0,
+            ),
+            ParkingSpot(
+              id: 2,
+              code: 'A2',
+              group: SlotGroup.car,
+              row: 0,
+              col: 1,
+            ),
+          ],
+        ),
+      );
+
+      await enterPlate(tester, 'ABC123');
+      expect(find.text('Espacio A2'), findsOneWidget);
+      await tapSubmit(tester);
+
+      expect(checkIns.lastSpotId, 2);
+    });
+
+    testWidgets('Security: a requested spot that is taken is not forced', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        initialSpotId: 1,
+        board: SlotBoard(
+          spots: const [
+            ParkingSpot(
+              id: 1,
+              code: 'A1',
+              group: SlotGroup.car,
+              row: 0,
+              col: 0,
+            ),
+            ParkingSpot(
+              id: 2,
+              code: 'A2',
+              group: SlotGroup.car,
+              row: 0,
+              col: 1,
+            ),
+          ],
+          sessions: [
+            SlotSession(
+              sessionId: 9,
+              plate: 'OTHER1',
+              entryTime: DateTime(2026, 1, 1),
+              spotId: 1,
+            ),
+          ],
+        ),
+      );
+
+      await enterPlate(tester, 'ABC123');
+      await tapSubmit(tester);
+
+      expect(checkIns.lastSpotId, isNull);
+    });
+  });
+
+  group('loyalty chip', () {
+    testWidgets('shows the chip for a known plate', (tester) async {
+      final cubit = LoyaltyStatusCubit(FakeLoyaltyRepository());
+      serviceLocator.registerSingleton<LoyaltyStatusCubit>(cubit);
+      addTearDown(serviceLocator.reset);
+      addTearDown(cubit.close);
+      await pumpPage(tester, loyalty: cubit);
+
+      await enterPlate(tester, 'ABC123');
+
+      expect(find.text('Visita 4 de 5'), findsOneWidget);
+      expect(find.byKey(const Key('loyalty_progress_chip')), findsOneWidget);
+    });
+
+    testWidgets('a chip failure does not block check-in confirmation', (
+      tester,
+    ) async {
+      final repository = FakeLoyaltyRepository()
+        ..statusError = const ValidationFailure(
+          'InvalidPlateError',
+          'InvalidPlateError',
+        );
+      final cubit = LoyaltyStatusCubit(repository);
+      serviceLocator.registerSingleton<LoyaltyStatusCubit>(cubit);
+      addTearDown(serviceLocator.reset);
+      addTearDown(cubit.close);
+      await pumpPage(tester, loyalty: cubit);
+
+      await enterPlate(tester, 'ABC123');
+      expect(find.byKey(const Key('loyalty_chip_retry')), findsOneWidget);
+
+      await tapSubmit(tester);
+      expect(checkIns.createCalls, 1);
+    });
+
+    testWidgets('no chip when the repository is not registered', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'ABC123');
+
+      expect(find.byKey(const Key('loyalty_progress_chip')), findsNothing);
+      expect(find.textContaining('Visita'), findsNothing);
+    });
+  });
+
+  group('UX pass', () {
+    testWidgets('Enter on a registered plate looks up, Enter again submits', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'ABC123');
+      expect(checkIns.createCalls, 0);
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.createCalls, 1);
+      expect(checkIns.lastPlate, 'ABC123');
+    });
+
+    testWidgets('Enter on an unknown plate never submits (needs category)', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'ZZZ999');
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.createCalls, 0);
+    });
+
+    testWidgets('Security: Enter does not double-register a plate inside', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await enterPlate(tester, 'OPEN01');
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.createCalls, 0);
+    });
+
+    testWidgets('desktop focuses the plate field on open', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpPage(tester);
+
+      final field = tester.widget<TextField>(plateField());
+      expect(field.focusNode?.hasFocus, isTrue);
+    });
+
+    testWidgets('offline: the submit bar says the entry will be queued', (
+      tester,
+    ) async {
+      await pumpPage(tester, offline: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('check_in_submit')), findsOneWidget);
+      expect(find.textContaining('Sin conexión'), findsOneWidget);
+    });
+
+    testWidgets('online: no offline hint', (tester) async {
+      await pumpPage(tester);
+
+      expect(find.textContaining('Sin conexión'), findsNothing);
+    });
+
+    testWidgets('a queued entry says it was saved offline, not done', (
+      tester,
+    ) async {
+      await pumpPage(tester, pendingResult: true);
+      await enterPlate(tester, 'ABC123');
+
+      await tapSubmit(tester);
+
+      expect(find.text('Entrada guardada sin conexión: ABC123'), findsWidgets);
+    });
+
+    testWidgets('error: the open sessions list offers a retry', (tester) async {
+      await pumpPage(
+        tester,
+        listError: const NetworkFailure('boom'),
+        size: const Size(800, 2400),
+      );
+      final retry = find.widgetWithText(FilledButton, 'Reintentar');
+      await tester.ensureVisible(retry);
+      expect(retry, findsOneWidget);
+
+      final before = checkIns.listCalls;
+      checkIns.listError = null;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(checkIns.listCalls, greaterThan(before));
+      expect(find.text('OPEN01'), findsOneWidget);
+    });
+
+    testWidgets('A11y: session row actions are labelled 48 dp targets', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      for (final tooltip in ['Ver recibo', 'Marcar salida']) {
+        final size = tester.getSize(find.byTooltip(tooltip).first);
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+      }
+    });
   });
 }

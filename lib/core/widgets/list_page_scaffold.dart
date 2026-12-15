@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'sync_badge.dart';
+import '../../features/emergency/presentation/emergency_action.dart';
 
 /// Template for admin CRUD lists: title, SyncBadge, an "add" FAB with an
 /// accessible tooltip, and pull-to-refresh around [body].
@@ -13,6 +14,7 @@ class ListPageScaffold extends StatelessWidget {
     this.onAdd,
     this.addTooltip,
     this.actions = const [],
+    this.bottomBar,
   });
 
   final String title;
@@ -22,9 +24,16 @@ class ListPageScaffold extends StatelessWidget {
   final String? addTooltip;
   final List<Widget> actions;
 
+  /// Sticky action bar (e.g. a form save button), kept reachable while the
+  /// list scrolls.
+  final Widget? bottomBar;
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title), actions: [...actions, const SyncBadge()]),
+    appBar: AppBar(
+      title: Text(title),
+      actions: [...actions, const EmergencyAction(), const SyncBadge()],
+    ),
     floatingActionButton: onAdd == null
         ? null
         : FloatingActionButton(
@@ -33,5 +42,6 @@ class ListPageScaffold extends StatelessWidget {
             child: const Icon(Icons.add),
           ),
     body: RefreshIndicator(onRefresh: onRefresh, child: body),
+    bottomNavigationBar: bottomBar,
   );
 }

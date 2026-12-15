@@ -12,6 +12,7 @@ class UserDto {
     required this.displayName,
     required this.role,
     this.isActive = true,
+    this.isPlatformAdmin = false,
   });
 
   factory UserDto.fromJson(Map<String, dynamic> json) =>
@@ -28,13 +29,18 @@ class UserDto {
   @JsonKey(name: 'is_active')
   final bool isActive;
 
+  /// Older profiles (and anything not saying `true`) are never elevated.
+  @JsonKey(name: 'is_platform_admin', defaultValue: false)
+  final bool? isPlatformAdmin;
+
   Map<String, dynamic> toJson() => _$UserDtoToJson(this);
 
   User toDomain() => User(
-        id: id,
-        username: username,
-        displayName: displayName,
-        role: role == 'admin' ? UserRole.admin : UserRole.operator,
-        isActive: isActive,
-      );
+    id: id,
+    username: username,
+    displayName: displayName,
+    role: role == 'admin' ? UserRole.admin : UserRole.operator,
+    isActive: isActive,
+    isPlatformAdmin: isPlatformAdmin ?? false,
+  );
 }

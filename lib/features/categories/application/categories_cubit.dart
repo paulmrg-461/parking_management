@@ -1,10 +1,10 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/submission.dart';
 import '../domain/entities/category.dart';
 import '../domain/repositories/category_repository.dart';
+import '../../../core/state/resilient_cubit.dart';
 
 sealed class CategoriesState extends Equatable {
   const CategoriesState();
@@ -38,7 +38,8 @@ final class CategoriesLoaded extends CategoriesState {
 final class CategoriesFailure extends CategoriesState {
   const CategoriesFailure(this.message, {this.failure});
 
-  CategoriesFailure.of(Failure failure) : this(failure.message, failure: failure);
+  CategoriesFailure.of(Failure failure)
+    : this(failure.message, failure: failure);
 
   final String message;
   final Failure? failure;
@@ -47,7 +48,7 @@ final class CategoriesFailure extends CategoriesState {
   List<Object?> get props => [message, failure?.code];
 }
 
-class CategoriesCubit extends Cubit<CategoriesState> {
+class CategoriesCubit extends ResilientCubit<CategoriesState> {
   CategoriesCubit(this._repository) : super(const CategoriesInitial());
 
   final CategoryRepository _repository;
@@ -67,6 +68,13 @@ class CategoriesCubit extends Cubit<CategoriesState> {
     final id = category.id;
     if (id != null) {
       await _submit(() => _repository.update(id, name));
+    }
+  }
+
+  Future<void> setCapacity(Category category, int capacity) async {
+    final id = category.id;
+    if (id != null) {
+      await _submit(() => _repository.setCapacity(id, capacity));
     }
   }
 
@@ -90,10 +98,7 @@ class CategoriesCubit extends Cubit<CategoriesState> {
       emit(CategoriesLoaded(await _repository.list()));
     } on Failure catch (failure) {
       emit(
-        CategoriesLoaded(
-          categories,
-          submission: SubmissionFailed.of(failure),
-        ),
+        CategoriesLoaded(categories, submission: SubmissionFailed.of(failure)),
       );
     }
   }

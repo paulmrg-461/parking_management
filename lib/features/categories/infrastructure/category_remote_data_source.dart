@@ -1,6 +1,7 @@
-import 'package:dio/dio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/network/dio_error_mapper.dart';
+import '../../../core/network/supabase_error_mapper.dart';
+import '../../../core/network/versioned_write.dart';
 import '../domain/entities/category.dart';
 import 'models/category_dto.dart';
 
@@ -9,62 +10,90 @@ abstract class CategoryRemoteDataSource {
 
   Future<Category> create(String name);
 
-  Future<Category> update(int id, String name);
+  Future<Category> update(int id, String name, {int? baseVersion});
 
-  Future<void> delete(int id);
+  Future<Category> setCapacity(int id, int capacity, {int? baseVersion});
+
+  /// Versioned partial update: sends every key in [payload] as one write.
+  Future<Category> patch(
+    int id,
+    Map<String, dynamic> payload, {
+    int? baseVersion,
+  });
+
+  Future<void> delete(int id, {int? baseVersion});
 }
 
-class DioCategoryRemoteDataSource implements CategoryRemoteDataSource {
-  DioCategoryRemoteDataSource(this._dio);
+class SupabaseCategoryRemoteDataSource implements CategoryRemoteDataSource {
+  SupabaseCategoryRemoteDataSource(this._client);
 
-  final Dio _dio;
+  final SupabaseClient _client;
 
-  static const _path = '/api/categories';
+  static const _table = 'categories';
 
   @override
   Future<List<Category>> list() async {
     try {
-      final response = await _dio.get(_path);
-      final data = response.data as List<dynamic>;
-      return data
-          .map(
-            (item) =>
-                CategoryDto.fromJson(item as Map<String, dynamic>).toDomain(),
-          )
-          .toList();
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      final rows = await _client.from(_table).select().order('id');
+      return rows.map((row) => CategoryDto.fromJson(row).toDomain()).toList();
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 
   @override
   Future<Category> create(String name) async {
     try {
-      final response = await _dio.post(_path, data: {'name': name});
-      return CategoryDto.fromJson(response.data as Map<String, dynamic>)
-          .toDomain();
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      final row = await _client
+          .from(_table)
+          .insert({'name': name})
+          .select()
+          .single();
+      return CategoryDto.fromJson(row).toDomain();
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 
   @override
-  Future<Category> update(int id, String name) async {
+  Future<Category> update(int id, String name, {int? baseVersion}) =>
+      patch(id, {'name': name}, baseVersion: baseVersion);
+
+  @override
+  Future<Category> setCapacity(int id, int capacity, {int? baseVersion}) =>
+      patch(id, {'capacity': capacity}, baseVersion: baseVersion);
+
+  @override
+  Future<Category> patch(
+    int id,
+    Map<String, dynamic> payload, {
+    int? baseVersion,
+  }) async {
     try {
-      final response = await _dio.patch('$_path/$id', data: {'name': name});
-      return CategoryDto.fromJson(response.data as Map<String, dynamic>)
-          .toDomain();
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      final row = await updateVersioned(
+        _client,
+        _table,
+        payload: payload,
+        match: {'id': id},
+        baseVersion: baseVersion,
+      );
+      return CategoryDto.fromJson(row).toDomain();
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 
   @override
-  Future<void> delete(int id) async {
+  Future<void> delete(int id, {int? baseVersion}) async {
     try {
-      await _dio.delete('$_path/$id');
-    } on DioException catch (error) {
-      throw mapDioError(error);
+      await deleteVersioned(
+        _client,
+        _table,
+        match: {'id': id},
+        baseVersion: baseVersion,
+      );
+    } catch (error) {
+      throw mapSupabaseError(error);
     }
   }
 }
