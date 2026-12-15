@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/di/injection.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/state/submission.dart';
@@ -22,32 +21,25 @@ import '../domain/entities/lpr_settings.dart';
 
 /// `/gate-settings`: assist/auto, the confidence/vote thresholds, the default
 /// category and system operator, and each camera's direction. Admin only.
-/// The three cubits are created here so the router stays free of their imports.
+/// The router builds and passes the three cubits explicitly.
 class GateSettingsPage extends StatelessWidget {
   const GateSettingsPage({
     super.key,
-    this.settingsCubit,
-    this.categoriesCubit,
-    this.usersCubit,
+    required this.settingsCubit,
+    required this.categoriesCubit,
+    required this.usersCubit,
   });
 
-  /// Test seams; the router leaves them null and the locator provides them.
-  final LprSettingsCubit? settingsCubit;
-  final CategoriesCubit? categoriesCubit;
-  final UsersCubit? usersCubit;
+  final LprSettingsCubit settingsCubit;
+  final CategoriesCubit categoriesCubit;
+  final UsersCubit usersCubit;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
-      BlocProvider<LprSettingsCubit>(
-        create: (_) => settingsCubit ?? serviceLocator<LprSettingsCubit>(),
-      ),
-      BlocProvider<CategoriesCubit>(
-        create: (_) => categoriesCubit ?? serviceLocator<CategoriesCubit>(),
-      ),
-      BlocProvider<UsersCubit>(
-        create: (_) => usersCubit ?? serviceLocator<UsersCubit>(),
-      ),
+      BlocProvider<LprSettingsCubit>(create: (_) => settingsCubit),
+      BlocProvider<CategoriesCubit>(create: (_) => categoriesCubit),
+      BlocProvider<UsersCubit>(create: (_) => usersCubit),
     ],
     child: const _GateSettingsView(),
   );

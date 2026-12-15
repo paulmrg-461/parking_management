@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/qr/qr_decoder.dart';
+import '../../core/network/connectivity_service.dart';
 import '../../core/storage/key_value_store.dart';
 import '../../core/receipt/evidence_link.dart';
 import '../../core/receipt/feedback_link.dart';
@@ -54,6 +55,9 @@ import '../../features/pass_renewal/application/pass_renewal_cubit.dart';
 import '../../features/pricing/application/price_quote_cubit.dart';
 import '../../features/loyalty/application/loyalty_status_cubit.dart';
 import '../../features/lpr/application/lpr_inbox_cubit.dart';
+import '../../features/users/application/users_cubit.dart';
+import '../../features/lpr/application/lpr_settings_cubit.dart';
+import '../../features/categories/application/categories_cubit.dart';
 import '../../features/lpr/domain/repositories/lpr_repository.dart';
 import '../../features/lpr/presentation/gate_page.dart';
 import '../../features/lpr/presentation/gate_settings_page.dart';
@@ -426,6 +430,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           builder: (context) {
             final admin = context.watchLotAdmin();
             return GatePage(
+              online: serviceLocator.isRegistered<ConnectivityService>()
+                  ? serviceLocator<ConnectivityService>().isOnline
+                  : null,
               onSettings: admin ? () => context.push('/gate-settings') : null,
               snapshotLoader: (path) =>
                   serviceLocator<LprRepository>().snapshot(path),
@@ -436,7 +443,11 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
     ),
     GoRoute(
       path: 'gate-settings',
-      builder: (context, state) => const GateSettingsPage(),
+      builder: (context, state) => GateSettingsPage(
+        settingsCubit: serviceLocator<LprSettingsCubit>(),
+        categoriesCubit: serviceLocator<CategoriesCubit>(),
+        usersCubit: serviceLocator<UsersCubit>(),
+      ),
     ),
     GoRoute(
       path: 'barrier',

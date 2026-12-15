@@ -76,8 +76,6 @@ Set<String> violationsOf(String path, String source) {
 
 /// `rule|path` -> owning backlog task.
 const knownViolations = <String>{
-  'B|lib/features/lpr/presentation/gate_page.dart', // ARC-03
-  'B|lib/features/lpr/presentation/gate_settings_page.dart', // ARC-03
   'B|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
   'C|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
   'C|lib/features/settings/presentation/settings_page.dart', // ARC-03
