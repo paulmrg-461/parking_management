@@ -60,4 +60,28 @@ void main() {
       Color.alphaBlend(status.success.withValues(alpha: 0.14), scheme.surface),
     );
   });
+
+  testWidgets('Success: a long stay paints the warning with a semantics label', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: SpotCellView(
+            spot: _spot,
+            primary: 'ABC123',
+            secondary: '25 h',
+            occupied: true,
+            longStay: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.bySemanticsLabel('Más de 24 h'), findsOneWidget);
+    semantics.dispose();
+  });
 }

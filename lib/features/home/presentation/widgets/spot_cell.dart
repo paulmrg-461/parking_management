@@ -8,7 +8,6 @@ import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
 import '../../../spots/domain/entities/parking_spot.dart';
 import '../../../spots/presentation/widgets/spot_cell_view.dart';
-import 'long_stay_badge.dart';
 import 'slot_sheets.dart';
 
 class SpotCell extends StatelessWidget {
@@ -43,6 +42,7 @@ class SpotCell extends StatelessWidget {
           : occupied
           ? elapsedLabel(l10n, session!.entryTime)
           : l10n.slotFree,
+      longStay: longStay,
     );
 
     final semantics = !active
@@ -69,7 +69,7 @@ class SpotCell extends StatelessWidget {
                 : active
                 ? () => context.go('/check-in?spot=${spot.id}')
                 : null,
-            child: LongStayBadge(show: longStay, child: content),
+            child: content,
           ),
         ),
       ),
