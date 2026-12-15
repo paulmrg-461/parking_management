@@ -1,6 +1,6 @@
 # UI-08: Move `KpiHeader` to `core/widgets`
 
-Priority P3 | Size S | Depends on: none | Status: todo
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 The icon + title header repeated by dashboard cards is a shared widget.
@@ -24,7 +24,7 @@ if extended, tests, `docs/ui-kit.md`.
 4. Add to the ui-kit table.
 
 ## Acceptance criteria
-- [ ] One header widget for these cases; home cards unchanged visually.
+- [x] One header widget for these cases; home cards unchanged visually.
 
 ## Tests to add
 Widget test under `test/core/widgets`.

@@ -42,7 +42,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   (UI-11); "N libres" bay group headers (UI-18); online-payment helper text
   (UI-13); reactive unsaved-changes indicator (UI-14); shift-history empty
   CTAs (UI-15); centralized layout/icon tokens (UI-09, UI-16) and UI-kit
-  dense-row docs (UI-17).
+  dense-row docs (UI-17); shared `KpiHeader`/`IconTile` in core widgets
+  (UI-08), long-stay warning drawn inside `SpotCellView` (UI-10) and a single
+  keyboard-first/Enter contract for plate and search fields (UI-03).
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

@@ -3052,5 +3052,7 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - Restyled: login brand panel/form card, home primary actions + KpiIcon,
   sidebar brand mark; sidebar footer/nav scroll together below 560 dp height.
 - Completed UI backlog: UI-02, UI-04, UI-09, UI-11, UI-13, UI-14, UI-15,
-  UI-16, UI-17, UI-18, UI-20. Added `PlateGate`, `settingsUnsavedChanges` /
-  online-payment helper l10n keys; `PhotoStrip` accepts optional title/keys.
+  UI-16, UI-17, UI-18, UI-20; then UI-03, UI-08 and UI-10. Added
+  `PlateGate`, `KpiHeader`/`IconTile`, `core/utils/platform_hints.dart`,
+  `settingsUnsavedChanges` / online-payment helper l10n keys; `PhotoStrip`
+  accepts optional title/keys.
