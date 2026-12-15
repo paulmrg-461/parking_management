@@ -3091,3 +3091,11 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   content + sticky Cancel/Cobrar bar, keyboard inset padding) and keeps
   `AlertDialog` on wider screens. Shared `_fields`/`_confirmButton` helpers;
   `checkout_confirm` key preserved. UI-12 closed in backlog.
+
+## UI polish pass 5 (2026-12-15)
+
+- `SplashPage`: full-bleed brand gradient, glow circles, elevated logo card,
+  app title and contrast-aware spinner/loading text (dark mode uses
+  primaryContainer/onPrimaryContainer).
+- `LockScreen`: tonal gradient backdrop, elevated card, gradient lock badge and
+  52 dp unlock button.

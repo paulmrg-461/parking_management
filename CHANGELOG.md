@@ -61,6 +61,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Phone settlement bottom sheet**: below 600 dp the check-out payment flow
   opens as a scrollable modal bottom sheet with a sticky Cancel / `Cobrar $X`
   bar; wider screens keep the centered dialog (UI-12).
+- **Fifth UI pass**: branded gradient splash with elevated logo card and
+  loading state; idle-lock screen gets a tonal gradient backdrop, elevated
+  card, gradient lock badge and 52 dp unlock CTA.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
