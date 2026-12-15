@@ -5,7 +5,6 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import '../../../lots/presentation/lot_role_context.dart';
 import 'empty_board.dart';
 import 'holds_strip.dart';
@@ -21,14 +20,12 @@ class SlotBoardView extends StatelessWidget {
     required this.board,
     required this.filter,
     required this.onFilter,
-    this.reservations,
     this.occupancy,
   });
 
   final SlotBoard board;
   final SlotFilter filter;
   final ValueChanged<SlotFilter> onFilter;
-  final ReservationRepository? reservations;
   final BayOccupancy? occupancy;
 
   @override
@@ -82,16 +79,15 @@ class SlotBoardView extends StatelessWidget {
                   ),
                 )
               else
-                HoldsStrip(board: board, reservations: reservations),
+                HoldsStrip(board: board),
             ] else if (board.hasMap) ...[
               SpotMap(
                 board: board,
                 filter: filter,
-                reservations: reservations,
                 occupancy: occupancy,
               ),
               if (board.holds.isNotEmpty)
-                HoldsStrip(board: board, reservations: reservations),
+                HoldsStrip(board: board),
               if (board.unassignedSessions.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: Space.sm),
@@ -110,7 +106,6 @@ class SlotBoardView extends StatelessWidget {
                   board: board,
                   group: group,
                   onlyHolds: false,
-                  reservations: reservations,
                 ),
           ],
         ),

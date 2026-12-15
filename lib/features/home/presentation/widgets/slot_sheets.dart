@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../check_out/domain/entities/slot_board.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
+import '../../../reservations/application/spot_holds_cubit.dart';
 import '../../application/dashboard_cubit.dart';
 import 'hold_sheet.dart';
 import 'session_sheet.dart';
@@ -24,16 +24,18 @@ Future<void> showSessionSheet(
   );
 }
 
-Future<void> showHoldSheet(
-  BuildContext context,
-  SlotHold hold,
-  ReservationRepository? reservations,
-) async {
+Future<void> showHoldSheet(BuildContext context, SlotHold hold) async {
   final cubit = context.read<DashboardCubit>();
+  SpotHoldsCubit? holds;
+  try {
+    holds = context.read<SpotHoldsCubit>();
+  } on ProviderNotFoundException {
+    // Isolated tests without the cubit: the sheet opens read-only.
+    holds = null;
+  }
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (_) =>
-        HoldSheet(hold: hold, cubit: cubit, reservations: reservations),
+    builder: (_) => HoldSheet(hold: hold, cubit: cubit, holds: holds),
   );
 }

@@ -91,17 +91,6 @@ const knownViolations = <String>{
   'B|lib/features/evidence/presentation/session_evidence_sheet.dart', // ARC-03
   'C|lib/features/evidence/presentation/session_evidence_sheet.dart', // ARC-03
   'B|lib/features/feedback/presentation/receipt_feedback_url.dart', // ARC-03
-  'C|lib/features/home/presentation/home_page.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/hold_sheet.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/holds_strip.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/slot_board_card.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/slot_board_view.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/slot_cell.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/slot_cells_grid.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/slot_group_section.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/slot_sheets.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/spot_cell.dart', // ARC-01
-  'C|lib/features/home/presentation/widgets/spot_map.dart', // ARC-01
   'C|lib/features/loyalty/presentation/desk_loyalty_section.dart', // ARC-02
   'B|lib/features/lpr/presentation/gate_page.dart', // ARC-03
   'B|lib/features/lpr/presentation/gate_settings_page.dart', // ARC-03

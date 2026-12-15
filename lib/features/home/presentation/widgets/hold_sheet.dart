@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/error/failure.dart';
 import '../../../../core/l10n/failure_messages.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
@@ -11,8 +10,7 @@ import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../../core/widgets/submission_feedback.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
-import '../../../reservations/domain/entities/reservation.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
+import '../../../reservations/application/spot_holds_cubit.dart';
 import '../../application/dashboard_cubit.dart';
 import '../../../lots/presentation/lot_role_context.dart';
 import 'sheet_title.dart';
@@ -24,12 +22,12 @@ class HoldSheet extends StatefulWidget {
     super.key,
     required this.hold,
     required this.cubit,
-    this.reservations,
+    this.holds,
   });
 
   final SlotHold hold;
   final DashboardCubit cubit;
-  final ReservationRepository? reservations;
+  final SpotHoldsCubit? holds;
 
   @override
   State<HoldSheet> createState() => HoldSheetState();
@@ -40,8 +38,8 @@ class HoldSheetState extends State<HoldSheet> {
 
   Future<void> _cancel() async {
     final l10n = context.l10n;
-    final repository = widget.reservations;
-    if (repository == null) {
+    final holds = widget.holds;
+    if (holds == null) {
       return;
     }
     final confirmed = await ConfirmDialog.show(
@@ -57,52 +55,25 @@ class HoldSheetState extends State<HoldSheet> {
       return;
     }
     setState(() => _busy = true);
-    try {
-      final active = await repository.listActive();
-      final match = _match(active);
-      if (match != null) {
-        await repository.cancel(match.id);
-      }
-      if (!mounted) {
-        return;
-      }
-      Navigator.of(context).pop();
-      showInfoSnack(context, l10n.reservationCancelled);
-      unawaited(widget.cubit.load());
-    } on Failure catch (failure) {
-      if (mounted) {
-        setState(() => _busy = false);
-        showErrorSnack(context, context.l10n.failure(failure));
-      }
+    await holds.release(widget.hold);
+    if (!mounted) {
+      return;
     }
-  }
-
-  /// The board payload has no reservation id, so the plate + expiry identify
-  /// it in the active list (expiry to the minute, server clock).
-  Reservation? _match(List<Reservation> active) {
-    final plate = widget.hold.plate.toUpperCase();
-    for (final reservation in active) {
-      if (reservation.plate.toUpperCase() != plate) {
-        continue;
-      }
-      final delta = reservation.reservedUntil.difference(widget.hold.until);
-      if (delta.inSeconds.abs() <= 60) {
-        return reservation;
-      }
+    if (holds.state case SpotHoldsFailed(:final failure)) {
+      setState(() => _busy = false);
+      showErrorSnack(context, context.l10n.failure(failure));
+      return;
     }
-    for (final reservation in active) {
-      if (reservation.plate.toUpperCase() == plate) {
-        return reservation;
-      }
-    }
-    return null;
+    Navigator.of(context).pop();
+    showInfoSnack(context, l10n.reservationCancelled);
+    unawaited(widget.cubit.load());
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final admin = context.readLotAdmin();
-    final canCancel = admin && widget.reservations != null && !_busy;
+    final canCancel = admin && widget.holds != null && !_busy;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

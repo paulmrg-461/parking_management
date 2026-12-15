@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/tokens.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import 'slot_cell.dart';
 
 class SlotCellsGrid extends StatelessWidget {
@@ -14,7 +13,6 @@ class SlotCellsGrid extends StatelessWidget {
     required this.capacity,
     required this.outOfService,
     required this.onlyHolds,
-    this.reservations,
   });
 
   final List<SlotSession> sessions;
@@ -23,7 +21,6 @@ class SlotCellsGrid extends StatelessWidget {
   final int capacity;
   final int outOfService;
   final bool onlyHolds;
-  final ReservationRepository? reservations;
 
   static const _target = 76.0;
 
@@ -32,12 +29,12 @@ class SlotCellsGrid extends StatelessWidget {
     final cells = <Widget>[];
     if (onlyHolds) {
       cells.addAll(
-        holds.map((hold) => SlotCell.hold(hold, reservations: reservations)),
+        holds.map(SlotCell.hold),
       );
     } else {
       cells.addAll(sessions.map(SlotCell.session));
       cells.addAll(
-        holds.map((hold) => SlotCell.hold(hold, reservations: reservations)),
+        holds.map(SlotCell.hold),
       );
       // Heavy vehicles have no configured capacity: one cell per car.
       final maintenance = capacity == 0 ? 0 : outOfService.clamp(0, capacity);

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import 'slot_board_helpers.dart';
 import 'slot_cells_grid.dart';
 
@@ -13,13 +12,11 @@ class SlotGroupSection extends StatelessWidget {
     required this.board,
     required this.group,
     required this.onlyHolds,
-    this.reservations,
   });
 
   final SlotBoard board;
   final SlotGroup group;
   final bool onlyHolds;
-  final ReservationRepository? reservations;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +62,6 @@ class SlotGroupSection extends StatelessWidget {
           capacity: capacity,
           outOfService: board.outOfServiceIn(group),
           onlyHolds: onlyHolds,
-          reservations: reservations,
         ),
       ],
     );

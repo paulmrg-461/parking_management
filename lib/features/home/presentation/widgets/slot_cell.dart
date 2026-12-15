@@ -8,7 +8,6 @@ import '../../../../core/utils/elapsed.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/plate_text.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import 'slot_board_helpers.dart';
 import 'slot_sheets.dart';
 
@@ -19,14 +18,13 @@ class SlotCell extends StatelessWidget {
     this.hold,
     this.index,
     this.maintenance = false,
-    this.reservations,
   });
 
   factory SlotCell.session(SlotSession session) =>
       SlotCell._(group: session.group, session: session);
 
-  factory SlotCell.hold(SlotHold hold, {ReservationRepository? reservations}) =>
-      SlotCell._(group: hold.group, hold: hold, reservations: reservations);
+  factory SlotCell.hold(SlotHold hold) =>
+      SlotCell._(group: hold.group, hold: hold);
 
   factory SlotCell.free(SlotGroup group, {required int index}) =>
       SlotCell._(group: group, index: index);
@@ -39,7 +37,6 @@ class SlotCell extends StatelessWidget {
   final SlotHold? hold;
   final int? index;
   final bool maintenance;
-  final ReservationRepository? reservations;
 
   static const _maxCellTextScale = 1.3;
 
@@ -178,7 +175,7 @@ class SlotCell extends StatelessWidget {
             onTap: occupied
                 ? () => showSessionSheet(context, session!)
                 : held
-                ? () => showHoldSheet(context, hold!, reservations)
+                ? () => showHoldSheet(context, hold!)
                 : maintenance
                 ? null
                 : () => context.go('/check-in'),

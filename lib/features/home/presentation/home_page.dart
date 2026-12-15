@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/shell/app_destinations.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../reservations/domain/repositories/reservation_repository.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/section_header.dart';
@@ -29,10 +28,7 @@ import '../../lots/presentation/lot_role_context.dart';
 /// operator actions (Entrada / Salida). Admins also get management
 /// shortcuts (the rail / menu drawer stays the main way in).
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.reservations});
-
-  /// Admins may release holds from the space board; optional in tests.
-  final ReservationRepository? reservations;
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -67,10 +63,7 @@ class _HomePageState extends State<HomePage> {
       ),
       body: BlocBuilder<AuthCubit, AuthState>(
         builder: (context, state) => switch (state) {
-          AuthAuthenticated(:final session) => _Dashboard(
-            session: session,
-            reservations: widget.reservations,
-          ),
+          AuthAuthenticated(:final session) => _Dashboard(session: session),
           _ => Center(
             child: CircularProgressIndicator(semanticsLabel: l10n.loading),
           ),
@@ -84,10 +77,9 @@ class _HomePageState extends State<HomePage> {
 const _sidePanelWidth = Layout.sidebar + Space.xl * 2 + Space.sm;
 
 class _Dashboard extends StatelessWidget {
-  const _Dashboard({required this.session, this.reservations});
+  const _Dashboard({required this.session});
 
   final AuthSession session;
-  final ReservationRepository? reservations;
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +174,7 @@ class _Dashboard extends StatelessWidget {
             const SizedBox(height: Space.md),
             const BayAlertsCard(),
             const SizedBox(height: Space.md),
-            SlotBoardCard(reservations: reservations),
+            const SlotBoardCard(),
             const SizedBox(height: Space.md),
             if (!split) const InsideCard(),
           ],
