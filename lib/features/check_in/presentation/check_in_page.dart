@@ -21,6 +21,7 @@ import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
+import '../../evidence/application/evidence_link_resolver.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../plate_scanning/application/plate_scanning_cubit.dart';
 import '../../plate_scanning/domain/ports/plate_image_capture.dart';
@@ -68,6 +69,7 @@ class CheckInPage extends StatefulWidget {
     this.holds,
     this.knownPlates,
     this.plateMemory,
+    this.evidenceLinks,
     this.recordVideo,
   });
 
@@ -98,6 +100,9 @@ class CheckInPage extends StatefulWidget {
 
   /// Remembers the last plate checked in on this device. Optional.
   final PlateMemoryService? plateMemory;
+
+  /// Builds the receipt's token evidence link; injected by the router.
+  final EvidenceLinkResolver? evidenceLinks;
 
   /// Test seam: records (or picks) the optional evidence video.
   final Future<XFile?> Function()? recordVideo;
@@ -505,7 +510,7 @@ class _CheckInPageState extends State<CheckInPage> {
   Future<void> _showReceipt(BuildContext context, ParkingSession result) async {
     final evidenceUrl = result.status == ParkingSessionStatus.pendingSync
         ? null
-        : await receiptEvidenceUrl(result.id);
+        : await receiptEvidenceUrl(result.id, resolver: widget.evidenceLinks);
     if (!context.mounted) {
       return;
     }
@@ -582,6 +587,7 @@ class _CheckInPageState extends State<CheckInPage> {
                 OpenSessionsSliver(
                   onMarkExit: widget.onMarkExit,
                   onRegister: _plateFocus.requestFocus,
+                  evidenceLinks: widget.evidenceLinks,
                 ),
             ],
           ),

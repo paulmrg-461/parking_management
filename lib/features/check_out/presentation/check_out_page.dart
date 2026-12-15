@@ -25,6 +25,7 @@ import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
 import '../../../core/network/connectivity_cubit.dart';
+import '../../evidence/application/evidence_link_resolver.dart';
 import '../../invoicing/application/fiscal_config_loader.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../damage_comparison/application/attach_exit_evidence.dart';
@@ -71,6 +72,7 @@ class CheckOutPage extends StatefulWidget {
     this.attachExitEvidence,
     this.issueFiscalDocument,
     this.fiscalConfig,
+    this.evidenceLinks,
   });
 
   /// Plate to filter by (e.g. arriving from the vehicle history).
@@ -101,6 +103,9 @@ class CheckOutPage extends StatefulWidget {
   final AttachExitEvidence? attachExitEvidence;
   final IssueFiscalDocument? issueFiscalDocument;
   final FiscalConfigLoader? fiscalConfig;
+
+  /// Builds the receipt's token evidence link; injected by the router.
+  final EvidenceLinkResolver? evidenceLinks;
 
   @override
   State<CheckOutPage> createState() => _CheckOutPageState();
@@ -221,6 +226,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
                 canReprint: _canDiscount(context),
                 openingSessionId: _openingSessionId,
                 onOpenEvidence: widget.onOpenEvidence,
+                evidenceLinks: widget.evidenceLinks,
               ),
             ),
           ],
@@ -575,7 +581,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     }
     final evidenceUrl = receipt.pendingSync
         ? null
-        : await receiptEvidenceUrl(receipt.id);
+        : await receiptEvidenceUrl(receipt.id, resolver: widget.evidenceLinks);
     if (!context.mounted) {
       return;
     }

@@ -14,6 +14,7 @@ import '../../../../core/widgets/search_field.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../application/check_out_cubit.dart';
 import '../../domain/entities/open_session.dart';
+import '../../../evidence/application/evidence_link_resolver.dart';
 import 'check_out_helpers.dart';
 import 'evidence_launcher.dart';
 import 'session_tile.dart';
@@ -28,12 +29,14 @@ class SessionsList extends StatelessWidget {
     required this.canReprint,
     this.openingSessionId,
     this.onOpenEvidence,
+    this.evidenceLinks,
   });
 
   final PaymentMethod? rememberedMethod;
   final ValueChanged<PaymentMethod> onMethodChosen;
   final bool canReprint;
   final EvidenceLauncher? onOpenEvidence;
+  final EvidenceLinkResolver? evidenceLinks;
   final int? openingSessionId;
   final Future<void> Function(
     BuildContext context,
@@ -116,6 +119,7 @@ class SessionsList extends StatelessWidget {
       canReprint: canReprint,
       busy: session.id == openingSessionId,
       onOpenEvidence: onOpenEvidence,
+      evidenceLinks: evidenceLinks,
       onCharge: () => onCheckOut(context, session, plate),
     );
   }

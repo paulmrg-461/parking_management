@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/error/failure.dart';
@@ -23,7 +25,7 @@ import '../../../settings/domain/whatsapp_url.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/status_chip.dart';
-import '../../../evidence/domain/repositories/session_evidence_repository.dart';
+import '../../../evidence/application/session_evidence_loader.dart';
 import '../../../evidence/presentation/session_evidence_sheet.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../domain/entities/vehicle_history.dart';
@@ -36,14 +38,14 @@ class HistorySessionTile extends StatelessWidget {
     required this.plate,
     required this.onCharge,
     this.phone,
-    this.evidenceRepository,
+    this.evidenceLoader,
   });
 
   final VehicleHistorySession session;
   final String plate;
   final void Function(BuildContext context, String plate) onCharge;
   final String? phone;
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
 
   ReceiptData _receiptFor(FiscalDocSummary? fiscal, String? feedbackUrl) =>
       ReceiptData(
@@ -370,12 +372,19 @@ class HistorySessionTile extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: () => showSessionEvidence(
-                    context,
-                    sessionId: session.id,
-                    plate: plate,
-                    repository: evidenceRepository,
-                  ),
+                  onPressed: () {
+                    final loader = evidenceLoader;
+                    if (loader != null) {
+                      unawaited(
+                        showSessionEvidence(
+                          context,
+                          sessionId: session.id,
+                          plate: plate,
+                          loader: loader,
+                        ),
+                      );
+                    }
+                  },
                   icon: const Icon(Icons.photo_library_outlined),
                   label: Text(l10n.vehicleEvidenceAction(session.photoCount)),
                 ),

@@ -32,6 +32,7 @@ import 'package:parking_management/features/check_out/domain/repositories/check_
 import 'package:parking_management/features/check_out/presentation/check_out_page.dart';
 import 'package:parking_management/features/evidence/domain/repositories/session_evidence_repository.dart';
 import 'package:parking_management/features/damage_comparison/application/attach_exit_evidence.dart';
+import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
 import 'package:parking_management/features/evidence/presentation/session_evidence_sheet.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
 import 'package:parking_management/features/invoicing/application/fiscal_config_loader.dart';
@@ -270,7 +271,7 @@ void main() {
                     context,
                     sessionId: sessionId,
                     plate: plate,
-                    repository: evidence,
+                    loader: SessionEvidenceLoader(evidence),
                   ),
             preferences: serviceLocator.isRegistered<KeyValueStore>()
                 ? CheckOutPreferences(serviceLocator<KeyValueStore>())

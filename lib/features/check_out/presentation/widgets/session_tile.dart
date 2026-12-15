@@ -11,7 +11,7 @@ import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../evidence/presentation/receipt_evidence_url.dart';
-import '../../../evidence/presentation/session_evidence_sheet.dart';
+import '../../../evidence/application/evidence_link_resolver.dart';
 import 'evidence_launcher.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../domain/entities/open_session.dart';
@@ -25,6 +25,7 @@ class SessionTile extends StatelessWidget {
     required this.canReprint,
     this.busy = false,
     this.onOpenEvidence,
+    this.evidenceLinks,
   });
 
   final OpenSession session;
@@ -32,6 +33,7 @@ class SessionTile extends StatelessWidget {
   final VoidCallback onCharge;
   final bool canReprint;
   final EvidenceLauncher? onOpenEvidence;
+  final EvidenceLinkResolver? evidenceLinks;
 
   /// Its charge flow is running: the button shows progress and is disabled.
   final bool busy;
@@ -131,15 +133,9 @@ class SessionTile extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       final launcher = onOpenEvidence;
-                      unawaited(
-                        launcher != null
-                            ? launcher(context, session.id, plate)
-                            : showSessionEvidence(
-                                context,
-                                sessionId: session.id,
-                                plate: plate,
-                              ),
-                      );
+                      if (launcher != null) {
+                        unawaited(launcher(context, session.id, plate));
+                      }
                     },
                   ),
               ],
@@ -176,7 +172,10 @@ class SessionTile extends StatelessWidget {
 
   /// Reprints the entry ticket (with its exit QR) for a car still inside.
   Future<void> _reprintTicket(BuildContext context) async {
-    final evidenceUrl = await receiptEvidenceUrl(session.id);
+    final evidenceUrl = await receiptEvidenceUrl(
+      session.id,
+      resolver: evidenceLinks,
+    );
     if (!context.mounted) {
       return;
     }

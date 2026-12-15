@@ -38,6 +38,10 @@ import '../../features/loyalty/domain/repositories/loyalty_repository.dart';
 import '../../features/merchants/domain/repositories/merchant_repository.dart';
 import '../../features/about/presentation/about_developer_page.dart';
 import '../../features/evidence/application/evidence_cubit.dart';
+import '../../features/evidence/application/evidence_link_resolver.dart';
+import '../../features/evidence/application/session_evidence_loader.dart';
+import '../../features/evidence/domain/repositories/session_evidence_repository.dart';
+import '../../features/evidence/presentation/session_evidence_sheet.dart';
 import '../../features/feedback/application/public_feedback_cubit.dart';
 import '../../features/feedback/presentation/public_feedback_page.dart';
 import '../../features/help/presentation/help_page.dart';
@@ -293,6 +297,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           holds: CheckInHolds(serviceLocator<ReservationRepository>()),
           knownPlates: KnownPlates(serviceLocator<VehicleRepository>()),
           plateMemory: serviceLocator<PlateMemoryService>(),
+          evidenceLinks: serviceLocator.isRegistered<EvidenceLinkResolver>()
+              ? serviceLocator<EvidenceLinkResolver>()
+              : null,
         ),
       ),
     ),
@@ -343,6 +350,20 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
               : null,
           fiscalConfig: serviceLocator.isRegistered<InvoicingRepository>()
               ? FiscalConfigLoader(serviceLocator<InvoicingRepository>())
+              : null,
+          evidenceLinks: serviceLocator.isRegistered<EvidenceLinkResolver>()
+              ? serviceLocator<EvidenceLinkResolver>()
+              : null,
+          onOpenEvidence:
+              serviceLocator.isRegistered<SessionEvidenceRepository>()
+              ? (context, sessionId, plate) => showSessionEvidence(
+                  context,
+                  sessionId: sessionId,
+                  plate: plate,
+                  loader: SessionEvidenceLoader(
+                    serviceLocator<SessionEvidenceRepository>(),
+                  ),
+                )
               : null,
         ),
       ),
@@ -443,7 +464,14 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
       path: 'records',
       builder: (context, state) => BlocProvider<RecordsCubit>(
         create: (_) => serviceLocator<RecordsCubit>(),
-        child: const RecordsPage(),
+        child: RecordsPage(
+          evidenceLoader:
+              serviceLocator.isRegistered<SessionEvidenceRepository>()
+              ? SessionEvidenceLoader(
+                  serviceLocator<SessionEvidenceRepository>(),
+                )
+              : null,
+        ),
       ),
     ),
     GoRoute(
@@ -452,6 +480,12 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
         create: (_) => serviceLocator<VehicleHistoryCubit>(),
         child: VehicleHistoryPage(
           initialPlate: state.uri.queryParameters['plate'],
+          evidenceLoader:
+              serviceLocator.isRegistered<SessionEvidenceRepository>()
+              ? SessionEvidenceLoader(
+                  serviceLocator<SessionEvidenceRepository>(),
+                )
+              : null,
         ),
       ),
     ),

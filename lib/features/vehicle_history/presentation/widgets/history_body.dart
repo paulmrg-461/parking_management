@@ -7,7 +7,7 @@ import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../settings/domain/whatsapp_url.dart';
 import '../../../../core/widgets/section_header.dart';
-import '../../../evidence/domain/repositories/session_evidence_repository.dart';
+import '../../../evidence/application/session_evidence_loader.dart';
 import '../../application/vehicle_history_cubit.dart';
 import '../../domain/entities/vehicle_history.dart';
 import '../customer_message.dart';
@@ -24,14 +24,14 @@ class HistoryBody extends StatefulWidget {
     required this.canBlacklist,
     required this.onCharge,
     required this.onCheckIn,
-    this.evidenceRepository,
+    this.evidenceLoader,
   });
 
   final VehicleHistory history;
   final bool canBlacklist;
   final void Function(BuildContext context, String plate) onCharge;
   final void Function(BuildContext context, String plate) onCheckIn;
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
 
   @override
   State<HistoryBody> createState() => HistoryBodyState();
@@ -189,7 +189,7 @@ class HistoryBodyState extends State<HistoryBody> {
             plate: history.plate,
             phone: history.ownerPhone,
             onCharge: widget.onCharge,
-            evidenceRepository: widget.evidenceRepository,
+            evidenceLoader: widget.evidenceLoader,
           ),
         ),
     ];

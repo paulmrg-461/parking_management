@@ -76,9 +76,6 @@ Set<String> violationsOf(String path, String source) {
 
 /// `rule|path` -> owning backlog task.
 const knownViolations = <String>{
-  'B|lib/features/evidence/presentation/receipt_evidence_url.dart', // ARC-03
-  'B|lib/features/evidence/presentation/session_evidence_sheet.dart', // ARC-03
-  'C|lib/features/evidence/presentation/session_evidence_sheet.dart', // ARC-03
   'B|lib/features/feedback/presentation/receipt_feedback_url.dart', // ARC-03
   'B|lib/features/lpr/presentation/gate_page.dart', // ARC-03
   'B|lib/features/lpr/presentation/gate_settings_page.dart', // ARC-03
@@ -88,10 +85,7 @@ const knownViolations = <String>{
   'B|lib/features/notifications/presentation/notifications_page.dart', // ARC-03
   'B|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
   'C|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
-  'C|lib/features/records/presentation/records_page.dart', // ARC-03
   'C|lib/features/settings/presentation/settings_page.dart', // ARC-03
-  'C|lib/features/vehicle_history/presentation/vehicle_history_page.dart', // ARC-03
-  'C|lib/features/vehicle_history/presentation/widgets/history_body.dart', // ARC-03
   'B|lib/features/vehicle_history/presentation/widgets/history_session_tile.dart', // ARC-03
   'C|lib/features/vehicle_history/presentation/widgets/history_session_tile.dart', // ARC-03
 };
