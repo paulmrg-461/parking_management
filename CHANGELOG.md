@@ -50,6 +50,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   check-in form/sessions and submit bar, gradient public booking/feedback
   heroes with success/cancel badges, and gradient `DialogHeader`/`IconTile`
   accents.
+- **Third UI pass**: shared pill `chipTheme` across filters/choices,
+  gradient `MetricCard` icon tiles, polished public booking categories,
+  duration chips, forecast/lookup/no-space cards, notification tiles and
+  bottom navigation count pills; check-out settlement gets a dialog header
+  and 52 dp primary action, receipt summaries get a compact success badge.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

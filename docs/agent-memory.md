@@ -3068,3 +3068,12 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   fare total/due inside a tonal container.
 - Public pages: gradient `BookingHero`/`FeedbackHero`, circular tonal badges
   for booking success/cancel; `DialogHeader` uses `IconTile`.
+
+## UI polish pass 3 (2026-12-15)
+
+- Global `ChipThemeData` pill style; `MetricCard` gradient icon tile;
+  settings logo preview gradient + `IconTile`; booking lookup/category/forecast
+  and no-space cards polished; notification group count pills and rounded
+  leading tiles; booking duration chips; feedback stars larger and CTA 52 dp;
+  payment dialog uses `DialogHeader` + 52 dp confirm; receipt summary compact
+  success badge.
