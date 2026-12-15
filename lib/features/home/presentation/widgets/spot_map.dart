@@ -5,7 +5,6 @@ import '../../../bay_sensors/domain/entities/bay_occupancy.dart';
 import '../../../check_out/domain/entities/slot_board.dart';
 import '../../../spots/domain/entities/parking_spot.dart';
 import '../../../spots/presentation/widgets/spot_cell_view.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import 'empty_spot_cell.dart';
 import 'slot_filter.dart';
 import 'spot_cell.dart';
@@ -18,13 +17,11 @@ class SpotMap extends StatelessWidget {
     super.key,
     required this.board,
     required this.filter,
-    this.reservations,
     this.occupancy,
   });
 
   final SlotBoard board;
   final SlotFilter filter;
-  final ReservationRepository? reservations;
   final BayOccupancy? occupancy;
 
   bool _shows(ParkingSpot spot) => switch (filter) {
@@ -83,7 +80,6 @@ class SpotMap extends StatelessWidget {
                               final spot? => SpotCell(
                                 spot: spot,
                                 session: board.sessionAt(spot),
-                                reservations: reservations,
                                 sensor: occupancy?.of(spot.id),
                                 size: size,
                               ),

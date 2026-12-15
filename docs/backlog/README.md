@@ -147,7 +147,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 
 | ID | Title | Area | Size | Depends on | Status |
 |---|---|---|---|---|---|
-| [ARC-01](ARC-01-home-presentation-to-cubits.md) | Home: no domain repositories/serviceLocator in presentation | flutter | M | none | todo |
+| [ARC-01](ARC-01-home-presentation-to-cubits.md) | Home: no domain repositories/serviceLocator in presentation | flutter | M | none | done |
 | [ARC-02](ARC-02-checkin-checkout-presentation-to-cubits.md) | Check-in/out/loyalty: same, part 2 | flutter | M | none | todo |
 | [ARC-03](ARC-03-remaining-presentation-to-cubits.md) | Remaining presentation files: same, part 3 | flutter | L | ARC-01 | todo |
 | [ARC-04](ARC-04-check-out-flow-cubit.md) | `CheckOutFlowCubit` | flutter | L | ARC-02 | todo |

@@ -5,7 +5,6 @@ import '../../../../core/l10n/failure_messages.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/widgets/error_state.dart';
-import '../../../reservations/domain/repositories/reservation_repository.dart';
 import '../../application/dashboard_cubit.dart';
 import 'slot_board_helpers.dart';
 import 'slot_board_skeleton.dart';
@@ -18,10 +17,7 @@ export 'slot_filter.dart';
 /// elapsed time) and active holds. Tapping a cell opens its details with the
 /// live fare and a direct check-out.
 class SlotBoardCard extends StatefulWidget {
-  const SlotBoardCard({super.key, this.reservations});
-
-  /// Lets an admin release a hold from the board. Optional in tests.
-  final ReservationRepository? reservations;
+  const SlotBoardCard({super.key});
 
   @override
   State<SlotBoardCard> createState() => _SlotBoardCardState();
@@ -43,7 +39,6 @@ class _SlotBoardCardState extends State<SlotBoardCard> {
           board: slotBoard,
           filter: _filter,
           onFilter: (filter) => setState(() => _filter = filter),
-          reservations: widget.reservations,
           occupancy: slotSensorLayer(context),
         ),
         DashboardFailure(:final failure) => Card(
