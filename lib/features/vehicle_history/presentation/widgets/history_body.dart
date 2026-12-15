@@ -8,6 +8,7 @@ import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../settings/domain/whatsapp_url.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../evidence/application/session_evidence_loader.dart';
+import '../../../feedback/application/feedback_link_resolver.dart';
 import '../../application/vehicle_history_cubit.dart';
 import '../../domain/entities/vehicle_history.dart';
 import '../customer_message.dart';
@@ -25,6 +26,7 @@ class HistoryBody extends StatefulWidget {
     required this.onCharge,
     required this.onCheckIn,
     this.evidenceLoader,
+    this.feedbackLinks,
   });
 
   final VehicleHistory history;
@@ -32,6 +34,7 @@ class HistoryBody extends StatefulWidget {
   final void Function(BuildContext context, String plate) onCharge;
   final void Function(BuildContext context, String plate) onCheckIn;
   final SessionEvidenceLoader? evidenceLoader;
+  final FeedbackLinkResolver? feedbackLinks;
 
   @override
   State<HistoryBody> createState() => HistoryBodyState();
@@ -190,6 +193,7 @@ class HistoryBodyState extends State<HistoryBody> {
             phone: history.ownerPhone,
             onCharge: widget.onCharge,
             evidenceLoader: widget.evidenceLoader,
+            feedbackLinks: widget.feedbackLinks,
           ),
         ),
     ];

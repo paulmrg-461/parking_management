@@ -13,6 +13,7 @@ import '../../auth/application/auth_cubit.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../emergency/presentation/emergency_action.dart';
 import '../../evidence/application/session_evidence_loader.dart';
+import '../../feedback/application/feedback_link_resolver.dart';
 import '../application/vehicle_history_cubit.dart';
 import 'widgets/history_body.dart';
 
@@ -23,6 +24,7 @@ class VehicleHistoryPage extends StatefulWidget {
     this.onCharge,
     this.onCheckIn,
     this.evidenceLoader,
+    this.feedbackLinks,
   });
 
   /// Opens check-out filtered by the plate. Injectable so a widget test can
@@ -34,6 +36,7 @@ class VehicleHistoryPage extends StatefulWidget {
 
   /// Injectable for widget tests; production resolves it from the locator.
   final SessionEvidenceLoader? evidenceLoader;
+  final FeedbackLinkResolver? feedbackLinks;
 
   final String? initialPlate;
 
@@ -144,6 +147,7 @@ class _VehicleHistoryPageState extends State<VehicleHistoryPage> {
                     onCharge: widget.onCharge ?? _chargeInCheckOut,
                     onCheckIn: widget.onCheckIn ?? _checkInWithPlate,
                     evidenceLoader: widget.evidenceLoader,
+                    feedbackLinks: widget.feedbackLinks,
                   ),
                 },
               ),

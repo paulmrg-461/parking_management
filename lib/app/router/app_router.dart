@@ -60,6 +60,7 @@ import '../../features/lpr/presentation/gate_settings_page.dart';
 import '../../features/barrier/application/barrier_cubit.dart';
 import '../../features/barrier/presentation/barrier_page.dart';
 import '../../features/damage_comparison/application/attach_exit_evidence.dart';
+import '../../features/feedback/application/feedback_link_resolver.dart';
 import '../../features/invoicing/application/fiscal_config_loader.dart';
 import '../../features/invoicing/application/issue_fiscal_document.dart';
 import '../../features/invoicing/domain/repositories/invoicing_repository.dart';
@@ -354,6 +355,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           evidenceLinks: serviceLocator.isRegistered<EvidenceLinkResolver>()
               ? serviceLocator<EvidenceLinkResolver>()
               : null,
+          feedbackLinks: serviceLocator.isRegistered<FeedbackLinkResolver>()
+              ? serviceLocator<FeedbackLinkResolver>()
+              : null,
           onOpenEvidence:
               serviceLocator.isRegistered<SessionEvidenceRepository>()
               ? (context, sessionId, plate) => showSessionEvidence(
@@ -485,6 +489,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
               ? SessionEvidenceLoader(
                   serviceLocator<SessionEvidenceRepository>(),
                 )
+              : null,
+          feedbackLinks: serviceLocator.isRegistered<FeedbackLinkResolver>()
+              ? serviceLocator<FeedbackLinkResolver>()
               : null,
         ),
       ),

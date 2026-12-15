@@ -26,6 +26,7 @@ import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
 import '../../../core/network/connectivity_cubit.dart';
 import '../../evidence/application/evidence_link_resolver.dart';
+import '../../feedback/application/feedback_link_resolver.dart';
 import '../../invoicing/application/fiscal_config_loader.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../damage_comparison/application/attach_exit_evidence.dart';
@@ -73,6 +74,7 @@ class CheckOutPage extends StatefulWidget {
     this.issueFiscalDocument,
     this.fiscalConfig,
     this.evidenceLinks,
+    this.feedbackLinks,
   });
 
   /// Plate to filter by (e.g. arriving from the vehicle history).
@@ -106,6 +108,9 @@ class CheckOutPage extends StatefulWidget {
 
   /// Builds the receipt's token evidence link; injected by the router.
   final EvidenceLinkResolver? evidenceLinks;
+
+  /// Builds the receipt's survey link; injected by the router.
+  final FeedbackLinkResolver? feedbackLinks;
 
   @override
   State<CheckOutPage> createState() => _CheckOutPageState();
@@ -587,7 +592,11 @@ class _CheckOutPageState extends State<CheckOutPage> {
     }
     final feedbackUrl = receipt.pendingSync
         ? null
-        : await receiptFeedbackUrl(receipt.id, plate: receipt.plate);
+        : await receiptFeedbackUrl(
+            receipt.id,
+            plate: receipt.plate,
+            resolver: widget.feedbackLinks,
+          );
     if (!context.mounted) {
       return;
     }

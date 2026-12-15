@@ -13,6 +13,7 @@ import '../../../../core/widgets/app_icon_button.dart';
 import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/submission_feedback.dart';
 import '../../../../app/di/injection.dart';
+import '../../../feedback/application/feedback_link_resolver.dart';
 import '../../../feedback/presentation/receipt_feedback_url.dart';
 import '../../../invoicing/domain/entities/fiscal_document.dart';
 import '../../../invoicing/domain/entities/fiscal_resolution.dart';
@@ -39,6 +40,7 @@ class HistorySessionTile extends StatelessWidget {
     required this.onCharge,
     this.phone,
     this.evidenceLoader,
+    this.feedbackLinks,
   });
 
   final VehicleHistorySession session;
@@ -46,6 +48,7 @@ class HistorySessionTile extends StatelessWidget {
   final void Function(BuildContext context, String plate) onCharge;
   final String? phone;
   final SessionEvidenceLoader? evidenceLoader;
+  final FeedbackLinkResolver? feedbackLinks;
 
   ReceiptData _receiptFor(FiscalDocSummary? fiscal, String? feedbackUrl) =>
       ReceiptData(
@@ -75,7 +78,11 @@ class HistorySessionTile extends StatelessWidget {
       await _queueReceipt(context);
       return;
     }
-    final feedbackUrl = await receiptFeedbackUrl(session.id, plate: plate);
+    final feedbackUrl = await receiptFeedbackUrl(
+      session.id,
+      plate: plate,
+      resolver: feedbackLinks,
+    );
     if (!context.mounted) {
       return;
     }
@@ -155,7 +162,11 @@ class HistorySessionTile extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
-    final feedbackUrl = await receiptFeedbackUrl(session.id, plate: plate);
+    final feedbackUrl = await receiptFeedbackUrl(
+      session.id,
+      plate: plate,
+      resolver: feedbackLinks,
+    );
     if (!context.mounted) {
       return;
     }
