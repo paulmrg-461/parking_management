@@ -636,53 +636,59 @@ class _CheckInPageState extends State<CheckInPage> {
 
   Widget _buildFormFields(BuildContext context, VehicleLookupState lookup) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          icon: Icons.directions_car_outlined,
-          title: l10n.checkInVehicleSection,
-          subtitle: l10n.checkInVehicleHint,
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionHeader(
+              icon: Icons.directions_car_outlined,
+              title: l10n.checkInVehicleSection,
+              subtitle: l10n.checkInVehicleHint,
+            ),
+            const SizedBox(height: Space.sm),
+            SessionPulse(holds: _activeHolds.length),
+            const SizedBox(height: Space.sm),
+            PlateActions(
+              canScan: widget.canScan,
+              onScan: _scanPlate,
+              holdCount: _activeHolds.length,
+              onFindHold: _pickHoldByCode,
+            ),
+            _buildPlateField(context),
+            _buildPlateHints(context),
+            const SizedBox(height: Space.sm),
+            VehicleLookupSection(state: lookup, registration: _buildRegistration),
+            SpotSection(
+              lookup: lookup,
+              categoryId: _categoryId,
+              selectedId: _spotId,
+              onSelected: (id) => setState(() => _spotId = id),
+              onStale: () => setState(() => _spotId = null),
+            ),
+            SwitchListTile(
+              key: const Key('check_in_left_keys'),
+              contentPadding: EdgeInsets.zero,
+              value: _leftKeys,
+              onChanged: (value) => setState(() => _leftKeys = value),
+              title: Text(l10n.checkInLeftKeys),
+              subtitle: Text(l10n.checkInLeftKeysHint),
+              secondary: const Icon(Icons.key_outlined),
+            ),
+            const SizedBox(height: Space.md),
+            EvidenceSection(
+              photos: _photos,
+              video: _video,
+              onAddPhoto: _addPhoto,
+              onRemovePhoto: _removePhoto,
+              onPickVideo: _pickVideo,
+              onRemoveVideo: () => setState(() => _video = null),
+            ),
+          ],
         ),
-        const SizedBox(height: Space.sm),
-        SessionPulse(holds: _activeHolds.length),
-        const SizedBox(height: Space.sm),
-        PlateActions(
-          canScan: widget.canScan,
-          onScan: _scanPlate,
-          holdCount: _activeHolds.length,
-          onFindHold: _pickHoldByCode,
-        ),
-        _buildPlateField(context),
-        _buildPlateHints(context),
-        const SizedBox(height: Space.sm),
-        VehicleLookupSection(state: lookup, registration: _buildRegistration),
-        SpotSection(
-          lookup: lookup,
-          categoryId: _categoryId,
-          selectedId: _spotId,
-          onSelected: (id) => setState(() => _spotId = id),
-          onStale: () => setState(() => _spotId = null),
-        ),
-        SwitchListTile(
-          key: const Key('check_in_left_keys'),
-          contentPadding: EdgeInsets.zero,
-          value: _leftKeys,
-          onChanged: (value) => setState(() => _leftKeys = value),
-          title: Text(l10n.checkInLeftKeys),
-          subtitle: Text(l10n.checkInLeftKeysHint),
-          secondary: const Icon(Icons.key_outlined),
-        ),
-        const SizedBox(height: Space.md),
-        EvidenceSection(
-          photos: _photos,
-          video: _video,
-          onAddPhoto: _addPhoto,
-          onRemovePhoto: _removePhoto,
-          onPickVideo: _pickVideo,
-          onRemoveVideo: () => setState(() => _video = null),
-        ),
-      ],
+      ),
     );
   }
 

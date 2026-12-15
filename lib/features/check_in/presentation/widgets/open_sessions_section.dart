@@ -138,11 +138,20 @@ class OpenSessionsSliver extends StatelessWidget {
         }
         return SliverList.builder(
           itemCount: state.sessions.length,
-          itemBuilder: (context, index) => SessionTile(
-            session: state.sessions[index],
-            onMarkExit: onMarkExit,
-            evidenceLinks: evidenceLinks,
-            receiptPrinting: receiptPrinting,
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.xs,
+            ),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: SessionTile(
+                session: state.sessions[index],
+                onMarkExit: onMarkExit,
+                evidenceLinks: evidenceLinks,
+                receiptPrinting: receiptPrinting,
+              ),
+            ),
           ),
         );
       },
