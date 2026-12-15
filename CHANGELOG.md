@@ -45,6 +45,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   dense-row docs (UI-17); shared `KpiHeader`/`IconTile` in core widgets
   (UI-08), long-stay warning drawn inside `SpotCellView` (UI-10) and a single
   keyboard-first/Enter contract for plate and search fields (UI-03).
+- **Second UI pass**: greeting avatar, tinted occupancy hero card, plate badges
+  on check-out rows, highlighted fare totals, styled payment chips, elevated
+  check-in form/sessions and submit bar, gradient public booking/feedback
+  heroes with success/cancel badges, and gradient `DialogHeader`/`IconTile`
+  accents.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

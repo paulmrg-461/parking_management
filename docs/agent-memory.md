@@ -3056,3 +3056,15 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   `PlateGate`, `KpiHeader`/`IconTile`, `core/utils/platform_hints.dart`,
   `settingsUnsavedChanges` / online-payment helper l10n keys; `PhotoStrip`
   accepts optional title/keys.
+
+## UI polish pass 2 (2026-12-15)
+
+- Home: `Greeting` avatar initials, tinted `OccupancyCard` hero, `IconTile`
+  reused in home/shifts/dialogs; `ManagementShortcuts` card tiles.
+- Check-in: form and open sessions inside cards; sticky submit bar with
+  top border/shadow and 52 dp primary CTA; plate CTA heights aligned across
+  login/PlateGate/check-in.
+- Check-out: tinted plate badges in `SessionTile`, styled payment ChoiceChips,
+  fare total/due inside a tonal container.
+- Public pages: gradient `BookingHero`/`FeedbackHero`, circular tonal badges
+  for booking success/cancel; `DialogHeader` uses `IconTile`.
