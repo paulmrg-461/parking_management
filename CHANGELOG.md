@@ -67,6 +67,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Sixth UI pass**: `IconTile` leading icons in preferences and contact rows,
   gradient logo/brand tiles in contact and evidence headers, and a clearer
   waitlist card header with card surface consistency.
+- **Seventh UI pass**: About page links/app icon/developer avatars use tonal
+  tiles and the hero logo gets elevation; feedback outcomes/notices use halo
+  badges; language and theme sheets highlight the active row.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

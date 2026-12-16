@@ -3105,3 +3105,10 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - Preferences/contact rows use `IconTile`; contact header logo and evidence
   lot header use tonal gradient tiles with borders; waitlist join card uses
   the shared card surface plus icon header.
+
+## UI polish pass 7 (2026-12-16)
+
+- About: `_Hero` logo card shadow, developers avatar gradients, link rows and
+  app card use `IconTile`.
+- Feedback outcomes/notices use halo badges; language/theme bottom sheets mark
+  the active option with a tonal pill.
