@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../devices/domain/entities/lot_device.dart';
 import '../../domain/entities/barrier.dart';
@@ -34,13 +35,35 @@ class BarrierCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                IconTile(
+                  icon: barrier.direction == BarrierDirection.entry
+                      ? Icons.login
+                      : Icons.logout,
+                ),
+                const SizedBox(width: Space.sm),
                 Expanded(
-                  child: Text(
-                    barrier.name,
-                    style: theme.textTheme.titleMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        barrier.name,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: Space.xxs),
+                      Text(
+                        barrier.direction == BarrierDirection.entry
+                            ? l10n.barrierDirectionEntry
+                            : l10n.barrierDirectionExit,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: Space.sm),
                 StatusChip(
                   label: _statusLabel(context),
                   tone: barrier.online
@@ -49,25 +72,6 @@ class BarrierCard extends StatelessWidget {
                   icon: barrier.online
                       ? Icons.circle
                       : Icons.cloud_off_outlined,
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.xs),
-            Row(
-              children: [
-                Icon(
-                  barrier.direction == BarrierDirection.entry
-                      ? Icons.login
-                      : Icons.logout,
-                  size: Space.md,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: Space.xs),
-                Text(
-                  barrier.direction == BarrierDirection.entry
-                      ? l10n.barrierDirectionEntry
-                      : l10n.barrierDirectionExit,
-                  style: theme.textTheme.bodySmall,
                 ),
               ],
             ),

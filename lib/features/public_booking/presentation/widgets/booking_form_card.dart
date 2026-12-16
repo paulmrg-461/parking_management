@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/plate_input_field.dart';
 import '../../../../core/region/country.dart';
 import '../../domain/phone_rules.dart';
@@ -108,7 +109,7 @@ class _FormTitle extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.person_outline, color: scheme.primary),
+            const IconTile(icon: Icons.person_outline),
             const SizedBox(width: Space.sm),
             Expanded(
               child: Text(
