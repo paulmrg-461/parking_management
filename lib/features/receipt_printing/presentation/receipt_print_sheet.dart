@@ -3,7 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/receipt/receipt_data.dart';
+import '../../../../core/theme/tokens.dart';
 import '../../../../core/receipt/receipt_labels.dart';
+import '../../../../core/widgets/dialog_header.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/submission_feedback.dart';
 import '../application/printer_cubit.dart';
 import '../application/receipt_printing.dart';
@@ -71,9 +74,12 @@ class _ReceiptPrintSheetContent extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.printReceipt, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 16),
+            DialogHeader(icon: Icons.print_outlined, title: l10n.printReceipt),
+            const SizedBox(height: Space.md),
             FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(Layout.primaryAction),
+              ),
               icon: const Icon(Icons.print),
               label: Text(l10n.printSystem),
               onPressed: () async {
@@ -86,9 +92,9 @@ class _ReceiptPrintSheetContent extends StatelessWidget {
                 }
               },
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: Space.lg),
             Text(l10n.printBluetooth, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             _BluetoothPrinterList(data: data),
           ],
         ),
@@ -140,7 +146,7 @@ class _BluetoothPrinterList extends StatelessWidget {
             for (final printer in state.printers)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.print),
+                leading: const IconTile(icon: Icons.print_outlined),
                 title: Text(printer.name),
                 subtitle: Text(printer.address),
                 onTap: () => context.read<PrinterCubit>().print(

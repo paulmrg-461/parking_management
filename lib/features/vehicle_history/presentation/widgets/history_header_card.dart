@@ -78,6 +78,7 @@ class _PlateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     return Wrap(
       spacing: Space.xs,
       runSpacing: Space.xs,
@@ -85,7 +86,20 @@ class _PlateRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(right: Space.sm),
-          child: PlateText(history.plate, size: PlateSize.large),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.sm,
+              vertical: Space.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(Radii.sm),
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.14),
+              ),
+            ),
+            child: PlateText(history.plate, size: PlateSize.large),
+          ),
         ),
         if (history.openSessions > 0)
           StatusChip(label: l10n.statusOpen, tone: StatusTone.warning),
