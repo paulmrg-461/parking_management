@@ -91,6 +91,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Evidence/receipt polish**: public evidence and vehicle history plates get
   tonal badges, video/print rows use `IconTile`; the receipt print sheet gets
   `DialogHeader` and a 52 dp system-print CTA.
+- **Users/vehicles lists**: user rows are cards with tonal rounded initials
+  tiles and the reset-PIN dialog uses `DialogHeader` + 52 dp save; vehicle rows
+  use `IconTile` leading icons.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

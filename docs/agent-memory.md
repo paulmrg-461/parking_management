@@ -3147,3 +3147,8 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - PublicEvidence/VehicleHistory plates use tonal badges; video and printer
   rows use `IconTile`; ReceiptPrintSheet uses `DialogHeader` and 52 dp print
   CTA.
+
+## Users/vehicles polish (2026-12-16)
+
+- Users list renders card rows with tonal rounded initials tiles; reset-PIN
+  dialog uses DialogHeader/52 dp save. Vehicles list uses IconTile leading.
