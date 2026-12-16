@@ -74,6 +74,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   online payments, pass renewal, preferences and legal blocks now render as
   individual cards with headers; the online grace/min fields stack on narrow
   widths.
+- **Gate/booking polish**: barrier cards use a tonal direction icon tile,
+  LPR event cards wrap the plate in a tonal badge (tertiary when blocked) and
+  the booking form title uses `IconTile`.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

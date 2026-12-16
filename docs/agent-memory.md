@@ -3118,3 +3118,9 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - `settings_page.dart` now renders each form block in a `_sectionCard` with
   `SectionHeader`; `_onlineFields` stacks vertically below 380 dp. All
   settings tests (including 360 dp 1.6x scroll) pass.
+
+## UI polish pass 9 (2026-12-16)
+
+- BarrierCard header now uses an `IconTile` direction glyph with name/direction
+  stacked; LprEventCard plate is a tonal badge; BookingFormCard title uses
+  `IconTile`.
