@@ -191,6 +191,11 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 title: Text(option.$2),
                 selected: option.$1 == current,
+                selectedColor: Theme.of(sheet).colorScheme.onPrimaryContainer,
+                selectedTileColor: Theme.of(sheet).colorScheme.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
                 onTap: () => Navigator.of(sheet).pop(option.$1),
               ),
           ],
@@ -226,6 +231,11 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 title: Text(option.$2),
                 selected: option.$1 == current,
+                selectedColor: Theme.of(sheet).colorScheme.onPrimaryContainer,
+                selectedTileColor: Theme.of(sheet).colorScheme.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
                 onTap: () => Navigator.of(sheet).pop(option.$1),
               ),
           ],

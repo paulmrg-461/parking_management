@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/submission_feedback.dart';
@@ -65,10 +66,28 @@ class AboutDeveloperPage extends StatelessWidget {
                       children: [
                         ListTile(
                           onTap: () => _open(context, Uri.parse(_devpaul)),
-                          leading: CircleAvatar(
-                            backgroundColor: scheme.primary,
-                            foregroundColor: scheme.onPrimary,
-                            child: const Text('PR'),
+                          leading: Container(
+                            width: Layout.iconTile,
+                            height: Layout.iconTile,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  scheme.primary,
+                                  Color.lerp(scheme.primary, scheme.scrim, 0.25)!,
+                                ],
+                              ),
+                            ),
+                            child: Text(
+                              'PR',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                           title: const Text('Paul Realpe'),
                           subtitle: Text(l10n.aboutRole),
@@ -80,10 +99,24 @@ class AboutDeveloperPage extends StatelessWidget {
                         const Divider(height: 1),
                         ListTile(
                           onTap: () => _open(context, Uri.parse(_jimmy)),
-                          leading: CircleAvatar(
-                            backgroundColor: scheme.surfaceContainerHighest,
-                            foregroundColor: scheme.onSurfaceVariant,
-                            child: const Text('JR'),
+                          leading: Container(
+                            width: Layout.iconTile,
+                            height: Layout.iconTile,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: scheme.primary.withValues(alpha: 0.14),
+                              ),
+                            ),
+                            child: Text(
+                              'JR',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                           title: const Text('Jimmy Realpe'),
                           subtitle: Text(l10n.aboutJimmyRole),
@@ -129,17 +162,10 @@ class AboutDeveloperPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: scheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(Radii.sm),
-                                ),
-                                child: Icon(
-                                  Icons.local_parking_rounded,
-                                  color: scheme.onPrimaryContainer,
-                                ),
+                              IconTile(
+                                icon: Icons.local_parking_rounded,
+                                size: Layout.iconTile + Space.xs,
+                                iconSize: 22,
                               ),
                               const SizedBox(width: Space.md),
                               Expanded(
@@ -290,6 +316,13 @@ class _Hero extends StatelessWidget {
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(Radii.lg),
                   border: Border.all(color: scheme.outlineVariant),
+                  boxShadow: [
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(Radii.md),
@@ -366,7 +399,7 @@ class _LinkCard extends StatelessWidget {
               for (var index = 0; index < links.length; index++) ...[
                 if (index > 0) Divider(height: 1, color: scheme.outlineVariant),
                 ListTile(
-                  leading: Icon(links[index].icon, size: 20),
+                  leading: IconTile(icon: links[index].icon),
                   title: Text(links[index].label),
                   subtitle: Text(
                     Uri.parse(links[index].url).host,
