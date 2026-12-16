@@ -84,6 +84,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   into cards with `DialogHeader` and 52 dp save; barrier history and manual-open
   dialog use `DialogHeader`/`IconTile`; anomaly thresholds group switches and
   numeric fields into cards with a 52 dp save CTA.
+- **Devices and metrics**: device cards use kind `IconTile` tiles, key/rename
+  dialogs use `DialogHeader` with 52 dp actions, event history sheet gets a
+  header/icon rows; primary `MetricCard`s get a subtle tonal gradient and
+  accent border across dashboards/reports.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

@@ -3135,3 +3135,9 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - Barrier config/history sheets and manual-open dialog use `DialogHeader` and
   card groups; anomaly settings sheet splits switches vs threshold fields into
   cards; save CTAs are 52 dp.
+
+## Devices/metrics polish (2026-12-16)
+
+- Device cards show kind icon tiles; key/rename dialogs use `DialogHeader` and
+  52 dp actions; events sheet gets a header and icon rows.
+- `MetricCard` primary tone uses a tonal gradient and accent border.
