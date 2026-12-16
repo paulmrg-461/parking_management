@@ -70,6 +70,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Seventh UI pass**: About page links/app icon/developer avatars use tonal
   tiles and the hero logo gets elevation; feedback outcomes/notices use halo
   badges; language and theme sheets highlight the active row.
+- **Settings section cards**: identity, emergency, spaces, evidence, messaging,
+  online payments, pass renewal, preferences and legal blocks now render as
+  individual cards with headers; the online grace/min fields stack on narrow
+  widths.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
