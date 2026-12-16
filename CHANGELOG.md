@@ -94,6 +94,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Users/vehicles lists**: user rows are cards with tonal rounded initials
   tiles and the reset-PIN dialog uses `DialogHeader` + 52 dp save; vehicle rows
   use `IconTile` leading icons.
+- **Monthly passes/payments**: pending payment and pass rows are cards with
+  tonal icon tile/count pill; public policies logo tile uses gradient; online
+  pay panel header uses `IconTile`.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

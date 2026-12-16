@@ -3152,3 +3152,9 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 
 - Users list renders card rows with tonal rounded initials tiles; reset-PIN
   dialog uses DialogHeader/52 dp save. Vehicles list uses IconTile leading.
+
+## Monthly passes/payment polish (2026-12-16)
+
+- Monthly pass and pending payment rows wrapped in compact cards with shared
+  count pill; Policy legal page logo tile gradient; online pay panel header
+  IconTile.
