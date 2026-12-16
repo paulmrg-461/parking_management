@@ -3124,3 +3124,8 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - BarrierCard header now uses an `IconTile` direction glyph with name/direction
   stacked; LprEventCard plate is a tonal badge; BookingFormCard title uses
   `IconTile`.
+
+## Gate settings layout (2026-12-16)
+
+- `GateSettingsPage` now groups mode, thresholds/steppers, category/user and
+  camera directions into cards and uses a 52 dp save CTA.

@@ -77,6 +77,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Gate/booking polish**: barrier cards use a tonal direction icon tile,
   LPR event cards wrap the plate in a tonal badge (tertiary when blocked) and
   the booking form title uses `IconTile`.
+- **Gate settings cards**: mode, confidence thresholds/steppers, category/user
+  assignment and camera directions now live in separate cards, with a full
+  width 52 dp save button.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
