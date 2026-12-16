@@ -93,8 +93,22 @@ class _PoliciesBody extends StatelessWidget {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
                         borderRadius: BorderRadius.circular(Radii.md),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            scheme.primaryContainer,
+                            Color.lerp(
+                              scheme.primaryContainer,
+                              scheme.secondaryContainer,
+                              0.6,
+                            )!,
+                          ],
+                        ),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.14),
+                        ),
                       ),
                       child: Icon(
                         Icons.local_parking_rounded,

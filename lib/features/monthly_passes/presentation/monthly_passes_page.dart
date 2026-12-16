@@ -25,6 +25,7 @@ import '../../../core/widgets/search_field.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../core/widgets/plate_text.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -192,9 +193,22 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
               Space.md,
               Space.sm,
             ),
-            action: Text(
-              '${payments.length}',
-              style: Theme.of(context).textTheme.labelMedium,
+            action: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.sm,
+                vertical: Space.xxs,
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(Radii.pill),
+              ),
+              child: Text(
+                '${payments.length}',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
           for (final payment in payments) _PendingPaymentTile(payment: payment),
@@ -457,8 +471,15 @@ class _MonthlyPassTile extends StatelessWidget {
         StatusTone.neutral,
       ),
     };
-    return ListTile(
-      title: Row(
+    return Card(
+      margin: const EdgeInsets.symmetric(
+        horizontal: Space.sm,
+        vertical: Space.xs,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
+        title: Row(
         children: [
           PlateText(plate),
           const SizedBox(width: Space.sm),
@@ -552,6 +573,7 @@ class _MonthlyPassTile extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -636,16 +658,24 @@ class _PendingPaymentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return ListTile(
-      leading: const Icon(Icons.payments_outlined),
-      title: Text('${payment.plate} · ${Formatters.money(payment.amount)}'),
-      subtitle: Text(
-        '${l10n.monthlyPassDue(Formatters.date(payment.dueDate))} · '
-        '${paymentMethodLabel(l10n, payment.paymentMethod)}',
+    return Card(
+      margin: const EdgeInsets.symmetric(
+        horizontal: Space.sm,
+        vertical: Space.xs,
       ),
-      trailing: FilledButton(
-        onPressed: _online(context) ? () => _pay(context) : null,
-        child: Text(l10n.monthlyPassCharge),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
+        leading: const IconTile(icon: Icons.payments_outlined),
+        title: Text('${payment.plate} · ${Formatters.money(payment.amount)}'),
+        subtitle: Text(
+          '${l10n.monthlyPassDue(Formatters.date(payment.dueDate))} · '
+          '${paymentMethodLabel(l10n, payment.paymentMethod)}',
+        ),
+        trailing: FilledButton(
+          onPressed: _online(context) ? () => _pay(context) : null,
+          child: Text(l10n.monthlyPassCharge),
+        ),
       ),
     );
   }

@@ -12,6 +12,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/theme/status_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/error_state.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../evidence/domain/entities/public_evidence.dart';
 import '../../application/online_payment_cubit.dart';
@@ -167,7 +168,7 @@ class _Ready extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.qr_code_2_outlined, color: scheme.primary),
+              const IconTile(icon: Icons.qr_code_2_outlined),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
