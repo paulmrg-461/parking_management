@@ -3129,3 +3129,9 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 
 - `GateSettingsPage` now groups mode, thresholds/steppers, category/user and
   camera directions into cards and uses a 52 dp save CTA.
+
+## Operational sheets polish (2026-12-16)
+
+- Barrier config/history sheets and manual-open dialog use `DialogHeader` and
+  card groups; anomaly settings sheet splits switches vs threshold fields into
+  cards; save CTAs are 52 dp.

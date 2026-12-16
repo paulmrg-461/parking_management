@@ -80,6 +80,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Gate settings cards**: mode, confidence thresholds/steppers, category/user
   assignment and camera directions now live in separate cards, with a full
   width 52 dp save button.
+- **Barrier/anomaly sheets**: barrier config groups rules and timing steppers
+  into cards with `DialogHeader` and 52 dp save; barrier history and manual-open
+  dialog use `DialogHeader`/`IconTile`; anomaly thresholds group switches and
+  numeric fields into cards with a 52 dp save CTA.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
