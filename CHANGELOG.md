@@ -64,6 +64,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Fifth UI pass**: branded gradient splash with elevated logo card and
   loading state; idle-lock screen gets a tonal gradient backdrop, elevated
   card, gradient lock badge and 52 dp unlock CTA.
+- **Sixth UI pass**: `IconTile` leading icons in preferences and contact rows,
+  gradient logo/brand tiles in contact and evidence headers, and a clearer
+  waitlist card header with card surface consistency.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

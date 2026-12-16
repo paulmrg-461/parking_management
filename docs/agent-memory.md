@@ -3099,3 +3099,9 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   primaryContainer/onPrimaryContainer).
 - `LockScreen`: tonal gradient backdrop, elevated card, gradient lock badge and
   52 dp unlock button.
+
+## UI polish pass 6 (2026-12-16)
+
+- Preferences/contact rows use `IconTile`; contact header logo and evidence
+  lot header use tonal gradient tiles with borders; waitlist join card uses
+  the shared card surface plus icon header.
