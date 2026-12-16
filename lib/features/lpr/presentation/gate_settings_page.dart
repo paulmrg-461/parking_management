@@ -159,145 +159,227 @@ class _SettingsFormState extends State<_SettingsForm> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListView(
       padding: const EdgeInsets.all(Space.md),
       children: [
-        Text(l10n.gateModeLabel, style: theme.textTheme.titleMedium),
-        const SizedBox(height: Space.sm),
-        SegmentedButton<LprMode>(
-          segments: [
-            ButtonSegment(
-              value: LprMode.assist,
-              label: Text(l10n.gateModeAssistShort),
-            ),
-            ButtonSegment(
-              value: LprMode.auto,
-              label: Text(l10n.gateModeAutoShort),
-            ),
-          ],
-          selected: {_mode},
-          onSelectionChanged: widget.busy ? null : _selectMode,
-        ),
-        const SizedBox(height: Space.xs),
-        Text(
-          _mode == LprMode.auto ? l10n.gateModeAuto : l10n.gateModeAssist,
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: Space.md),
-        _ConfidenceSlider(
-          label: l10n.gateMinConfidence,
-          value: _minConfidence,
-          min: 0.5,
-          max: 0.99,
-          divisions: 49,
-          onChanged: widget.busy ? null : (value) => setState(() {
-            _minConfidence = value;
-            if (_autoConfidence < value) _autoConfidence = value;
-          }),
-        ),
-        _ConfidenceSlider(
-          label: l10n.gateAutoConfidence,
-          value: _autoConfidence,
-          min: 0.5,
-          max: 0.999,
-          divisions: 499,
-          onChanged: widget.busy ? null : (value) => setState(() {
-            _autoConfidence = value < _minConfidence ? _minConfidence : value;
-          }),
-        ),
-        _NumberStepper(
-          label: l10n.gateMinVotes,
-          value: _minVotes,
-          min: 1,
-          max: 10,
-          onChanged: widget.busy ? null : (value) => setState(() => _minVotes = value),
-        ),
-        _NumberStepper(
-          label: l10n.gateVoteWindow,
-          value: _voteWindow,
-          min: 2,
-          max: 60,
-          onChanged: widget.busy ? null : (value) => setState(() => _voteWindow = value),
-        ),
-        _NumberStepper(
-          label: l10n.gateCooldown,
-          value: _cooldown,
-          min: 10,
-          max: 3600,
-          step: 10,
-          onChanged: widget.busy ? null : (value) => setState(() => _cooldown = value),
-        ),
-        const SizedBox(height: Space.sm),
-        DropdownButtonFormField<int>(
-          initialValue: _categoryId,
-          decoration: InputDecoration(labelText: l10n.gateDefaultCategory),
-          items: [
-            DropdownMenuItem<int>(value: null, child: Text(l10n.gateSelectOption)),
-            for (final category in widget.categories)
-              if (category.id case final id?)
-                DropdownMenuItem(value: id, child: Text(category.name)),
-          ],
-          onChanged: widget.busy
-              ? null
-              : (value) => setState(() => _categoryId = value),
-        ),
-        const SizedBox(height: Space.sm),
-        DropdownButtonFormField<int>(
-          initialValue: _actingUserId,
-          decoration: InputDecoration(labelText: l10n.gateActingUser),
-          items: [
-            DropdownMenuItem<int>(value: null, child: Text(l10n.gateSelectOption)),
-            for (final user in widget.users)
-              if (user.id case final id?)
-                DropdownMenuItem(value: id, child: Text(user.displayName)),
-          ],
-          onChanged: widget.busy
-              ? null
-              : (value) => setState(() => _actingUserId = value),
-        ),
-        const SizedBox(height: Space.md),
-        Text(l10n.gateCameraDirection, style: theme.textTheme.titleMedium),
-        const SizedBox(height: Space.xs),
-        for (final camera in widget.settings.cameras)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.sm),
-            child: Row(
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: Text(camera.name)),
-                DropdownButton<String>(
-                  value: camera.direction,
-                  hint: Text(l10n.gateDirectionMissing),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'entry',
-                      child: Text(l10n.gateDirectionEntry),
+                Text(l10n.gateModeLabel, style: theme.textTheme.titleMedium),
+                const SizedBox(height: Space.sm),
+                SegmentedButton<LprMode>(
+                  segments: [
+                    ButtonSegment(
+                      value: LprMode.assist,
+                      label: Text(l10n.gateModeAssistShort),
                     ),
-                    DropdownMenuItem(
-                      value: 'exit',
-                      child: Text(l10n.gateDirectionExit),
+                    ButtonSegment(
+                      value: LprMode.auto,
+                      label: Text(l10n.gateModeAutoShort),
                     ),
                   ],
-                  onChanged: widget.busy
-                      ? null
-                      : (value) {
-                          if (value == null) return;
-                          unawaited(
-                            context.read<LprSettingsCubit>().setDirection(
-                              camera.deviceId,
-                              value,
-                            ),
-                          );
-                        },
+                  selected: {_mode},
+                  onSelectionChanged: widget.busy ? null : _selectMode,
+                ),
+                const SizedBox(height: Space.xs),
+                Text(
+                  _mode == LprMode.auto
+                      ? l10n.gateModeAuto
+                      : l10n.gateModeAssist,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
+        ),
         const SizedBox(height: Space.md),
-        FilledButton.icon(
-          key: const Key('gate_settings_save'),
-          onPressed: widget.busy ? null : _save,
-          icon: const Icon(Icons.save_outlined),
-          label: Text(l10n.gateSave),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.md,
+              Space.md,
+              Space.md,
+              Space.xs,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ConfidenceSlider(
+                  label: l10n.gateMinConfidence,
+                  value: _minConfidence,
+                  min: 0.5,
+                  max: 0.99,
+                  divisions: 49,
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() {
+                          _minConfidence = value;
+                          if (_autoConfidence < value) _autoConfidence = value;
+                        }),
+                ),
+                _ConfidenceSlider(
+                  label: l10n.gateAutoConfidence,
+                  value: _autoConfidence,
+                  min: 0.5,
+                  max: 0.999,
+                  divisions: 499,
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() {
+                          _autoConfidence = value < _minConfidence
+                              ? _minConfidence
+                              : value;
+                        }),
+                ),
+                _NumberStepper(
+                  label: l10n.gateMinVotes,
+                  value: _minVotes,
+                  min: 1,
+                  max: 10,
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() => _minVotes = value),
+                ),
+                _NumberStepper(
+                  label: l10n.gateVoteWindow,
+                  value: _voteWindow,
+                  min: 2,
+                  max: 60,
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() => _voteWindow = value),
+                ),
+                _NumberStepper(
+                  label: l10n.gateCooldown,
+                  value: _cooldown,
+                  min: 10,
+                  max: 3600,
+                  step: 10,
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() => _cooldown = value),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<int>(
+                  initialValue: _categoryId,
+                  decoration: InputDecoration(
+                    labelText: l10n.gateDefaultCategory,
+                  ),
+                  items: [
+                    DropdownMenuItem<int>(
+                      value: null,
+                      child: Text(l10n.gateSelectOption),
+                    ),
+                    for (final category in widget.categories)
+                      if (category.id case final id?)
+                        DropdownMenuItem(value: id, child: Text(category.name)),
+                  ],
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() => _categoryId = value),
+                ),
+                const SizedBox(height: Space.md),
+                DropdownButtonFormField<int>(
+                  initialValue: _actingUserId,
+                  decoration: InputDecoration(
+                    labelText: l10n.gateActingUser,
+                  ),
+                  items: [
+                    DropdownMenuItem<int>(
+                      value: null,
+                      child: Text(l10n.gateSelectOption),
+                    ),
+                    for (final user in widget.users)
+                      if (user.id case final id?)
+                        DropdownMenuItem(
+                          value: id,
+                          child: Text(user.displayName),
+                        ),
+                  ],
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() => _actingUserId = value),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.gateCameraDirection,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: Space.sm),
+                for (final camera in widget.settings.cameras)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.sm),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(camera.name)),
+                        DropdownButton<String>(
+                          value: camera.direction,
+                          hint: Text(l10n.gateDirectionMissing),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'entry',
+                              child: Text(l10n.gateDirectionEntry),
+                            ),
+                            DropdownMenuItem(
+                              value: 'exit',
+                              child: Text(l10n.gateDirectionExit),
+                            ),
+                          ],
+                          onChanged: widget.busy
+                              ? null
+                              : (value) {
+                                  if (value == null) return;
+                                  unawaited(
+                                    context.read<LprSettingsCubit>()
+                                        .setDirection(camera.deviceId, value),
+                                  );
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Layout.primaryAction),
+          child: FilledButton.icon(
+            key: const Key('gate_settings_save'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(Layout.primaryAction),
+            ),
+            onPressed: widget.busy ? null : _save,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(l10n.gateSave),
+          ),
         ),
       ],
     );
