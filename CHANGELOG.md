@@ -88,6 +88,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   dialogs use `DialogHeader` with 52 dp actions, event history sheet gets a
   header/icon rows; primary `MetricCard`s get a subtle tonal gradient and
   accent border across dashboards/reports.
+- **Evidence/receipt polish**: public evidence and vehicle history plates get
+  tonal badges, video/print rows use `IconTile`; the receipt print sheet gets
+  `DialogHeader` and a 52 dp system-print CTA.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

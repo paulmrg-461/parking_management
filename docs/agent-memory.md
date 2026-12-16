@@ -3141,3 +3141,9 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - Device cards show kind icon tiles; key/rename dialogs use `DialogHeader` and
   52 dp actions; events sheet gets a header and icon rows.
 - `MetricCard` primary tone uses a tonal gradient and accent border.
+
+## Evidence/receipts polish (2026-12-16)
+
+- PublicEvidence/VehicleHistory plates use tonal badges; video and printer
+  rows use `IconTile`; ReceiptPrintSheet uses `DialogHeader` and 52 dp print
+  CTA.
