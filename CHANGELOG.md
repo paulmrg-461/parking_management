@@ -110,6 +110,7 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   hourly traffic peak row uses a tonal icon tile.
 - **Vehicle history notes**: notes card gets a tonal gradient surface, accent
   border and sticky-note icon header.
+- **Logout pending-sync dialog**: uses `DialogHeader` and a 52 dp confirm CTA.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

@@ -3182,3 +3182,7 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 ## Vehicle history notes polish (2026-12-17)
 
 - HistoryNotesCard uses tonal gradient, primary accent border and a note icon.
+
+## Logout dialog polish (2026-12-17)
+
+- Pending-sync logout confirmation uses DialogHeader and 52 dp confirm.
