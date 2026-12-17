@@ -275,21 +275,58 @@ class _HealthBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ok = alerts == 0;
-    final background = ok ? scheme.primaryContainer : scheme.errorContainer;
     final foreground = ok ? scheme.onPrimaryContainer : scheme.onErrorContainer;
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(Radii.md),
+        borderRadius: BorderRadius.circular(Radii.lg),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: ok
+              ? [
+                  scheme.primaryContainer,
+                  Color.lerp(
+                    scheme.primaryContainer,
+                    scheme.secondaryContainer,
+                    0.55,
+                  )!,
+                ]
+              : [
+                  scheme.errorContainer,
+                  Color.lerp(
+                    scheme.errorContainer,
+                    scheme.surfaceContainerHigh,
+                    0.45,
+                  )!,
+                ],
+        ),
+        border: Border.all(
+          color: (ok ? scheme.primary : scheme.error).withValues(alpha: 0.16),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (ok ? scheme.primary : scheme.error).withValues(alpha: 0.1),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          Icon(
-            ok
-                ? Icons.health_and_safety_outlined
-                : Icons.report_problem_outlined,
-            color: foreground,
+          Container(
+            width: Layout.iconTile,
+            height: Layout.iconTile,
+            decoration: BoxDecoration(
+              color: foreground.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              ok
+                  ? Icons.health_and_safety_outlined
+                  : Icons.report_problem_outlined,
+              color: foreground,
+            ),
           ),
           const SizedBox(width: Space.sm),
           Expanded(
@@ -305,7 +342,7 @@ class _HealthBanner extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.xxs),
                 Text(
                   ok
                       ? l10n.diagnosticsHealthyHint
