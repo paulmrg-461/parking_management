@@ -74,7 +74,9 @@ class ReceiptSummaryDialog extends StatelessWidget {
     final exitTime = data.exitTime;
 
     return Dialog(
-      backgroundColor: scheme.surfaceContainerLowest,
+      backgroundColor: theme.brightness == Brightness.dark
+          ? scheme.surfaceContainerLow
+          : scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.lg),
       ),
