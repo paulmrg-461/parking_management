@@ -3163,3 +3163,8 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 
 - `ConfirmDialog`, category `NameDialog` and `LotMembersDialog` use
   `DialogHeader`; name save is 52 dp, members rows have person icon tiles.
+
+## LPR/anomaly/diagnostics polish (2026-12-17)
+
+- LprConfirmDialog and AnomalyResolveDialog use DialogHeader + 52 dp primary
+  actions; Diagnostics WhatsApp/error rows use rounded tonal icons.
