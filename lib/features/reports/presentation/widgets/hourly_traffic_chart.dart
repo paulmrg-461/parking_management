@@ -33,12 +33,20 @@ class HourlyTrafficChart extends StatelessWidget {
         if (peak != null)
           Row(
             children: [
-              Icon(
-                Icons.trending_up,
-                size: 18,
-                color: ReportColors.sequential(context),
+              Container(
+                width: Layout.iconTileSm,
+                height: Layout.iconTileSm,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                ),
+                child: Icon(
+                  Icons.trending_up,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
               ),
-              const SizedBox(width: Space.xs),
+              const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
                   l10n.reportsHourlyPeak(hourLabel(peak.hour), peak.entries),
