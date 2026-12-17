@@ -108,6 +108,8 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   gradient surface and 52 dp CTA.
 - **Reports polish**: revenue-by-day chart sits on an elevated bordered card;
   hourly traffic peak row uses a tonal icon tile.
+- **Vehicle history notes**: notes card gets a tonal gradient surface, accent
+  border and sticky-note icon header.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

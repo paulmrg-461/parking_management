@@ -3178,3 +3178,7 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 
 - RevenueByDayChart uses a bordered Radius.md card with subtle shadow;
   HourlyTrafficChart peak row uses a tonal icon tile.
+
+## Vehicle history notes polish (2026-12-17)
+
+- HistoryNotesCard uses tonal gradient, primary accent border and a note icon.
