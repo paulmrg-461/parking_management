@@ -347,7 +347,9 @@ class _ReceiptDialog extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Layout.maxForm),
         child: Material(
-          color: scheme.surfaceContainerLowest,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? scheme.surfaceContainerLow
+              : scheme.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(Radii.lg),
           clipBehavior: Clip.antiAlias,
           child: SingleChildScrollView(
