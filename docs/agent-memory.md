@@ -3168,3 +3168,8 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 
 - LprConfirmDialog and AnomalyResolveDialog use DialogHeader + 52 dp primary
   actions; Diagnostics WhatsApp/error rows use rounded tonal icons.
+
+## Diagnostics/pay-online polish (2026-12-17)
+
+- Diagnostics health banner is a tonal gradient hero with icon badge; public
+  pay-online panel card gets a tonal surface and 52 dp CTA.
