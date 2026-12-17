@@ -153,22 +153,52 @@ class HistoryNotesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final base = theme.cardTheme.color ?? scheme.surfaceContainerLow;
     return Padding(
       padding: const EdgeInsets.only(top: Space.sm),
       child: Card(
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.l10n.vehicleNotes,
-                style: theme.textTheme.labelMedium,
-              ),
-              const SizedBox(height: Space.xs),
-              Text(notes),
-            ],
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+          side: BorderSide(color: scheme.primary.withValues(alpha: 0.18)),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(base, scheme.primaryContainer, 0.35)!,
+                base,
+              ],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.sticky_note_2_outlined,
+                      size: Space.md,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: Space.xs),
+                    Text(
+                      context.l10n.vehicleNotes,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.xs),
+                Text(notes),
+              ],
+            ),
           ),
         ),
       ),
