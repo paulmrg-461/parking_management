@@ -3173,3 +3173,8 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 
 - Diagnostics health banner is a tonal gradient hero with icon badge; public
   pay-online panel card gets a tonal surface and 52 dp CTA.
+
+## Reports polish (2026-12-17)
+
+- RevenueByDayChart uses a bordered Radius.md card with subtle shadow;
+  HourlyTrafficChart peak row uses a tonal icon tile.

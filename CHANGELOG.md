@@ -106,6 +106,8 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Diagnostics/pay-online polish**: diagnostics health banner uses a tonal
   gradient hero with icon badge; the public pay-online card uses a tonal
   gradient surface and 52 dp CTA.
+- **Reports polish**: revenue-by-day chart sits on an elevated bordered card;
+  hourly traffic peak row uses a tonal icon tile.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit
