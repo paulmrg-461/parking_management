@@ -427,14 +427,19 @@ class _WhatsappTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: Space.sm),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: failed
-              ? scheme.errorContainer
-              : scheme.surfaceContainerHighest,
+        leading: Container(
+          width: Layout.iconTile,
+          height: Layout.iconTile,
+          decoration: BoxDecoration(
+            color: failed
+                ? scheme.errorContainer
+                : scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(Radii.md),
+          ),
           child: Icon(
             _icon,
-            size: 20,
-            color: failed ? scheme.onErrorContainer : scheme.onSurfaceVariant,
+            size: Layout.navIcon,
+            color: failed ? scheme.onErrorContainer : scheme.onPrimaryContainer,
           ),
         ),
         title: Text('${message.template} · ${message.toPhone}'),
@@ -471,11 +476,16 @@ class _ErrorTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: Space.sm),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.errorContainer,
+        leading: Container(
+          width: Layout.iconTile,
+          height: Layout.iconTile,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.errorContainer,
+            borderRadius: BorderRadius.circular(Radii.md),
+          ),
           child: Icon(
             Icons.bug_report_outlined,
-            size: 20,
+            size: Layout.navIcon,
             color: Theme.of(context).colorScheme.onErrorContainer,
           ),
         ),
