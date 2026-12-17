@@ -97,6 +97,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Monthly passes/payments**: pending payment and pass rows are cards with
   tonal icon tile/count pill; public policies logo tile uses gradient; online
   pay panel header uses `IconTile`.
+- **Confirmation/name/member dialogs**: `ConfirmDialog`, `NameDialog` and
+  `LotMembersDialog` use the shared `DialogHeader`; name dialog save is 52 dp
+  and member rows show a person `IconTile`.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

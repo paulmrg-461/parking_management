@@ -3158,3 +3158,8 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 - Monthly pass and pending payment rows wrapped in compact cards with shared
   count pill; Policy legal page logo tile gradient; online pay panel header
   IconTile.
+
+## Dialog polish (2026-12-17)
+
+- `ConfirmDialog`, category `NameDialog` and `LotMembersDialog` use
+  `DialogHeader`; name save is 52 dp, members rows have person icon tiles.
