@@ -163,6 +163,9 @@ class _PoliciesBody extends StatelessWidget {
                 ],
                 const SizedBox(height: Space.md),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Layout.primaryAction),
+                  ),
                   onPressed: () => context.push('/reserve?lot=${profile.id}'),
                   icon: const Icon(Icons.event_available),
                   label: Text(l10n.bookingTitle),
@@ -204,14 +207,17 @@ class _PoliciesBody extends StatelessWidget {
                             height: 26,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
+                              color: scheme.primaryContainer,
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                color: scheme.primary.withValues(alpha: 0.14),
+                              ),
                             ),
                             child: Text(
                               '${index + 1}',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
-                                color: scheme.onSurfaceVariant,
+                                color: scheme.onPrimaryContainer,
                               ),
                             ),
                           ),
