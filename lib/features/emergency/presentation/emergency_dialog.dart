@@ -178,7 +178,7 @@ class EmergencyDialog extends StatelessWidget {
             ),
             const SizedBox(height: Space.lg),
             SizedBox(
-              height: 56,
+              height: Layout.primaryAction,
               child: FilledButton.icon(
                 key: const Key('emergency_call'),
                 style: FilledButton.styleFrom(
