@@ -259,13 +259,21 @@ class _ContactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.xs),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: muted),
-          const SizedBox(width: Space.xs),
+          Container(
+            width: Layout.iconTileSm,
+            height: Layout.iconTileSm,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+          ),
+          const SizedBox(width: Space.sm),
           Expanded(
             child: Text(text, style: Theme.of(context).textTheme.bodySmall),
           ),
