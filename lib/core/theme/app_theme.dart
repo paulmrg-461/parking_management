@@ -174,6 +174,13 @@ abstract final class AppTheme {
           color: scheme.onPrimaryContainer,
         ),
       ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: scheme.inverseSurface,
+          borderRadius: BorderRadius.circular(Radii.sm),
+        ),
+        textStyle: TextStyle(color: scheme.onInverseSurface),
+      ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
