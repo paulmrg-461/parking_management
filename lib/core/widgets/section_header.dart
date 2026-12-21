@@ -36,10 +36,21 @@ class SectionHeader extends StatelessWidget {
               width: Layout.iconTileSm,
               height: Layout.iconTileSm,
               decoration: BoxDecoration(
-                color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(Radii.sm),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.primaryContainer,
+                    Color.lerp(
+                      scheme.primaryContainer,
+                      scheme.secondaryContainer,
+                      0.55,
+                    )!,
+                  ],
+                ),
                 border: Border.all(
-                  color: scheme.primary.withValues(alpha: 0.12),
+                  color: scheme.primary.withValues(alpha: 0.14),
                 ),
               ),
               child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
