@@ -161,6 +161,13 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      scrollbarTheme: ScrollbarThemeData(
+        radius: const Radius.circular(Radii.pill),
+        thickness: const WidgetStatePropertyAll(6),
+        thumbColor: WidgetStatePropertyAll(
+          scheme.outlineVariant.withValues(alpha: 0.9),
+        ),
+      ),
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant.withValues(alpha: 0.55),
         thickness: 1,
