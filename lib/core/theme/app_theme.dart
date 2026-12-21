@@ -183,6 +183,12 @@ abstract final class AppTheme {
           color: scheme.onPrimaryContainer,
         ),
       ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: scheme.primary,
+        inactiveTrackColor: scheme.surfaceContainerHighest,
+        thumbColor: scheme.primary,
+        overlayColor: scheme.primary.withValues(alpha: 0.12),
+      ),
       popupMenuTheme: PopupMenuThemeData(
         color: sheetColor,
         elevation: 3,
