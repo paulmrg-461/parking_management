@@ -116,7 +116,9 @@ class FeedbackSurvey extends StatelessWidget {
                             : const Icon(Icons.send_outlined),
                         label: Text(l10n.feedbackSubmit),
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(Layout.minTouch),
+                          minimumSize: const Size.fromHeight(
+                            Layout.primaryAction,
+                          ),
                         ),
                       ),
                     ],

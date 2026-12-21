@@ -3021,3 +3021,168 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
   `NORTH` lot, `norte2`/audit users or test vehicles; clean `E2E*` rows after
   running the e2e suite. The public evidence container
   (`parking-evidence-web`, port 8080) must stay up for shared links in dev.
+
+## ARC-02 (2026-12-15)
+
+- Check-in/check-out/loyalty presentation no longer imports
+  `domain/repositories` or `serviceLocator`: `PlateMemoryService`,
+  `KnownPlates`, `CheckInHolds`, `CheckOutPreferences`, `DeskOptionsService`
+  and `FiscalConfigLoader` in `application/`; the router injects them.
+- `PlateImageCapture` moved to `plate_scanning/domain/ports/` (old file is a
+  re-export); `LoyaltyChoice` moved to `loyalty/domain/entities/`.
+  `knownViolations` has 18 entries left, all ARC-03.
+- `FakeKeyValueStore` accepts `putError` for failure tests.
+
+## ARC-03 (2026-12-15)
+
+- All `lib/features/*/presentation` files are free of `domain/repositories`
+  imports and `serviceLocator`; `test/architecture/layer_rules_test.dart`
+  passes with an empty `knownViolations`.
+- Shared `ActionResult<T>` in `core/state/action_result.dart`; vehicle history
+  and monthly passes expose typed action methods on their cubits.
+- `ReceiptPrinter`/`BluetoothPrinterScanner` moved to
+  `receipt_printing/domain/ports/` (old repository file re-exports).
+- `BrowserWebPushService` lives in notifications infrastructure.
+
+## UI polish batch (2026-12-15)
+
+- Theme: vibrant seed `#1D4ED8`, filled rounded inputs, flat white cards,
+  hairline app bar, 72 dp navigation bar, filled `StatusChip` pills and tonal
+  `EmptyState` icons (`core/theme/app_theme.dart`, `core/widgets/`).
+- Restyled: login brand panel/form card, home primary actions + KpiIcon,
+  sidebar brand mark; sidebar footer/nav scroll together below 560 dp height.
+- Completed UI backlog: UI-02, UI-04, UI-09, UI-11, UI-13, UI-14, UI-15,
+  UI-16, UI-17, UI-18, UI-20; then UI-03, UI-08 and UI-10. Added
+  `PlateGate`, `KpiHeader`/`IconTile`, `core/utils/platform_hints.dart`,
+  `settingsUnsavedChanges` / online-payment helper l10n keys; `PhotoStrip`
+  accepts optional title/keys.
+
+## UI polish pass 2 (2026-12-15)
+
+- Home: `Greeting` avatar initials, tinted `OccupancyCard` hero, `IconTile`
+  reused in home/shifts/dialogs; `ManagementShortcuts` card tiles.
+- Check-in: form and open sessions inside cards; sticky submit bar with
+  top border/shadow and 52 dp primary CTA; plate CTA heights aligned across
+  login/PlateGate/check-in.
+- Check-out: tinted plate badges in `SessionTile`, styled payment ChoiceChips,
+  fare total/due inside a tonal container.
+- Public pages: gradient `BookingHero`/`FeedbackHero`, circular tonal badges
+  for booking success/cancel; `DialogHeader` uses `IconTile`.
+
+## UI polish pass 3 (2026-12-15)
+
+- Global `ChipThemeData` pill style; `MetricCard` gradient icon tile;
+  settings logo preview gradient + `IconTile`; booking lookup/category/forecast
+  and no-space cards polished; notification group count pills and rounded
+  leading tiles; booking duration chips; feedback stars larger and CTA 52 dp;
+  payment dialog uses `DialogHeader` + 52 dp confirm; receipt summary compact
+  success badge.
+
+## UI polish pass 4 (2026-12-15)
+
+- Theme scaffold/app bar receive a subtle primary-tinted canvas; cards stay
+  white. `EmptyState`/`ErrorState` use 80 dp gradient halo circles.
+- `SidebarItem`/drawer tiles use `primaryContainer` selected pills; shift
+  expected-cash hero uses a primary/secondary gradient.
+
+## Payment sheet (UI-12, 2026-12-15)
+
+- `showCheckoutDialog` chooses `showModalBottomSheet` below 600 dp (scrollable
+  content + sticky Cancel/Cobrar bar, keyboard inset padding) and keeps
+  `AlertDialog` on wider screens. Shared `_fields`/`_confirmButton` helpers;
+  `checkout_confirm` key preserved. UI-12 closed in backlog.
+
+## UI polish pass 5 (2026-12-15)
+
+- `SplashPage`: full-bleed brand gradient, glow circles, elevated logo card,
+  app title and contrast-aware spinner/loading text (dark mode uses
+  primaryContainer/onPrimaryContainer).
+- `LockScreen`: tonal gradient backdrop, elevated card, gradient lock badge and
+  52 dp unlock button.
+
+## UI polish pass 6 (2026-12-16)
+
+- Preferences/contact rows use `IconTile`; contact header logo and evidence
+  lot header use tonal gradient tiles with borders; waitlist join card uses
+  the shared card surface plus icon header.
+
+## UI polish pass 7 (2026-12-16)
+
+- About: `_Hero` logo card shadow, developers avatar gradients, link rows and
+  app card use `IconTile`.
+- Feedback outcomes/notices use halo badges; language/theme bottom sheets mark
+  the active option with a tonal pill.
+
+## Settings card layout (2026-12-16)
+
+- `settings_page.dart` now renders each form block in a `_sectionCard` with
+  `SectionHeader`; `_onlineFields` stacks vertically below 380 dp. All
+  settings tests (including 360 dp 1.6x scroll) pass.
+
+## UI polish pass 9 (2026-12-16)
+
+- BarrierCard header now uses an `IconTile` direction glyph with name/direction
+  stacked; LprEventCard plate is a tonal badge; BookingFormCard title uses
+  `IconTile`.
+
+## Gate settings layout (2026-12-16)
+
+- `GateSettingsPage` now groups mode, thresholds/steppers, category/user and
+  camera directions into cards and uses a 52 dp save CTA.
+
+## Operational sheets polish (2026-12-16)
+
+- Barrier config/history sheets and manual-open dialog use `DialogHeader` and
+  card groups; anomaly settings sheet splits switches vs threshold fields into
+  cards; save CTAs are 52 dp.
+
+## Devices/metrics polish (2026-12-16)
+
+- Device cards show kind icon tiles; key/rename dialogs use `DialogHeader` and
+  52 dp actions; events sheet gets a header and icon rows.
+- `MetricCard` primary tone uses a tonal gradient and accent border.
+
+## Evidence/receipts polish (2026-12-16)
+
+- PublicEvidence/VehicleHistory plates use tonal badges; video and printer
+  rows use `IconTile`; ReceiptPrintSheet uses `DialogHeader` and 52 dp print
+  CTA.
+
+## Users/vehicles polish (2026-12-16)
+
+- Users list renders card rows with tonal rounded initials tiles; reset-PIN
+  dialog uses DialogHeader/52 dp save. Vehicles list uses IconTile leading.
+
+## Monthly passes/payment polish (2026-12-16)
+
+- Monthly pass and pending payment rows wrapped in compact cards with shared
+  count pill; Policy legal page logo tile gradient; online pay panel header
+  IconTile.
+
+## Dialog polish (2026-12-17)
+
+- `ConfirmDialog`, category `NameDialog` and `LotMembersDialog` use
+  `DialogHeader`; name save is 52 dp, members rows have person icon tiles.
+
+## LPR/anomaly/diagnostics polish (2026-12-17)
+
+- LprConfirmDialog and AnomalyResolveDialog use DialogHeader + 52 dp primary
+  actions; Diagnostics WhatsApp/error rows use rounded tonal icons.
+
+## Diagnostics/pay-online polish (2026-12-17)
+
+- Diagnostics health banner is a tonal gradient hero with icon badge; public
+  pay-online panel card gets a tonal surface and 52 dp CTA.
+
+## Reports polish (2026-12-17)
+
+- RevenueByDayChart uses a bordered Radius.md card with subtle shadow;
+  HourlyTrafficChart peak row uses a tonal icon tile.
+
+## Vehicle history notes polish (2026-12-17)
+
+- HistoryNotesCard uses tonal gradient, primary accent border and a note icon.
+
+## Logout dialog polish (2026-12-17)
+
+- Pending-sync logout confirmation uses DialogHeader and 52 dp confirm.

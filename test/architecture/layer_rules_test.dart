@@ -9,9 +9,9 @@
 //      application/ or presentation/ imports.
 //
 // `knownViolations` are the files that still break a rule today, with the
-// backlog task that removes them (ARC-01 home, ARC-02 check-in/out/loyalty,
-// ARC-03 the rest). The set may only shrink: a new violation fails, and an
-// entry that no longer violates fails too (delete the stale line).
+// backlog task that removes them (ARC-03). The set may only shrink: a new
+// violation fails, and an entry that no longer violates fails too (delete the
+// stale line).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -76,39 +76,6 @@ Set<String> violationsOf(String path, String source) {
 
 /// `rule|path` -> owning backlog task.
 const knownViolations = <String>{
-  'B|lib/features/check_in/presentation/check_in_page.dart', // ARC-02
-  'C|lib/features/check_in/presentation/check_in_page.dart', // ARC-02
-  'B|lib/features/check_in/presentation/widgets/plate_memory.dart', // ARC-02
-  'C|lib/features/check_in/presentation/widgets/plate_memory.dart', // ARC-02
-  'B|lib/features/check_out/presentation/check_out_page.dart', // ARC-02
-  'C|lib/features/check_out/presentation/check_out_page.dart', // ARC-02
-  'B|lib/features/check_out/presentation/desk_options.dart', // ARC-02
-  'C|lib/features/check_out/presentation/desk_options.dart', // ARC-02
-  'C|lib/features/check_out/presentation/payment_method_dialog.dart', // ARC-02
-  'C|lib/features/check_out/presentation/widgets/session_tile.dart', // ARC-02
-  'C|lib/features/check_out/presentation/widgets/sessions_list.dart', // ARC-02
-  'B|lib/features/evidence/presentation/receipt_evidence_url.dart', // ARC-03
-  'B|lib/features/evidence/presentation/session_evidence_sheet.dart', // ARC-03
-  'C|lib/features/evidence/presentation/session_evidence_sheet.dart', // ARC-03
-  'B|lib/features/feedback/presentation/receipt_feedback_url.dart', // ARC-03
-  'C|lib/features/loyalty/presentation/desk_loyalty_section.dart', // ARC-02
-  'B|lib/features/lpr/presentation/gate_page.dart', // ARC-03
-  'B|lib/features/lpr/presentation/gate_settings_page.dart', // ARC-03
-  'C|lib/features/merchants/presentation/public_validation_page.dart', // ARC-03
-  'B|lib/features/monthly_passes/presentation/monthly_passes_page.dart', // ARC-03
-  'C|lib/features/monthly_passes/presentation/monthly_passes_page.dart', // ARC-03
-  'A|lib/features/notifications/application/web_push_service.dart', // ARC-03
-  'B|lib/features/notifications/presentation/notifications_page.dart', // ARC-03
-  'C|lib/features/plate_scanning/presentation/inline_plate_scan.dart', // ARC-03
-  'C|lib/features/plate_scanning/presentation/plate_scan_page.dart', // ARC-03
-  'B|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
-  'C|lib/features/receipt_printing/presentation/receipt_print_sheet.dart', // ARC-03
-  'C|lib/features/records/presentation/records_page.dart', // ARC-03
-  'C|lib/features/settings/presentation/settings_page.dart', // ARC-03
-  'C|lib/features/vehicle_history/presentation/vehicle_history_page.dart', // ARC-03
-  'C|lib/features/vehicle_history/presentation/widgets/history_body.dart', // ARC-03
-  'B|lib/features/vehicle_history/presentation/widgets/history_session_tile.dart', // ARC-03
-  'C|lib/features/vehicle_history/presentation/widgets/history_session_tile.dart', // ARC-03
 };
 
 void main() {

@@ -9,6 +9,8 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/dialog_header.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -56,7 +58,10 @@ class _DevicesPageState extends State<DevicesPage> {
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('device_key_dialog'),
-        title: Text(context.l10n.devicesKeyTitle),
+        title: DialogHeader(
+          icon: Icons.key_outlined,
+          title: context.l10n.devicesKeyTitle,
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,6 +83,9 @@ class _DevicesPageState extends State<DevicesPage> {
             child: Text(context.l10n.devicesCopied),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, Layout.primaryAction),
+            ),
             onPressed: () => Navigator.of(context).pop(),
             child: Text(context.l10n.actionClose),
           ),
@@ -92,18 +100,33 @@ class _DevicesPageState extends State<DevicesPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => ListView(
-        padding: const EdgeInsets.all(Space.md),
-        children: [
-          Text(context.l10n.devicesEvents,
-              style: Theme.of(context).textTheme.titleMedium),
-          for (final event in events)
-            ListTile(
-              dense: true,
-              title: Text(event.event),
-              subtitle: Text(event.createdAt?.toString() ?? ''),
+      builder: (_) => SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(Space.md),
+          children: [
+            DialogHeader(
+              icon: Icons.history,
+              title: context.l10n.devicesEvents,
+              subtitle: device.name,
             ),
-        ],
+            const SizedBox(height: Space.sm),
+            if (events.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(Space.md),
+                child: Text(
+                  context.l10n.devicesEmptyHint,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
+              for (final event in events)
+                ListTile(
+                  leading: const IconTile(icon: Icons.bolt_outlined),
+                  title: Text(event.event),
+                  subtitle: Text(_eventTime(context, event.createdAt)),
+                ),
+          ],
+        ),
       ),
     );
   }
@@ -114,7 +137,10 @@ class _DevicesPageState extends State<DevicesPage> {
       context: context,
       builder: (_) => AlertDialog(
         key: Key('device_rename_${device.id}'),
-        title: Text(context.l10n.devicesRename),
+        title: DialogHeader(
+          icon: Icons.drive_file_rename_outline,
+          title: context.l10n.devicesRename,
+        ),
         content: TextField(
           key: Key('device_rename_field_${device.id}'),
           controller: controller,
@@ -128,6 +154,9 @@ class _DevicesPageState extends State<DevicesPage> {
           ),
           FilledButton(
             key: Key('device_rename_save_${device.id}'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, Layout.primaryAction),
+            ),
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
             child: Text(context.l10n.actionSave),
           ),
@@ -228,6 +257,11 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 }
 
+String _eventTime(BuildContext context, DateTime? value) => value == null
+    ? ''
+    : '${MaterialLocalizations.of(context).formatShortDate(value)} '
+          '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(value), alwaysUse24HourFormat: true)}';
+
 class _DeviceCard extends StatelessWidget {
   const _DeviceCard({
     required this.device,
@@ -257,8 +291,35 @@ class _DeviceCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(device.name)),
+                IconTile(
+                  icon: switch (device.kind) {
+                    DeviceKind.camera => Icons.videocam_outlined,
+                    DeviceKind.barrier => Icons.garage_outlined,
+                    DeviceKind.sensorHub => Icons.sensors_outlined,
+                  },
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        device.name,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: Space.xxs),
+                      Text(
+                        '${device.kind.wire} · ${device.keyPrefix}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Space.xs),
                 StatusChip(
                   label: switch (device.status) {
                     DeviceStatus.online => l10n.devicesStatusOnline,
@@ -275,7 +336,6 @@ class _DeviceCard extends StatelessWidget {
                 ),
               ],
             ),
-            Text('${device.kind.wire} · ${device.keyPrefix}'),
             if (device.firmwareVersion != null)
               Text(l10n.devicesFirmware(device.firmwareVersion!)),
             Wrap(
@@ -358,7 +418,7 @@ class _DeviceDialogState extends State<_DeviceDialog> {
     final l10n = context.l10n;
     return AlertDialog(
       key: const Key('device_dialog'),
-      title: Text(l10n.devicesAdd),
+      title: DialogHeader(icon: Icons.add_link, title: l10n.devicesAdd),
       content: SizedBox(
         width: 360,
         child: Column(

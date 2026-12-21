@@ -16,7 +16,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/plate_input_field.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../application/merchant_validation_cubit.dart';
 import '../domain/entities/merchant.dart';
 import '../domain/entities/merchant_portal.dart';

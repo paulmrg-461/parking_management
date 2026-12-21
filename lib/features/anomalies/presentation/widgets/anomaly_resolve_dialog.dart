@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/dialog_header.dart';
 import '../../domain/entities/cash_anomaly.dart';
 
 /// Acknowledge (note optional) or dismiss (note required) one anomaly.
@@ -35,7 +36,10 @@ class _AnomalyResolveDialogState extends State<AnomalyResolveDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(l10n.anomalyNoteLabel),
+      title: DialogHeader(
+        icon: Icons.fact_check_outlined,
+        title: l10n.anomalyNoteLabel,
+      ),
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -83,6 +87,9 @@ class _AnomalyResolveDialogState extends State<AnomalyResolveDialog> {
         ),
         FilledButton(
           key: const Key('anomaly-resolve-save'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
           onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(

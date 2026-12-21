@@ -1,6 +1,6 @@
 # UI-11: Exit-photo chips use `PhotoStrip`
 
-Priority P2 | Size S | Depends on: none | Status: todo
+Priority P2 | Size S | Depends on: none | Status: done
 
 ## Goal
 Exit evidence in check-out uses the shared `PhotoStrip` (thumbnails with a
@@ -29,8 +29,8 @@ Touch: `exit_photos_section.dart` and its callers if the photo type is not
 4. Keep the section title/hint/angle widgets.
 
 ## Acceptance criteria
-- [ ] No `Chip(` in the file; remove target >= 48 dp (`androidTapTargetGuideline`).
-- [ ] Add/remove still work; `maxPhotos` respected.
+- [x] No `Chip(` in the file; remove target >= 48 dp (`androidTapTargetGuideline`).
+- [x] Add/remove still work; `maxPhotos` respected.
 
 ## Tests to add
 Update `exit_photos_section` widget tests (add, remove, limit).

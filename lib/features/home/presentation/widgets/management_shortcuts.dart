@@ -52,37 +52,58 @@ class _ShortcutTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final label = destination.label(l10n);
+    final radius = BorderRadius.circular(Radii.md);
     return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(Radii.sm),
+      color: theme.cardTheme.color ?? scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.sm),
+        borderRadius: radius,
         onTap: () => context.go(destination.path),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.sm,
-            vertical: 14,
-          ),
-          child: Row(
-            children: [
-              Icon(destination.icon, size: 20, color: scheme.primary),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelLarge,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Layout.minTouch),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.sm,
+              vertical: Space.sm,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: Layout.iconTileSm,
+                  height: Layout.iconTileSm,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                  ),
+                  child: Icon(
+                    destination.icon,
+                    size: 18,
+                    color: scheme.onPrimaryContainer,
+                  ),
                 ),
-              ),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

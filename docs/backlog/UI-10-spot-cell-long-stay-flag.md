@@ -1,6 +1,6 @@
 # UI-10: `SpotCellView` accepts a long-stay flag
 
-Priority P3 | Size S | Depends on: none | Status: todo
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 The bay map shows the long-stay (> 24 h) warning natively in `SpotCellView`
@@ -25,8 +25,8 @@ unused), tests.
    user remains (`grep -rn LongStayBadge lib`).
 
 ## Acceptance criteria
-- [ ] No overlay wrapper for the map; semantics unchanged.
-- [ ] Tests green.
+- [x] No overlay wrapper for the map; semantics unchanged.
+- [x] Tests green.
 
 ## Tests to add
 `SpotCellView` widget test; adjust spot_cell tests.

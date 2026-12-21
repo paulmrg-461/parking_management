@@ -12,7 +12,9 @@ import '../../../core/widgets/submission_feedback.dart';
 import '../../auth/application/auth_cubit.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../emergency/presentation/emergency_action.dart';
-import '../../evidence/domain/repositories/session_evidence_repository.dart';
+import '../../evidence/application/session_evidence_loader.dart';
+import '../../feedback/application/feedback_link_resolver.dart';
+import '../../receipt_printing/application/receipt_printing.dart';
 import '../application/vehicle_history_cubit.dart';
 import 'widgets/history_body.dart';
 
@@ -22,7 +24,9 @@ class VehicleHistoryPage extends StatefulWidget {
     this.initialPlate,
     this.onCharge,
     this.onCheckIn,
-    this.evidenceRepository,
+    this.evidenceLoader,
+    this.feedbackLinks,
+    this.receiptPrinting,
   });
 
   /// Opens check-out filtered by the plate. Injectable so a widget test can
@@ -33,7 +37,9 @@ class VehicleHistoryPage extends StatefulWidget {
   final void Function(BuildContext context, String plate)? onCheckIn;
 
   /// Injectable for widget tests; production resolves it from the locator.
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
+  final FeedbackLinkResolver? feedbackLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   final String? initialPlate;
 
@@ -143,7 +149,9 @@ class _VehicleHistoryPageState extends State<VehicleHistoryPage> {
                     canBlacklist: _canBlacklist(context),
                     onCharge: widget.onCharge ?? _chargeInCheckOut,
                     onCheckIn: widget.onCheckIn ?? _checkInWithPlate,
-                    evidenceRepository: widget.evidenceRepository,
+                    evidenceLoader: widget.evidenceLoader,
+                    feedbackLinks: widget.feedbackLinks,
+                    receiptPrinting: widget.receiptPrinting,
                   ),
                 },
               ),

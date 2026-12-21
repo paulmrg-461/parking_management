@@ -19,31 +19,39 @@ class EvidenceLotHeader extends StatelessWidget {
     ].join(' · ');
     return Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.sm),
+        Container(
+          width: Layout.minTouch,
+          height: Layout.minTouch,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                scheme.primaryContainer,
+                Color.lerp(
+                  scheme.primaryContainer,
+                  scheme.secondaryContainer,
+                  0.6,
+                )!,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(Radii.md),
+            border: Border.all(
+              color: scheme.primary.withValues(alpha: 0.14),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: lot.logoUrl == null
-              ? Container(
-                  width: Layout.minTouch,
-                  height: Layout.minTouch,
-                  color: scheme.primaryContainer,
-                  child: Icon(
-                    Icons.local_parking_rounded,
-                    color: scheme.onPrimaryContainer,
-                  ),
+              ? Icon(
+                  Icons.local_parking_rounded,
+                  color: scheme.onPrimaryContainer,
                 )
               : Image.network(
                   lot.logoUrl!,
-                  width: Layout.minTouch,
-                  height: Layout.minTouch,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: Layout.minTouch,
-                    height: Layout.minTouch,
-                    color: scheme.primaryContainer,
-                    child: Icon(
-                      Icons.local_parking_rounded,
-                      color: scheme.onPrimaryContainer,
-                    ),
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.local_parking_rounded,
+                    color: scheme.onPrimaryContainer,
                   ),
                 ),
         ),

@@ -1,6 +1,6 @@
 # UI-15: Call to action on the empty shift history
 
-Priority P3 | Size S | Depends on: none | Status: todo
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 The empty shift-history view offers an explicit next action.
@@ -22,8 +22,8 @@ Touch: `shift_page.dart`, l10n if a new label is needed, tests.
 3. Pass `action:` to `EmptyState` accordingly.
 
 ## Acceptance criteria
-- [ ] Both CTA cases tested; action target >= 48 dp.
-- [ ] Open-shift CTA disabled offline (shift actions never run offline).
+- [x] Both CTA cases tested; action target >= 48 dp.
+- [x] Open-shift CTA disabled offline (shift actions never run offline).
 
 ## Tests to add
 Two widget tests in `test/features/shifts`.

@@ -36,7 +36,7 @@ class FeedbackStarPicker extends StatelessWidget {
                   key: Key('feedback-star-$value'),
                   tooltip: l10n.feedbackStarLabel(value),
                   onPressed: onRate == null ? null : () => onRate!(value),
-                  iconSize: Space.xl + Space.xs,
+                  iconSize: Space.xl + Space.sm,
                   icon: Icon(
                     value <= rating
                         ? Icons.star_rounded

@@ -98,18 +98,40 @@ class MetricCard extends StatelessWidget {
           if (icon != null) ...[
             const SizedBox(width: Space.sm),
             Container(
-              width: 36,
-              height: 36,
+              width: Layout.iconTile,
+              height: Layout.iconTile,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(Radii.sm),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    accent.withValues(alpha: 0.18),
+                    accent.withValues(alpha: 0.08),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(Radii.md),
+                border: Border.all(color: accent.withValues(alpha: 0.18)),
               ),
-              child: Icon(icon, size: 20, color: accent),
+              child: Icon(icon, size: Layout.navIcon, color: accent),
             ),
           ],
         ],
       ),
     );
+    final highlighted = tone == MetricTone.primary;
+    final base = theme.cardTheme.color ?? scheme.surfaceContainerLow;
+    final decoration = highlighted
+        ? BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(base, scheme.primaryContainer, 0.35)!,
+                base,
+              ],
+            ),
+          )
+        : null;
     return Semantics(
       container: true,
       button: onTap != null,
@@ -118,13 +140,20 @@ class MetricCard extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Layout.minTouch),
         child: Material(
-          color: scheme.surfaceContainerLow,
+          color: base,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.md),
-            side: BorderSide(color: scheme.outlineVariant),
+            side: BorderSide(
+              color: highlighted
+                  ? scheme.primary.withValues(alpha: 0.28)
+                  : scheme.outlineVariant,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
-          child: onTap == null ? card : InkWell(onTap: onTap, child: card),
+          child: Ink(
+            decoration: decoration,
+            child: onTap == null ? card : InkWell(onTap: onTap, child: card),
+          ),
         ),
       ),
     );

@@ -4,7 +4,7 @@ import '../../../core/receipt/receipt_data.dart';
 import '../../../core/receipt/receipt_labels.dart';
 import '../domain/entities/bluetooth_printer.dart';
 import '../domain/entities/print_outcome.dart';
-import '../domain/repositories/receipt_printer.dart';
+import '../domain/ports/receipt_printer.dart';
 
 /// Web/desktop: classic Bluetooth is unavailable, so scanning is always
 /// empty and printing is unsupported (the UI hides the Bluetooth option).

@@ -1273,6 +1273,7 @@
   "settingsWebsite": "Website",
   "settingsWhatsapp": "WhatsApp number",
   "settingsSaved": "Settings saved",
+  "settingsUnsavedChanges": "Unsaved changes",
   "settingsCoverSection": "Public page cover",
   "settingsCoverHint": "A wide photo of the lot is shown on the booking page.",
   "settingsCoverConfigured": "Cover set. You can replace it at any time.",
@@ -1403,6 +1404,18 @@
   "@slotBoardFree": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slotBoardFreeTotal": "{count} free of {total}",
+  "@slotBoardFreeTotal": {
+    "description": "Screen-reader label of a bay group header: free bays out of total capacity.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
         "type": "int"
       }
     }
@@ -2471,6 +2484,9 @@
   "settingsOnlineGraceMinutes": "Minutes to leave after paying",
   "settingsOnlineMinAmount": "Minimum online amount",
   "settingsOnlineCopOnly": "Only available for sites in Colombia using pesos (COP)",
+  "settingsOnlineGraceHelper": "Minutes the customer has to exit after paying online.",
+  "settingsOnlineMinHelper": "Smallest amount accepted online, in the site currency.",
+  "settingsOnlineDisabledHint": "Turn on online payments to edit these values.",
   "notifTypeOnlinePayment": "Online payment",
   "notifTypeOnlinePaymentReview": "Online payment to review",
   "reportOnlinePayments": "Online payments",
@@ -3120,6 +3136,14 @@
   "damageExitFailed": "Exit photos could not be saved",
   "damageExitSkippedOffline": "Exit registered offline: exit photos were not saved.",
   "damageAddPhoto": "Take photo",
+  "damagePhotosMaxReached": "Maximum {max} exit photos",
+  "@damagePhotosMaxReached": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "damagePhotosCount": "{count} photo(s)",
   "@damagePhotosCount": {
     "placeholders": {

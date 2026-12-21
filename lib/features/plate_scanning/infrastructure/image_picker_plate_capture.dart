@@ -1,6 +1,6 @@
 import 'package:image_picker/image_picker.dart';
 
-import '../domain/repositories/plate_image_capture.dart';
+import '../domain/ports/plate_image_capture.dart';
 
 /// Captures a still image from the device camera using `image_picker`'s
 /// one-shot capture, compressed on capture so evidence uploads stay well

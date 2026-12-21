@@ -23,7 +23,7 @@ class BookingNoSpace extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
+        color: theme.cardTheme.color ?? scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: scheme.outlineVariant),
       ),
@@ -32,7 +32,19 @@ class BookingNoSpace extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.event_busy, color: scheme.error),
+              Container(
+                width: Layout.iconTile,
+                height: Layout.iconTile,
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: Icon(
+                  Icons.event_busy,
+                  size: Layout.navIcon,
+                  color: scheme.onErrorContainer,
+                ),
+              ),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(

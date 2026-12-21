@@ -8,6 +8,7 @@ import 'package:parking_management/core/widgets/error_state.dart';
 import 'package:parking_management/core/widgets/skeleton.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
 import 'package:parking_management/features/settings/application/settings_cubit.dart';
+import 'package:parking_management/features/spots/application/load_spot_map_summary.dart';
 import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
 import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
 import 'package:parking_management/features/settings/presentation/settings_page.dart';
@@ -51,7 +52,7 @@ Future<void> pumpPage(
         SettingsPage(
           pickLogo: pickLogo,
           pickCover: pickCover ?? () async => Uint8List.fromList(_logoBytes),
-          spots: spots,
+          spotMap: spots == null ? null : LoadSpotMapSummary(spots),
         ),
       ),
     ),
@@ -568,5 +569,77 @@ void main() {
       await tester.pump();
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Success: online payment fields explain their meaning', (
+    tester,
+  ) async {
+    final repository = FakeParkingSettingsRepository(
+      _configured.copyWith(onlinePaymentsEnabled: true),
+    );
+    await pumpPage(tester, repository: repository);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_online_grace')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Minutos que tiene el cliente para salir después de pagar en línea.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Valor mínimo aceptado en línea, en la moneda de la sede.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Failure: disabled online fields explain why they are locked', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      repository: FakeParkingSettingsRepository(_configured),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_online_grace')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Activa los pagos en línea para editar estos valores.'),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('Success: unsaved changes appear and disappear reactively', (
+    tester,
+  ) async {
+    final repository = FakeParkingSettingsRepository(_configured);
+    await pumpPage(tester, repository: repository);
+    expect(find.text('Cambios sin guardar'), findsNothing);
+
+    final name = find.byKey(const Key('settings_name'));
+    await tester.enterText(name, 'Parqueadero Nuevo');
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios sin guardar'), findsOneWidget);
+
+    await tester.enterText(name, 'Parqueadero Central');
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios sin guardar'), findsNothing);
+
+    await tester.enterText(name, 'Parqueadero Nuevo');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios sin guardar'), findsNothing);
+    expect(repository.settings.name, 'Parqueadero Nuevo');
   });
 }

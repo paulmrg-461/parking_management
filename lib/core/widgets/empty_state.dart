@@ -28,13 +28,38 @@ class EmptyState extends StatelessWidget {
     return CenteredScrollable(
       children: [
         Container(
-          width: 64,
-          height: 64,
+          width: Space.xxl + Space.xl,
+          height: Space.xxl + Space.xl,
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
             shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                scheme.primaryContainer,
+                Color.lerp(
+                  scheme.primaryContainer,
+                  scheme.secondaryContainer,
+                  0.55,
+                )!,
+              ],
+            ),
+            border: Border.all(
+              color: scheme.primary.withValues(alpha: 0.14),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.primary.withValues(alpha: 0.12),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          child: Icon(icon, size: Space.xl, color: scheme.onSurfaceVariant),
+          child: Icon(
+            icon,
+            size: Space.xl + Space.xs,
+            color: scheme.onPrimaryContainer,
+          ),
         ),
         const SizedBox(height: Space.md),
         if (title case final title?)

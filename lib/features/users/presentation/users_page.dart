@@ -9,6 +9,7 @@ import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/dialog_header.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/filter_bar.dart';
 import '../../../core/widgets/list_page_scaffold.dart';
@@ -224,12 +225,19 @@ class _UsersList extends StatelessWidget {
                     label: Text(l10n.usersAddFirst),
                   ),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: Space.xxl * 2),
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.md,
+                    0,
+                    Space.md,
+                    Space.xxl * 2,
+                  ),
                   itemCount: visible.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) =>
-                      _UserTile(user: visible[index]),
+                  itemBuilder: (context, index) => Card(
+                    margin: const EdgeInsets.only(bottom: Space.sm),
+                    clipBehavior: Clip.antiAlias,
+                    child: _UserTile(user: visible[index]),
+                  ),
                 ),
         ),
       ],
@@ -259,16 +267,25 @@ class _UserTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final admin = user.role == UserRole.admin;
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: admin
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHighest,
-        foregroundColor: admin
-            ? scheme.onPrimaryContainer
-            : scheme.onSurfaceVariant,
+      leading: Container(
+        width: Layout.iconTile,
+        height: Layout.iconTile,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: admin ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(
+            color: (admin ? scheme.primary : scheme.outline).withValues(
+              alpha: 0.16,
+            ),
+          ),
+        ),
         child: Text(
           _initials,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: admin ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+          ),
         ),
       ),
       title: Row(
@@ -403,7 +420,10 @@ class _ResetPinDialogState extends State<_ResetPinDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(l10n.userResetPinTitle(widget.displayName)),
+      title: DialogHeader(
+        icon: Icons.pin_outlined,
+        title: l10n.userResetPinTitle(widget.displayName),
+      ),
       content: Form(
         key: _formKey,
         child: TextFormField(
@@ -422,7 +442,13 @@ class _ResetPinDialogState extends State<_ResetPinDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.actionCancel),
         ),
-        FilledButton(onPressed: _save, child: Text(l10n.actionSave)),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
+          onPressed: _save,
+          child: Text(l10n.actionSave),
+        ),
       ],
     );
   }

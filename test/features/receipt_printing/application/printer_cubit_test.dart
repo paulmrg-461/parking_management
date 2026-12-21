@@ -6,7 +6,7 @@ import 'package:parking_management/core/receipt/receipt_labels.dart';
 import 'package:parking_management/features/receipt_printing/application/printer_cubit.dart';
 import 'package:parking_management/features/receipt_printing/domain/entities/bluetooth_printer.dart';
 import 'package:parking_management/features/receipt_printing/domain/entities/print_outcome.dart';
-import 'package:parking_management/features/receipt_printing/domain/repositories/receipt_printer.dart';
+import 'package:parking_management/features/receipt_printing/domain/ports/receipt_printer.dart';
 
 class _FakeScanner implements BluetoothPrinterScanner {
   final _results = StreamController<List<BluetoothPrinter>>.broadcast();

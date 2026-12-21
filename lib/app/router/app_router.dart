@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/qr/qr_decoder.dart';
+import '../../core/network/connectivity_service.dart';
+import '../../core/storage/key_value_store.dart';
 import '../../core/receipt/evidence_link.dart';
 import '../../core/receipt/feedback_link.dart';
 import '../../features/public_booking/application/public_booking_cubit.dart';
@@ -24,12 +26,23 @@ import '../../features/auth/application/auth_cubit.dart';
 import '../../features/auth/domain/entities/user.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/check_in/application/check_in_cubit.dart';
+import '../../features/check_in/application/check_in_holds.dart';
+import '../../features/check_in/application/known_plates.dart';
+import '../../features/check_in/application/plate_memory_service.dart';
 import '../../features/check_in/application/vehicle_lookup_cubit.dart';
 import '../../features/check_in/presentation/check_in_page.dart';
 import '../../features/check_out/application/check_out_cubit.dart';
+import '../../features/check_out/application/check_out_preferences.dart';
+import '../../features/check_out/application/desk_options_service.dart';
 import '../../features/check_out/presentation/check_out_page.dart';
+import '../../features/loyalty/domain/repositories/loyalty_repository.dart';
+import '../../features/merchants/domain/repositories/merchant_repository.dart';
 import '../../features/about/presentation/about_developer_page.dart';
 import '../../features/evidence/application/evidence_cubit.dart';
+import '../../features/evidence/application/evidence_link_resolver.dart';
+import '../../features/evidence/application/session_evidence_loader.dart';
+import '../../features/evidence/domain/repositories/session_evidence_repository.dart';
+import '../../features/evidence/presentation/session_evidence_sheet.dart';
 import '../../features/feedback/application/public_feedback_cubit.dart';
 import '../../features/feedback/presentation/public_feedback_page.dart';
 import '../../features/help/presentation/help_page.dart';
@@ -42,16 +55,26 @@ import '../../features/pass_renewal/application/pass_renewal_cubit.dart';
 import '../../features/pricing/application/price_quote_cubit.dart';
 import '../../features/loyalty/application/loyalty_status_cubit.dart';
 import '../../features/lpr/application/lpr_inbox_cubit.dart';
+import '../../features/users/application/users_cubit.dart';
+import '../../features/lpr/application/lpr_settings_cubit.dart';
+import '../../features/categories/application/categories_cubit.dart';
 import '../../features/lpr/domain/repositories/lpr_repository.dart';
 import '../../features/lpr/presentation/gate_page.dart';
 import '../../features/lpr/presentation/gate_settings_page.dart';
 import '../../features/barrier/application/barrier_cubit.dart';
 import '../../features/barrier/presentation/barrier_page.dart';
+import '../../features/damage_comparison/application/attach_exit_evidence.dart';
+import '../../features/feedback/application/feedback_link_resolver.dart';
+import '../../features/invoicing/application/fiscal_config_loader.dart';
+import '../../features/invoicing/application/issue_fiscal_document.dart';
+import '../../features/invoicing/domain/repositories/invoicing_repository.dart';
 import '../../features/damage_comparison/application/damage_comparison_cubit.dart';
 import '../../features/damage_comparison/presentation/damage_comparison_page.dart';
 import '../../features/pass_renewal/presentation/pass_renewal_page.dart';
 import '../../features/policies/application/policies_cubit.dart';
 import '../../features/policies/presentation/policies_page.dart';
+import '../../features/receipt_printing/application/receipt_printing.dart';
+import '../../features/receipt_printing/domain/ports/receipt_printer.dart';
 import '../../features/records/application/records_cubit.dart';
 import '../../features/records/presentation/records_page.dart';
 import '../../features/home/application/dashboard_cubit.dart';
@@ -62,6 +85,7 @@ import '../../features/lots/presentation/lot_role_context.dart';
 import '../../features/reservations/application/spot_holds_cubit.dart';
 import '../../features/lots/presentation/lots_page.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
+import '../../features/notifications/application/web_push_service.dart';
 import '../../features/notifications/presentation/notifications_page.dart';
 import '../../features/shifts/application/shift_cubit.dart';
 import '../../features/shifts/presentation/shift_page.dart';
@@ -69,7 +93,7 @@ import '../../features/vehicle_history/application/vehicle_history_cubit.dart';
 import '../../features/vehicle_history/presentation/vehicle_history_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/plate_scanning/application/plate_scanning_cubit.dart';
-import '../../features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../features/plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../features/plate_scanning/domain/repositories/plate_scanner.dart';
 import '../../features/plate_scanning/presentation/plate_scan_page.dart';
 import '../../features/reservations/application/reservations_cubit.dart';
@@ -278,8 +302,13 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           canScan: serviceLocator<PlateScanner>().isSupported,
           initialPlate: state.uri.queryParameters['plate'],
           initialSpotId: int.tryParse(state.uri.queryParameters['spot'] ?? ''),
-          reservations: serviceLocator<ReservationRepository>(),
-          vehicles: serviceLocator<VehicleRepository>(),
+          holds: CheckInHolds(serviceLocator<ReservationRepository>()),
+          knownPlates: KnownPlates(serviceLocator<VehicleRepository>()),
+          plateMemory: serviceLocator<PlateMemoryService>(),
+          evidenceLinks: serviceLocator.isRegistered<EvidenceLinkResolver>()
+              ? serviceLocator<EvidenceLinkResolver>()
+              : null,
+          receiptPrinting: _receiptPrintingOrNull(),
         ),
       ),
     ),
@@ -312,6 +341,43 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           scanPlate: state.uri.queryParameters['scan'],
           capture: serviceLocator<PlateImageCapture>(),
           qrDecoder: serviceLocator<QrDecoder>(),
+          deskOptions: DeskOptionsService(
+            merchants: serviceLocator.isRegistered<MerchantRepository>()
+                ? serviceLocator<MerchantRepository>()
+                : null,
+            loyalty: serviceLocator.isRegistered<LoyaltyRepository>()
+                ? serviceLocator<LoyaltyRepository>()
+                : null,
+          ),
+          preferences: CheckOutPreferences(serviceLocator<KeyValueStore>()),
+          attachExitEvidence: serviceLocator.isRegistered<AttachExitEvidence>()
+              ? serviceLocator<AttachExitEvidence>()
+              : null,
+          issueFiscalDocument:
+              serviceLocator.isRegistered<IssueFiscalDocument>()
+              ? serviceLocator<IssueFiscalDocument>()
+              : null,
+          fiscalConfig: serviceLocator.isRegistered<InvoicingRepository>()
+              ? FiscalConfigLoader(serviceLocator<InvoicingRepository>())
+              : null,
+          evidenceLinks: serviceLocator.isRegistered<EvidenceLinkResolver>()
+              ? serviceLocator<EvidenceLinkResolver>()
+              : null,
+          feedbackLinks: serviceLocator.isRegistered<FeedbackLinkResolver>()
+              ? serviceLocator<FeedbackLinkResolver>()
+              : null,
+          receiptPrinting: _receiptPrintingOrNull(),
+          onOpenEvidence:
+              serviceLocator.isRegistered<SessionEvidenceRepository>()
+              ? (context, sessionId, plate) => showSessionEvidence(
+                  context,
+                  sessionId: sessionId,
+                  plate: plate,
+                  loader: SessionEvidenceLoader(
+                    serviceLocator<SessionEvidenceRepository>(),
+                  ),
+                )
+              : null,
         ),
       ),
     ),
@@ -368,6 +434,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
           builder: (context) {
             final admin = context.watchLotAdmin();
             return GatePage(
+              online: serviceLocator.isRegistered<ConnectivityService>()
+                  ? serviceLocator<ConnectivityService>().isOnline
+                  : null,
               onSettings: admin ? () => context.push('/gate-settings') : null,
               snapshotLoader: (path) =>
                   serviceLocator<LprRepository>().snapshot(path),
@@ -378,7 +447,11 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
     ),
     GoRoute(
       path: 'gate-settings',
-      builder: (context, state) => const GateSettingsPage(),
+      builder: (context, state) => GateSettingsPage(
+        settingsCubit: serviceLocator<LprSettingsCubit>(),
+        categoriesCubit: serviceLocator<CategoriesCubit>(),
+        usersCubit: serviceLocator<UsersCubit>(),
+      ),
     ),
     GoRoute(
       path: 'barrier',
@@ -399,7 +472,11 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
     ),
     GoRoute(
       path: 'notifications',
-      builder: (context, state) => const NotificationsPage(),
+      builder: (context, state) => NotificationsPage(
+        webPush: serviceLocator.isRegistered<WebPushService>()
+            ? serviceLocator<WebPushService>()
+            : null,
+      ),
     ),
     GoRoute(
       path: 'shift',
@@ -411,7 +488,14 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
       path: 'records',
       builder: (context, state) => BlocProvider<RecordsCubit>(
         create: (_) => serviceLocator<RecordsCubit>(),
-        child: const RecordsPage(),
+        child: RecordsPage(
+          evidenceLoader:
+              serviceLocator.isRegistered<SessionEvidenceRepository>()
+              ? SessionEvidenceLoader(
+                  serviceLocator<SessionEvidenceRepository>(),
+                )
+              : null,
+        ),
       ),
     ),
     GoRoute(
@@ -420,6 +504,16 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
         create: (_) => serviceLocator<VehicleHistoryCubit>(),
         child: VehicleHistoryPage(
           initialPlate: state.uri.queryParameters['plate'],
+          evidenceLoader:
+              serviceLocator.isRegistered<SessionEvidenceRepository>()
+              ? SessionEvidenceLoader(
+                  serviceLocator<SessionEvidenceRepository>(),
+                )
+              : null,
+          feedbackLinks: serviceLocator.isRegistered<FeedbackLinkResolver>()
+              ? serviceLocator<FeedbackLinkResolver>()
+              : null,
+          receiptPrinting: _receiptPrintingOrNull(),
         ),
       ),
     ),
@@ -512,3 +606,14 @@ GoRoute _deferred(
   builder: (context, state) =>
       DeferredPage(loader: loader, builder: (_) => build()),
 );
+
+ReceiptPrinting? _receiptPrintingOrNull() {
+  if (!serviceLocator.isRegistered<ReceiptPrinter>() ||
+      !serviceLocator.isRegistered<BluetoothPrinterScanner>()) {
+    return null;
+  }
+  return ReceiptPrinting(
+    printer: serviceLocator<ReceiptPrinter>(),
+    scanner: serviceLocator<BluetoothPrinterScanner>(),
+  );
+}

@@ -26,15 +26,30 @@ class FeedbackThanks extends StatelessWidget {
     return CenteredScrollable(
       children: [
         Container(
-          width: Space.xxl + Space.lg,
-          height: Space.xxl + Space.lg,
+          width: Space.xxl + Space.xl,
+          height: Space.xxl + Space.xl,
           decoration: BoxDecoration(
-            color: status.success.withValues(alpha: 0.14),
             shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                status.success.withValues(alpha: 0.2),
+                status.success.withValues(alpha: 0.08),
+              ],
+            ),
+            border: Border.all(color: status.success.withValues(alpha: 0.35)),
+            boxShadow: [
+              BoxShadow(
+                color: status.success.withValues(alpha: 0.14),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Icon(
-            Icons.check_circle_outline,
-            size: 40,
+            Icons.check_rounded,
+            size: Space.xl + Space.xs,
             color: status.success,
           ),
         ),
@@ -109,13 +124,31 @@ class FeedbackNotice extends StatelessWidget {
     return CenteredScrollable(
       children: [
         Container(
-          width: 64,
-          height: 64,
+          width: Space.xxl + Space.xl,
+          height: Space.xxl + Space.xl,
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
             shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                scheme.primaryContainer,
+                Color.lerp(
+                  scheme.primaryContainer,
+                  scheme.secondaryContainer,
+                  0.55,
+                )!,
+              ],
+            ),
+            border: Border.all(
+              color: scheme.primary.withValues(alpha: 0.14),
+            ),
           ),
-          child: Icon(icon, size: Space.xl, color: scheme.onSurfaceVariant),
+          child: Icon(
+            icon,
+            size: Space.xl + Space.xs,
+            color: scheme.onPrimaryContainer,
+          ),
         ),
         const SizedBox(height: Space.md),
         if (lotName.isNotEmpty)

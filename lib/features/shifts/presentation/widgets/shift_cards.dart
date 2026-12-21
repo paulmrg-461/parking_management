@@ -8,6 +8,7 @@ import '../../../../core/money/money_input.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/metric_card.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../../../core/widgets/status_chip.dart';
@@ -57,19 +58,7 @@ class _OpenShiftFormState extends State<OpenShiftForm> {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: Layout.iconTile,
-                    height: Layout.iconTile,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(Radii.sm),
-                    ),
-                    child: Icon(
-                      Icons.lock_outline,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
+                  const IconTile(icon: Icons.lock_outline),
                   const SizedBox(width: Space.sm),
                   Expanded(
                     child: Column(
@@ -138,7 +127,6 @@ class OpenShiftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(Space.md),
@@ -147,19 +135,7 @@ class OpenShiftCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: Layout.iconTile,
-                  height: Layout.iconTile,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(Radii.sm),
-                  ),
-                  child: Icon(
-                    Icons.point_of_sale,
-                    size: 20,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
+                const IconTile(icon: Icons.point_of_sale),
                 const SizedBox(width: Space.sm),
                 Expanded(
                   child: Column(
@@ -552,8 +528,20 @@ class _ExpectedCashHero extends StatelessWidget {
       key: const Key('shift_expected_hero'),
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(Radii.md),
+        borderRadius: BorderRadius.circular(Radii.lg),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primaryContainer,
+            Color.lerp(
+              scheme.primaryContainer,
+              scheme.secondaryContainer,
+              0.55,
+            )!,
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
       ),
       child: Row(
         children: [

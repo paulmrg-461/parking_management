@@ -584,4 +584,39 @@ void main() {
     );
     expect(find.byKey(const Key('damage_add_exit_photo')), findsNothing);
   });
+
+  testWidgets('Success: phones use a bottom sheet with a sticky charge CTA', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpDialog(tester, size: const Size(360, 640));
+
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+    final confirm = find.byKey(const Key('checkout_confirm'));
+    expect(confirm, findsOneWidget);
+    expect(find.text(r'Cobrar $22.000'), findsOneWidget);
+    final rect = tester.getRect(confirm);
+    expect(rect.bottom, lessThanOrEqualTo(640));
+    expect(rect.top, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('A11y: the phone sheet sticky actions are 48 dp targets', (
+    tester,
+  ) async {
+    await pumpDialog(tester, size: const Size(360, 640));
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('Success: desktop keeps the centered settlement dialog', (
+    tester,
+  ) async {
+    await pumpDialog(tester);
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+  });
 }

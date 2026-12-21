@@ -80,4 +80,26 @@ void main() {
 
     expect(find.textContaining('poco común'), findsNothing);
   });
+
+  testWidgets('Success: Enter submits the plate once', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    var submitted = 0;
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: PlateInputField(
+            controller: controller,
+            autofocusOnDesktop: true,
+            onSubmitted: (_) => submitted++,
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField), 'abc123');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+
+    expect(submitted, 1);
+  });
 }

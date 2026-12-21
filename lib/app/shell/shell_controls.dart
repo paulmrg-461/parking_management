@@ -10,7 +10,7 @@ import '../../core/qr/qr_decoder.dart';
 import '../../core/qr/qr_scan_page.dart';
 import '../../core/widgets/submission_feedback.dart';
 import '../../features/notifications/application/notifications_cubit.dart';
-import '../../features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../features/plate_scanning/domain/ports/plate_image_capture.dart';
 import '../di/injection.dart';
 import 'app_destinations.dart';
 

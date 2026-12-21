@@ -1,6 +1,6 @@
 # UI-02: SearchField clear/keypad buttons use `AppIconButton`
 
-Priority P2 | Size S | Depends on: none | Status: todo
+Priority P2 | Size S | Depends on: none | Status: done
 
 ## Goal
 The clear and keypad buttons in `SearchField` meet the 48 dp touch target.
@@ -24,9 +24,9 @@ Out of scope: UI-03 (autofocus/Enter contract).
 4. Make sure the `suffixIcon` Row does not overflow at 360 dp.
 
 ## Acceptance criteria
-- [ ] No `IconButton(` left in `search_field.dart`.
-- [ ] Both buttons >= 48x48 in a test.
-- [ ] No overflow at 360 dp width.
+- [x] No `IconButton(` left in `search_field.dart`.
+- [x] Both buttons >= 48x48 in a test.
+- [x] No overflow at 360 dp width.
 
 ## Tests to add
 Size + guideline test above.

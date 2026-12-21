@@ -7,7 +7,7 @@ import '../../../check_out/domain/entities/occupancy_forecast.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../application/dashboard_cubit.dart';
 import 'forecast_bars.dart';
-import 'kpi_icon.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import 'quiet_note.dart';
 
 /// "Will it be full at 6 pm?" — the next 12 hours from the profile blended with
@@ -46,7 +46,7 @@ class _OccupancyForecastCardState extends State<OccupancyForecastCard> {
               children: [
                 Row(
                   children: [
-                    const KpiIcon(icon: Icons.insights_outlined),
+                    const IconTile(icon: Icons.insights_outlined),
                     const SizedBox(width: Space.sm),
                     Expanded(
                       child: Column(

@@ -43,7 +43,7 @@ import 'package:parking_management/features/pricing/domain/repositories/price_qu
 import 'package:parking_management/features/pricing/domain/repositories/pricing_repository.dart';
 import 'package:parking_management/features/online_payments/domain/repositories/online_payment_repository.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
-import 'package:parking_management/features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/manual_entry_plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/mlkit_plate_scanner.dart';

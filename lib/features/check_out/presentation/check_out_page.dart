@@ -7,8 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../app/di/injection.dart';
-import '../../../core/error/failure.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/realtime/local_activity.dart';
@@ -26,31 +24,35 @@ import '../../../core/widgets/search_field.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
-import '../../evidence/domain/repositories/session_evidence_repository.dart';
 import '../../../core/network/connectivity_cubit.dart';
+import '../../evidence/application/evidence_link_resolver.dart';
+import '../../feedback/application/feedback_link_resolver.dart';
+import '../../invoicing/application/fiscal_config_loader.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../damage_comparison/application/attach_exit_evidence.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
-import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../loyalty/application/loyalty_status_cubit.dart';
 import '../../loyalty/domain/entities/loyalty_status.dart';
-import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../shifts/application/shift_cubit.dart';
+import '../../receipt_printing/application/receipt_printing.dart';
 import '../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../notifications/presentation/realtime_activity_listener.dart';
 import '../application/check_out_cubit.dart';
+import '../application/check_out_preferences.dart';
+import '../application/desk_options_service.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../../../core/receipt/payment_method.dart';
-import '../../../core/storage/key_value_store.dart';
 import '../domain/entities/open_session.dart';
 import 'desk_options.dart';
 import 'payment_method_dialog.dart';
 import 'receipt_data_mapper.dart';
 import 'widgets/check_out_helpers.dart';
+import 'widgets/evidence_launcher.dart';
 import 'widgets/sessions_list.dart';
 import 'widgets/shift_banner.dart';
 import '../../lots/presentation/lot_role_context.dart';
@@ -66,7 +68,15 @@ class CheckOutPage extends StatefulWidget {
     this.capture,
     this.qrDecoder,
     this.scanQr,
-    this.evidenceRepository,
+    this.onOpenEvidence,
+    this.deskOptions,
+    this.preferences,
+    this.attachExitEvidence,
+    this.issueFiscalDocument,
+    this.fiscalConfig,
+    this.evidenceLinks,
+    this.feedbackLinks,
+    this.receiptPrinting,
   });
 
   /// Plate to filter by (e.g. arriving from the vehicle history).
@@ -84,8 +94,28 @@ class CheckOutPage extends StatefulWidget {
   /// Test seam: returns the payload the live scanner read (or null to cancel).
   final Future<String?> Function(BuildContext context)? scanQr;
 
-  /// Injectable for widget tests; production resolves it from the locator.
-  final SessionEvidenceRepository? evidenceRepository;
+  /// Opens a session's evidence; the route builder wires the implementation.
+  final EvidenceLauncher? onOpenEvidence;
+
+  /// Agreements + rewards for the settlement dialog. Optional.
+  final DeskOptionsService? deskOptions;
+
+  /// Last payment method memory. Optional.
+  final CheckOutPreferences? preferences;
+
+  /// Exit evidence uploader and fiscal issuance, wired by the router.
+  final AttachExitEvidence? attachExitEvidence;
+  final IssueFiscalDocument? issueFiscalDocument;
+  final FiscalConfigLoader? fiscalConfig;
+
+  /// Builds the receipt's token evidence link; injected by the router.
+  final EvidenceLinkResolver? evidenceLinks;
+
+  /// Builds the receipt's survey link; injected by the router.
+  final FeedbackLinkResolver? feedbackLinks;
+
+  /// Printing adapters injected by the router; null disables printing.
+  final ReceiptPrinting? receiptPrinting;
 
   @override
   State<CheckOutPage> createState() => _CheckOutPageState();
@@ -96,9 +126,6 @@ class _CheckOutPageState extends State<CheckOutPage> {
   FiscalCustomer? _pendingFiscalCustomer;
   List<XFile> _pendingExitPhotos = const [];
   String? _exitClientRef;
-  static const _prefsBox = 'preferences';
-  static const _lastPaymentKey = 'last_payment_method';
-
   final _searchController = TextEditingController();
   PaymentMethod? _rememberedMethod;
   PaymentMethod? _pendingMethod;
@@ -147,15 +174,9 @@ class _CheckOutPageState extends State<CheckOutPage> {
   /// the same way does not re-pick it every time. A monthly pass is never
   /// preselected without an active pass (the server would reject it).
   void _restoreRememberedMethod() {
-    if (!serviceLocator.isRegistered<KeyValueStore>()) {
-      return;
-    }
-    final stored = serviceLocator<KeyValueStore>().get(
-      _prefsBox,
-      _lastPaymentKey,
-    );
-    if (stored is String && stored.isNotEmpty) {
-      setState(() => _rememberedMethod = paymentMethodFromWire(stored));
+    final method = widget.preferences?.readLastMethod();
+    if (method != null) {
+      setState(() => _rememberedMethod = method);
     }
   }
 
@@ -165,18 +186,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
   }
 
   Future<void> _rememberMethod(PaymentMethod method) async {
-    if (!serviceLocator.isRegistered<KeyValueStore>()) {
-      return;
-    }
-    try {
-      await serviceLocator<KeyValueStore>().put(
-        _prefsBox,
-        _lastPaymentKey,
-        method.wire,
-      );
-    } catch (_) {
-      // A preference is not worth an error dialog.
-    }
+    await widget.preferences?.writeLastMethod(method);
   }
 
   /// Another device checked a car in/out: the list must not stay stale.
@@ -225,7 +235,9 @@ class _CheckOutPageState extends State<CheckOutPage> {
                 onCheckOut: _startCheckout,
                 canReprint: _canDiscount(context),
                 openingSessionId: _openingSessionId,
-                evidenceRepository: widget.evidenceRepository,
+                onOpenEvidence: widget.onOpenEvidence,
+                evidenceLinks: widget.evidenceLinks,
+                receiptPrinting: widget.receiptPrinting,
               ),
             ),
           ],
@@ -369,12 +381,21 @@ class _CheckOutPageState extends State<CheckOutPage> {
       _setOpening(null);
       return;
     }
-    final merchants = await merchantDeskOptions(context, session.id);
+    final merchants = await merchantDeskOptions(
+      context,
+      session.id,
+      desk: widget.deskOptions,
+    );
     if (!context.mounted) {
       _setOpening(null);
       return;
     }
-    final loyalty = loyaltyDeskOptions(context, session.id, preview);
+    final loyalty = loyaltyDeskOptions(
+      context,
+      session.id,
+      preview,
+      desk: widget.deskOptions,
+    );
     _fiscalConfig = await _fiscalConfigFor();
     _setOpening(null);
     if (!context.mounted) {
@@ -512,10 +533,11 @@ class _CheckOutPageState extends State<CheckOutPage> {
       }
       return;
     }
-    if (!serviceLocator.isRegistered<AttachExitEvidence>()) {
+    final attach = widget.attachExitEvidence;
+    if (attach == null) {
       return;
     }
-    final count = await serviceLocator<AttachExitEvidence>()(
+    final count = await attach(
       sessionId: receipt.id,
       photos: photos,
       clientRef: clientRef ?? DateTime.now().microsecondsSinceEpoch.toString(),
@@ -535,12 +557,11 @@ class _CheckOutPageState extends State<CheckOutPage> {
     final customer = _pendingFiscalCustomer;
     _pendingFiscalCustomer = null;
     final config = _fiscalConfig;
-    if (config == null ||
-        !config.enabled ||
-        !serviceLocator.isRegistered<IssueFiscalDocument>()) {
+    final issue = widget.issueFiscalDocument;
+    if (config == null || !config.enabled || issue == null) {
       return null;
     }
-    return serviceLocator<IssueFiscalDocument>().forSession(
+    return issue.forSession(
       receipt.id,
       config: config,
       customer: customer,
@@ -557,15 +578,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
   }
 
   Future<FiscalConfig?> _fiscalConfigFor() async {
-    if (!serviceLocator.isRegistered<InvoicingRepository>()) {
-      return null;
-    }
-    try {
-      final config = await serviceLocator<InvoicingRepository>().config();
-      return config.enabled ? config : null;
-    } on Failure {
-      return null;
-    }
+    return widget.fiscalConfig?.load();
   }
 
   Future<void> _showReceipt(
@@ -579,13 +592,17 @@ class _CheckOutPageState extends State<CheckOutPage> {
     }
     final evidenceUrl = receipt.pendingSync
         ? null
-        : await receiptEvidenceUrl(receipt.id);
+        : await receiptEvidenceUrl(receipt.id, resolver: widget.evidenceLinks);
     if (!context.mounted) {
       return;
     }
     final feedbackUrl = receipt.pendingSync
         ? null
-        : await receiptFeedbackUrl(receipt.id, plate: receipt.plate);
+        : await receiptFeedbackUrl(
+            receipt.id,
+            plate: receipt.plate,
+            resolver: widget.feedbackLinks,
+          );
     if (!context.mounted) {
       return;
     }
@@ -599,7 +616,11 @@ class _CheckOutPageState extends State<CheckOutPage> {
     return showReceiptSummary(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: widget.receiptPrinting,
+      ),
       nextActionLabel: context.l10n.receiptNewCharge,
       onNextAction: () {
         // Back to a clean list with the cursor ready for the next plate.
@@ -612,9 +633,6 @@ class _CheckOutPageState extends State<CheckOutPage> {
 
   /// Refreshes the plate progress so the receipt can print it.
   Future<void> _loadLoyalty(String plate) async {
-    if (!serviceLocator.isRegistered<LoyaltyStatusCubit>()) {
-      return;
-    }
     try {
       await context.read<LoyaltyStatusCubit>().load(plate);
     } on ProviderNotFoundException {
@@ -623,9 +641,6 @@ class _CheckOutPageState extends State<CheckOutPage> {
   }
 
   LoyaltyStatus? get _loyaltyStatus {
-    if (!serviceLocator.isRegistered<LoyaltyStatusCubit>()) {
-      return null;
-    }
     try {
       final state = context.read<LoyaltyStatusCubit>().state;
       return state is LoyaltyStatusReady ? state.status : null;

@@ -57,6 +57,7 @@ class _WaitlistSettingsDialogState extends State<WaitlistSettingsDialog> {
                   ? null
                   : (value) => setState(() => _enabled = value),
             ),
+            const SizedBox(height: Space.xs),
             TextField(
               key: const Key('waitlist-settings-claim'),
               controller: _claim,
@@ -91,6 +92,9 @@ class _WaitlistSettingsDialogState extends State<WaitlistSettingsDialog> {
         ),
         FilledButton(
           key: const Key('waitlist-settings-save'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
           onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(

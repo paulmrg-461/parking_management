@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
 import '../domain/entities/lot_member.dart';
+import '../../../core/widgets/dialog_header.dart';
+import '../../../core/widgets/icon_tile.dart';
 
 class LotMembersDialog extends StatefulWidget {
   const LotMembersDialog({
@@ -58,7 +60,10 @@ class _LotMembersDialogState extends State<LotMembersDialog> {
     final l10n = context.l10n;
     final members = _members;
     return AlertDialog(
-      title: Text(l10n.lotMembersTitle(widget.lotName)),
+      title: DialogHeader(
+        icon: Icons.group_outlined,
+        title: l10n.lotMembersTitle(widget.lotName),
+      ),
       content: SizedBox(
         width: 360,
         child: members == null
@@ -74,6 +79,7 @@ class _LotMembersDialogState extends State<LotMembersDialog> {
                   for (final member in members)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
+                      leading: const IconTile(icon: Icons.person_outline),
                       title: Text(member.displayName),
                       subtitle: Text(
                         [

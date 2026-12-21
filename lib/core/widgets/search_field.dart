@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
+import '../utils/platform_hints.dart';
+import 'app_icon_button.dart';
 
 /// The search field currently on screen (`null` when the page has none), so
 /// the global Ctrl/Cmd+K shortcut knows where to send focus.
@@ -71,15 +72,6 @@ class _SearchFieldState extends State<SearchField> {
       widget.controller ?? TextEditingController();
   final _focus = FocusNode();
 
-  static bool get _desktop =>
-      kIsWeb ||
-      switch (defaultTargetPlatform) {
-        TargetPlatform.linux ||
-        TargetPlatform.macOS ||
-        TargetPlatform.windows => true,
-        _ => false,
-      };
-
   @override
   void initState() {
     super.initState();
@@ -117,7 +109,7 @@ class _SearchFieldState extends State<SearchField> {
         key: widget.fieldKey,
         controller: _controller,
         focusNode: _focus,
-        autofocus: _desktop,
+        autofocus: isDesktopLike,
         textCapitalization: widget.textCapitalization,
         decoration: InputDecoration(
           labelText: widget.label,
@@ -129,16 +121,16 @@ class _SearchFieldState extends State<SearchField> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (widget.onKeypad != null)
-                      IconButton(
+                      AppIconButton(
+                        icon: Icons.keyboard_outlined,
                         tooltip: context.l10n.plateKeypadTooltip,
-                        icon: const Icon(Icons.keyboard_outlined),
                         onPressed: widget.onKeypad,
                       ),
                     if (_controller.text.isNotEmpty)
-                      IconButton(
+                      AppIconButton(
+                        icon: Icons.clear,
                         tooltip: MaterialLocalizations.of(context)
                             .deleteButtonTooltip,
-                        icon: const Icon(Icons.clear),
                         onPressed: _clear,
                       ),
                   ],

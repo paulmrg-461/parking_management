@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../domain/entities/public_booking.dart';
 import '../../../../core/region/country.dart';
@@ -82,7 +83,7 @@ class BookingLookupCardState extends State<BookingLookupCard> {
           children: [
             Row(
               children: [
-                Icon(Icons.confirmation_number_outlined, color: scheme.primary),
+                const IconTile(icon: Icons.confirmation_number_outlined),
                 const SizedBox(width: Space.sm),
                 Expanded(
                   child: Text(

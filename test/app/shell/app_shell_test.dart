@@ -249,6 +249,32 @@ void main() {
     expect(find.byType(AppSidebar), findsOneWidget);
   });
 
+  testWidgets('Failure: a short desktop window scrolls the sidebar footer', (
+    tester,
+  ) async {
+    await pumpApp(tester, role: UserRole.admin, size: const Size(1100, 420));
+
+    expect(tester.takeException(), isNull);
+    final sidebar = find.byType(AppSidebar);
+    final logout = find.descendant(
+      of: sidebar,
+      matching: find.byTooltip('Cerrar sesión'),
+    );
+    await tester.scrollUntilVisible(
+      logout,
+      120,
+      scrollable: find.descendant(
+        of: sidebar,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.ensureVisible(logout);
+    await tester.pumpAndSettle();
+
+    expect(logout, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Success: the sidebar user card signs out on desktop', (
     tester,
   ) async {

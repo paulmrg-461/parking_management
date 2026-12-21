@@ -18,7 +18,7 @@ class ForecastBars extends StatelessWidget {
     final status = StatusColors.of(context);
     final capacity = group.capacity <= 0 ? 1 : group.capacity;
     return SizedBox(
-      height: Space.xxl * 2,
+      height: Layout.chartHeightSm,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [

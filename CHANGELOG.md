@@ -21,6 +21,96 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Home holds go through a cubit**: `SpotHoldsCubit` releases the reservation
   behind a hold on the space board; home presentation no longer imports
   `ReservationRepository` (ARC-01).
+- **Check-in and check-out presentation use cases**: `PlateMemoryService`,
+  `KnownPlates`, `CheckInHolds`, `CheckOutPreferences`, `DeskOptionsService`
+  and `FiscalConfigLoader` replace repository and `serviceLocator` lookups in
+  check-in, check-out and loyalty presentation; evidence opens through an
+  injected launcher and `PlateImageCapture`/`LoyaltyChoice` live in
+  `domain/ports` and `domain/entities` (ARC-02).
+- **Presentation no longer imports repositories or `serviceLocator`**: every
+  feature now goes through application use cases/cubits (evidence loader,
+  feedback/evidence link resolvers, vehicle-history actions, monthly-pass
+  actions, notifications web push, LPR gate cubits, receipt printing adapters,
+  spot map summary); `knownViolations` in the architecture guard is empty
+  (ARC-03).
+- **UI refresh**: vivid M3 palette with filled rounded inputs, flat white cards
+  and a hairline app bar; gradient primary actions and tinted icon tiles on the
+  home dashboard; richer login brand panel and elevated form card; filled
+  status pills; tonal empty-state icons; branded sidebar mark; scrollable
+  sidebar footer on short windows (UI-20); 48 dp search actions (UI-02);
+  shared `PlateGate` (UI-04); exit-photo thumbnails with 48 dp remove
+  (UI-11); "N libres" bay group headers (UI-18); online-payment helper text
+  (UI-13); reactive unsaved-changes indicator (UI-14); shift-history empty
+  CTAs (UI-15); centralized layout/icon tokens (UI-09, UI-16) and UI-kit
+  dense-row docs (UI-17); shared `KpiHeader`/`IconTile` in core widgets
+  (UI-08), long-stay warning drawn inside `SpotCellView` (UI-10) and a single
+  keyboard-first/Enter contract for plate and search fields (UI-03).
+- **Second UI pass**: greeting avatar, tinted occupancy hero card, plate badges
+  on check-out rows, highlighted fare totals, styled payment chips, elevated
+  check-in form/sessions and submit bar, gradient public booking/feedback
+  heroes with success/cancel badges, and gradient `DialogHeader`/`IconTile`
+  accents.
+- **Third UI pass**: shared pill `chipTheme` across filters/choices,
+  gradient `MetricCard` icon tiles, polished public booking categories,
+  duration chips, forecast/lookup/no-space cards, notification tiles and
+  bottom navigation count pills; check-out settlement gets a dialog header
+  and 52 dp primary action, receipt summaries get a compact success badge.
+- **Fourth UI pass**: soft primary-tinted canvas behind white cards, larger
+  halo empty/error illustrations, selected sidebar/drawer pills with tonal
+  gradients and a gradient expected-cash hero in the open shift.
+- **Phone settlement bottom sheet**: below 600 dp the check-out payment flow
+  opens as a scrollable modal bottom sheet with a sticky Cancel / `Cobrar $X`
+  bar; wider screens keep the centered dialog (UI-12).
+- **Fifth UI pass**: branded gradient splash with elevated logo card and
+  loading state; idle-lock screen gets a tonal gradient backdrop, elevated
+  card, gradient lock badge and 52 dp unlock CTA.
+- **Sixth UI pass**: `IconTile` leading icons in preferences and contact rows,
+  gradient logo/brand tiles in contact and evidence headers, and a clearer
+  waitlist card header with card surface consistency.
+- **Seventh UI pass**: About page links/app icon/developer avatars use tonal
+  tiles and the hero logo gets elevation; feedback outcomes/notices use halo
+  badges; language and theme sheets highlight the active row.
+- **Settings section cards**: identity, emergency, spaces, evidence, messaging,
+  online payments, pass renewal, preferences and legal blocks now render as
+  individual cards with headers; the online grace/min fields stack on narrow
+  widths.
+- **Gate/booking polish**: barrier cards use a tonal direction icon tile,
+  LPR event cards wrap the plate in a tonal badge (tertiary when blocked) and
+  the booking form title uses `IconTile`.
+- **Gate settings cards**: mode, confidence thresholds/steppers, category/user
+  assignment and camera directions now live in separate cards, with a full
+  width 52 dp save button.
+- **Barrier/anomaly sheets**: barrier config groups rules and timing steppers
+  into cards with `DialogHeader` and 52 dp save; barrier history and manual-open
+  dialog use `DialogHeader`/`IconTile`; anomaly thresholds group switches and
+  numeric fields into cards with a 52 dp save CTA.
+- **Devices and metrics**: device cards use kind `IconTile` tiles, key/rename
+  dialogs use `DialogHeader` with 52 dp actions, event history sheet gets a
+  header/icon rows; primary `MetricCard`s get a subtle tonal gradient and
+  accent border across dashboards/reports.
+- **Evidence/receipt polish**: public evidence and vehicle history plates get
+  tonal badges, video/print rows use `IconTile`; the receipt print sheet gets
+  `DialogHeader` and a 52 dp system-print CTA.
+- **Users/vehicles lists**: user rows are cards with tonal rounded initials
+  tiles and the reset-PIN dialog uses `DialogHeader` + 52 dp save; vehicle rows
+  use `IconTile` leading icons.
+- **Monthly passes/payments**: pending payment and pass rows are cards with
+  tonal icon tile/count pill; public policies logo tile uses gradient; online
+  pay panel header uses `IconTile`.
+- **Confirmation/name/member dialogs**: `ConfirmDialog`, `NameDialog` and
+  `LotMembersDialog` use the shared `DialogHeader`; name dialog save is 52 dp
+  and member rows show a person `IconTile`.
+- **LPR/anomaly/diagnostics polish**: LPR confirm and anomaly resolve dialogs
+  use `DialogHeader` with 52 dp primary actions; diagnostics WhatsApp/error
+  rows use rounded tonal icon tiles.
+- **Diagnostics/pay-online polish**: diagnostics health banner uses a tonal
+  gradient hero with icon badge; the public pay-online card uses a tonal
+  gradient surface and 52 dp CTA.
+- **Reports polish**: revenue-by-day chart sits on an elevated bordered card;
+  hourly traffic peak row uses a tonal icon tile.
+- **Vehicle history notes**: notes card gets a tonal gradient surface, accent
+  border and sticky-note icon header.
+- **Logout pending-sync dialog**: uses `DialogHeader` and a 52 dp confirm CTA.
 ### Changed
 - **Stricter lints**: `cancel_subscriptions`, `close_sinks` and
   `discarded_futures` are enabled; fire-and-forget UI effects are explicit

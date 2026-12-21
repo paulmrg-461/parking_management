@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../features/settings/application/settings_cubit.dart';
 import '../../../features/settings/presentation/settings_page.dart';
+import '../../../features/spots/application/load_spot_map_summary.dart';
 import '../../../features/spots/domain/repositories/spot_repository.dart';
 import '../../di/injection.dart';
 
@@ -10,8 +11,8 @@ import '../../di/injection.dart';
 Widget buildSettingsEntry() => BlocProvider<SettingsCubit>(
   create: (_) => serviceLocator<SettingsCubit>(),
   child: SettingsPage(
-    spots: serviceLocator.isRegistered<SpotRepository>()
-        ? serviceLocator<SpotRepository>()
+    spotMap: serviceLocator.isRegistered<SpotRepository>()
+        ? LoadSpotMapSummary(serviceLocator<SpotRepository>())
         : null,
   ),
 );

@@ -7,7 +7,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../check_out/domain/entities/check_out_preview.dart';
-import '../domain/repositories/loyalty_repository.dart';
+import '../domain/entities/loyalty_choice.dart';
 
 /// What the check-out dialog needs to apply or skip a reward.
 class LoyaltyDeskOptions {

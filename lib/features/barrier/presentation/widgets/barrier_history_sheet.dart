@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/dialog_header.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../application/barrier_cubit.dart';
 import '../../domain/entities/barrier.dart';
@@ -44,9 +46,10 @@ class _BarrierHistorySheetState extends State<_BarrierHistorySheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${l10n.barrierHistory} · ${widget.barrier.name}',
-              style: Theme.of(context).textTheme.titleMedium,
+            DialogHeader(
+              icon: Icons.history,
+              title: l10n.barrierHistory,
+              subtitle: widget.barrier.name,
             ),
             const SizedBox(height: Space.sm),
             Expanded(
@@ -75,8 +78,8 @@ class _BarrierHistorySheetState extends State<_BarrierHistorySheet> {
                     itemBuilder: (context, index) {
                       final command = commands[index];
                       return ListTile(
-                        leading: Icon(
-                          command.status.succeeded
+                        leading: IconTile(
+                          icon: command.status.succeeded
                               ? Icons.check_circle_outline
                               : Icons.error_outline,
                         ),

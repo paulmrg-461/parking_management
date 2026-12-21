@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/tokens.dart';
 import 'sync_badge.dart';
 import '../../features/emergency/presentation/emergency_action.dart';
 
@@ -39,6 +40,9 @@ class ListPageScaffold extends StatelessWidget {
         : FloatingActionButton(
             tooltip: addTooltip,
             onPressed: onAdd,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.lg),
+            ),
             child: const Icon(Icons.add),
           ),
     body: RefreshIndicator(onRefresh: onRefresh, child: body),

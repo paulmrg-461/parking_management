@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/dialog_header.dart';
 import '../../domain/entities/barrier.dart';
 
 /// Asks for the mandatory reason (3..200 characters). Returns the trimmed
@@ -47,7 +49,10 @@ class _OpenBarrierDialogState extends State<_OpenBarrierDialog> {
     final l10n = context.l10n;
     return AlertDialog(
       key: const Key('barrier_open_dialog'),
-      title: Text(l10n.barrierOpenTitle(widget.barrier.name)),
+      title: DialogHeader(
+        icon: Icons.lock_open,
+        title: l10n.barrierOpenTitle(widget.barrier.name),
+      ),
       content: Form(
         key: _formKey,
         child: Column(
@@ -66,7 +71,7 @@ class _OpenBarrierDialogState extends State<_OpenBarrierDialog> {
               validator: _validate,
               onFieldSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Text(
               l10n.barrierOpenConfirm,
               style: Theme.of(context).textTheme.bodySmall,
@@ -82,6 +87,9 @@ class _OpenBarrierDialogState extends State<_OpenBarrierDialog> {
         ),
         FilledButton(
           key: const Key('barrier_open_confirm'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
           onPressed: _submit,
           child: Text(l10n.barrierOpen),
         ),

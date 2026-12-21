@@ -31,7 +31,7 @@ class SidebarItem extends StatelessWidget {
     final scheme = theme.colorScheme;
     final label = destination.label(l10n);
     final foreground = selected
-        ? scheme.onSecondaryContainer
+        ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
     final radius = BorderRadius.circular(Radii.md);
 
@@ -40,10 +40,20 @@ class SidebarItem extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: selected ? scheme.secondaryContainer : Colors.transparent,
-        borderRadius: radius,
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: selected
+              ? BorderSide(color: scheme.primary.withValues(alpha: 0.18))
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: Ink(
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : null,
+            borderRadius: radius,
+          ),
+          child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: Layout.minTouch),
@@ -107,6 +117,7 @@ class SidebarItem extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

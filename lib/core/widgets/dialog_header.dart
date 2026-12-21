@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'icon_tile.dart';
 
 /// Shared dialog heading: a tonal icon tile, the title and an optional hint.
 /// Keeps every create/edit dialog aligned with the page section headers.
@@ -23,14 +24,10 @@ class DialogHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(Radii.sm),
-          ),
-          child: Icon(icon, size: 21, color: scheme.onPrimaryContainer),
+        IconTile(
+          icon: icon,
+          size: Layout.iconTile,
+          iconSize: 21,
         ),
         const SizedBox(width: Space.sm),
         Expanded(

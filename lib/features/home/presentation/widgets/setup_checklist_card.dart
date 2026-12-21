@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/status_colors.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../check_out/domain/entities/lot_setup_status.dart';
 import '../../application/dashboard_cubit.dart';
 import '../../../lots/presentation/lot_role_context.dart';
-import 'kpi_icon.dart';
 
 /// Admin-only onboarding card: shows the missing setup steps of a new site
 /// and links to the screen that fixes each one. Hidden once the site is ready
@@ -45,7 +45,7 @@ class SetupChecklistCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const KpiIcon(icon: Icons.checklist_outlined),
+                      const IconTile(icon: Icons.checklist_outlined),
                       const SizedBox(width: Space.sm),
                       Expanded(
                         child: Column(

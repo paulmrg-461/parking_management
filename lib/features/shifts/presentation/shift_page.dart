@@ -120,7 +120,7 @@ class _ShiftPageState extends State<ShiftPage> {
   }
 }
 
-class _Content extends StatelessWidget {
+class _Content extends StatefulWidget {
   const _Content({
     required this.state,
     required this.isAdmin,
@@ -130,6 +130,17 @@ class _Content extends StatelessWidget {
   final ShiftState state;
   final bool isAdmin;
   final bool online;
+
+  @override
+  State<_Content> createState() => _ContentState();
+}
+
+class _ContentState extends State<_Content> {
+  final _openShiftKey = GlobalKey();
+
+  ShiftState get state => widget.state;
+  bool get isAdmin => widget.isAdmin;
+  bool get online => widget.online;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +155,7 @@ class _Content extends StatelessWidget {
           if (current != null)
             OpenShiftCard(shift: current, online: online)
           else ...[
-            OpenShiftForm(online: online),
+            OpenShiftForm(key: _openShiftKey, online: online),
             if (state.lastClosed != null) ...[
               const SizedBox(height: Space.lg),
               ClosedShiftCard(shift: state.lastClosed!),
@@ -177,16 +188,62 @@ class _Content extends StatelessWidget {
             const SizedBox(height: Space.sm),
             if (state.history.isEmpty)
               SizedBox(
-                height: 220,
+                height: 260,
                 child: EmptyState(
                   icon: Icons.point_of_sale_outlined,
                   message: l10n.shiftHistoryEmpty,
+                  action: _historyAction(context, state),
                 ),
               )
             else
               for (final shift in state.history) HistoryTile(shift: shift),
           ],
         ],
+      ),
+    );
+  }
+
+  /// Explicit next action of the empty history: clear an active date filter,
+  /// jump to the open-shift form, or pick a range when a shift is already open.
+  Widget? _historyAction(BuildContext context, ShiftState state) {
+    final l10n = context.l10n;
+    if (state.historyFrom != null || state.historyTo != null) {
+      return FilledButton.tonalIcon(
+        key: const Key('shift_history_clear_filter'),
+        onPressed: () => context.read<ShiftCubit>().load(
+          admin: true,
+          clearHistoryRange: true,
+        ),
+        icon: const Icon(Icons.filter_alt_off_outlined),
+        label: Text(l10n.shiftHistoryClearFilter),
+      );
+    }
+    if (state.current == null) {
+      return FilledButton.icon(
+        key: const Key('shift_history_open_shift'),
+        onPressed: online ? _focusOpenShift : null,
+        icon: const Icon(Icons.lock_open),
+        label: Text(l10n.shiftOpen),
+      );
+    }
+    return OutlinedButton.icon(
+      key: const Key('shift_history_pick_range'),
+      onPressed: () => _pickHistoryRange(context, state),
+      icon: const Icon(Icons.date_range),
+      label: Text(l10n.shiftHistoryFilter),
+    );
+  }
+
+  void _focusOpenShift() {
+    final target = _openShiftKey.currentContext;
+    if (target == null) {
+      return;
+    }
+    unawaited(
+      Scrollable.ensureVisible(
+        target,
+        duration: Motion.short,
+        curve: Curves.easeOutCubic,
       ),
     );
   }

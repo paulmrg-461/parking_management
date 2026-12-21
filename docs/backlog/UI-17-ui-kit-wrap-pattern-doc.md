@@ -1,6 +1,6 @@
 # UI-17: Document "use Wrap, not Row, for multi-action headers at 360 dp"
 
-Priority P3 | Size S | Depends on: none | Status: todo
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 `docs/ui-kit.md` records the overflow lesson from the vehicle-history audit.
@@ -23,7 +23,7 @@ Touch: `docs/ui-kit.md` only.
 2. Keep it to 3-4 lines.
 
 ## Acceptance criteria
-- [ ] Bullet present, accurate test reference.
+- [x] Bullet present, accurate test reference.
 
 ## Tests to add
 None.

@@ -245,6 +245,7 @@ class _NarrowShellState extends State<_NarrowShell> {
     final bar = _bar;
     final menuIndex = bar.length;
     final selected = bar.indexWhere((d) => d.matches(widget.location));
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       key: _scaffoldKey,
       drawer: AppMenuDrawer(
@@ -263,31 +264,40 @@ class _NarrowShellState extends State<_NarrowShell> {
       floatingActionButton: isManagementLocation(widget.location)
           ? null
           : const ScanQrFab(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selected >= 0 ? selected : menuIndex,
-        onDestinationSelected: (index) {
-          if (index == menuIndex) {
-            _openDrawer();
-            return;
-          }
-          context.go(bar[index].path);
-        },
-        destinations: [
-          for (final destination in bar)
-            NavigationDestination(
-              icon: NavIcon(destination: destination, icon: destination.icon),
-              selectedIcon: NavIcon(
-                destination: destination,
-                icon: destination.selectedIcon,
-              ),
-              label: destination.label(context.l10n),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.6),
             ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu),
-            label: context.l10n.navMenu,
-            tooltip: context.l10n.navMenuTooltip,
           ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: selected >= 0 ? selected : menuIndex,
+          onDestinationSelected: (index) {
+            if (index == menuIndex) {
+              _openDrawer();
+              return;
+            }
+            context.go(bar[index].path);
+          },
+          destinations: [
+            for (final destination in bar)
+              NavigationDestination(
+                icon: NavIcon(destination: destination, icon: destination.icon),
+                selectedIcon: NavIcon(
+                  destination: destination,
+                  icon: destination.selectedIcon,
+                ),
+                label: destination.label(context.l10n),
+              ),
+            NavigationDestination(
+              icon: const Icon(Icons.menu),
+              label: context.l10n.navMenu,
+              tooltip: context.l10n.navMenuTooltip,
+            ),
+          ],
+        ),
       ),
     );
   }

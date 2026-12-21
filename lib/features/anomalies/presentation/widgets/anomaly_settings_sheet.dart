@@ -88,103 +88,124 @@ class _AnomalySettingsSheetState extends State<AnomalySettingsSheet> {
               shrinkWrap: true,
               children: [
                 DialogHeader(icon: Icons.tune, title: l10n.anomaliesSettings),
-                SwitchListTile(
-                  key: const Key('anomaly-settings-enabled'),
-                  contentPadding: EdgeInsets.zero,
-                  value: settings.enabled,
-                  title: Text(l10n.anomaliesSettingsEnabled),
-                  onChanged: (value) => setState(
-                    () => _settings = settings.copyWith(enabled: value),
+                const SizedBox(height: Space.md),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.sm),
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          key: const Key('anomaly-settings-enabled'),
+                          contentPadding: EdgeInsets.zero,
+                          value: settings.enabled,
+                          title: Text(l10n.anomaliesSettingsEnabled),
+                          onChanged: (value) => setState(
+                            () => _settings = settings.copyWith(enabled: value),
+                          ),
+                        ),
+                        for (final rule in AnomalyRule.values)
+                          SwitchListTile(
+                            key: Key('anomaly-settings-rule-${rule.wire}'),
+                            contentPadding: EdgeInsets.zero,
+                            value: !settings.disabledRules.contains(rule),
+                            title: Text(anomalyRuleLabel(context, rule)),
+                            onChanged: (enabled) => setState(() {
+                              final disabled = {...settings.disabledRules};
+                              if (enabled) {
+                                disabled.remove(rule);
+                              } else {
+                                disabled.add(rule);
+                              }
+                              _settings = settings.copyWith(
+                                disabledRules: disabled,
+                              );
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-                for (final rule in AnomalyRule.values)
-                  SwitchListTile(
-                    key: Key('anomaly-settings-rule-${rule.wire}'),
-                    contentPadding: EdgeInsets.zero,
-                    value: !settings.disabledRules.contains(rule),
-                    title: Text(anomalyRuleLabel(context, rule)),
-                    onChanged: (enabled) => setState(() {
-                      final disabled = {...settings.disabledRules};
-                      if (enabled) {
-                        disabled.remove(rule);
-                      } else {
-                        disabled.add(rule);
-                      }
-                      _settings = settings.copyWith(disabledRules: disabled);
-                    }),
+                const SizedBox(height: Space.md),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.md),
+                    child: Column(
+                      children: [
+                        _number(
+                          context,
+                          'window_days',
+                          l10n.anomaliesSettingsWindowDays,
+                          settings.windowDays,
+                        ),
+                        _number(
+                          context,
+                          'shortage_min_amount',
+                          l10n.anomaliesSettingsShortageMinAmount,
+                          settings.shortageMinAmount,
+                        ),
+                        _number(
+                          context,
+                          'shortage_min_shifts',
+                          l10n.anomaliesSettingsShortageMinShifts,
+                          settings.shortageMinShifts,
+                        ),
+                        _number(
+                          context,
+                          'lost_ticket_min_closed',
+                          l10n.anomaliesSettingsLostTicketMinClosed,
+                          settings.lostTicketMinClosed,
+                        ),
+                        _number(
+                          context,
+                          'lost_ticket_min_rate_pct',
+                          l10n.anomaliesSettingsLostTicketMinRatePct,
+                          settings.lostTicketMinRatePct,
+                        ),
+                        _number(
+                          context,
+                          'lost_ticket_factor_pct',
+                          l10n.anomaliesSettingsLostTicketFactorPct,
+                          settings.lostTicketFactorPct,
+                        ),
+                        _number(
+                          context,
+                          'adjustment_min_amount',
+                          l10n.anomaliesSettingsAdjustmentMinAmount,
+                          settings.adjustmentMinAmount,
+                        ),
+                        _number(
+                          context,
+                          'short_stay_minutes',
+                          l10n.anomaliesSettingsShortStayMinutes,
+                          settings.shortStayMinutes,
+                        ),
+                        _number(
+                          context,
+                          'discount_min_count',
+                          l10n.anomaliesSettingsDiscountMinCount,
+                          settings.discountMinCount,
+                        ),
+                        _number(
+                          context,
+                          'discount_share_pct',
+                          l10n.anomaliesSettingsDiscountSharePct,
+                          settings.discountSharePct,
+                        ),
+                        _number(
+                          context,
+                          'shift_open_hours',
+                          l10n.anomaliesSettingsShiftOpenHours,
+                          settings.shiftOpenHours,
+                        ),
+                        _number(
+                          context,
+                          'session_open_days',
+                          l10n.anomaliesSettingsSessionOpenDays,
+                          settings.sessionOpenDays,
+                        ),
+                      ],
+                    ),
                   ),
-                const SizedBox(height: Space.sm),
-                _number(
-                  context,
-                  'window_days',
-                  l10n.anomaliesSettingsWindowDays,
-                  settings.windowDays,
-                ),
-                _number(
-                  context,
-                  'shortage_min_amount',
-                  l10n.anomaliesSettingsShortageMinAmount,
-                  settings.shortageMinAmount,
-                ),
-                _number(
-                  context,
-                  'shortage_min_shifts',
-                  l10n.anomaliesSettingsShortageMinShifts,
-                  settings.shortageMinShifts,
-                ),
-                _number(
-                  context,
-                  'lost_ticket_min_closed',
-                  l10n.anomaliesSettingsLostTicketMinClosed,
-                  settings.lostTicketMinClosed,
-                ),
-                _number(
-                  context,
-                  'lost_ticket_min_rate_pct',
-                  l10n.anomaliesSettingsLostTicketMinRatePct,
-                  settings.lostTicketMinRatePct,
-                ),
-                _number(
-                  context,
-                  'lost_ticket_factor_pct',
-                  l10n.anomaliesSettingsLostTicketFactorPct,
-                  settings.lostTicketFactorPct,
-                ),
-                _number(
-                  context,
-                  'adjustment_min_amount',
-                  l10n.anomaliesSettingsAdjustmentMinAmount,
-                  settings.adjustmentMinAmount,
-                ),
-                _number(
-                  context,
-                  'short_stay_minutes',
-                  l10n.anomaliesSettingsShortStayMinutes,
-                  settings.shortStayMinutes,
-                ),
-                _number(
-                  context,
-                  'discount_min_count',
-                  l10n.anomaliesSettingsDiscountMinCount,
-                  settings.discountMinCount,
-                ),
-                _number(
-                  context,
-                  'discount_share_pct',
-                  l10n.anomaliesSettingsDiscountSharePct,
-                  settings.discountSharePct,
-                ),
-                _number(
-                  context,
-                  'shift_open_hours',
-                  l10n.anomaliesSettingsShiftOpenHours,
-                  settings.shiftOpenHours,
-                ),
-                _number(
-                  context,
-                  'session_open_days',
-                  l10n.anomaliesSettingsSessionOpenDays,
-                  settings.sessionOpenDays,
                 ),
                 if (_error case final error?)
                   Padding(
@@ -199,6 +220,9 @@ class _AnomalySettingsSheetState extends State<AnomalySettingsSheet> {
                 const SizedBox(height: Space.md),
                 FilledButton(
                   key: const Key('anomaly-settings-save'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Layout.primaryAction),
+                  ),
                   onPressed: _saving ? null : () => _save(settings),
                   child: _saving
                       ? const SizedBox(

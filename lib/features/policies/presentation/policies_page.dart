@@ -93,8 +93,22 @@ class _PoliciesBody extends StatelessWidget {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
                         borderRadius: BorderRadius.circular(Radii.md),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            scheme.primaryContainer,
+                            Color.lerp(
+                              scheme.primaryContainer,
+                              scheme.secondaryContainer,
+                              0.6,
+                            )!,
+                          ],
+                        ),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.14),
+                        ),
                       ),
                       child: Icon(
                         Icons.local_parking_rounded,
@@ -149,6 +163,9 @@ class _PoliciesBody extends StatelessWidget {
                 ],
                 const SizedBox(height: Space.md),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Layout.primaryAction),
+                  ),
                   onPressed: () => context.push('/reserve?lot=${profile.id}'),
                   icon: const Icon(Icons.event_available),
                   label: Text(l10n.bookingTitle),
@@ -190,14 +207,17 @@ class _PoliciesBody extends StatelessWidget {
                             height: 26,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
+                              color: scheme.primaryContainer,
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                color: scheme.primary.withValues(alpha: 0.14),
+                              ),
                             ),
                             child: Text(
                               '${index + 1}',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
-                                color: scheme.onSurfaceVariant,
+                                color: scheme.onPrimaryContainer,
                               ),
                             ),
                           ),
@@ -239,13 +259,21 @@ class _ContactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.xs),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: muted),
-          const SizedBox(width: Space.xs),
+          Container(
+            width: Layout.iconTileSm,
+            height: Layout.iconTileSm,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+          ),
+          const SizedBox(width: Space.sm),
           Expanded(
             child: Text(text, style: Theme.of(context).textTheme.bodySmall),
           ),

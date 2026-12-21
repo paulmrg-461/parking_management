@@ -92,45 +92,63 @@ class FareBreakdownView extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: Space.xs),
           child: Divider(height: 1, color: theme.dividerColor),
         ),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                preview.quote == null ? l10n.fareTotal : l10n.fareGross,
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-            Text(
-              CopFormatter.format(preview.amount),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        if (preview.quote case final quote? when quote.adjustments.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.fareAmountDue,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                Text(
-                  CopFormatter.format(quote.amountDue),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.sm,
+            vertical: Space.sm,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(Radii.md),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
             ),
           ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      preview.quote == null ? l10n.fareTotal : l10n.fareGross,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    CopFormatter.format(preview.amount),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              if (preview.quote case final quote?
+                  when quote.adjustments.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.xs),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.fareAmountDue,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        CopFormatter.format(quote.amountDue),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }

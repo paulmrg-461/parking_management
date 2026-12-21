@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -4190,6 +4187,12 @@ abstract class AppLocalizations {
   /// **'Configuración guardada'**
   String get settingsSaved;
 
+  /// No description provided for @settingsUnsavedChanges.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambios sin guardar'**
+  String get settingsUnsavedChanges;
+
   /// No description provided for @settingsCoverSection.
   ///
   /// In es, this message translates to:
@@ -4501,6 +4504,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'{count} libres'**
   String slotBoardFree(int count);
+
+  /// Screen-reader label of a bay group header: free bays out of total capacity.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} libres de {total}'**
+  String slotBoardFreeTotal(int count, int total);
 
   /// No description provided for @slotBoardAll.
   ///
@@ -8276,6 +8285,24 @@ abstract class AppLocalizations {
   /// **'Solo disponible para sedes en Colombia con pesos (COP)'**
   String get settingsOnlineCopOnly;
 
+  /// No description provided for @settingsOnlineGraceHelper.
+  ///
+  /// In es, this message translates to:
+  /// **'Minutos que tiene el cliente para salir después de pagar en línea.'**
+  String get settingsOnlineGraceHelper;
+
+  /// No description provided for @settingsOnlineMinHelper.
+  ///
+  /// In es, this message translates to:
+  /// **'Valor mínimo aceptado en línea, en la moneda de la sede.'**
+  String get settingsOnlineMinHelper;
+
+  /// No description provided for @settingsOnlineDisabledHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Activa los pagos en línea para editar estos valores.'**
+  String get settingsOnlineDisabledHint;
+
   /// No description provided for @notifTypeOnlinePayment.
   ///
   /// In es, this message translates to:
@@ -10471,6 +10498,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tomar foto'**
   String get damageAddPhoto;
+
+  /// No description provided for @damagePhotosMaxReached.
+  ///
+  /// In es, this message translates to:
+  /// **'Máximo {max} fotos de salida'**
+  String damagePhotosMaxReached(int max);
 
   /// No description provided for @damagePhotosCount.
   ///
