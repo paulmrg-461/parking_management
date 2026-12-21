@@ -185,7 +185,7 @@ abstract final class AppTheme {
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.xs),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
         side: BorderSide(color: scheme.outline),
       ),
