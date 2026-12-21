@@ -108,12 +108,27 @@ class _WaitlistTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    return ListTile(
+    return Card(
+      margin: const EdgeInsets.only(bottom: Space.xs),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
       key: Key('waitlist-entry-${entry.id}'),
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        child: Text('${entry.position}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
+      leading: Container(
+        width: Layout.iconTile,
+        height: Layout.iconTile,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+        child: Text(
+          '${entry.position}',
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.onPrimaryContainer,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       title: Text(entry.plate),
       subtitle: Column(
@@ -153,6 +168,7 @@ class _WaitlistTile extends StatelessWidget {
             onPressed: submitting ? null : () => _remove(context),
           ),
         ],
+      ),
       ),
     );
   }
