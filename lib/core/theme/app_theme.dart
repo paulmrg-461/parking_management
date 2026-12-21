@@ -79,6 +79,12 @@ abstract final class AppTheme {
           minimumSize: const Size.square(Layout.minTouch),
         ),
       ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(Radii.lg)),
+        ),
+      ),
       // Flat cards with a hairline border read the same in light and dark
       // (the default tonal shadow vanishes on dark surfaces).
       cardTheme: CardThemeData(
