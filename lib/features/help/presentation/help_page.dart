@@ -110,6 +110,13 @@ class _HelpPageState extends State<HelpPage> {
                 ? EmptyState(
                     icon: Icons.search_off,
                     message: l10n.helpNoResults,
+                    action: _query.trim().isEmpty
+                        ? null
+                        : FilledButton.tonalIcon(
+                            onPressed: () => setState(() => _query = ''),
+                            icon: const Icon(Icons.filter_alt_off_outlined),
+                            label: Text(l10n.actionClearFilters),
+                          ),
                   )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(
