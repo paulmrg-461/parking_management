@@ -13,7 +13,9 @@ import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../../core/widgets/status_chip.dart';
+import '../../../evidence/application/evidence_link_resolver.dart';
 import '../../../evidence/presentation/receipt_evidence_url.dart';
+import '../../../receipt_printing/application/receipt_printing.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../application/check_in_cubit.dart';
 import '../../domain/entities/parking_session.dart';
@@ -101,12 +103,21 @@ class SessionsHeader extends StatelessWidget {
 /// load status) changes, never on form submissions. Covers the four states:
 /// skeleton, list, empty (with a CTA back to the form) and error (retry).
 class OpenSessionsSliver extends StatelessWidget {
-  const OpenSessionsSliver({super.key, this.onMarkExit, this.onRegister});
+  const OpenSessionsSliver({
+    super.key,
+    this.onMarkExit,
+    this.onRegister,
+    this.evidenceLinks,
+    this.receiptPrinting,
+  });
 
   final MarkExitCallback? onMarkExit;
 
   /// Empty-state call to action: put the cursor back on the plate field.
   final VoidCallback? onRegister;
+
+  final EvidenceLinkResolver? evidenceLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   static const _stateHeight = 260.0;
 
@@ -127,9 +138,20 @@ class OpenSessionsSliver extends StatelessWidget {
         }
         return SliverList.builder(
           itemCount: state.sessions.length,
-          itemBuilder: (context, index) => SessionTile(
-            session: state.sessions[index],
-            onMarkExit: onMarkExit,
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.xs,
+            ),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: SessionTile(
+                session: state.sessions[index],
+                onMarkExit: onMarkExit,
+                evidenceLinks: evidenceLinks,
+                receiptPrinting: receiptPrinting,
+              ),
+            ),
           ),
         );
       },
@@ -164,10 +186,18 @@ class OpenSessionsSliver extends StatelessWidget {
 
 /// One vehicle inside: plate, entry, elapsed time and the two row actions.
 class SessionTile extends StatelessWidget {
-  const SessionTile({super.key, required this.session, this.onMarkExit});
+  const SessionTile({
+    super.key,
+    required this.session,
+    this.onMarkExit,
+    this.evidenceLinks,
+    this.receiptPrinting,
+  });
 
   final ParkingSession session;
   final MarkExitCallback? onMarkExit;
+  final EvidenceLinkResolver? evidenceLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   bool get _pending => session.status == ParkingSessionStatus.pendingSync;
 
@@ -213,7 +243,9 @@ class SessionTile extends StatelessWidget {
   );
 
   Future<void> _viewReceipt(BuildContext context) async {
-    final evidenceUrl = _pending ? null : await receiptEvidenceUrl(session.id);
+    final evidenceUrl = _pending
+        ? null
+        : await receiptEvidenceUrl(session.id, resolver: evidenceLinks);
     if (!context.mounted) {
       return;
     }
@@ -228,7 +260,11 @@ class SessionTile extends StatelessWidget {
     await showReceipt(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: receiptPrinting,
+      ),
     );
   }
 }

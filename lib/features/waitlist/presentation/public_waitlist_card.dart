@@ -6,6 +6,7 @@ import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../public_booking/presentation/captcha/booking_captcha_field.dart';
 import '../../public_booking/presentation/captcha/captcha_request.dart';
 import '../application/public_waitlist_cubit.dart';
@@ -123,19 +124,29 @@ class _PublicWaitlistCardState extends State<PublicWaitlistCard> {
       margin: const EdgeInsets.only(top: Space.lg),
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        color:
+            Theme.of(context).cardTheme.color ??
+            Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.l10n.waitlistJoinTitle,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              const IconTile(icon: Icons.hourglass_top_outlined),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Text(
+                  context.l10n.waitlistJoinTitle,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: Space.xs),
+          const SizedBox(height: Space.sm),
           if (ready.actionFailure case final failure?) ...[
             Text(
               context.l10n.failure(failure),

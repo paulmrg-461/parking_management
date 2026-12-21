@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import '../../../../core/error/failure.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../../core/l10n/failure_messages.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/receipt/payment_method.dart';
@@ -10,22 +12,23 @@ import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/app_icon_button.dart';
 import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/submission_feedback.dart';
-import '../../../../app/di/injection.dart';
+import '../../../feedback/application/feedback_link_resolver.dart';
 import '../../../feedback/presentation/receipt_feedback_url.dart';
 import '../../../invoicing/domain/entities/fiscal_document.dart';
 import '../../../invoicing/domain/entities/fiscal_resolution.dart';
 import '../../../invoicing/domain/entities/fiscal_settings.dart';
-import '../../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../../invoicing/presentation/widgets/fiscal_customer_form.dart';
-import '../../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../../settings/application/whatsapp_mode.dart';
 import '../../../settings/domain/whatsapp_url.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../../../core/widgets/receipt_card.dart';
 import '../../../../core/widgets/status_chip.dart';
-import '../../../evidence/domain/repositories/session_evidence_repository.dart';
+import '../../../evidence/application/session_evidence_loader.dart';
 import '../../../evidence/presentation/session_evidence_sheet.dart';
+import '../../../receipt_printing/application/receipt_printing.dart';
 import '../../../receipt_printing/presentation/receipt_print_sheet.dart';
+import '../../application/history_action_result.dart';
+import '../../application/vehicle_history_cubit.dart';
 import '../../domain/entities/vehicle_history.dart';
 import '../customer_message.dart';
 
@@ -36,14 +39,18 @@ class HistorySessionTile extends StatelessWidget {
     required this.plate,
     required this.onCharge,
     this.phone,
-    this.evidenceRepository,
+    this.evidenceLoader,
+    this.feedbackLinks,
+    this.receiptPrinting,
   });
 
   final VehicleHistorySession session;
   final String plate;
   final void Function(BuildContext context, String plate) onCharge;
   final String? phone;
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
+  final FeedbackLinkResolver? feedbackLinks;
+  final ReceiptPrinting? receiptPrinting;
 
   ReceiptData _receiptFor(FiscalDocSummary? fiscal, String? feedbackUrl) =>
       ReceiptData(
@@ -73,7 +80,11 @@ class HistorySessionTile extends StatelessWidget {
       await _queueReceipt(context);
       return;
     }
-    final feedbackUrl = await receiptFeedbackUrl(session.id, plate: plate);
+    final feedbackUrl = await receiptFeedbackUrl(
+      session.id,
+      plate: plate,
+      resolver: feedbackLinks,
+    );
     if (!context.mounted) {
       return;
     }
@@ -101,59 +112,56 @@ class HistorySessionTile extends StatelessWidget {
     await openWhatsapp(context, url);
   }
 
-  Future<void> _queueReady(BuildContext context) async {
-    final l10n = context.l10n;
-    if (!serviceLocator.isRegistered<CustomerMessageRepository>()) {
-      return;
+  void _showQueued(
+    BuildContext context,
+    HistoryActionResult<void> result,
+  ) {
+    switch (result) {
+      case HistoryResultOk():
+        showInfoSnack(context, context.l10n.whatsappQueued);
+      case HistoryResultFailure(:final failure):
+        showErrorSnack(context, context.l10n.failure(failure));
+      case HistoryResultUnavailable():
+        break;
     }
-    try {
-      await serviceLocator<CustomerMessageRepository>().enqueueWhatsapp(
-        phone: phone!,
-        template: 'vehicle_ready',
-        params: [plate],
-      );
-      if (context.mounted) {
-        showInfoSnack(context, l10n.whatsappQueued);
-      }
-    } on Failure catch (failure) {
-      if (context.mounted) {
-        showErrorSnack(context, l10n.failure(failure));
-      }
+  }
+
+  Future<void> _queueReady(BuildContext context) async {
+    final cubit = context.read<VehicleHistoryCubit>();
+    final result = await cubit.enqueueReadyWhatsapp(
+      phone: phone!,
+      plate: plate,
+    );
+    if (context.mounted) {
+      _showQueued(context, result);
     }
   }
 
   /// Automated path: the dispatcher sends it through the WhatsApp API.
   Future<void> _queueReceipt(BuildContext context) async {
-    final l10n = context.l10n;
-    if (!serviceLocator.isRegistered<CustomerMessageRepository>()) {
-      return;
-    }
-    try {
-      await serviceLocator<CustomerMessageRepository>().enqueueWhatsapp(
-        phone: phone!,
-        template: 'receipt',
-        params: [
-          plate,
-          Formatters.money(session.amountCharged ?? 0),
-          session.ticketNumber ?? '',
-        ],
-      );
-      if (context.mounted) {
-        showInfoSnack(context, l10n.whatsappQueued);
-      }
-    } on Failure catch (failure) {
-      if (context.mounted) {
-        showErrorSnack(context, l10n.failure(failure));
-      }
+    final cubit = context.read<VehicleHistoryCubit>();
+    final result = await cubit.enqueueReceiptWhatsapp(
+      phone: phone!,
+      plate: plate,
+      amountLabel: Formatters.money(session.amountCharged ?? 0),
+      ticketNumber: session.ticketNumber,
+    );
+    if (context.mounted) {
+      _showQueued(context, result);
     }
   }
 
   Future<void> _reprint(BuildContext context) async {
-    final fiscal = await _fiscalDocument();
+    final cubit = context.read<VehicleHistoryCubit>();
+    final fiscal = await cubit.fiscalDocumentFor(session.id);
     if (!context.mounted) {
       return;
     }
-    final feedbackUrl = await receiptFeedbackUrl(session.id, plate: plate);
+    final feedbackUrl = await receiptFeedbackUrl(
+      session.id,
+      plate: plate,
+      resolver: feedbackLinks,
+    );
     if (!context.mounted) {
       return;
     }
@@ -161,59 +169,51 @@ class HistorySessionTile extends StatelessWidget {
     await showReceiptSummary(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(context, data),
+      onPrint: () => showReceiptPrintSheet(
+        context,
+        data,
+        printing: receiptPrinting,
+      ),
     );
   }
 
-  Future<FiscalDocSummary?> _fiscalDocument() async {
-    if (!serviceLocator.isRegistered<InvoicingRepository>()) {
-      return null;
-    }
-    try {
-      return await serviceLocator<InvoicingRepository>().documentForSession(
-        session.id,
-      );
-    } on Failure {
-      return null;
-    }
-  }
-
   Future<void> _issueInvoice(BuildContext context) async {
-    if (!serviceLocator.isRegistered<InvoicingRepository>()) {
+    final cubit = context.read<VehicleHistoryCubit>();
+    final configResult = await cubit.fiscalConfig();
+    if (!context.mounted) {
       return;
     }
-    final repository = serviceLocator<InvoicingRepository>();
-    FiscalConfig config;
-    try {
-      config = await repository.config();
-    } on Failure catch (failure) {
-      if (context.mounted) {
+    final FiscalConfig config;
+    switch (configResult) {
+      case HistoryResultFailure(:final failure):
         showErrorSnack(context, context.l10n.failure(failure));
-      }
-      return;
-    }
-    if (!config.enabled || !context.mounted) {
-      return;
+        return;
+      case HistoryResultUnavailable():
+        return;
+      case HistoryResultOk(:final value):
+        if (!value.enabled) {
+          return;
+        }
+        config = value;
     }
     final customer = await showFiscalCustomerDialog(context, config: config);
     if (!context.mounted) {
       return;
     }
-    try {
-      final summary = await repository.issueForSession(
-        session.id,
-        customer: customer,
-      );
-      if (context.mounted) {
-        showInfoSnack(
-          context,
-          context.l10n.invoicingIssued(summary.fullNumber),
-        );
-      }
-    } on Failure catch (failure) {
-      if (context.mounted) {
+    final result = await cubit.issueFiscalDocument(
+      session.id,
+      customer: customer,
+    );
+    if (!context.mounted) {
+      return;
+    }
+    switch (result) {
+      case HistoryResultOk(:final value):
+        showInfoSnack(context, context.l10n.invoicingIssued(value.fullNumber));
+      case HistoryResultFailure(:final failure):
         showErrorSnack(context, context.l10n.failure(failure));
-      }
+      case HistoryResultUnavailable():
+        break;
     }
   }
 
@@ -293,8 +293,7 @@ class HistorySessionTile extends StatelessWidget {
   /// fit beside the date and chips on a phone.
   Widget _actions(BuildContext context) {
     final l10n = context.l10n;
-    final canInvoice =
-        !session.isOpen && serviceLocator.isRegistered<InvoicingRepository>();
+    final canInvoice = !session.isOpen && context.read<VehicleHistoryCubit>().canInvoice;
     final actions = [
       if (!session.isOpen && session.ticketNumber != null)
         AppIconButton(
@@ -370,12 +369,19 @@ class HistorySessionTile extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: () => showSessionEvidence(
-                    context,
-                    sessionId: session.id,
-                    plate: plate,
-                    repository: evidenceRepository,
-                  ),
+                  onPressed: () {
+                    final loader = evidenceLoader;
+                    if (loader != null) {
+                      unawaited(
+                        showSessionEvidence(
+                          context,
+                          sessionId: session.id,
+                          plate: plate,
+                          loader: loader,
+                        ),
+                      );
+                    }
+                  },
                   icon: const Icon(Icons.photo_library_outlined),
                   label: Text(l10n.vehicleEvidenceAction(session.photoCount)),
                 ),

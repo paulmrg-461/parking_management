@@ -1,6 +1,6 @@
 # UI-09: Layout tokens (side panel, primary action, chart heights, icon scale)
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 Literal sizes in feature code come from `Layout` in `lib/core/theme/tokens.dart`.
@@ -28,8 +28,8 @@ submit bar, tests. Out of scope: renaming existing tokens, UI-16.
 4. Document the new tokens in `docs/ui-kit.md` Tokens section.
 
 ## Acceptance criteria
-- [ ] The literals found in step 1 are gone from feature code.
-- [ ] Goldens/widget tests unchanged and green.
+- [x] The literals found in step 1 are gone from feature code.
+- [x] Goldens/widget tests unchanged and green.
 
 ## Tests to add
 A token test is not needed; rely on existing layout tests (360 dp tests).

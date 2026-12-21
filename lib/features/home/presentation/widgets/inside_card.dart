@@ -6,7 +6,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../application/dashboard_cubit.dart';
 import 'inside_row.dart';
-import 'kpi_header.dart';
+import '../../../../core/widgets/kpi_header.dart';
 
 /// First cars still inside, with a shortcut to the full check-out list.
 class InsideCard extends StatelessWidget {

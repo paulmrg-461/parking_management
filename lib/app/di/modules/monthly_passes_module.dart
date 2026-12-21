@@ -3,6 +3,9 @@ import 'package:get_it/get_it.dart';
 
 import '../../../core/lot/lot_session.dart';
 
+import '../../../features/customer_messages/domain/repositories/customer_message_repository.dart';
+import '../../../features/invoicing/application/issue_fiscal_document.dart';
+import '../../../features/invoicing/domain/repositories/invoicing_repository.dart';
 import '../../../features/monthly_passes/application/monthly_passes_cubit.dart';
 import '../../../features/monthly_passes/domain/repositories/monthly_pass_repository.dart';
 import '../../../features/monthly_passes/infrastructure/monthly_pass_local_data_source.dart';
@@ -29,7 +32,16 @@ void registerMonthlyPassesModule(GetIt sl) {
       () => MonthlyPassesCubit(
         sl<MonthlyPassRepository>(),
         sl<VehicleRepository>(),
-        sl<TariffRepository>(),
+        tariffs: sl<TariffRepository>(),
+        customerMessages: sl.isRegistered<CustomerMessageRepository>()
+            ? sl<CustomerMessageRepository>()
+            : null,
+        invoicing: sl.isRegistered<InvoicingRepository>()
+            ? sl<InvoicingRepository>()
+            : null,
+        issueFiscalDocument: sl.isRegistered<IssueFiscalDocument>()
+            ? sl<IssueFiscalDocument>()
+            : null,
       ),
     );
 }

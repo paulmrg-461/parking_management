@@ -7,10 +7,10 @@ import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../../core/widgets/plate_gate.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../application/public_feedback_cubit.dart';
 import 'widgets/feedback_outcomes.dart';
-import 'widgets/feedback_plate_gate.dart';
 import 'widgets/feedback_survey.dart';
 
 /// Public survey opened by the link/QR on the check-out receipt. No login: the
@@ -94,10 +94,15 @@ class _PublicFeedbackPageState extends State<PublicFeedbackPage> {
         child: BlocBuilder<PublicFeedbackCubit, PublicFeedbackState>(
           builder: (context, state) {
             if (!_hasToken && !_sessionInvalid && (_key ?? '').trim().isEmpty) {
-              return FeedbackPlateGate(
+              return PlateGate(
+                title: l10n.feedbackGateTitle,
+                helper: l10n.feedbackGateHint,
+                submitLabel: l10n.feedbackUnlock,
+                fieldKey: const Key('feedback_plate'),
                 controller: _plate,
-                onUnlock: _unlock,
-                error: _plateMissing ? l10n.evidencePlateRequired : null,
+                onSubmit: (_) => _unlock(),
+                icon: Icons.reviews_outlined,
+                errorMessage: _plateMissing ? l10n.evidencePlateRequired : null,
               );
             }
             return switch (state) {

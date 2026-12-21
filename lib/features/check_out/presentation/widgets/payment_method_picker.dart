@@ -27,7 +27,9 @@ class PaymentMethodPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final labelStyle = Theme.of(context).textTheme.labelLarge;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final labelStyle = theme.textTheme.labelLarge;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -38,14 +40,38 @@ class PaymentMethodPicker extends StatelessWidget {
           runSpacing: Space.sm,
           children: [
             for (final method in PaymentMethod.values)
-              ChoiceChip(
-                selected: selected == method,
-                showCheckmark: false,
-                avatar: Icon(method.icon, size: 18),
-                label: Text(method.label(l10n)),
-                onSelected: lostTicket && method == PaymentMethod.monthlyPass
-                    ? null
-                    : (_) => onMethod(method),
+              Builder(
+                builder: (context) {
+                  final isSelected = selected == method;
+                  final foreground = isSelected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface;
+                  return ChoiceChip(
+                    selected: isSelected,
+                    showCheckmark: false,
+                    selectedColor: scheme.primaryContainer,
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    side: BorderSide(
+                      color: isSelected
+                          ? scheme.primary.withValues(alpha: 0.55)
+                          : scheme.outlineVariant,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                    ),
+                    avatar: Icon(method.icon, size: 18, color: foreground),
+                    label: Text(
+                      method.label(l10n),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onSelected: lostTicket && method == PaymentMethod.monthlyPass
+                        ? null
+                        : (_) => onMethod(method),
+                  );
+                },
               ),
           ],
         ),

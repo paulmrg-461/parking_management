@@ -10,6 +10,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/metric_card.dart';
 import '../../../../core/widgets/plate_text.dart';
 import '../../../../core/widgets/status_chip.dart';
@@ -74,7 +75,22 @@ class EvidenceBody extends StatelessWidget {
                   ],
                 Row(
                   children: [
-                    PlateText(evidence.plate),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Space.sm,
+                        vertical: Space.xxs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(Radii.sm),
+                        border: Border.all(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.14,
+                          ),
+                        ),
+                      ),
+                      child: PlateText(evidence.plate),
+                    ),
                     const Spacer(),
                     StatusChip(
                       label: evidence.exitTime == null
@@ -236,7 +252,7 @@ class EvidenceBody extends StatelessWidget {
               Card(
                 margin: const EdgeInsets.only(bottom: Space.sm),
                 child: ListTile(
-                  leading: const Icon(Icons.play_circle_outline),
+                  leading: const IconTile(icon: Icons.play_circle_outline),
                   title: Text(l10n.evidencePlayVideo),
                   subtitle: Text(
                     [

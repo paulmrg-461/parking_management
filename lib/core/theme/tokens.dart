@@ -31,6 +31,9 @@ abstract final class Layout {
   /// Content width at which the home moves the "inside" list to a side panel.
   static const homeSplit = 1000.0;
 
+  /// Fixed "inside" side panel width on wide home screens.
+  static const sidePanel = 336.0;
+
   /// Web side navigation: expanded and icon-only widths.
   static const sidebar = 264.0;
   static const sidebarCollapsed = 84.0;
@@ -47,6 +50,22 @@ abstract final class Layout {
 
   /// Standard glyph size inside navigation rows and tiles.
   static const navIcon = 20.0;
+
+  /// Primary action height for keypads and public confirmation buttons.
+  static const primaryAction = 52.0;
+
+  /// Plot heights of the trend and forecast charts (loading stays in sync).
+  static const chartHeight = 120.0;
+  static const chartHeightSm = 96.0;
+
+  /// Small status dot next to the active role / collapsed sections.
+  static const statusDot = 7.0;
+
+  /// Site card icon tile and avatar-like badges.
+  static const avatar = 28.0;
+
+  /// Branding logo preview edge in settings.
+  static const logoPreview = 64.0;
 
   /// Cap for dialogs that show forms or summaries on desktop.
   static const maxDialog = 520.0;

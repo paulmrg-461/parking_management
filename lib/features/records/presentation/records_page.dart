@@ -21,7 +21,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
-import '../../evidence/domain/repositories/session_evidence_repository.dart';
+import '../../evidence/application/session_evidence_loader.dart';
 import '../../evidence/presentation/session_evidence_sheet.dart';
 import '../application/records_cubit.dart';
 import '../domain/entities/session_record.dart';
@@ -31,13 +31,13 @@ import 'records_pdf.dart';
 /// Site activity log: every session (entry + exit) with a plate filter. Tapping
 /// a row opens that vehicle's full history (visits, spend, notes).
 class RecordsPage extends StatefulWidget {
-  const RecordsPage({super.key, this.onOpenHistory, this.evidenceRepository});
+  const RecordsPage({super.key, this.onOpenHistory, this.evidenceLoader});
 
   /// Test seam: opens the vehicle history without a router.
   final void Function(BuildContext context, String plate)? onOpenHistory;
 
   /// Injectable for widget tests; production resolves it from the locator.
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
 
   @override
   State<RecordsPage> createState() => _RecordsPageState();
@@ -225,7 +225,7 @@ class _RecordsPageState extends State<RecordsPage> {
                   RecordsStatus.loaded => _RecordsList(
                     state: state,
                     onOpen: (plate) => _openHistory(context, plate),
-                    evidenceRepository: widget.evidenceRepository,
+                    evidenceLoader: widget.evidenceLoader,
                   ),
                 },
               ),
@@ -325,12 +325,12 @@ class _RecordsList extends StatelessWidget {
   const _RecordsList({
     required this.state,
     required this.onOpen,
-    this.evidenceRepository,
+    this.evidenceLoader,
   });
 
   final RecordsState state;
   final ValueChanged<String> onOpen;
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
 
   @override
   Widget build(BuildContext context) {
@@ -361,7 +361,7 @@ class _RecordsList extends StatelessWidget {
         return _RecordTile(
           record: record,
           onTap: () => onOpen(record.plate),
-          evidenceRepository: evidenceRepository,
+          evidenceLoader: evidenceLoader,
         );
       },
     );
@@ -372,12 +372,12 @@ class _RecordTile extends StatelessWidget {
   const _RecordTile({
     required this.record,
     required this.onTap,
-    this.evidenceRepository,
+    this.evidenceLoader,
   });
 
   final SessionRecord record;
   final VoidCallback onTap;
-  final SessionEvidenceRepository? evidenceRepository;
+  final SessionEvidenceLoader? evidenceLoader;
 
   @override
   Widget build(BuildContext context) {
@@ -444,12 +444,19 @@ class _RecordTile extends StatelessWidget {
                             padding: EdgeInsets.zero,
                             alignment: Alignment.centerLeft,
                           ),
-                          onPressed: () => showSessionEvidence(
-                            context,
-                            sessionId: record.id,
-                            plate: record.plate,
-                            repository: evidenceRepository,
-                          ),
+                          onPressed: () {
+                            final loader = evidenceLoader;
+                            if (loader != null) {
+                              unawaited(
+                                showSessionEvidence(
+                                  context,
+                                  sessionId: record.id,
+                                  plate: record.plate,
+                                  loader: loader,
+                                ),
+                              );
+                            }
+                          },
                           icon: const Icon(
                             Icons.photo_library_outlined,
                             size: 16,

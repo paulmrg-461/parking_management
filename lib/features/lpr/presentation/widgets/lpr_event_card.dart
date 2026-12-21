@@ -42,8 +42,33 @@ class LprEventCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(child: PlateText(event.plate, size: PlateSize.large)),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Space.sm,
+                        vertical: Space.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: event.isBlocked
+                            ? theme.colorScheme.tertiaryContainer
+                            : theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(Radii.sm),
+                        border: Border.all(
+                          color: (event.isBlocked
+                                  ? theme.colorScheme.tertiary
+                                  : theme.colorScheme.primary)
+                              .withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: PlateText(event.plate, size: PlateSize.large),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
                 StatusChip(
                   label: _reasonLabel(l10n),
                   tone: event.isBlocked ? StatusTone.warning : StatusTone.pending,

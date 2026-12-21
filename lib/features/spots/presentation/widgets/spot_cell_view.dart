@@ -20,6 +20,7 @@ class SpotCellView extends StatelessWidget {
     this.highlighted = false,
     this.occupied = false,
     this.sensor,
+    this.longStay = false,
   });
 
   /// Edge of one bay, in logical pixels.
@@ -48,6 +49,10 @@ class SpotCellView extends StatelessWidget {
   /// What the bay sensor reports. Advisory only: it paints a dot and never
   /// changes the bay's color, the capacity or a session.
   final BayReading? sensor;
+
+  /// A vehicle has been inside beyond the usual day: paints a warning mark
+  /// with a semantics label (never color-only).
+  final bool longStay;
 
   @override
   Widget build(BuildContext context) {
@@ -125,15 +130,32 @@ class SpotCellView extends StatelessWidget {
         ),
       ),
     );
+    final warning = longStay
+        ? PositionedDirectional(
+            top: Space.xxs,
+            end: Space.xxs,
+            child: Semantics(
+              label: context.l10n.checkOutLongStay,
+              child: Icon(
+                Icons.warning_amber_rounded,
+                size: Space.md,
+                color: scheme.error,
+              ),
+            ),
+          )
+        : null;
+    final cellWithWarning = warning == null
+        ? cell
+        : Stack(clipBehavior: Clip.none, children: [cell, warning]);
     if (sensor == null) {
-      return cell;
+      return cellWithWarning;
     }
     final mark = _SensorMark.of(context, sensor!);
     return Stack(
       children: [
-        cell,
+        cellWithWarning,
         Positioned(
-          top: 3,
+          bottom: 3,
           right: 3,
           child: Semantics(
             label: mark.label,

@@ -1,6 +1,6 @@
 # UI-03: `isDesktopLike` in core + shared Enter-to-submit / autofocus contract
 
-Priority P2 | Size M | Depends on: UI-02 | Status: todo
+Priority P2 | Size M | Depends on: UI-02 | Status: done
 
 ## Goal
 One definition of "keyboard-first platform" and one contract for
@@ -33,9 +33,9 @@ Out of scope: changing which screens autofocus.
 6. Document the contract in `docs/ui-kit.md` (one bullet).
 
 ## Acceptance criteria
-- [ ] Exactly one `isDesktopLike` definition (`grep -rn "bool get isDesktopLike" lib`).
-- [ ] Enter-to-submit test passes for both fields.
-- [ ] Check-in behavior unchanged.
+- [x] Exactly one `isDesktopLike` definition (`grep -rn "bool get isDesktopLike" lib`).
+- [x] Enter-to-submit test passes for both fields.
+- [x] Check-in behavior unchanged.
 
 ## Tests to add
 `test/core/utils/platform_hints_test.dart`, field tests in `test/core/widgets`.

@@ -2,9 +2,15 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../customer_messages/domain/repositories/customer_message_repository.dart';
+import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/domain/entities/fiscal_document.dart';
+import '../../invoicing/domain/entities/fiscal_settings.dart';
+import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../plate_scanning/domain/normalize_plate.dart';
 import '../domain/entities/vehicle_history.dart';
 import '../domain/repositories/vehicle_history_repository.dart';
+import 'history_action_result.dart';
 
 enum VehicleHistoryStatus { initial, loading, loaded, failure }
 
@@ -24,9 +30,104 @@ class VehicleHistoryState extends Equatable {
 }
 
 class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
-  VehicleHistoryCubit(this._repository) : super(const VehicleHistoryState());
+  VehicleHistoryCubit(
+    this._repository, {
+    CustomerMessageRepository? customerMessages,
+    InvoicingRepository? invoicing,
+  }) : _customerMessages = customerMessages,
+       _invoicing = invoicing,
+       super(const VehicleHistoryState());
 
   final VehicleHistoryRepository _repository;
+  final CustomerMessageRepository? _customerMessages;
+  final InvoicingRepository? _invoicing;
+
+  /// Whether the site has fiscal invoicing configured.
+  bool get canInvoice => _invoicing != null;
+
+  Future<HistoryActionResult<void>> enqueueReceiptWhatsapp({
+    required String phone,
+    required String plate,
+    required String amountLabel,
+    required String? ticketNumber,
+  }) => _enqueueWhatsapp(
+    phone: phone,
+    template: 'receipt',
+    params: [plate, amountLabel, ticketNumber ?? ''],
+  );
+
+  Future<HistoryActionResult<void>> enqueueReadyWhatsapp({
+    required String phone,
+    required String plate,
+  }) => _enqueueWhatsapp(
+    phone: phone,
+    template: 'vehicle_ready',
+    params: [plate],
+  );
+
+  Future<HistoryActionResult<void>> _enqueueWhatsapp({
+    required String phone,
+    required String template,
+    required List<String> params,
+  }) async {
+    final repository = _customerMessages;
+    if (repository == null) {
+      return const HistoryResultUnavailable();
+    }
+    try {
+      await repository.enqueueWhatsapp(
+        phone: phone,
+        template: template,
+        params: params,
+      );
+      return const HistoryResultOk<void>(null);
+    } on Failure catch (failure) {
+      return HistoryResultFailure(failure);
+    }
+  }
+
+  Future<FiscalDocSummary?> fiscalDocumentFor(int sessionId) async {
+    final repository = _invoicing;
+    if (repository == null) {
+      return null;
+    }
+    try {
+      return await repository.documentForSession(sessionId);
+    } on Failure {
+      return null;
+    }
+  }
+
+  Future<HistoryActionResult<FiscalConfig>> fiscalConfig() async {
+    final repository = _invoicing;
+    if (repository == null) {
+      return const HistoryResultUnavailable();
+    }
+    try {
+      return HistoryResultOk(await repository.config());
+    } on Failure catch (failure) {
+      return HistoryResultFailure(failure);
+    }
+  }
+
+  Future<HistoryActionResult<FiscalDocSummary>> issueFiscalDocument(
+    int sessionId, {
+    FiscalCustomer? customer,
+  }) async {
+    final repository = _invoicing;
+    if (repository == null) {
+      return const HistoryResultUnavailable();
+    }
+    try {
+      final summary = await repository.issueForSession(
+        sessionId,
+        customer: customer,
+      );
+      return HistoryResultOk(summary);
+    } on Failure catch (failure) {
+      return HistoryResultFailure(failure);
+    }
+  }
 
   /// `blacklisted` null keeps the flag; `notes` null keeps the current text
   /// and an empty string clears it.

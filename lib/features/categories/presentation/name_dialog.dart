@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Single required-name form (create / rename). Enter submits.
 class NameDialog extends StatefulWidget {
@@ -46,7 +48,7 @@ class _NameDialogState extends State<NameDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogHeader(icon: Icons.edit_outlined, title: widget.title),
       content: Form(
         key: _formKey,
         child: TextFormField(
@@ -65,7 +67,13 @@ class _NameDialogState extends State<NameDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.actionCancel),
         ),
-        FilledButton(onPressed: _save, child: Text(l10n.actionSave)),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
+          onPressed: _save,
+          child: Text(l10n.actionSave),
+        ),
       ],
     );
   }

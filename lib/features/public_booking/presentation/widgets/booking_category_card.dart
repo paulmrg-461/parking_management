@@ -46,11 +46,15 @@ class BookingCategoryCard extends StatelessWidget {
       selected: selected,
       label: semantic,
       child: Material(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        color: selected
+            ? scheme.primaryContainer
+            : theme.cardTheme.color ?? scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(Radii.lg),
           side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
+            color: selected
+                ? scheme.primary.withValues(alpha: 0.7)
+                : scheme.outlineVariant,
             width: selected ? 2 : 1,
           ),
         ),
@@ -65,15 +69,22 @@ class BookingCategoryCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: Layout.iconTile,
+                      height: Layout.iconTile,
                       decoration: BoxDecoration(
-                        color: scheme.surface,
-                        shape: BoxShape.circle,
+                        color: selected
+                            ? scheme.surfaceContainerLowest
+                            : scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.14),
+                        ),
                       ),
                       child: Icon(
                         groupIcon(category.group),
-                        color: scheme.primary,
+                        color: selected
+                            ? scheme.primary
+                            : scheme.onPrimaryContainer,
                         size: 22,
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/features/notifications/application/notifications_cubit.dart';
+import 'package:parking_management/features/notifications/application/web_push_service.dart';
 import 'package:parking_management/features/notifications/domain/entities/app_notification.dart';
 import 'package:parking_management/features/notifications/presentation/notification_bell.dart';
 import 'package:parking_management/features/notifications/presentation/notifications_page.dart';
@@ -235,4 +236,74 @@ void main() {
 
     expect(find.text('1'), findsOneWidget);
   });
+
+  testWidgets('Success: a supported browser push service can be enabled', (
+    tester,
+  ) async {
+    final service = _FakeWebPushService();
+    await tester.pumpWidget(
+      testApp(Scaffold(body: WebPushToggle(service: service))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notificaciones del navegador'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(service.enableCalls, 1);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+  });
+
+  testWidgets('Failure: a denied permission keeps the switch off', (
+    tester,
+  ) async {
+    final service = _FakeWebPushService(grant: false);
+    await tester.pumpWidget(
+      testApp(Scaffold(body: WebPushToggle(service: service))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(
+      find.text('El navegador no dio permiso para las notificaciones'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Security: without a push service the toggle stays hidden', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testApp(const Scaffold(body: WebPushToggle())));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notificaciones del navegador'), findsNothing);
+  });
+}
+
+class _FakeWebPushService implements WebPushService {
+  _FakeWebPushService({this.grant = true});
+
+  @override
+  bool get supported => true;
+  final bool grant;
+  bool enabled = false;
+  int enableCalls = 0;
+
+  @override
+  Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<bool> enable() async {
+    enableCalls++;
+    enabled = grant;
+    return grant;
+  }
+
+  @override
+  Future<void> disable() async {
+    enabled = false;
+  }
 }

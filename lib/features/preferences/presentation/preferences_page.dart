@@ -9,6 +9,7 @@ import '../../../core/theme/theme_cubit.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/version/app_version.dart';
 import '../../../core/widgets/auto_lock_menu.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../app/router/route_access.dart';
 
 /// Device preferences: language, appearance and idle lock, plus shortcuts to
@@ -36,10 +37,32 @@ class PreferencesPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    l10n.preferencesHint,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  Container(
+                    padding: const EdgeInsets.all(Space.sm),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      border: Border.all(
+                        color: scheme.primary.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.tune,
+                          size: Layout.navIcon,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.preferencesHint,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: Space.md),
@@ -50,7 +73,7 @@ class PreferencesPage extends StatelessWidget {
                       children: [
                         if (locale != null)
                           ListTile(
-                            leading: const Icon(Icons.translate),
+                            leading: const IconTile(icon: Icons.translate),
                             title: Text(l10n.languageTooltip),
                             subtitle: Text(_languageName(l10n, locale.state)),
                             trailing: const Icon(Icons.chevron_right),
@@ -58,7 +81,7 @@ class PreferencesPage extends StatelessWidget {
                           ),
                         if (themeCubit != null)
                           ListTile(
-                            leading: Icon(_themeIcon(themeCubit.state)),
+                            leading: IconTile(icon: _themeIcon(themeCubit.state)),
                             title: Text(l10n.themeMode),
                             subtitle: Text(_themeName(l10n, themeCubit.state)),
                             trailing: const Icon(Icons.chevron_right),
@@ -66,7 +89,7 @@ class PreferencesPage extends StatelessWidget {
                           ),
                         if (autoLock != null)
                           ListTile(
-                            leading: const Icon(Icons.lock_clock),
+                            leading: const IconTile(icon: Icons.lock_clock),
                             title: Text(l10n.autoLockTitle),
                             subtitle: Text(
                               autoLockLabel(l10n, autoLock.minutes),
@@ -84,14 +107,14 @@ class PreferencesPage extends StatelessWidget {
                     child: Column(
                       children: [
                         ListTile(
-                          leading: const Icon(Icons.help_outline),
+                          leading: const IconTile(icon: Icons.help_outline),
                           title: Text(l10n.helpTitle),
                           subtitle: Text(l10n.helpIntro),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push(helpPath),
                         ),
                         ListTile(
-                          leading: const Icon(Icons.code),
+                          leading: const IconTile(icon: Icons.code),
                           title: Text(l10n.aboutTitle),
                           subtitle: Text(l10n.aboutMadeBy),
                           trailing: const Icon(Icons.chevron_right),
@@ -190,6 +213,11 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 title: Text(option.$2),
                 selected: option.$1 == current,
+                selectedColor: Theme.of(sheet).colorScheme.onPrimaryContainer,
+                selectedTileColor: Theme.of(sheet).colorScheme.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
                 onTap: () => Navigator.of(sheet).pop(option.$1),
               ),
           ],
@@ -225,6 +253,11 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 title: Text(option.$2),
                 selected: option.$1 == current,
+                selectedColor: Theme.of(sheet).colorScheme.onPrimaryContainer,
+                selectedTileColor: Theme.of(sheet).colorScheme.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
                 onTap: () => Navigator.of(sheet).pop(option.$1),
               ),
           ],

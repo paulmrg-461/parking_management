@@ -1,6 +1,6 @@
 # ARC-03: Remaining presentation files without repositories or serviceLocator
 
-Priority P2 | Size L (do one feature per commit) | Depends on: ARC-01 | Status: todo
+Priority P2 | Size L (do one feature per commit) | Depends on: ARC-01 | Status: done
 
 ## Goal
 Finish the layering cleanup for every feature not covered by ARC-01/ARC-02.
@@ -49,9 +49,9 @@ Out of scope: home/check-in/check-out (ARC-01/02), visuals.
    only in `lib/app/router` or `lib/app/di`.
 
 ## Acceptance criteria
-- [ ] The grep returns hits only in `lib/app/`.
-- [ ] All existing tests pass; each new cubit method has success + failure tests.
-- [ ] Offline behavior unchanged: WhatsApp/fiscal calls still show the existing
+- [x] The grep returns hits only in `lib/app/`.
+- [x] All existing tests pass; each new cubit method has success + failure tests.
+- [x] Offline behavior unchanged: WhatsApp/fiscal calls still show the existing
       offline message.
 
 ## Tests to add

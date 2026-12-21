@@ -46,7 +46,11 @@ class SlotGroupSection extends StatelessWidget {
                 ),
               ),
               Text(
-                capacity > 0 ? '$free / $capacity' : '${sessions.length}',
+                capacity > 0 ? l10n.slotBoardFree(free) : '${sessions.length}',
+                semanticsLabel: capacity > 0
+                    ? '${slotGroupLabel(l10n, group)}: '
+                          '${l10n.slotBoardFreeTotal(free, capacity)}'
+                    : null,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],

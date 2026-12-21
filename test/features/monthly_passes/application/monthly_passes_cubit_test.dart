@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
+import 'package:parking_management/core/state/action_result.dart';
 import 'package:parking_management/core/state/submission.dart';
+import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/create_monthly_pass_command.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/update_monthly_pass_command.dart';
@@ -10,6 +13,8 @@ import 'package:parking_management/features/monthly_passes/domain/entities/month
 import 'package:parking_management/features/monthly_passes/domain/entities/pass_renewal_offer_summary.dart';
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 
+import '../../../helpers/fake_customer_message_repository.dart';
+import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_monthly_pass_repository.dart';
 import '../../../helpers/fake_vehicle_repository.dart';
 
@@ -146,21 +151,24 @@ void main() {
     expect(keys[3], isNot(keys[2]));
   });
 
-  test('Security: a double tap on collect registers the payment once', () async {
-    final gate = Completer<void>();
-    repository.pending = [samplePayment];
-    await cubit.load();
-    repository.paymentGate = gate.future;
+  test(
+    'Security: a double tap on collect registers the payment once',
+    () async {
+      final gate = Completer<void>();
+      repository.pending = [samplePayment];
+      await cubit.load();
+      repository.paymentGate = gate.future;
 
-    final first = cubit.registerPayment(samplePayment.id, 'cash');
-    await pumpEventQueue();
-    await cubit.registerPayment(samplePayment.id, 'cash');
-    gate.complete();
-    await first;
+      final first = cubit.registerPayment(samplePayment.id, 'cash');
+      await pumpEventQueue();
+      await cubit.registerPayment(samplePayment.id, 'cash');
+      gate.complete();
+      await first;
 
-    expect(repository.paymentKeys, hasLength(1));
-    expect(repository.paid, [samplePayment.id]);
-  });
+      expect(repository.paymentKeys, hasLength(1));
+      expect(repository.paid, [samplePayment.id]);
+    },
+  );
 
   test('Security: unknown vehicles fall back to the id label', () async {
     vehicles.listError = const NetworkFailure('offline');
@@ -263,18 +271,21 @@ void main() {
     expect(loaded().offers, isEmpty);
   });
 
-  test('Success: sendRenewalLink reports it and refreshes the offers', () async {
-    await cubit.load();
-    repository.offers = const [
-      PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
-    ];
+  test(
+    'Success: sendRenewalLink reports it and refreshes the offers',
+    () async {
+      await cubit.load();
+      repository.offers = const [
+        PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
+      ];
 
-    await cubit.sendRenewalLink(_pass);
+      await cubit.sendRenewalLink(_pass);
 
-    expect(repository.renewalLinks, [1]);
-    expect(loaded().lastAction, MonthlyPassAction.renewalLinkSent);
-    expect(loaded().offers[1]?.status, 'open');
-  });
+      expect(repository.renewalLinks, [1]);
+      expect(loaded().lastAction, MonthlyPassAction.renewalLinkSent);
+      expect(loaded().offers[1]?.status, 'open');
+    },
+  );
 
   test('Failure: a refused renewal link keeps the list', () async {
     await cubit.load();
@@ -371,5 +382,123 @@ void main() {
     await cubit.delete(_pass.id!);
 
     expect(repository.deleteCalls, 2);
+  });
+
+  group('pass side actions', () {
+    test('Success: queues the expiry reminder', () async {
+      final messages = FakeCustomerMessageRepository();
+      final passCubit = MonthlyPassesCubit(
+        repository,
+        vehicles,
+        customerMessages: messages,
+      );
+      addTearDown(passCubit.close);
+
+      final result = await passCubit.enqueueExpiryReminder(
+        phone: '+57 300 111 2233',
+        plate: 'ABC123',
+        endDateLabel: '31/1/2026',
+      );
+
+      expect(result, isA<ActionOk<void>>());
+      expect(messages.sent.single.template, 'pass_expiry');
+      expect(messages.sent.single.params, ['ABC123', '31/1/2026']);
+    });
+
+    test('Failure: a rejected reminder returns the failure', () async {
+      final messages = FakeCustomerMessageRepository()
+        ..error = const NetworkFailure('offline');
+      final passCubit = MonthlyPassesCubit(
+        repository,
+        vehicles,
+        customerMessages: messages,
+      );
+      addTearDown(passCubit.close);
+
+      final result = await passCubit.enqueueExpiryReminder(
+        phone: '+57 300 111 2233',
+        plate: 'ABC123',
+        endDateLabel: '31/1/2026',
+      );
+
+      expect(result, isA<ActionFailed<void>>());
+      expect((result as ActionFailed<void>).failure, isA<NetworkFailure>());
+    });
+
+    test('Security: no messaging port is unavailable, not a failure', () async {
+      final result = await cubit.enqueueExpiryReminder(
+        phone: '+57 300 111 2233',
+        plate: 'ABC123',
+        endDateLabel: '31/1/2026',
+      );
+
+      expect(result, isA<ActionUnavailable<void>>());
+    });
+
+    test(
+      'Success: fiscal config and pass receipt use the invoicing port',
+      () async {
+        final invoicing = FakeInvoicingRepository();
+        final passCubit = MonthlyPassesCubit(
+          repository,
+          vehicles,
+          invoicing: invoicing,
+          issueFiscalDocument: IssueFiscalDocument(invoicing),
+        );
+        addTearDown(passCubit.close);
+
+        final config = await passCubit.paymentFiscalConfig();
+        expect(config, isNotNull);
+        await passCubit.issuePaymentFiscal(7, config: config, online: true);
+
+        expect(invoicing.issueCalls, 1);
+      },
+    );
+
+    test(
+      'Failure: fiscal errors leave payment working without a receipt',
+      () async {
+        final invoicing = FakeInvoicingRepository()
+          ..loadError = const NetworkFailure('offline')
+          ..writeError = const ValidationFailure('FiscalError', 'FiscalError');
+        final passCubit = MonthlyPassesCubit(
+          repository,
+          vehicles,
+          invoicing: invoicing,
+          issueFiscalDocument: IssueFiscalDocument(invoicing),
+        );
+        addTearDown(passCubit.close);
+
+        final config = await passCubit.paymentFiscalConfig();
+        await passCubit.issuePaymentFiscal(
+          7,
+          config: const FiscalConfig(mode: FiscalMode.onRequest),
+          online: true,
+        );
+
+        expect(config, isNull);
+        // The attempt was swallowed by the fiscal use case.
+        expect(invoicing.issueCalls, 1);
+      },
+    );
+
+    test('Security: offline never issues a pass receipt', () async {
+      final invoicing = FakeInvoicingRepository();
+      final passCubit = MonthlyPassesCubit(
+        repository,
+        vehicles,
+        invoicing: invoicing,
+        issueFiscalDocument: IssueFiscalDocument(invoicing),
+      );
+      addTearDown(passCubit.close);
+
+      await passCubit.issuePaymentFiscal(
+        7,
+        config: const FiscalConfig(mode: FiscalMode.onRequest),
+        online: false,
+      );
+
+      expect(invoicing.issueCalls, 0);
+    });
   });
 }

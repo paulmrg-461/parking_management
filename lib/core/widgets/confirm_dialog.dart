@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import 'dialog_header.dart';
 
 /// Yes/no confirmation. [destructive] paints the confirm button with the
 /// error colors. Resolve with [ConfirmDialog.show].
@@ -26,7 +27,12 @@ class ConfirmDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: Text(title),
+      title: DialogHeader(
+        icon: destructive
+            ? Icons.warning_amber_rounded
+            : Icons.help_outline_outlined,
+        title: title,
+      ),
       content: Text(body),
       actions: [
         TextButton(

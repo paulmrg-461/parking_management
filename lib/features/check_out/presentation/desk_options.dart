@@ -1,60 +1,45 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../app/di/injection.dart';
 import '../../../core/error/failure.dart';
-import '../../loyalty/domain/repositories/loyalty_repository.dart';
 import '../../loyalty/presentation/desk_loyalty_section.dart';
-import '../../merchants/domain/entities/merchant.dart';
-import '../../merchants/domain/repositories/merchant_repository.dart';
 import '../../merchants/presentation/desk_merchant_section.dart';
 import '../application/check_out_cubit.dart';
+import '../application/desk_options_service.dart';
 import '../domain/entities/check_out_preview.dart';
+
+Future<CheckOutPreview> _refresh(CheckOutCubit cubit, int sessionId) async {
+  final updated = await cubit.preview(sessionId);
+  if (updated == null) {
+    throw const NetworkFailure('Unable to refresh the preview');
+  }
+  return updated;
+}
 
 /// Desk agreements: loaded online only (a failure hides the section), and
 /// every apply/revoke refreshes the server preview.
 Future<MerchantDeskOptions?> merchantDeskOptions(
   BuildContext context,
-  int sessionId,
-) async {
-  if (!serviceLocator.isRegistered<MerchantRepository>()) {
+  int sessionId, {
+  DeskOptionsService? desk,
+}) async {
+  if (desk == null) {
     return null;
   }
-  final repository = serviceLocator<MerchantRepository>();
-  final List<Merchant> options;
-  try {
-    options = await repository.listActive();
-  } on Failure {
-    return null;
-  }
+  final options = await desk.activeMerchants();
   if (options.isEmpty || !context.mounted) {
     return null;
   }
   final cubit = context.read<CheckOutCubit>();
-
-  Future<CheckOutPreview> refresh() async {
-    final updated = await cubit.preview(sessionId);
-    if (updated == null) {
-      throw const NetworkFailure('Unable to refresh the preview');
-    }
-    return updated;
-  }
-
   return MerchantDeskOptions(
     options: options,
     apply: (merchantId) async {
-      await repository.addValidation(
-        merchantId: merchantId,
-        sessionId: sessionId,
-      );
-      return refresh();
+      await desk.addValidation(merchantId: merchantId, sessionId: sessionId);
+      return _refresh(cubit, sessionId);
     },
     revoke: (validationId, reason) async {
-      await repository.revokeValidation(
-        validationId: validationId,
-        reason: reason,
-      );
-      return refresh();
+      await desk.revokeValidation(validationId: validationId, reason: reason);
+      return _refresh(cubit, sessionId);
     },
   );
 }
@@ -64,22 +49,17 @@ Future<MerchantDeskOptions?> merchantDeskOptions(
 LoyaltyDeskOptions? loyaltyDeskOptions(
   BuildContext context,
   int sessionId,
-  CheckOutPreview? preview,
-) {
-  if (preview?.quote?.reward == null ||
-      !serviceLocator.isRegistered<LoyaltyRepository>()) {
+  CheckOutPreview? preview, {
+  DeskOptionsService? desk,
+}) {
+  if (preview?.quote?.reward == null || desk == null || !desk.hasLoyalty) {
     return null;
   }
-  final repository = serviceLocator<LoyaltyRepository>();
   final cubit = context.read<CheckOutCubit>();
   return LoyaltyDeskOptions(
     choose: (choice) async {
-      await repository.choose(sessionId: sessionId, choice: choice);
-      final updated = await cubit.preview(sessionId);
-      if (updated == null) {
-        throw const NetworkFailure('Unable to refresh the preview');
-      }
-      return updated;
+      await desk.chooseLoyalty(sessionId: sessionId, choice: choice);
+      return _refresh(cubit, sessionId);
     },
   );
 }

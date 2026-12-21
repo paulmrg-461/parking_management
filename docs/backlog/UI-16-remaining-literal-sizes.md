@@ -1,6 +1,6 @@
 # UI-16: Remaining literal sizes
 
-Priority P3 | Size S | Depends on: UI-09 | Status: todo
+Priority P3 | Size S | Depends on: UI-09 | Status: done
 
 ## Goal
 Replace the last literal sizes in the shell and `SectionHeader` with tokens.
@@ -27,7 +27,7 @@ Touch: those files and `tokens.dart` (additive).
 3. Replace usages; no pixel change.
 
 ## Acceptance criteria
-- [ ] The literals listed are gone; widget tests green.
+- [x] The literals listed are gone; widget tests green.
 
 ## Tests to add
 None (existing tests).

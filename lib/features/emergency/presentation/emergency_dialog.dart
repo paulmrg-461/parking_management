@@ -110,8 +110,9 @@ class EmergencyDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(Space.sm),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
+                  color: scheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(Radii.md),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,8 +140,22 @@ class EmergencyDialog extends StatelessWidget {
                 vertical: Space.sm,
               ),
               decoration: BoxDecoration(
-                color: scheme.errorContainer,
                 borderRadius: BorderRadius.circular(Radii.md),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.errorContainer,
+                    Color.lerp(
+                      scheme.errorContainer,
+                      scheme.surfaceContainerHigh,
+                      0.35,
+                    )!,
+                  ],
+                ),
+                border: Border.all(
+                  color: scheme.error.withValues(alpha: 0.18),
+                ),
               ),
               child: Column(
                 children: [
@@ -178,7 +193,7 @@ class EmergencyDialog extends StatelessWidget {
             ),
             const SizedBox(height: Space.lg),
             SizedBox(
-              height: 56,
+              height: Layout.primaryAction,
               child: FilledButton.icon(
                 key: const Key('emergency_call'),
                 style: FilledButton.styleFrom(

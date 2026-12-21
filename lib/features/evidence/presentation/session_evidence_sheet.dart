@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../app/di/injection.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/widgets/submission_feedback.dart';
@@ -13,24 +12,16 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/dialog_header.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../domain/entities/session_evidence.dart';
-import '../domain/repositories/session_evidence_repository.dart';
+import '../application/session_evidence_loader.dart';
 
-/// Opens the in-app evidence gallery of one session. [repository] is injectable
-/// for widget tests; production resolves it from the service locator.
+/// Opens the in-app evidence gallery of one session. The route builder (or the
+/// caller) supplies the loader.
 Future<void> showSessionEvidence(
   BuildContext context, {
   required int sessionId,
   required String plate,
-  SessionEvidenceRepository? repository,
+  required SessionEvidenceLoader loader,
 }) {
-  final evidence =
-      repository ??
-      (serviceLocator.isRegistered<SessionEvidenceRepository>()
-          ? serviceLocator<SessionEvidenceRepository>()
-          : null);
-  if (evidence == null) {
-    return Future.value();
-  }
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -38,7 +29,7 @@ Future<void> showSessionEvidence(
     builder: (_) => SessionEvidenceSheet(
       sessionId: sessionId,
       plate: plate,
-      repository: evidence,
+      loader: loader,
     ),
   );
 }
@@ -48,12 +39,12 @@ class SessionEvidenceSheet extends StatefulWidget {
     super.key,
     required this.sessionId,
     required this.plate,
-    required this.repository,
+    required this.loader,
   });
 
   final int sessionId;
   final String plate;
-  final SessionEvidenceRepository repository;
+  final SessionEvidenceLoader loader;
 
   @override
   State<SessionEvidenceSheet> createState() => _SessionEvidenceSheetState();
@@ -69,7 +60,7 @@ class _SessionEvidenceSheetState extends State<SessionEvidenceSheet> {
   }
 
   Future<List<SessionEvidence>> _load() =>
-      widget.repository.listForSession(widget.sessionId);
+      widget.loader.listForSession(widget.sessionId);
 
   void _retry() {
     setState(() {

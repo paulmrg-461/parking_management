@@ -12,6 +12,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../../core/theme/status_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/error_state.dart';
+import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../evidence/domain/entities/public_evidence.dart';
 import '../../application/online_payment_cubit.dart';
@@ -129,11 +130,29 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final base = theme.cardTheme.color ?? scheme.surfaceContainerLow;
     return Card(
       margin: const EdgeInsets.only(top: Space.md),
-      color: scheme.surfaceContainerHighest,
-      child: Padding(padding: const EdgeInsets.all(Space.md), child: child),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: scheme.primary.withValues(alpha: 0.22)),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(base, scheme.primaryContainer, 0.35)!,
+              base,
+            ],
+          ),
+        ),
+        child: Padding(padding: const EdgeInsets.all(Space.md), child: child),
+      ),
     );
   }
 }
@@ -167,7 +186,7 @@ class _Ready extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.qr_code_2_outlined, color: scheme.primary),
+              const IconTile(icon: Icons.qr_code_2_outlined),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
@@ -238,7 +257,7 @@ class _Ready extends StatelessWidget {
                   : const Icon(Icons.lock_outline),
               label: Text(l10n.onlinePayAction),
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+                minimumSize: const Size.fromHeight(Layout.primaryAction),
               ),
             ),
             const SizedBox(height: Space.sm),

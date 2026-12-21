@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/list_page_scaffold.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../application/branding_cubit.dart';
@@ -90,12 +91,26 @@ class ContactPage extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: Layout.logoPreview + Space.sm,
+              height: Layout.logoPreview + Space.sm,
               padding: const EdgeInsets.all(Space.sm),
               decoration: BoxDecoration(
-                color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(Radii.md),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.primaryContainer,
+                    Color.lerp(
+                      scheme.primaryContainer,
+                      scheme.secondaryContainer,
+                      0.6,
+                    )!,
+                  ],
+                ),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: 0.14),
+                ),
               ),
               child: bytes != null
                   ? ClipRRect(
@@ -153,14 +168,7 @@ class ContactPage extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: ListTile(
       onTap: onTap,
-      leading: CircleAvatar(
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Icon(
-          icon,
-          size: 20,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
+      leading: IconTile(icon: icon),
       title: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium

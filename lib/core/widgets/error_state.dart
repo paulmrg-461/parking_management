@@ -67,15 +67,36 @@ class ErrorState extends StatelessWidget {
     return CenteredScrollable(
       children: [
         Container(
-          width: 64,
-          height: 64,
+          width: Space.xxl + Space.xl,
+          height: Space.xxl + Space.xl,
           decoration: BoxDecoration(
-            color: scheme.errorContainer,
             shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                scheme.errorContainer,
+                Color.lerp(
+                  scheme.errorContainer,
+                  scheme.surfaceContainerHigh,
+                  0.4,
+                )!,
+              ],
+            ),
+            border: Border.all(
+              color: scheme.error.withValues(alpha: 0.14),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.error.withValues(alpha: 0.1),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Icon(
             Icons.cloud_off_outlined,
-            size: Space.xl,
+            size: Space.xl + Space.xs,
             color: scheme.onErrorContainer,
           ),
         ),

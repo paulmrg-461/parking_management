@@ -33,11 +33,14 @@ class SectionHeader extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Container(
-              width: 32,
-              height: 32,
+              width: Layout.iconTileSm,
+              height: Layout.iconTileSm,
               decoration: BoxDecoration(
                 color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(Radii.sm),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                ),
               ),
               child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
             ),
@@ -55,7 +58,7 @@ class SectionHeader extends StatelessWidget {
                 ),
                 if (subtitle case final subtitle?)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: Space.xxs),
                     child: Text(
                       subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(

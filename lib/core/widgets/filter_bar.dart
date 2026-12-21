@@ -29,7 +29,7 @@ class FilterBar extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        color: theme.cardTheme.color ?? scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(Radii.md),
         border: Border.all(color: scheme.outlineVariant),
       ),

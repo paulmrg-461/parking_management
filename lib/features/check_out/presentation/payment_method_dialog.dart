@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/dialog_header.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_input.dart';
@@ -11,7 +14,7 @@ import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../loyalty/presentation/desk_loyalty_section.dart';
 import '../../merchants/presentation/desk_merchant_section.dart';
-import '../../plate_scanning/domain/repositories/plate_image_capture.dart';
+import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../domain/entities/check_out_preview.dart';
 import 'widgets/cash_payment_box.dart';
 import 'widgets/exit_photos_section.dart';
@@ -51,6 +54,10 @@ class CheckoutChoice {
   final List<XFile> exitPhotos;
 }
 
+/// Phones get a modal bottom sheet with a sticky charge button; wider screens
+/// keep the centered dialog so keyboard and pointer workflows stay unchanged.
+const checkoutSheetBreakpoint = 600.0;
+
 /// Asks how the customer paid (and, for admins, an optional audited
 /// discount) before closing a session.
 Future<CheckoutChoice?> showCheckoutDialog(
@@ -65,9 +72,9 @@ Future<CheckoutChoice?> showCheckoutDialog(
   bool online = true,
   bool exitPhotosEnabled = false,
   PlateImageCapture? capture,
-}) => showDialog<CheckoutChoice>(
-  context: context,
-  builder: (_) => _CheckoutDialog(
+}) {
+  final asSheet = MediaQuery.sizeOf(context).width < checkoutSheetBreakpoint;
+  final dialog = _CheckoutDialog(
     plate: plate,
     canDiscount: canDiscount,
     preview: preview,
@@ -78,8 +85,19 @@ Future<CheckoutChoice?> showCheckoutDialog(
     online: online,
     exitPhotosEnabled: exitPhotosEnabled,
     capture: capture,
-  ),
-);
+    asSheet: asSheet,
+  );
+  if (asSheet) {
+    return showModalBottomSheet<CheckoutChoice>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => dialog,
+    );
+  }
+  return showDialog<CheckoutChoice>(context: context, builder: (_) => dialog);
+}
 
 class _CheckoutDialog extends StatefulWidget {
   const _CheckoutDialog({
@@ -93,6 +111,7 @@ class _CheckoutDialog extends StatefulWidget {
     this.online = true,
     this.exitPhotosEnabled = false,
     this.capture,
+    this.asSheet = false,
   });
 
   final String plate;
@@ -105,6 +124,7 @@ class _CheckoutDialog extends StatefulWidget {
   final bool online;
   final bool exitPhotosEnabled;
   final PlateImageCapture? capture;
+  final bool asSheet;
 
   @override
   State<_CheckoutDialog> createState() => _CheckoutDialogState();
@@ -127,7 +147,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   bool _lostTicket = false;
   final Map<_Field, String> _errors = {};
   final _fiscalKey = GlobalKey<FiscalCustomerFormState>();
-  final List<XFile> _exitPhotos = [];
+  final List<({XFile file, Uint8List bytes})> _exitPhotos = [];
   bool _capturing = false;
 
   @override
@@ -218,8 +238,12 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     setState(() => _capturing = true);
     try {
       final image = await capture.capture();
-      if (image != null && mounted) {
-        setState(() => _exitPhotos.add(image));
+      if (image == null) {
+        return;
+      }
+      final bytes = await image.readAsBytes();
+      if (mounted) {
+        setState(() => _exitPhotos.add((file: image, bytes: bytes)));
       }
     } finally {
       if (mounted) setState(() => _capturing = false);
@@ -256,144 +280,254 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       cardType: _selected == PaymentMethod.card ? _cardType : null,
       cashReceived: _selected == PaymentMethod.cash ? _cashReceived : null,
       fiscalCustomer: _fiscalKey.currentState?.customer,
-      exitPhotos: List.of(_exitPhotos),
+      exitPhotos: [for (final photo in _exitPhotos) photo.file],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final due = _due;
+    if (widget.asSheet) {
+      return _sheet(context);
+    }
     return AlertDialog(
-      title: Text(l10n.checkOutSettlement),
+      title: _header(context),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.checkOutConfirm(widget.plate)),
-              if (!widget.online) _buildOfflineHint(context),
-              const SizedBox(height: Space.sm),
-              if (_preview case final preview?)
-                FareBreakdownView(preview: preview)
-              else
-                Text(
-                  l10n.slotEstimateUnavailable,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              if (_paidOnline)
-                OnlinePaidBox(
-                  preview: _preview!,
-                  due: _due ?? 0,
-                  nothingDue: _nothingDue,
-                ),
-              if (due != null && _discount > 0) _buildDueRow(context, due),
-              if (widget.loyalty case final loyalty?
-                  when !_lostTicket && !(_preview?.hasPass ?? false))
-                DeskLoyaltySection(
-                  options: loyalty,
-                  preview: _preview,
-                  onChanged: (preview) => setState(() => _preview = preview),
-                ),
-              if (widget.fiscal case final fiscal?
-                  when widget.online && fiscal.enabled)
-                FiscalCustomerForm(key: _fiscalKey, config: fiscal),
-              if (_errors[_Field.fiscal] case final error?)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.xs),
-                  child: Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              if (widget.capture != null || !widget.exitPhotosEnabled)
-                ExitPhotosSection(
-                  enabled: widget.exitPhotosEnabled,
-                  photos: _exitPhotos,
-                  capturing: _capturing,
-                  onAdd: _addExitPhoto,
-                  onRemove: (index) =>
-                      setState(() => _exitPhotos.removeAt(index)),
-                ),
-              if (widget.merchants case final merchants?
-                  when !_lostTicket &&
-                      !(_preview?.hasPass ?? false) &&
-                      merchants.options.isNotEmpty) ...[
-                const SizedBox(height: Space.sm),
-                DeskMerchantSection(
-                  merchants: merchants,
-                  preview: _preview,
-                  canRevoke: widget.canDiscount,
-                  onChanged: (preview) => setState(() => _preview = preview),
-                ),
-              ],
-              const SizedBox(height: Space.sm),
-              if (!_nothingDue) ...[
-                PaymentMethodPicker(
-                  selected: _selected,
-                  lostTicket: _lostTicket,
-                  cardType: _cardType,
-                  onMethod: (method) => setState(() {
-                    _selected = method;
-                    _errors.remove(_Field.cash);
-                  }),
-                  onCardType: (kind) => setState(() => _cardType = kind),
-                ),
-                if (_selected == PaymentMethod.cash && due != null) ...[
-                  const SizedBox(height: Space.sm),
-                  _buildCashBox(due),
-                ],
-              ],
-              const SizedBox(height: Space.sm),
-              CheckboxListTile(
-                value: _lostTicket,
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                onChanged: (value) => setState(() {
-                  _setLostTicket(value);
-                  _errors.remove(_Field.lostReason);
-                }),
-                title: Text(l10n.lostTicket),
-                subtitle: Text(l10n.lostTicketHint),
-              ),
-              if (_lostTicket)
-                TextFormField(
-                  controller: _lostReasonController,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: l10n.lostTicketReason,
-                    errorText: _errors[_Field.lostReason],
-                  ),
-                  onChanged: (_) => _clearError(_Field.lostReason),
-                ),
-              if (widget.canDiscount) ..._buildDiscountFields(context),
-            ],
+            children: _fields(context),
           ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.actionCancel),
+          child: Text(context.l10n.actionCancel),
         ),
-        FilledButton.icon(
-          key: const Key('checkout_confirm'),
-          onPressed: _confirm,
-          icon: const Icon(Icons.check),
-          label: Text(
-            _nothingDue
-                ? l10n.checkOutConfirmExit
-                : due == null
-                ? l10n.actionConfirm
-                : l10n.checkoutChargeAmount(Money.format(due)),
-          ),
-        ),
+        _confirmButton(context),
       ],
     );
+  }
+
+  Widget _header(BuildContext context) => DialogHeader(
+    icon: Icons.payments_outlined,
+    title: context.l10n.checkOutSettlement,
+  );
+
+  Widget _sheet(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final insets = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.sm,
+                Space.sm,
+                Space.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: _header(context)),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Space.md),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _fields(context),
+                ),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLowest,
+                border: Border(
+                  top: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
+                  ),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.md,
+                    Space.sm,
+                    Space.md,
+                    Space.md,
+                  ),
+                  child: Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(context.l10n.actionCancel),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(child: _confirmButton(context)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _confirmButton(BuildContext context) {
+    final l10n = context.l10n;
+    final due = _due;
+    return FilledButton.icon(
+      key: const Key('checkout_confirm'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, Layout.primaryAction),
+      ),
+      onPressed: _confirm,
+      icon: const Icon(Icons.check),
+      label: Text(
+        _nothingDue
+            ? l10n.checkOutConfirmExit
+            : due == null
+            ? l10n.actionConfirm
+            : l10n.checkoutChargeAmount(Money.format(due)),
+      ),
+    );
+  }
+
+  List<Widget> _fields(BuildContext context) {
+    final l10n = context.l10n;
+    final due = _due;
+    return [
+      Text(
+        l10n.checkOutConfirm(widget.plate),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      if (!widget.online) _buildOfflineHint(context),
+      const SizedBox(height: Space.sm),
+      if (_preview case final preview?)
+        FareBreakdownView(preview: preview)
+      else
+        Text(
+          l10n.slotEstimateUnavailable,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      if (_paidOnline)
+        OnlinePaidBox(
+          preview: _preview!,
+          due: _due ?? 0,
+          nothingDue: _nothingDue,
+        ),
+      if (due != null && _discount > 0) _buildDueRow(context, due),
+      if (widget.loyalty case final loyalty?
+          when !_lostTicket && !(_preview?.hasPass ?? false))
+        DeskLoyaltySection(
+          options: loyalty,
+          preview: _preview,
+          onChanged: (preview) => setState(() => _preview = preview),
+        ),
+      if (widget.fiscal case final fiscal?
+          when widget.online && fiscal.enabled)
+        FiscalCustomerForm(key: _fiscalKey, config: fiscal),
+      if (_errors[_Field.fiscal] case final error?)
+        Padding(
+          padding: const EdgeInsets.only(top: Space.xs),
+          child: Text(
+            error,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      if (widget.capture != null || !widget.exitPhotosEnabled)
+        ExitPhotosSection(
+          enabled: widget.exitPhotosEnabled,
+          photos: [for (final photo in _exitPhotos) photo.bytes],
+          capturing: _capturing,
+          onAdd: _addExitPhoto,
+          onRemove: (index) => setState(() => _exitPhotos.removeAt(index)),
+        ),
+      if (widget.merchants case final merchants?
+          when !_lostTicket &&
+              !(_preview?.hasPass ?? false) &&
+              merchants.options.isNotEmpty) ...[
+        const SizedBox(height: Space.sm),
+        DeskMerchantSection(
+          merchants: merchants,
+          preview: _preview,
+          canRevoke: widget.canDiscount,
+          onChanged: (preview) => setState(() => _preview = preview),
+        ),
+      ],
+      const SizedBox(height: Space.sm),
+      if (!_nothingDue) ...[
+        PaymentMethodPicker(
+          selected: _selected,
+          lostTicket: _lostTicket,
+          cardType: _cardType,
+          onMethod: (method) => setState(() {
+            _selected = method;
+            _errors.remove(_Field.cash);
+          }),
+          onCardType: (kind) => setState(() => _cardType = kind),
+        ),
+        if (_selected == PaymentMethod.cash && due != null) ...[
+          const SizedBox(height: Space.sm),
+          _buildCashBox(due),
+        ],
+      ],
+      const SizedBox(height: Space.sm),
+      CheckboxListTile(
+        value: _lostTicket,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        onChanged: (value) => setState(() {
+          _setLostTicket(value);
+          _errors.remove(_Field.lostReason);
+        }),
+        title: Text(l10n.lostTicket),
+        subtitle: Text(l10n.lostTicketHint),
+      ),
+      if (_lostTicket)
+        TextFormField(
+          controller: _lostReasonController,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: l10n.lostTicketReason,
+            errorText: _errors[_Field.lostReason],
+          ),
+          onChanged: (_) => _clearError(_Field.lostReason),
+        ),
+      if (widget.canDiscount) ..._buildDiscountFields(context),
+    ];
   }
 
   /// Offline: the charge is queued, so say it before the operator confirms.

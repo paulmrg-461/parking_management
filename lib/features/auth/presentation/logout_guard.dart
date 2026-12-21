@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/dialog_header.dart';
 import '../application/auth_cubit.dart';
 
 /// Signs out, asking first when the signed-in user still has offline changes
@@ -27,8 +29,10 @@ Future<bool> _confirm(BuildContext context, int pending) async {
     context: context,
     builder: (dialog) => AlertDialog(
       key: const Key('logout_pending_sync'),
-      icon: const Icon(Icons.cloud_upload_outlined),
-      title: Text(l10n.syncSheetTitle),
+      title: DialogHeader(
+        icon: Icons.cloud_upload_outlined,
+        title: l10n.syncSheetTitle,
+      ),
       content: Text(l10n.syncPendingTooltip(pending)),
       actions: [
         TextButton(
@@ -37,6 +41,9 @@ Future<bool> _confirm(BuildContext context, int pending) async {
         ),
         FilledButton(
           key: const Key('logout_pending_sync_confirm'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
           onPressed: () => Navigator.of(dialog).pop(true),
           child: Text(l10n.lockLogout),
         ),

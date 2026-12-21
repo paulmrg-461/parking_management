@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/features/records/application/records_cubit.dart';
+import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
 import 'package:parking_management/features/records/presentation/records_page.dart';
 
 import 'package:parking_management/features/evidence/domain/repositories/session_evidence_repository.dart';
@@ -28,7 +29,9 @@ Future<RecordsCubit> pumpPage(
         value: cubit,
         child: RecordsPage(
           onOpenHistory: onOpenHistory,
-          evidenceRepository: evidence,
+          evidenceLoader: evidence == null
+              ? null
+              : SessionEvidenceLoader(evidence),
         ),
       ),
     ),

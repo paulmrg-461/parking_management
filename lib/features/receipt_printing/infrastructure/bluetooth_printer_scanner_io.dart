@@ -9,7 +9,7 @@ import '../../settings/domain/entities/parking_settings.dart';
 import '../../settings/domain/repositories/parking_settings_repository.dart';
 import '../domain/entities/bluetooth_printer.dart';
 import '../domain/entities/print_outcome.dart';
-import '../domain/repositories/receipt_printer.dart';
+import '../domain/ports/receipt_printer.dart';
 import 'esc_pos_generator.dart';
 
 /// Android/iOS: discovers and prints to classic-Bluetooth thermal printers

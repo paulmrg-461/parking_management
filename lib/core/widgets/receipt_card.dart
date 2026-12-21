@@ -74,7 +74,9 @@ class ReceiptSummaryDialog extends StatelessWidget {
     final exitTime = data.exitTime;
 
     return Dialog(
-      backgroundColor: scheme.surfaceContainerLowest,
+      backgroundColor: theme.brightness == Brightness.dark
+          ? scheme.surfaceContainerLow
+          : scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.lg),
       ),
@@ -86,14 +88,46 @@ class ReceiptSummaryDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                data.isCheckOut
-                    ? l10n.receiptDoneTitle
-                    : l10n.checkInReceiptTitle,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: Layout.iconTileSm,
+                    height: Layout.iconTileSm,
+                    decoration: BoxDecoration(
+                      color: data.pendingSync
+                          ? scheme.tertiaryContainer
+                          : status.success.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: data.pendingSync
+                            ? scheme.tertiary.withValues(alpha: 0.3)
+                            : status.success.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Icon(
+                      data.pendingSync
+                          ? Icons.sync_rounded
+                          : Icons.check_rounded,
+                      size: Layout.navIcon,
+                      color: data.pendingSync
+                          ? scheme.onTertiaryContainer
+                          : status.success,
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Flexible(
+                    child: Text(
+                      data.isCheckOut
+                          ? l10n.receiptDoneTitle
+                          : l10n.checkInReceiptTitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: Space.xs),
               Text(
@@ -315,7 +349,9 @@ class _ReceiptDialog extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Layout.maxForm),
         child: Material(
-          color: scheme.surfaceContainerLowest,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? scheme.surfaceContainerLow
+              : scheme.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(Radii.lg),
           clipBehavior: Clip.antiAlias,
           child: SingleChildScrollView(

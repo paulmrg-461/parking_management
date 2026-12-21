@@ -1,6 +1,6 @@
 # UI-18: Slot group header says "N libres"
 
-Priority P3 | Size S | Depends on: none | Status: todo (verify first)
+Priority P3 | Size S | Depends on: none | Status: done (verify first)
 
 ## Goal
 The slot-grid group header is unambiguous at a glance ("3 libres", not "3/10").
@@ -24,7 +24,7 @@ tests.
    semantics label only.
 
 ## Acceptance criteria
-- [ ] Visible text "N libres" in es and the English equivalent.
+- [x] Visible text "N libres" in es and the English equivalent.
 
 ## Tests to add
 Widget test for the group header.

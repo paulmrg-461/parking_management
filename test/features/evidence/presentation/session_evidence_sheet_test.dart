@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/evidence/domain/entities/session_evidence.dart';
+import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
 import 'package:parking_management/features/evidence/presentation/session_evidence_sheet.dart';
 
 import '../../../helpers/fake_session_evidence_repository.dart';
@@ -19,7 +20,7 @@ Future<FakeSessionEvidenceRepository> _pump(
         body: SessionEvidenceSheet(
           sessionId: 2,
           plate: 'ABC123',
-          repository: repository,
+          loader: SessionEvidenceLoader(repository),
         ),
       ),
     ),

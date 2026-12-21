@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/icon_tile.dart';
 import '../../core/widgets/sync_badge.dart';
 import '../../features/auth/application/auth_cubit.dart';
 import '../../features/auth/domain/entities/user.dart';
@@ -124,11 +125,23 @@ class AppMenuDrawer extends StatelessWidget {
 
   Widget _tile(BuildContext context, AppDestination destination) {
     final selected = destination.matches(location);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListTile(
       key: ValueKey('drawer_item_${destination.path}'),
-      leading: Icon(selected ? destination.selectedIcon : destination.icon),
-      title: Text(destination.label(context.l10n)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
       selected: selected,
+      selectedColor: scheme.onPrimaryContainer,
+      selectedTileColor: scheme.primaryContainer,
+      leading: Icon(selected ? destination.selectedIcon : destination.icon),
+      title: Text(
+        destination.label(context.l10n),
+        style: theme.textTheme.labelLarge?.copyWith(
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
       onTap: () => onNavigate(destination.path),
     );
   }
@@ -249,21 +262,21 @@ class _DrawerPreferences extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ListTile(
-          leading: const Icon(Icons.settings_outlined),
+          leading: const IconTile(icon: Icons.settings_outlined),
           title: Text(l10n.preferencesTitle),
           subtitle: Text(l10n.preferencesHint),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => onNavigate(preferencesPath),
         ),
         ListTile(
-          leading: const Icon(Icons.help_outline),
+          leading: const IconTile(icon: Icons.help_outline),
           title: Text(l10n.helpTitle),
           subtitle: Text(l10n.helpIntro),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => onNavigate(helpPath),
         ),
         ListTile(
-          leading: const Icon(Icons.info_outline),
+          leading: const IconTile(icon: Icons.info_outline),
           title: Text(l10n.aboutTitle),
           subtitle: Text(l10n.aboutMadeBy),
           trailing: const Icon(Icons.chevron_right),
@@ -272,7 +285,18 @@ class _DrawerPreferences extends StatelessWidget {
         const Divider(height: 1),
         ListTile(
           key: const Key('drawer_logout'),
-          leading: const Icon(Icons.logout),
+          leading: Container(
+            width: Layout.iconTile,
+            height: Layout.iconTile,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(
+              Icons.logout,
+              color: Theme.of(context).colorScheme.onErrorContainer,
+            ),
+          ),
           title: Text(l10n.actionLogout),
           onTap: onLogout,
         ),

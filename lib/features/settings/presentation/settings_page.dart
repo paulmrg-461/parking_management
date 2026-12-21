@@ -25,8 +25,7 @@ import '../../../core/utils/policy_template.dart';
 import '../../../core/widgets/submission_listener.dart';
 import '../application/branding_cubit.dart';
 import '../application/settings_cubit.dart';
-import '../../check_out/domain/entities/slot_board.dart';
-import '../../spots/domain/repositories/spot_repository.dart';
+import '../../spots/application/load_spot_map_summary.dart';
 import '../domain/entities/parking_settings.dart';
 import '../domain/entities/region_status.dart';
 import 'settings_validators.dart';
@@ -38,11 +37,16 @@ import 'widgets/settings_section_index.dart';
 
 /// Admin-only form for the singleton parking identity plus logo upload.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.pickLogo, this.pickCover, this.spots});
+  const SettingsPage({
+    super.key,
+    this.pickLogo,
+    this.pickCover,
+    this.spotMap,
+  });
 
   /// Optional map access: when the site already drew bays, out-of-service is
   /// per bay and the count fields are hidden.
-  final SpotRepository? spots;
+  final LoadSpotMapSummary? spotMap;
 
   /// Test seam: returns the picked logo bytes (or null when cancelled).
   final Future<Uint8List?> Function()? pickLogo;
@@ -92,6 +96,7 @@ class _SettingsPageState extends State<SettingsPage> {
   var _seeded = false;
   bool _whatsappAuto = false;
   List<String>? _baseline;
+  final _dirtyNotifier = ValueNotifier<bool>(false);
   int _carBays = 0;
   int _carBaysOut = 0;
   int _motoBays = 0;
@@ -119,6 +124,29 @@ class _SettingsPageState extends State<SettingsPage> {
     _onlineGrace = TextEditingController();
     _onlineMin = TextEditingController();
     _passCadence = TextEditingController();
+    for (final controller in [
+      _name,
+      _address,
+      _schedule,
+      _phone,
+      _website,
+      _whatsapp,
+      _policePhone,
+      _evidenceRetention,
+      _grace,
+      _carCapacity,
+      _motoCapacity,
+      _keyCapacity,
+      _carOutOfService,
+      _motoOutOfService,
+      _legalPolicy,
+      _minVersion,
+      _onlineGrace,
+      _onlineMin,
+      _passCadence,
+    ]) {
+      controller.addListener(_recomputeDirty);
+    }
     unawaited(context.read<SettingsCubit>().load());
     unawaited(_loadSpotCounts());
   }
@@ -144,6 +172,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _onlineGrace.dispose();
     _onlineMin.dispose();
     _passCadence.dispose();
+    _dirtyNotifier.dispose();
     super.dispose();
   }
 
@@ -206,28 +235,20 @@ class _SettingsPageState extends State<SettingsPage> {
   /// Bay counts per group, so the form can explain that out-of-service is per
   /// bay once a map exists. Best effort: without a map the counters stay.
   Future<void> _loadSpotCounts() async {
-    final repository = widget.spots;
-    if (repository == null) {
+    final loader = widget.spotMap;
+    if (loader == null) {
       return;
     }
-    try {
-      final spots = await repository.list();
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _carBays = spots.where((spot) => spot.group == SlotGroup.car).length;
-        _carBaysOut = spots
-            .where((spot) => spot.group == SlotGroup.car && !spot.active)
-            .length;
-        _motoBays = spots.where((spot) => spot.group == SlotGroup.moto).length;
-        _motoBaysOut = spots
-            .where((spot) => spot.group == SlotGroup.moto && !spot.active)
-            .length;
-      });
-    } catch (_) {
-      // The counts are explanatory only; the form keeps working.
+    final summary = await loader();
+    if (!mounted) {
+      return;
     }
+    setState(() {
+      _carBays = summary.carBays;
+      _carBaysOut = summary.carOutOfService;
+      _motoBays = summary.motoBays;
+      _motoBaysOut = summary.motoOutOfService;
+    });
   }
 
   /// Every editable field, so "unsaved changes" needs no per-field listener.
@@ -260,6 +281,16 @@ class _SettingsPageState extends State<SettingsPage> {
   ];
 
   bool get _dirty => _baseline != null && !listEquals(_snapshot(), _baseline!);
+
+  void _recomputeDirty() {
+    if (!mounted) {
+      return;
+    }
+    final dirty = _dirty;
+    if (_dirtyNotifier.value != dirty) {
+      _dirtyNotifier.value = dirty;
+    }
+  }
 
   /// Settings are a form; leaving by accident should not drop the edits.
   Future<void> _confirmLeave(BuildContext context) async {
@@ -312,10 +343,12 @@ class _SettingsPageState extends State<SettingsPage> {
     _country = settings.country;
     _whatsappAuto = settings.whatsappAuto;
     _baseline = _snapshot();
+    _recomputeDirty();
   }
 
   void _onSaved(BuildContext context, Object? result) {
     _baseline = _snapshot();
+    _recomputeDirty();
     showInfoSnack(context, context.l10n.settingsSaved);
     unawaited(context.read<BrandingCubit>().load());
   }
@@ -342,399 +375,459 @@ class _SettingsPageState extends State<SettingsPage> {
             SettingsSectionIndex(sections: _sections(context), onJump: _jumpTo),
             const SizedBox(height: Space.md),
           ],
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _identityKey,
+          _sectionCard(
+            headerKey: _identityKey,
             icon: Icons.badge_outlined,
             title: l10n.settingsSectionIdentity,
-          ),
-          const SizedBox(height: Space.sm),
-          TextFormField(
-            key: const Key('settings_name'),
-            controller: _name,
-            maxLength: 80,
-            decoration: InputDecoration(labelText: l10n.settingsName),
-            validator: (value) => (value == null || value.trim().isEmpty)
-                ? l10n.fieldRequired
-                : null,
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_address'),
-            controller: _address,
-            maxLength: 160,
-            decoration: InputDecoration(labelText: l10n.settingsAddress),
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_schedule'),
-            controller: _schedule,
-            maxLength: 120,
-            decoration: InputDecoration(labelText: l10n.settingsSchedule),
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_phone'),
-            controller: _phone,
-            maxLength: 32,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(labelText: l10n.settingsPhone),
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_website'),
-            controller: _website,
-            maxLength: 200,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(labelText: l10n.settingsWebsite),
-            validator: (value) {
-              final text = value?.trim() ?? '';
-              return text.isNotEmpty && !websitePattern.hasMatch(text)
-                  ? l10n.settingsWebsiteInvalid
-                  : null;
-            },
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_whatsapp'),
-            controller: _whatsapp,
-            maxLength: 32,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(labelText: l10n.settingsWhatsapp),
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _emergencyKey,
-            icon: Icons.local_police_outlined,
-            title: l10n.settingsSectionEmergency,
-          ),
-          const SizedBox(height: Space.sm),
-          TextFormField(
-            key: const Key('settings_police_phone'),
-            controller: _policePhone,
-            maxLength: 32,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(
-              labelText: l10n.settingsPolicePhone,
-              helperText: l10n.settingsPolicePhoneHint,
-              helperMaxLines: 3,
-              prefixIcon: const Icon(Icons.call_outlined),
-            ),
-            validator: _emergencyPhone,
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _spacesKey,
-            icon: Icons.grid_view_rounded,
-            title: l10n.settingsSectionSpaces,
-          ),
-          const SizedBox(height: Space.sm),
-          TextFormField(
-            key: const Key('settings_car_capacity'),
-            controller: _carCapacity,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: l10n.settingsCarCapacity,
-              helperText: l10n.settingsCapacityHint,
-              helperMaxLines: 2,
-            ),
-            validator: _capacity,
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_moto_capacity'),
-            controller: _motoCapacity,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: l10n.settingsMotoCapacity,
-              helperText: l10n.settingsCapacityHint,
-              helperMaxLines: 2,
-            ),
-            validator: _capacity,
-          ),
-          const SizedBox(height: Space.md),
-          if (_carBays > 0)
-            MapMaintenanceNote(label: l10n.homeCapacityCars, bays: _carBaysOut)
-          else
-            TextFormField(
-              key: const Key('settings_car_out_of_service'),
-              controller: _carOutOfService,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: l10n.settingsCarOutOfService,
-                helperText: l10n.settingsOutOfServiceHint,
-                helperMaxLines: 2,
-              ),
-              validator: (value) => _outOfService(value, _carCapacity.text),
-            ),
-          if (_carBays > 0) const SizedBox(height: Space.md),
-          if (_motoBays > 0)
-            MapMaintenanceNote(
-              label: l10n.homeCapacityMotos,
-              bays: _motoBaysOut,
-            )
-          else
-            TextFormField(
-              key: const Key('settings_moto_out_of_service'),
-              controller: _motoOutOfService,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: l10n.settingsMotoOutOfService,
-                helperText: l10n.settingsOutOfServiceHint,
-                helperMaxLines: 2,
-              ),
-              validator: (value) => _outOfService(value, _motoCapacity.text),
-            ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_key_capacity'),
-            controller: _keyCapacity,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: l10n.settingsKeyCapacity,
-              helperText: l10n.settingsCapacityHint,
-              helperMaxLines: 2,
-            ),
-            validator: _capacity,
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_reservation_grace'),
-            controller: _grace,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: l10n.settingsReservationGrace,
-              helperText: l10n.settingsReservationGraceHint,
-              helperMaxLines: 2,
-            ),
-            validator: (value) {
-              final minutes = int.tryParse((value ?? '').trim());
-              return minutes == null || minutes < 0 || minutes > 120
-                  ? l10n.invalidAmount
-                  : null;
-            },
-          ),
-          const SizedBox(height: Space.md),
-          OutlinedButton.icon(
-            key: const Key('settings_spots_map'),
-            onPressed: () => context.go('/spots'),
-            icon: const Icon(Icons.grid_view_rounded),
-            label: Text(l10n.spotsTitle),
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _evidenceKey,
-            icon: Icons.photo_camera_outlined,
-            title: l10n.settingsSectionEvidence,
-          ),
-          const SizedBox(height: Space.sm),
-          TextFormField(
-            key: const Key('settings_evidence_retention'),
-            controller: _evidenceRetention,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: l10n.settingsEvidenceRetention,
-              helperText: l10n.settingsEvidenceRetentionHint,
-              helperMaxLines: 2,
-            ),
-            validator: (value) {
-              final days = int.tryParse((value ?? '').trim());
-              return days == null || days < 0 || days > 3650
-                  ? l10n.invalidAmount
-                  : null;
-            },
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _messagingKey,
-            icon: Icons.chat_outlined,
-            title: l10n.settingsSectionMessaging,
-          ),
-          SwitchListTile(
-            key: const Key('settings_whatsapp_auto'),
-            contentPadding: EdgeInsets.zero,
-            value: _whatsappAuto,
-            onChanged: (value) => setState(() => _whatsappAuto = value),
-            title: Text(l10n.settingsWhatsappAuto),
-            subtitle: Text(l10n.settingsWhatsappAutoHint),
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _onlineKey,
-            icon: Icons.qr_code_2_outlined,
-            title: l10n.settingsOnlinePayments,
-          ),
-          SwitchListTile(
-            key: const Key('settings_online_enabled'),
-            contentPadding: EdgeInsets.zero,
-            value: _onlineEnabled,
-            onChanged: _colombian
-                ? (value) => setState(() => _onlineEnabled = value)
-                : null,
-            title: Text(l10n.settingsOnlinePayments),
-            subtitle: Text(
-              _colombian
-                  ? l10n.settingsOnlinePaymentsHint
-                  : l10n.settingsOnlineCopOnly,
-            ),
-          ),
-          const SizedBox(height: Space.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: TextFormField(
-                  key: const Key('settings_online_grace'),
-                  controller: _onlineGrace,
-                  enabled: _onlineEnabled && _colombian,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsOnlineGraceMinutes,
-                  ),
-                  validator: (value) {
-                    final minutes = int.tryParse((value ?? '').trim());
-                    return minutes == null || minutes < 5 || minutes > 120
-                        ? l10n.invalidAmount
-                        : null;
-                  },
-                ),
+              TextFormField(
+                key: const Key('settings_name'),
+                controller: _name,
+                maxLength: 80,
+                decoration: InputDecoration(labelText: l10n.settingsName),
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? l10n.fieldRequired
+                    : null,
               ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: TextFormField(
-                  key: const Key('settings_online_min_amount'),
-                  controller: _onlineMin,
-                  enabled: _onlineEnabled && _colombian,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: moneyInputFormatters(),
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsOnlineMinAmount,
-                  ),
-                  validator: (value) {
-                    final amount = Money.parse((value ?? '').trim());
-                    return amount == null || amount < 0
-                        ? l10n.invalidAmount
-                        : null;
-                  },
-                ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_address'),
+                controller: _address,
+                maxLength: 160,
+                decoration: InputDecoration(labelText: l10n.settingsAddress),
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_schedule'),
+                controller: _schedule,
+                maxLength: 120,
+                decoration: InputDecoration(labelText: l10n.settingsSchedule),
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_phone'),
+                controller: _phone,
+                maxLength: 32,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(labelText: l10n.settingsPhone),
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_website'),
+                controller: _website,
+                maxLength: 200,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(labelText: l10n.settingsWebsite),
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  return text.isNotEmpty && !websitePattern.hasMatch(text)
+                      ? l10n.settingsWebsiteInvalid
+                      : null;
+                },
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_whatsapp'),
+                controller: _whatsapp,
+                maxLength: 32,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(labelText: l10n.settingsWhatsapp),
               ),
             ],
           ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _passRenewalKey,
+          _sectionCard(
+            headerKey: _emergencyKey,
+            icon: Icons.local_police_outlined,
+            title: l10n.settingsSectionEmergency,
+            children: [
+              TextFormField(
+                key: const Key('settings_police_phone'),
+                controller: _policePhone,
+                maxLength: 32,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: l10n.settingsPolicePhone,
+                  helperText: l10n.settingsPolicePhoneHint,
+                  helperMaxLines: 3,
+                  prefixIcon: const Icon(Icons.call_outlined),
+                ),
+                validator: _emergencyPhone,
+              ),
+            ],
+          ),
+          _sectionCard(
+            headerKey: _spacesKey,
+            icon: Icons.grid_view_rounded,
+            title: l10n.settingsSectionSpaces,
+            children: [
+              TextFormField(
+                key: const Key('settings_car_capacity'),
+                controller: _carCapacity,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.settingsCarCapacity,
+                  helperText: l10n.settingsCapacityHint,
+                  helperMaxLines: 2,
+                ),
+                validator: _capacity,
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_moto_capacity'),
+                controller: _motoCapacity,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.settingsMotoCapacity,
+                  helperText: l10n.settingsCapacityHint,
+                  helperMaxLines: 2,
+                ),
+                validator: _capacity,
+              ),
+              const SizedBox(height: Space.md),
+              if (_carBays > 0)
+                MapMaintenanceNote(
+                  label: l10n.homeCapacityCars,
+                  bays: _carBaysOut,
+                )
+              else
+                TextFormField(
+                  key: const Key('settings_car_out_of_service'),
+                  controller: _carOutOfService,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsCarOutOfService,
+                    helperText: l10n.settingsOutOfServiceHint,
+                    helperMaxLines: 2,
+                  ),
+                  validator: (value) => _outOfService(value, _carCapacity.text),
+                ),
+              if (_carBays > 0) const SizedBox(height: Space.md),
+              if (_motoBays > 0)
+                MapMaintenanceNote(
+                  label: l10n.homeCapacityMotos,
+                  bays: _motoBaysOut,
+                )
+              else
+                TextFormField(
+                  key: const Key('settings_moto_out_of_service'),
+                  controller: _motoOutOfService,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsMotoOutOfService,
+                    helperText: l10n.settingsOutOfServiceHint,
+                    helperMaxLines: 2,
+                  ),
+                  validator: (value) =>
+                      _outOfService(value, _motoCapacity.text),
+                ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_key_capacity'),
+                controller: _keyCapacity,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.settingsKeyCapacity,
+                  helperText: l10n.settingsCapacityHint,
+                  helperMaxLines: 2,
+                ),
+                validator: _capacity,
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_reservation_grace'),
+                controller: _grace,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.settingsReservationGrace,
+                  helperText: l10n.settingsReservationGraceHint,
+                  helperMaxLines: 2,
+                ),
+                validator: (value) {
+                  final minutes = int.tryParse((value ?? '').trim());
+                  return minutes == null || minutes < 0 || minutes > 120
+                      ? l10n.invalidAmount
+                      : null;
+                },
+              ),
+              const SizedBox(height: Space.md),
+              OutlinedButton.icon(
+                key: const Key('settings_spots_map'),
+                onPressed: () => context.go('/spots'),
+                icon: const Icon(Icons.grid_view_rounded),
+                label: Text(l10n.spotsTitle),
+              ),
+            ],
+          ),
+          _sectionCard(
+            headerKey: _evidenceKey,
+            icon: Icons.photo_camera_outlined,
+            title: l10n.settingsSectionEvidence,
+            children: [
+              TextFormField(
+                key: const Key('settings_evidence_retention'),
+                controller: _evidenceRetention,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.settingsEvidenceRetention,
+                  helperText: l10n.settingsEvidenceRetentionHint,
+                  helperMaxLines: 2,
+                ),
+                validator: (value) {
+                  final days = int.tryParse((value ?? '').trim());
+                  return days == null || days < 0 || days > 3650
+                      ? l10n.invalidAmount
+                      : null;
+                },
+              ),
+            ],
+          ),
+          _sectionCard(
+            headerKey: _messagingKey,
+            icon: Icons.chat_outlined,
+            title: l10n.settingsSectionMessaging,
+            children: [
+              SwitchListTile(
+                key: const Key('settings_whatsapp_auto'),
+                contentPadding: EdgeInsets.zero,
+                value: _whatsappAuto,
+                onChanged: (value) {
+                  setState(() => _whatsappAuto = value);
+                  _recomputeDirty();
+                },
+                title: Text(l10n.settingsWhatsappAuto),
+                subtitle: Text(l10n.settingsWhatsappAutoHint),
+              ),
+            ],
+          ),
+          _sectionCard(
+            headerKey: _onlineKey,
+            icon: Icons.qr_code_2_outlined,
+            title: l10n.settingsOnlinePayments,
+            children: [
+              SwitchListTile(
+                key: const Key('settings_online_enabled'),
+                contentPadding: EdgeInsets.zero,
+                value: _onlineEnabled,
+                onChanged: _colombian
+                    ? (value) {
+                        setState(() => _onlineEnabled = value);
+                        _recomputeDirty();
+                      }
+                    : null,
+                title: Text(l10n.settingsOnlinePayments),
+                subtitle: Text(
+                  _colombian
+                      ? l10n.settingsOnlinePaymentsHint
+                      : l10n.settingsOnlineCopOnly,
+                ),
+              ),
+              const SizedBox(height: Space.sm),
+              _onlineFields(context, l10n),
+            ],
+          ),
+          _sectionCard(
+            headerKey: _passRenewalKey,
             icon: Icons.autorenew,
             title: l10n.settingsPassRenewal,
+            children: [
+              SwitchListTile(
+                key: const Key('settings_pass_renewal_enabled'),
+                contentPadding: EdgeInsets.zero,
+                value: _passRenewalEnabled,
+                onChanged: (value) {
+                  setState(() {
+                    _passRenewalEnabled = value;
+                    if (!value) {
+                      _passRenewalLinks = false;
+                    }
+                  });
+                  _recomputeDirty();
+                },
+                title: Text(l10n.settingsPassRenewal),
+                subtitle: Text(l10n.settingsPassRenewalHint),
+              ),
+              SwitchListTile(
+                key: const Key('settings_pass_renewal_links'),
+                contentPadding: EdgeInsets.zero,
+                value: _passRenewalLinks,
+                onChanged: _passRenewalEnabled && _onlineEnabled && _colombian
+                    ? (value) {
+                        setState(() => _passRenewalLinks = value);
+                        _recomputeDirty();
+                      }
+                    : null,
+                title: Text(l10n.settingsPassRenewalLinks),
+                subtitle: Text(l10n.settingsPassRenewalLinksHint),
+              ),
+              const SizedBox(height: Space.sm),
+              TextFormField(
+                key: const Key('settings_pass_cadence'),
+                controller: _passCadence,
+                enabled: _passRenewalEnabled,
+                keyboardType: TextInputType.text,
+                decoration: InputDecoration(
+                  labelText: l10n.settingsPassRenewalCadence,
+                ),
+                validator: _passCadenceValidator,
+              ),
+            ],
           ),
-          SwitchListTile(
-            key: const Key('settings_pass_renewal_enabled'),
-            contentPadding: EdgeInsets.zero,
-            value: _passRenewalEnabled,
-            onChanged: (value) => setState(() {
-              _passRenewalEnabled = value;
-              if (!value) {
-                _passRenewalLinks = false;
-              }
-            }),
-            title: Text(l10n.settingsPassRenewal),
-            subtitle: Text(l10n.settingsPassRenewalHint),
-          ),
-          SwitchListTile(
-            key: const Key('settings_pass_renewal_links'),
-            contentPadding: EdgeInsets.zero,
-            value: _passRenewalLinks,
-            onChanged: _passRenewalEnabled && _onlineEnabled && _colombian
-                ? (value) => setState(() => _passRenewalLinks = value)
-                : null,
-            title: Text(l10n.settingsPassRenewalLinks),
-            subtitle: Text(l10n.settingsPassRenewalLinksHint),
-          ),
-          const SizedBox(height: Space.sm),
-          TextFormField(
-            key: const Key('settings_pass_cadence'),
-            controller: _passCadence,
-            enabled: _passRenewalEnabled,
-            keyboardType: TextInputType.text,
-            decoration: InputDecoration(
-              labelText: l10n.settingsPassRenewalCadence,
-            ),
-            validator: _passCadenceValidator,
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _preferencesKey,
+          _sectionCard(
+            headerKey: _preferencesKey,
             icon: Icons.tune,
             title: l10n.settingsSectionPreferences,
+            children: [
+              SettingsRegionFields(
+                country: _country,
+                currency: _currency,
+                region: state.region,
+                onCountry: _pickCountry,
+                onCurrency: _pickCurrency,
+              ),
+              const SizedBox(height: Space.md),
+              TextFormField(
+                key: const Key('settings_min_app_version'),
+                controller: _minVersion,
+                keyboardType: TextInputType.text,
+                decoration: InputDecoration(
+                  labelText: l10n.settingsMinVersion,
+                  helperText: l10n.settingsMinVersionHint,
+                  helperMaxLines: 3,
+                ),
+                validator: _version,
+              ),
+            ],
           ),
-          const SizedBox(height: Space.sm),
-          SettingsRegionFields(
-            country: _country,
-            currency: _currency,
-            region: state.region,
-            onCountry: _pickCountry,
-            onCurrency: _pickCurrency,
-          ),
-          const SizedBox(height: Space.md),
-          TextFormField(
-            key: const Key('settings_min_app_version'),
-            controller: _minVersion,
-            keyboardType: TextInputType.text,
-            decoration: InputDecoration(
-              labelText: l10n.settingsMinVersion,
-              helperText: l10n.settingsMinVersionHint,
-              helperMaxLines: 3,
-            ),
-            validator: _version,
-          ),
-          const SizedBox(height: Space.lg),
-          SectionHeader(
-            key: _legalKey,
+          _sectionCard(
+            headerKey: _legalKey,
             icon: Icons.gavel_outlined,
             title: l10n.settingsSectionLegal,
-          ),
-          const SizedBox(height: Space.sm),
-          TextFormField(
-            key: const Key('settings_legal_policy'),
-            controller: _legalPolicy,
-            minLines: 8,
-            maxLines: 20,
-            keyboardType: TextInputType.multiline,
-            decoration: InputDecoration(
-              labelText: l10n.settingsLegalPolicy,
-              helperText: l10n.settingsLegalPolicyHint,
-              helperMaxLines: 2,
-              alignLabelWithHint: true,
-            ),
-          ),
-          const SizedBox(height: Space.sm),
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
             children: [
-              OutlinedButton.icon(
-                key: const Key('settings_legal_reset'),
-                onPressed: () => _resetLegalPolicy(context),
-                icon: const Icon(Icons.restore),
-                label: Text(l10n.settingsLegalReset),
+              TextFormField(
+                key: const Key('settings_legal_policy'),
+                controller: _legalPolicy,
+                minLines: 8,
+                maxLines: 20,
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  labelText: l10n.settingsLegalPolicy,
+                  helperText: l10n.settingsLegalPolicyHint,
+                  helperMaxLines: 2,
+                  alignLabelWithHint: true,
+                ),
               ),
-              TextButton.icon(
-                key: const Key('settings_legal_preview'),
-                onPressed: () => _previewLegalPolicy(context),
-                icon: const Icon(Icons.visibility_outlined),
-                label: Text(l10n.settingsLegalPreview),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('settings_legal_reset'),
+                    onPressed: () => _resetLegalPolicy(context),
+                    icon: const Icon(Icons.restore),
+                    label: Text(l10n.settingsLegalReset),
+                  ),
+                  TextButton.icon(
+                    key: const Key('settings_legal_preview'),
+                    onPressed: () => _previewLegalPolicy(context),
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: Text(l10n.settingsLegalPreview),
+                  ),
+                ],
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _sectionCard({
+    required Key headerKey,
+    required IconData icon,
+    required String title,
+    required List<Widget> children,
+  }) => Card(
+    margin: const EdgeInsets.only(bottom: Space.sm),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.md,
+        Space.sm,
+        Space.md,
+        Space.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(key: headerKey, icon: icon, title: title),
+          const SizedBox(height: Space.sm),
+          ...children,
+        ],
+      ),
+    ),
+  );
+
+  Widget _onlineFields(BuildContext context, AppLocalizations l10n) {
+    final grace = TextFormField(
+      key: const Key('settings_online_grace'),
+      controller: _onlineGrace,
+      enabled: _onlineEnabled && _colombian,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: l10n.settingsOnlineGraceMinutes,
+        helperText: _onlineEnabled && _colombian
+            ? l10n.settingsOnlineGraceHelper
+            : l10n.settingsOnlineDisabledHint,
+        helperMaxLines: 2,
+      ),
+      validator: (value) {
+        final minutes = int.tryParse((value ?? '').trim());
+        return minutes == null || minutes < 5 || minutes > 120
+            ? l10n.invalidAmount
+            : null;
+      },
+    );
+    final minAmount = TextFormField(
+      key: const Key('settings_online_min_amount'),
+      controller: _onlineMin,
+      enabled: _onlineEnabled && _colombian,
+      keyboardType: TextInputType.number,
+      inputFormatters: moneyInputFormatters(),
+      decoration: InputDecoration(
+        labelText: l10n.settingsOnlineMinAmount,
+        helperText: _onlineEnabled && _colombian
+            ? l10n.settingsOnlineMinHelper
+            : l10n.settingsOnlineDisabledHint,
+        helperMaxLines: 2,
+      ),
+      validator: (value) {
+        final amount = Money.parse((value ?? '').trim());
+        return amount == null || amount < 0 ? l10n.invalidAmount : null;
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 380
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [grace, const SizedBox(height: Space.md), minAmount],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: grace),
+                const SizedBox(width: Space.md),
+                Expanded(child: minAmount),
+              ],
+            ),
     );
   }
 
@@ -744,9 +837,13 @@ class _SettingsPageState extends State<SettingsPage> {
         ? state.settings
         : ParkingSettings.defaults();
     final saving = state is SettingsLoaded && state.submission.isInProgress;
-    return SettingsSaveBar(
-      saving: saving,
-      onSave: () => _save(context, settings),
+    return ValueListenableBuilder<bool>(
+      valueListenable: _dirtyNotifier,
+      builder: (context, dirty, _) => SettingsSaveBar(
+        saving: saving,
+        dirty: dirty,
+        onSave: () => _save(context, settings),
+      ),
     );
   }
 
@@ -759,6 +856,7 @@ class _SettingsPageState extends State<SettingsPage> {
         return;
       }
       setState(() => _legalPolicy.text = template);
+      _recomputeDirty();
       showInfoSnack(context, l10n.settingsLegalResetDone);
     } on Failure catch (failure) {
       if (context.mounted) {
@@ -902,6 +1000,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       _dropColombianOnly();
     });
+    _recomputeDirty();
   }
 
   void _pickCurrency(Currency currency) {
@@ -909,6 +1008,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _currency = currency.code;
       _dropColombianOnly();
     });
+    _recomputeDirty();
   }
 
   void _dropColombianOnly() {

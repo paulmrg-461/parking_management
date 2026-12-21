@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/dialog_header.dart';
 import '../../../../core/widgets/plate_input_field.dart';
 import '../../domain/entities/lpr_event.dart';
 
@@ -41,13 +43,16 @@ class _LprConfirmDialogState extends State<_LprConfirmDialog> {
     final l10n = context.l10n;
     return AlertDialog(
       key: const Key('lpr_confirm_dialog'),
-      title: Text(l10n.gateConfirmTitle),
+      title: DialogHeader(
+        icon: Icons.videocam_outlined,
+        title: l10n.gateConfirmTitle,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(l10n.gateConfirmBody),
-          const SizedBox(height: 12),
+          const SizedBox(height: Space.md),
           PlateInputField(
             controller: _controller,
             autofocus: true,
@@ -63,6 +68,9 @@ class _LprConfirmDialogState extends State<_LprConfirmDialog> {
         ),
         FilledButton(
           key: const Key('lpr_confirm_submit'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, Layout.primaryAction),
+          ),
           onPressed: _submit,
           child: Text(l10n.gateConfirmEntry),
         ),

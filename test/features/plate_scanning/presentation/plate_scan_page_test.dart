@@ -6,7 +6,7 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/plate_scanning/application/plate_scanning_cubit.dart';
 import 'package:parking_management/features/plate_scanning/domain/entities/plate_scan_result.dart';
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_scanner.dart';
-import 'package:parking_management/features/plate_scanning/domain/repositories/plate_image_capture.dart';
+import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/manual_entry_plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/presentation/plate_scan_page.dart';
 

@@ -179,8 +179,8 @@ class SiteCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: Layout.avatar,
+                height: Layout.avatar,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(Radii.sm),

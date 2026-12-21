@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/tokens.dart';
-import 'kpi_icon.dart';
+import '../theme/tokens.dart';
+import 'icon_tile.dart';
 
-/// Title row shared by the home cards: tonal icon, headline and an optional
+/// Title row shared by KPI cards: tonal icon, headline, optional subtitle and
 /// trailing action (refresh, "see all"...).
 class KpiHeader extends StatelessWidget {
   const KpiHeader({
@@ -23,11 +23,9 @@ class KpiHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        KpiIcon(icon: icon),
+        IconTile(icon: icon),
         const SizedBox(width: Space.sm),
-        Expanded(
-          child: _Titles(title: title, subtitle: subtitle),
-        ),
+        Expanded(child: _Titles(title: title, subtitle: subtitle)),
         ?trailing,
       ],
     );

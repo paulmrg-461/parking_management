@@ -25,10 +25,17 @@ class BookingHero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [scheme.primaryContainer, scheme.surfaceContainerLow],
+          colors: [
+            scheme.primaryContainer,
+            Color.lerp(
+              scheme.primaryContainer,
+              scheme.secondaryContainer,
+              0.55,
+            )!,
+          ],
         ),
         borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: scheme.outlineVariant),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

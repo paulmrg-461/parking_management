@@ -3,6 +3,7 @@ import 'package:parking_management/core/storage/key_value_store.dart';
 /// In-memory [KeyValueStore] for cubit tests.
 class FakeKeyValueStore implements KeyValueStore {
   final Map<String, Object?> values = {};
+  Object? putError;
 
   @override
   Future<void> init() async {}
@@ -12,6 +13,10 @@ class FakeKeyValueStore implements KeyValueStore {
 
   @override
   Future<void> put(String box, String key, Object? value) async {
+    final error = putError;
+    if (error != null) {
+      throw error;
+    }
     values['$box/$key'] = value;
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../core/widgets/dialog_header.dart';
 import '../../../../core/widgets/number_stepper.dart';
 import '../../application/barrier_cubit.dart';
 import '../../domain/commands/barrier_config_update.dart';
@@ -45,7 +46,6 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.85,
@@ -53,84 +53,115 @@ class _BarrierConfigSheetState extends State<_BarrierConfigSheet> {
           padding: const EdgeInsets.all(Space.md),
           child: ListView(
             children: [
-              Text(l10n.barrierConfigTitle, style: theme.textTheme.titleMedium),
-              const SizedBox(height: Space.sm),
-              if (widget.barrier.cameraName case final camera?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Space.sm),
-                  child: Text(
-                    '${l10n.barrierConfigCamera}: $camera',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              SegmentedButton<BarrierDirection>(
-                segments: [
-                  ButtonSegment(
-                    value: BarrierDirection.entry,
-                    label: Text(l10n.barrierDirectionEntry),
-                  ),
-                  ButtonSegment(
-                    value: BarrierDirection.exit,
-                    label: Text(l10n.barrierDirectionExit),
-                  ),
-                ],
-                selected: {_direction},
-                onSelectionChanged: (selection) =>
-                    setState(() => _direction = selection.first),
+              DialogHeader(
+                icon: Icons.tune,
+                title: l10n.barrierConfigTitle,
+                subtitle: widget.barrier.cameraName == null
+                    ? null
+                    : '${l10n.barrierConfigCamera}: '
+                          '${widget.barrier.cameraName}',
               ),
               const SizedBox(height: Space.md),
-              _ruleField(
-                label: l10n.barrierConfigOpenOnCheckin,
-                value: _openOnCheckin,
-                onChanged: (value) => setState(() => _openOnCheckin = value),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SegmentedButton<BarrierDirection>(
+                        segments: [
+                          ButtonSegment(
+                            value: BarrierDirection.entry,
+                            label: Text(l10n.barrierDirectionEntry),
+                          ),
+                          ButtonSegment(
+                            value: BarrierDirection.exit,
+                            label: Text(l10n.barrierDirectionExit),
+                          ),
+                        ],
+                        selected: {_direction},
+                        onSelectionChanged: (selection) =>
+                            setState(() => _direction = selection.first),
+                      ),
+                      const SizedBox(height: Space.md),
+                      _ruleField(
+                        label: l10n.barrierConfigOpenOnCheckin,
+                        value: _openOnCheckin,
+                        onChanged: (value) =>
+                            setState(() => _openOnCheckin = value),
+                      ),
+                      const SizedBox(height: Space.sm),
+                      _ruleField(
+                        label: l10n.barrierConfigOpenOnPaidExit,
+                        value: _openOnPaidExit,
+                        onChanged: (value) =>
+                            setState(() => _openOnPaidExit = value),
+                      ),
+                      SwitchListTile(
+                        key: const Key('barrier_config_pass'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.barrierConfigPass),
+                        subtitle: Text(l10n.barrierConfigPassWarning),
+                        value: _pass,
+                        onChanged: (value) => setState(() => _pass = value),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: Space.sm),
-              _ruleField(
-                label: l10n.barrierConfigOpenOnPaidExit,
-                value: _openOnPaidExit,
-                onChanged: (value) => setState(() => _openOnPaidExit = value),
-              ),
-              SwitchListTile(
-                key: const Key('barrier_config_pass'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.barrierConfigPass),
-                subtitle: Text(l10n.barrierConfigPassWarning),
-                value: _pass,
-                onChanged: (value) => setState(() => _pass = value),
-              ),
-              NumberStepper(
-                label: l10n.barrierConfigHold,
-                value: _hold,
-                min: 200,
-                max: 30000,
-                step: 100,
-                onChanged: (value) => setState(() => _hold = value),
-              ),
-              NumberStepper(
-                label: l10n.barrierConfigMaxOpen,
-                value: _maxOpen,
-                min: 5,
-                max: 120,
-                onChanged: (value) => setState(() => _maxOpen = value),
-              ),
-              NumberStepper(
-                label: l10n.barrierConfigPostClear,
-                value: _postClear,
-                min: 500,
-                max: 10000,
-                step: 100,
-                onChanged: (value) => setState(() => _postClear = value),
-              ),
-              NumberStepper(
-                label: l10n.barrierConfigTtl,
-                value: _ttl,
-                min: 10,
-                max: 120,
-                onChanged: (value) => setState(() => _ttl = value),
+              const SizedBox(height: Space.md),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.md,
+                    Space.md,
+                    Space.md,
+                    Space.xs,
+                  ),
+                  child: Column(
+                    children: [
+                      NumberStepper(
+                        label: l10n.barrierConfigHold,
+                        value: _hold,
+                        min: 200,
+                        max: 30000,
+                        step: 100,
+                        onChanged: (value) => setState(() => _hold = value),
+                      ),
+                      NumberStepper(
+                        label: l10n.barrierConfigMaxOpen,
+                        value: _maxOpen,
+                        min: 5,
+                        max: 120,
+                        onChanged: (value) =>
+                            setState(() => _maxOpen = value),
+                      ),
+                      NumberStepper(
+                        label: l10n.barrierConfigPostClear,
+                        value: _postClear,
+                        min: 500,
+                        max: 10000,
+                        step: 100,
+                        onChanged: (value) =>
+                            setState(() => _postClear = value),
+                      ),
+                      NumberStepper(
+                        label: l10n.barrierConfigTtl,
+                        value: _ttl,
+                        min: 10,
+                        max: 120,
+                        onChanged: (value) => setState(() => _ttl = value),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: Space.md),
               FilledButton.icon(
                 key: const Key('barrier_config_save'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(Layout.primaryAction),
+                ),
                 onPressed: _save,
                 icon: const Icon(Icons.save_outlined),
                 label: Text(l10n.barrierSave),

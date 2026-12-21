@@ -17,8 +17,20 @@ class FeedbackHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
         borderRadius: BorderRadius.circular(Radii.lg),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primaryContainer,
+            Color.lerp(
+              scheme.primaryContainer,
+              scheme.secondaryContainer,
+              0.55,
+            )!,
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
       ),
       child: Row(
         children: [
@@ -27,7 +39,10 @@ class FeedbackHero extends StatelessWidget {
             height: 52,
             decoration: BoxDecoration(
               color: scheme.onPrimaryContainer.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(
+                color: scheme.onPrimaryContainer.withValues(alpha: 0.12),
+              ),
             ),
             child: Icon(
               Icons.sentiment_satisfied_alt,

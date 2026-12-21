@@ -1,9 +1,11 @@
-import 'package:cross_file/cross_file.dart';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/widgets/capture_guide.dart';
+import '../../../../core/widgets/photo_strip.dart';
 
 /// Optional exit photos for the damage comparison, or the reason they are
 /// unavailable (offline).
@@ -21,7 +23,7 @@ class ExitPhotosSection extends StatelessWidget {
 
   /// Online and a camera is available.
   final bool enabled;
-  final List<XFile> photos;
+  final List<Uint8List> photos;
   final bool capturing;
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
@@ -40,30 +42,21 @@ class ExitPhotosSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: Space.sm),
-        Text(l10n.damageExitSection, style: theme.textTheme.labelLarge),
         Text(l10n.damageExitHint, style: theme.textTheme.bodySmall),
         const SizedBox(height: Space.xs),
         AngleGuideBanner(captured: photos.length),
         const SizedBox(height: Space.xs),
         AngleSlotChips(captured: photos.length),
         const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.xs,
-          runSpacing: Space.xs,
-          children: [
-            for (var index = 0; index < photos.length; index++)
-              Chip(
-                label: Text('${index + 1}'),
-                onDeleted: () => onRemove(index),
-              ),
-            if (photos.length < maxPhotos)
-              OutlinedButton.icon(
-                key: const Key('damage_add_exit_photo'),
-                onPressed: capturing ? null : onAdd,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: Text(l10n.damageAddPhoto),
-              ),
-          ],
+        PhotoStrip(
+          photos: photos,
+          max: maxPhotos,
+          title: l10n.damageExitSection,
+          addButtonKey: const Key('damage_add_exit_photo'),
+          addTooltip: l10n.damageAddPhoto,
+          maxReachedLabel: l10n.damagePhotosMaxReached(maxPhotos),
+          onAdd: capturing ? null : onAdd,
+          onRemove: onRemove,
         ),
       ],
     );

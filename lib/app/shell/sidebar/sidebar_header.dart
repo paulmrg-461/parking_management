@@ -16,9 +16,16 @@ class BrandMark extends StatelessWidget {
       height: size,
       padding: EdgeInsets.all(size * 0.12),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
         borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primaryContainer,
+            Color.lerp(scheme.primaryContainer, scheme.secondaryContainer, 0.6)!,
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.22)),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Radii.sm),
@@ -43,8 +50,8 @@ class StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 7,
-    height: 7,
+    width: Layout.statusDot,
+    height: Layout.statusDot,
     decoration: BoxDecoration(color: color, shape: BoxShape.circle),
   );
 }

@@ -7,7 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../application/plate_scanning_cubit.dart';
-import '../domain/repositories/plate_image_capture.dart';
+import '../domain/ports/plate_image_capture.dart';
 
 /// Takes one photo and OCRs it in place (no page change). Returns the photo
 /// so callers can reuse it as evidence, or `null` if the user cancelled.

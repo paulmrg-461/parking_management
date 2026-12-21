@@ -11,6 +11,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/filter_bar.dart';
 import '../../../core/widgets/list_page_scaffold.dart';
 import '../../../core/widgets/load_more_tile.dart';
@@ -251,20 +252,12 @@ class _VehicleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, Space.xs),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         onTap: () => _edit(context),
-        leading: CircleAvatar(
-          backgroundColor: scheme.surfaceContainerHighest,
-          child: Icon(
-            Icons.directions_car_outlined,
-            size: 20,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
+        leading: const IconTile(icon: Icons.directions_car_outlined),
         title: PlateText(vehicle.plate),
         subtitle: Text(_subtitle),
         trailing: Row(

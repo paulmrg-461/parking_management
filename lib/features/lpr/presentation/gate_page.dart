@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/di/injection.dart';
 import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/network/connectivity_service.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -63,10 +61,9 @@ class _GatePageState extends State<GatePage> {
     super.dispose();
   }
 
-  Future<bool> _isOnline() {
-    final check = widget.online ??
-        () => serviceLocator<ConnectivityService>().isOnline();
-    return check();
+  Future<bool> _isOnline() async {
+    final check = widget.online;
+    return check == null ? true : check();
   }
 
   Future<void> _confirm(LprEvent event) async {
