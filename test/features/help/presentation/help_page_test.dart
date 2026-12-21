@@ -41,4 +41,21 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('Success: the empty-state CTA clears the search field', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testApp(const HelpPage()));
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Limpiar filtros'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Abrir turno'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
 }
