@@ -174,6 +174,13 @@ abstract final class AppTheme {
           color: scheme.onPrimaryContainer,
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: sheetColor,
+        elevation: 3,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(Radii.md)),
+        ),
+      ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: scheme.inverseSurface,
