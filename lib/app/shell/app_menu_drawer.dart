@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/icon_tile.dart';
 import '../../core/widgets/sync_badge.dart';
 import '../../features/auth/application/auth_cubit.dart';
 import '../../features/auth/domain/entities/user.dart';
@@ -261,21 +262,21 @@ class _DrawerPreferences extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ListTile(
-          leading: const Icon(Icons.settings_outlined),
+          leading: const IconTile(icon: Icons.settings_outlined),
           title: Text(l10n.preferencesTitle),
           subtitle: Text(l10n.preferencesHint),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => onNavigate(preferencesPath),
         ),
         ListTile(
-          leading: const Icon(Icons.help_outline),
+          leading: const IconTile(icon: Icons.help_outline),
           title: Text(l10n.helpTitle),
           subtitle: Text(l10n.helpIntro),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => onNavigate(helpPath),
         ),
         ListTile(
-          leading: const Icon(Icons.info_outline),
+          leading: const IconTile(icon: Icons.info_outline),
           title: Text(l10n.aboutTitle),
           subtitle: Text(l10n.aboutMadeBy),
           trailing: const Icon(Icons.chevron_right),
@@ -284,7 +285,18 @@ class _DrawerPreferences extends StatelessWidget {
         const Divider(height: 1),
         ListTile(
           key: const Key('drawer_logout'),
-          leading: const Icon(Icons.logout),
+          leading: Container(
+            width: Layout.iconTile,
+            height: Layout.iconTile,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(
+              Icons.logout,
+              color: Theme.of(context).colorScheme.onErrorContainer,
+            ),
+          ),
           title: Text(l10n.actionLogout),
           onTap: onLogout,
         ),
