@@ -33,6 +33,13 @@ class HelpPage extends StatefulWidget {
 
 class _HelpPageState extends State<HelpPage> {
   String _query = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   List<_HelpSection> _sections(AppLocalizations l10n) => [
     _HelpSection(l10n.helpSectionStart, Icons.play_circle_outline, [
@@ -97,6 +104,7 @@ class _HelpPageState extends State<HelpPage> {
                   width: 280,
                   child: SearchField(
                     key: const Key('help_search'),
+                    controller: _searchController,
                     label: l10n.helpSearchLabel,
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (value) => setState(() => _query = value),
@@ -113,7 +121,10 @@ class _HelpPageState extends State<HelpPage> {
                     action: _query.trim().isEmpty
                         ? null
                         : FilledButton.tonalIcon(
-                            onPressed: () => setState(() => _query = ''),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
                             icon: const Icon(Icons.filter_alt_off_outlined),
                             label: Text(l10n.actionClearFilters),
                           ),
