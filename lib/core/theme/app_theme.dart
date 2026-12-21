@@ -183,6 +183,12 @@ abstract final class AppTheme {
           color: scheme.onPrimaryContainer,
         ),
       ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.xs),
+        ),
+        side: BorderSide(color: scheme.outline),
+      ),
       sliderTheme: SliderThemeData(
         activeTrackColor: scheme.primary,
         inactiveTrackColor: scheme.surfaceContainerHighest,
