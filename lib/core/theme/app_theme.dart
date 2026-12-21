@@ -71,6 +71,15 @@ abstract final class AppTheme {
         suffixIconColor: scheme.onSurfaceVariant,
         helperStyle: TextStyle(color: scheme.onSurfaceVariant),
       ),
+      segmentedButtonTheme: const SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(Radii.md)),
+            ),
+          ),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(style: _buttonStyle()),
       outlinedButtonTheme: OutlinedButtonThemeData(style: _buttonStyle()),
       textButtonTheme: TextButtonThemeData(style: _buttonStyle()),
