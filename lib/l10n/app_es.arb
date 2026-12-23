@@ -259,6 +259,7 @@
   "errorPhotoTooLarge": "Cada foto debe pesar 5 MB o menos",
   "errorTooManyPhotos": "Superaste el máximo de fotos por entrada",
   "errorAdminRequired": "Solo un administrador puede hacer esto",
+  "errorPlatformAdminRequired": "Solo un administrador de la plataforma puede hacer esto",
   "errorIdempotency": "Esta operación ya se había enviado",
   "errorEmptyPlate": "Ingresa la placa",
   "errorOcrNoText": "No se pudo leer la placa en la foto",

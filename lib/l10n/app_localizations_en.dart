@@ -515,6 +515,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorAdminRequired => 'Admin required';
 
   @override
+  String get errorPlatformAdminRequired =>
+      'Only a platform administrator can do this';
+
+  @override
   String get errorIdempotency => 'This operation was already sent';
 
   @override

@@ -158,4 +158,21 @@ void main() {
 
     expect(mapSupabaseError(conflict), same(conflict));
   });
+
+  test('Security: platform-only checks keep their specific code', () {
+    final failure = mapSupabaseError(
+      const PostgrestException(
+        message: 'PlatformAdminRequiredError',
+        code: 'P0001',
+      ),
+    );
+
+    expect(
+      failure,
+      const ValidationFailure(
+        'PlatformAdminRequiredError',
+        'PlatformAdminRequiredError',
+      ),
+    );
+  });
 }

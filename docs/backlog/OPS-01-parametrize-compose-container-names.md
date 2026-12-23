@@ -1,6 +1,6 @@
 # OPS-01: Parametrize compose container names so a second stack can run
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 A second copy of the stack (for e2e) can run beside the dev stack without
@@ -39,9 +39,9 @@ Out of scope: changing service names or networks used by Envoy config.
    `docker compose config` only (or ask the human).
 
 ## Acceptance criteria
-- [ ] Default config output identical for the dev stack (diff of
+- [x] Default config output identical for the dev stack (diff of
       `docker compose config` before/after, ignoring ordering).
-- [ ] With `COMPOSE_PROJECT_NAME=e2e` all container names/ports differ.
+- [x] With `COMPOSE_PROJECT_NAME=e2e` all container names/ports differ.
 
 ## Tests to add
 None automated; CI `supabase-config` job (`docker compose config`) must pass.

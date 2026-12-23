@@ -173,6 +173,21 @@ flutter test test/integration
 Both create a unique `E2E…` plate per run; delete test rows from the database
 if you care about a clean local dataset.
 
+To run a second stack beside the development one (container names and host
+ports are parameterized):
+
+```bash
+STACK=e2e
+CONTAINER_PREFIX=$STACK COMPOSE_PROJECT_NAME=$STACK \
+  API_GW_HTTP_PORT=18000 \
+  POSTGRES_PORT=15432 \
+  POOLER_PROXY_PORT_TRANSACTION=16543 \
+  STUDIO_PORT=13000 \
+  SUPABASE_PUBLIC_URL=http://localhost:18000 \
+  docker compose up -d
+SUPABASE_URL=http://localhost:18000 sh supabase/tests/e2e.sh
+```
+
 ## 7. Day-to-day commands
 
 ```bash

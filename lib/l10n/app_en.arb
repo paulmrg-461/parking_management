@@ -249,6 +249,7 @@
   "errorPhotoTooLarge": "Each photo must be 5 MB or smaller",
   "errorTooManyPhotos": "Too many photos for one check-in",
   "errorAdminRequired": "Admin required",
+  "errorPlatformAdminRequired": "Only a platform administrator can do this",
   "errorIdempotency": "This operation was already sent",
   "errorEmptyPlate": "Enter the plate",
   "errorOcrNoText": "Could not read the plate from the photo",

@@ -971,6 +971,12 @@ abstract class AppLocalizations {
   /// **'Solo un administrador puede hacer esto'**
   String get errorAdminRequired;
 
+  /// No description provided for @errorPlatformAdminRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo un administrador de la plataforma puede hacer esto'**
+  String get errorPlatformAdminRequired;
+
   /// No description provided for @errorIdempotency.
   ///
   /// In es, this message translates to:

@@ -9,6 +9,14 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Added
+- **Platform-only error code**: `require_platform_admin()` now raises
+  `PlatformAdminRequiredError` (`0173`), mapped to a specific localized
+  message (`SEC-05`).
+- **Isolated second compose stack**: container names use `CONTAINER_PREFIX`
+  (default `supabase`), Studio port is overridable, and the realtime network
+  alias keeps Envoy/Kong addressing stable (`OPS-01`).
+
 ### Fixed
 - **Public booking estimate race**: `PublicBookingCubit.load` now invalidates
   in-flight estimate requests, so a slow response from the previous
