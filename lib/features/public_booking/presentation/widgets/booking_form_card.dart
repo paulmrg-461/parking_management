@@ -299,28 +299,50 @@ class _EstimateLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Semantics(
       key: const Key('booking_estimate'),
       liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.bookingEstimate(
-              estimate.minutes ~/ Duration.minutesPerHour,
-              Money.formatAs(estimate.currency, estimate.amount),
-            ),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+      child: Container(
+        padding: const EdgeInsets.all(Space.sm),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(
+            color: scheme.primary.withValues(alpha: 0.16),
           ),
-          Text(
-            l10n.bookingEstimateNote,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const IconTile(icon: Icons.payments_outlined),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.bookingEstimate(
+                      estimate.minutes ~/ Duration.minutesPerHour,
+                      Money.formatAs(estimate.currency, estimate.amount),
+                    ),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: Space.xxs),
+                  Text(
+                    l10n.bookingEstimateNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

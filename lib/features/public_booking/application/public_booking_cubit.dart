@@ -134,6 +134,8 @@ class PublicBookingCubit extends ResilientCubit<PublicBookingState> {
 
   Future<void> load(int lotId) async {
     _lotId = lotId;
+    // Drop any in-flight estimate: it priced the previous availability.
+    _estimateRequest++;
     emit(
       const PublicBookingState().copyWith(status: PublicBookingStatus.loading),
     );
