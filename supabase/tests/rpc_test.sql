@@ -12058,6 +12058,12 @@ begin
     delete from public.category_reservations where lot_id = lot;
     update public.pricing_rules set active = true
      where lot_id = lot and name = 'Alta ocupacion';
+    -- check_out charges at now(): without the 22:00-06:00 tariff and rule the
+    -- expected amounts do not depend on the hour the suite runs at.
+    update public.tariffs set active = false
+     where lot_id = lot and type = 'nightly';
+    update public.pricing_rules set active = false
+     where lot_id = lot and name = 'Noche valle';
 
     insert into public.parking_sessions (vehicle_id, operator_id, lot_id, entry_time, status)
     select v.id, 1, lot, now() - interval '1 hour', 'open'
@@ -12088,6 +12094,11 @@ begin
     if public.report_pricing_impact(current_date, current_date) ->> 'locked_sessions' is null then
         raise exception 'the impact report did not answer';
     end if;
+
+    update public.tariffs set active = true
+     where lot_id = lot and type = 'nightly';
+    update public.pricing_rules set active = true
+     where lot_id = lot and name = 'Noche valle';
 end $$;
 
 
