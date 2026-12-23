@@ -169,7 +169,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-13](UI-13-online-payment-helper-text.md) | Helper text for online-payment grace/min fields | settings | S | none | done |
 | [UI-14](UI-14-settings-dirty-indicator.md) | Reactive "unsaved changes" in settings save bar | settings | M | ARC-10 | done |
 | [SEC-05](SEC-05-platform-admin-error-code.md) | Specific "platform admin required" error | sql/flutter | M | none | done |
-| [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | todo |
+| [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | done |
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | todo |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | done |
 | [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | done |

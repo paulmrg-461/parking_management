@@ -761,6 +761,18 @@ abstract class AppLocalizations {
   /// **'Sin fotos.'**
   String get evidenceNoPhotos;
 
+  /// No description provided for @publicEvidenceEntry.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos de entrada'**
+  String get publicEvidenceEntry;
+
+  /// No description provided for @publicEvidenceExit.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos de salida'**
+  String get publicEvidenceExit;
+
   /// No description provided for @evidencePhotos.
   ///
   /// In es, this message translates to:

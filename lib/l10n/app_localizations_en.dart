@@ -396,6 +396,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get evidenceNoPhotos => 'No photos.';
 
   @override
+  String get publicEvidenceEntry => 'Entry photos';
+
+  @override
+  String get publicEvidenceExit => 'Exit photos';
+
+  @override
   String evidencePhotos(int count) {
     return 'Photos ($count)';
   }

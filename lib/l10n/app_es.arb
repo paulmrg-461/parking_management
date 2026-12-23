@@ -203,6 +203,8 @@
   },
   "evidenceEmpty": "Este ingreso no tiene fotos ni videos.",
   "evidenceNoPhotos": "Sin fotos.",
+  "publicEvidenceEntry": "Fotos de entrada",
+  "publicEvidenceExit": "Fotos de salida",
   "evidencePhotos": "Fotos ({count})",
   "@evidencePhotos": {
     "placeholders": {

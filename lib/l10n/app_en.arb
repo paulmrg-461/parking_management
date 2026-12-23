@@ -200,6 +200,8 @@
   },
   "evidenceEmpty": "This visit has no photos or videos.",
   "evidenceNoPhotos": "No photos.",
+  "publicEvidenceEntry": "Entry photos",
+  "publicEvidenceExit": "Exit photos",
   "evidencePhotos": "Photos ({count})",
   "@evidencePhotos": {
     "placeholders": {

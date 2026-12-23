@@ -10,6 +10,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
 ### Added
+- **Public evidence phases (`SEC-08`)**: `public-evidence` returns a tolerant
+  `phase` (`entry` default / `exit`), `EvidenceMedia` carries `EvidencePhase`,
+  and the public page groups photos under entry/exit headings when both exist.
+
+### Added
 - **Platform-only error code**: `require_platform_admin()` now raises
   `PlatformAdminRequiredError` (`0173`), mapped to a specific localized
   message (`SEC-05`).

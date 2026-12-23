@@ -20,6 +20,7 @@ import '../../../settings/domain/whatsapp_url.dart';
 import '../../domain/entities/public_evidence.dart';
 import 'evidence_photo_grid.dart';
 import 'evidence_lot_header.dart';
+import '../../domain/entities/session_evidence.dart';
 
 class EvidenceBody extends StatelessWidget {
   const EvidenceBody({
@@ -240,7 +241,7 @@ class EvidenceBody extends StatelessWidget {
           if (evidence.photos.isEmpty)
             Text(l10n.evidenceNoPhotos, style: theme.textTheme.bodySmall),
           if (evidence.photos.isNotEmpty)
-            EvidencePhotoGrid(photos: evidence.photos, onOpenOriginal: onOpen),
+            _PhotoGroups(photos: evidence.photos, onOpen: onOpen),
           if (evidence.videos.isNotEmpty) ...[
             const SizedBox(height: Space.md),
             Text(
@@ -282,6 +283,54 @@ class EvidenceBody extends StatelessWidget {
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
+        ),
+      ],
+    );
+  }
+}
+
+
+/// Groups public photos by entry/exit once both phases carry media; a single
+/// phase keeps the original flat grid.
+class _PhotoGroups extends StatelessWidget {
+  const _PhotoGroups({required this.photos, required this.onOpen});
+
+  final List<EvidenceMedia> photos;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = [
+      for (final photo in photos)
+        if (photo.phase == EvidencePhase.entry) photo,
+    ];
+    final exits = [
+      for (final photo in photos)
+        if (photo.phase == EvidencePhase.exit) photo,
+    ];
+    if (entries.isEmpty || exits.isEmpty) {
+      return EvidencePhotoGrid(photos: photos, onOpenOriginal: onOpen);
+    }
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.publicEvidenceEntry, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: Space.sm),
+        EvidencePhotoGrid(
+          photos: entries,
+          onOpenOriginal: onOpen,
+          firstIndex: 1,
+          total: photos.length,
+        ),
+        const SizedBox(height: Space.md),
+        Text(l10n.publicEvidenceExit, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: Space.sm),
+        EvidencePhotoGrid(
+          photos: exits,
+          onOpenOriginal: onOpen,
+          firstIndex: entries.length + 1,
+          total: photos.length,
         ),
       ],
     );

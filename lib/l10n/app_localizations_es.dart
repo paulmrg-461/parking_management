@@ -398,6 +398,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get evidenceNoPhotos => 'Sin fotos.';
 
   @override
+  String get publicEvidenceEntry => 'Fotos de entrada';
+
+  @override
+  String get publicEvidenceExit => 'Fotos de salida';
+
+  @override
   String evidencePhotos(int count) {
     return 'Fotos ($count)';
   }
