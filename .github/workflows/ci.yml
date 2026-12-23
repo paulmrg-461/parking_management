@@ -127,7 +127,11 @@ jobs:
       - name: Apply migrations and create the admin
         run: |
           docker compose up -d supabase-migrate
+          # `up -d` returns while the migrations are still running: the backup
+          # drill below would dump a half-migrated database.
+          code=$(docker wait "$(docker compose ps -aq supabase-migrate)")
           docker compose logs --tail=20 supabase-migrate
+          [ "$code" = 0 ] || { echo "migrations failed ($code)" >&2; exit 1; }
           sh supabase/create-operator.sh admin 123456 admin
 
       - name: Backup + restore drill
