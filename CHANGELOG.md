@@ -9,6 +9,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Fixed
+- **Public booking estimate race**: `PublicBookingCubit.load` now invalidates
+  in-flight estimate requests, so a slow response from the previous
+  availability cannot reappear after a reload; the estimate itself renders in
+  a tonal card with an `IconTile`.
+
 ### Added
 - **Price estimate in the public booking form** (`0170`, SEC-09): choosing a
   vehicle and a duration shows what the stay would cost if it started now,

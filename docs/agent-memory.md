@@ -3206,3 +3206,12 @@ docker run --rm --network parking_management_default -v "$PWD/supabase:/work" \
 ## Logout dialog polish (2026-12-17)
 
 - Pending-sync logout confirmation uses DialogHeader and 52 dp confirm.
+
+## Review of Claude's batch (2026-12-23)
+
+- Reviewed commits 4007dd4..6e2da76 (WhatsApp dial code, low feedback alert,
+  booking estimate, timezone editor, LPR p95/Retry-After, CI fixes, GoTrue
+  metadata second write, web PBKDF2 slices). All 2392 Flutter tests pass,
+  analyze 0/0.
+- Found and fixed an estimate race: `load()` now bumps `_estimateRequest` so
+  stale estimate responses are ignored; estimate card got tonal styling.
