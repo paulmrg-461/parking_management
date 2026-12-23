@@ -36,6 +36,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   after inserting the user, so on a fresh install the first admin was neither
   platform admin nor lot admin, and a user created for another lot also got
   into lot 1. `supabase/tests/bootstrap_admin.sh` checks it with a real GoTrue.
+- **Web login no longer freezes** (SEC-14): the browser has no isolates, so the
+  offline PIN hash ran in one block; it now works in 12 ms slices with the same
+  output and cost.
 - **CI reaches the tests again**: `flutter analyze` failed on SDK deprecation
   infos before any test ran; only errors and warnings are fatal now. CI also
   runs on `develop`.

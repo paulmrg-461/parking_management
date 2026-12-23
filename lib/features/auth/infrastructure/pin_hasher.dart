@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -16,38 +15,60 @@ import 'package:flutter/foundation.dart';
 /// slower to brute-force, and the lock screen's attempt limit bounds online
 /// guessing.
 class PinHasher {
-  const PinHasher({this.iterations = defaultIterations});
+  const PinHasher({
+    this.iterations = defaultIterations,
+    this.cooperative = kIsWeb,
+  });
 
   static const defaultIterations = 60000;
   static const _scheme = 'pbkdf2-sha256';
   static const _saltBytes = 16;
 
+  /// Work done between two breaths of the event loop: below one 60 Hz frame.
+  static const _slice = Duration(milliseconds: 12);
+
   final int iterations;
+
+  /// Hash on this thread in short slices instead of on an isolate. The web has
+  /// no isolates: there `compute` runs inline and froze the page.
+  final bool cooperative;
 
   /// A fresh random salt per call.
   String hash(String pin) {
-    final random = Random.secure();
-    final salt = Uint8List.fromList([
-      for (var i = 0; i < _saltBytes; i++) random.nextInt(256),
-    ]);
-    final digest = _derive(utf8.encode(pin), (salt, iterations));
-    return [
-      _scheme,
-      '$iterations',
-      base64Encode(salt),
-      base64Encode(digest),
-    ].join(r'$');
+    final salt = _newSalt();
+    return _encode(salt, _Pbkdf2(pin, salt, iterations).finish());
   }
 
-  /// [hash] on a background isolate: 60k HMAC rounds would freeze the UI
-  /// for seconds on a phone (much longer in debug builds). On the web
-  /// `compute` runs inline, which is still correct.
-  Future<String> hashInBackground(String pin) =>
-      compute(_hashEntry, (pin, iterations));
+  /// [hash] without freezing the UI: 60k HMAC rounds take seconds on a phone
+  /// (much longer in debug builds).
+  Future<String> hashInBackground(String pin) async {
+    if (!cooperative) {
+      return compute(_hashEntry, (pin, iterations));
+    }
+    final salt = _newSalt();
+    return _encode(salt, await _inSlices(_Pbkdf2(pin, salt, iterations)));
+  }
 
-  /// [verify] on a background isolate (see [hashInBackground]).
-  Future<bool> verifyInBackground(String pin, String encoded) =>
-      compute(_verifyEntry, (pin, encoded));
+  /// [verify] without freezing the UI (see [hashInBackground]).
+  Future<bool> verifyInBackground(String pin, String encoded) async {
+    if (!cooperative) {
+      return compute(_verifyEntry, (pin, encoded));
+    }
+    final stored = _decode(encoded);
+    if (stored == null) {
+      return false;
+    }
+    final derived = await _inSlices(_Pbkdf2(pin, stored.salt, stored.rounds));
+    return _constantTimeEquals(derived, stored.digest);
+  }
+
+  static Future<List<int>> _inSlices(_Pbkdf2 work) async {
+    while (!work.runFor(_slice)) {
+      // A timer, not a microtask: frames and input run in between.
+      await Future<void>.delayed(Duration.zero);
+    }
+    return work.finish();
+  }
 
   static String _hashEntry((String, int) args) =>
       PinHasher(iterations: args.$2).hash(args.$1);
@@ -57,33 +78,43 @@ class PinHasher {
 
   /// `false` for a wrong PIN or a malformed/unknown [encoded] value.
   bool verify(String pin, String encoded) {
+    final stored = _decode(encoded);
+    return stored != null &&
+        _constantTimeEquals(
+          _Pbkdf2(pin, stored.salt, stored.rounds).finish(),
+          stored.digest,
+        );
+  }
+
+  static List<int> _newSalt() {
+    final random = Random.secure();
+    return [for (var i = 0; i < _saltBytes; i++) random.nextInt(256)];
+  }
+
+  String _encode(List<int> salt, List<int> digest) => [
+    _scheme,
+    '$iterations',
+    base64Encode(salt),
+    base64Encode(digest),
+  ].join(r'$');
+
+  static ({int rounds, List<int> salt, List<int> digest})? _decode(
+    String encoded,
+  ) {
     final parts = encoded.split(r'$');
     final rounds = parts.length == 4 ? int.tryParse(parts[1]) : null;
     if (parts.first != _scheme || rounds == null || rounds < 1) {
-      return false;
+      return null;
     }
     try {
-      final salt = base64Decode(parts[2]);
-      final derived = _derive(utf8.encode(pin), (salt, rounds));
-      return _constantTimeEquals(derived, base64Decode(parts[3]));
+      return (
+        rounds: rounds,
+        salt: base64Decode(parts[2]),
+        digest: base64Decode(parts[3]),
+      );
     } on FormatException {
-      return false;
+      return null;
     }
-  }
-
-  /// One 32-byte PBKDF2 block (RFC 8018), which is all SHA-256 needs.
-  static List<int> _derive(List<int> password, (List<int>, int) params) {
-    final (salt, rounds) = params;
-    final hmac = Hmac(sha256, password);
-    var block = hmac.convert([...salt, 0, 0, 0, 1]).bytes;
-    final result = List<int>.of(block);
-    for (var i = 1; i < rounds; i++) {
-      block = hmac.convert(block).bytes;
-      for (var j = 0; j < result.length; j++) {
-        result[j] ^= block[j];
-      }
-    }
-    return result;
   }
 
   static bool _constantTimeEquals(List<int> a, List<int> b) {
@@ -95,5 +126,48 @@ class PinHasher {
       diff |= a[i] ^ b[i];
     }
     return diff == 0;
+  }
+}
+
+/// One 32-byte PBKDF2 block (RFC 8018), which is all SHA-256 needs, as work
+/// that can pause between rounds.
+class _Pbkdf2 {
+  _Pbkdf2(String pin, List<int> salt, this._rounds)
+    : _hmac = Hmac(sha256, utf8.encode(pin)) {
+    _block = _hmac.convert([...salt, 0, 0, 0, 1]).bytes;
+    _result = List<int>.of(_block);
+  }
+
+  /// Rounds between two looks at the clock.
+  static const _batch = 64;
+
+  final Hmac _hmac;
+  final int _rounds;
+  late List<int> _block;
+  late final List<int> _result;
+  int _done = 1;
+
+  /// Works for about [budget]; `true` once every round is done.
+  bool runFor(Duration budget) {
+    final watch = Stopwatch()..start();
+    while (_done < _rounds && watch.elapsed < budget) {
+      _advance(min(_done + _batch, _rounds));
+    }
+    return _done >= _rounds;
+  }
+
+  /// Runs whatever is left and returns the derived key.
+  List<int> finish() {
+    _advance(_rounds);
+    return _result;
+  }
+
+  void _advance(int target) {
+    for (; _done < target; _done++) {
+      _block = _hmac.convert(_block).bytes;
+      for (var j = 0; j < _result.length; j++) {
+        _result[j] ^= _block[j];
+      }
+    }
   }
 }
