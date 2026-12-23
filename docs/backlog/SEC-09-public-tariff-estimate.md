@@ -1,6 +1,6 @@
 # SEC-09: Price estimate in public booking from a public tariff RPC
 
-Priority P3 | Size M | Depends on: none (coordinate with the currency agent: amounts format via `Money`) | Status: todo
+Priority P3 | Size M | Depends on: none (coordinate with the currency agent: amounts format via `Money`) | Status: done
 
 ## Goal
 The booking form shows an estimated price for the chosen duration.

@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/money/money.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/icon_tile.dart';
 import '../../../../core/widgets/plate_input_field.dart';
 import '../../../../core/region/country.dart';
+import '../../domain/entities/public_booking.dart';
 import '../../domain/phone_rules.dart';
 import '../booking_helpers.dart';
 
@@ -32,6 +34,7 @@ class BookingFormCard extends StatelessWidget {
     this.categoryName,
     this.categoryError,
     this.captcha,
+    this.estimate,
   });
 
   final GlobalKey<FormState> formKey;
@@ -57,6 +60,9 @@ class BookingFormCard extends StatelessWidget {
   /// Security check shown above the submit (null when not configured).
   final Widget? captcha;
 
+  /// Reference price for the chosen vehicle and duration (null = unknown).
+  final BookingEstimate? estimate;
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -72,6 +78,10 @@ class BookingFormCard extends StatelessWidget {
               _Fields(plate: plate, phone: phone, name: name, country: country),
               const SizedBox(height: Space.xs),
               _DurationPicker(hours: hours, onHours: onHours),
+              if (estimate != null) ...[
+                const SizedBox(height: Space.sm),
+                _EstimateLine(estimate: estimate!),
+              ],
               if (captcha != null) ...[
                 const SizedBox(height: Space.md),
                 captcha!,
@@ -275,6 +285,43 @@ class _DurationPicker extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Estimado por 2 h: $10.000" plus why the final charge can differ.
+class _EstimateLine extends StatelessWidget {
+  const _EstimateLine({required this.estimate});
+
+  final BookingEstimate estimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Semantics(
+      key: const Key('booking_estimate'),
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.bookingEstimate(
+              estimate.minutes ~/ Duration.minutesPerHour,
+              Money.formatAs(estimate.currency, estimate.amount),
+            ),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            l10n.bookingEstimateNote,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

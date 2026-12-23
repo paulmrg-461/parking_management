@@ -8,6 +8,7 @@ import '../theme/tokens.dart';
 import '../sync/sync_outbox.dart';
 import '../sync/sync_status_cubit.dart';
 import 'conflict_resolution_dialog.dart';
+import 'dialog_header.dart';
 
 /// AppBar action showing how many offline changes are waiting to sync.
 /// Hidden when the queue is empty (or no [SyncStatusCubit] is provided, e.g.
@@ -101,11 +102,11 @@ class _SyncDetailsSheetState extends State<_SyncDetailsSheet> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
           children: [
-            Text(
-              context.l10n.syncSheetTitle,
-              style: Theme.of(context).textTheme.titleMedium,
+            DialogHeader(
+              icon: Icons.sync,
+              title: context.l10n.syncSheetTitle,
             ),
-            const SizedBox(height: Space.sm),
+            const SizedBox(height: Space.md),
             if (status.pendingCount > 0)
               Align(
                 alignment: Alignment.centerLeft,

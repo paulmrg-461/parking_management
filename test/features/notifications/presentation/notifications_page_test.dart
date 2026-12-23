@@ -281,6 +281,54 @@ void main() {
 
     expect(find.text('Notificaciones del navegador'), findsNothing);
   });
+
+  testWidgets('Success: every alert type shows its own label, and the '
+      'waitlist filter covers both events', (tester) async {
+    const types = {
+      'waitlist_joined': 'Lista de espera',
+      'waitlist_offer': 'Lista de espera',
+      'cash_anomaly': 'Anomalía de caja',
+      'feedback_low': 'Calificación baja',
+      'device_offline': 'Dispositivos',
+      'bay_mismatch': 'Sensores de bahía',
+    };
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = FakeNotificationRepository(
+      items: [
+        for (final (index, type) in types.keys.indexed)
+          AppNotification(
+            id: index + 1,
+            type: type,
+            title: 'Aviso de $type',
+            body: 'b',
+            createdAt: DateTime.utc(2026, 12, 22, 12),
+          ),
+      ],
+    );
+    final cubit = NotificationsCubit(repository);
+    await cubit.start(1);
+    addTearDown(cubit.close);
+    addTearDown(repository.dispose);
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(value: cubit, child: const NotificationsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in types.values) {
+      expect(find.textContaining('· $label'), findsWidgets, reason: label);
+    }
+
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lista de espera').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Aviso de waitlist_joined'), findsOneWidget);
+    expect(find.text('Aviso de waitlist_offer'), findsOneWidget);
+    expect(find.text('Aviso de cash_anomaly'), findsNothing);
+  });
 }
 
 class _FakeWebPushService implements WebPushService {

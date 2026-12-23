@@ -38,6 +38,31 @@ class FakePublicBookingRepository implements PublicBookingRepository {
     return availabilityToReturn;
   }
 
+  Failure? estimateError;
+  final List<({int categoryId, int minutes})> estimateRequests = [];
+
+  /// Overrides the answer, e.g. to control when it arrives.
+  Future<BookingEstimate?> Function(int minutes)? onEstimate;
+
+  @override
+  Future<BookingEstimate?> estimate({
+    required int lotId,
+    required int categoryId,
+    required int minutes,
+  }) async {
+    estimateRequests.add((categoryId: categoryId, minutes: minutes));
+    final error = estimateError;
+    if (error != null) {
+      throw error;
+    }
+    return onEstimate?.call(minutes) ??
+        BookingEstimate(
+          minutes: minutes,
+          amount: minutes ~/ 60 * 5000,
+          currency: 'COP',
+        );
+  }
+
   @override
   Future<PublicReservation?> lookup({
     required int lotId,

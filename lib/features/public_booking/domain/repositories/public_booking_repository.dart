@@ -4,6 +4,14 @@ import '../entities/public_booking.dart';
 abstract class PublicBookingRepository {
   Future<PublicBookingAvailability?> availability(int lotId);
 
+  /// What a stay of [minutes] starting now would cost, or null when the
+  /// category has no hourly tariff.
+  Future<BookingEstimate?> estimate({
+    required int lotId,
+    required int categoryId,
+    required int minutes,
+  });
+
   Future<void> cancel({
     required int lotId,
     required int reservationId,

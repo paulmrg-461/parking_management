@@ -314,4 +314,33 @@ void main() {
       );
     },
   );
+
+  test('Success: the estimate sends the choice and maps the price', () async {
+    final h = _harness(
+      errorBody: {'minutes': 120, 'amount': 10000, 'currency': 'COP'},
+    );
+
+    final estimate = await h.remote.estimate(
+      lotId: 1,
+      categoryId: 2,
+      minutes: 120,
+    );
+
+    expect(estimate?.amount, 10000);
+    expect(h.sent.single.url.path, endsWith('/public_booking_estimate'));
+    expect(jsonDecode(h.sent.single.body), {
+      'p_lot_id': 1,
+      'p_category_id': 2,
+      'p_minutes': 120,
+    });
+  });
+
+  test('Failure: an estimate error is a Failure, never a raw exception', () {
+    final h = _harness(status: 500, errorBody: {'message': 'boom'});
+
+    expect(
+      h.remote.estimate(lotId: 1, categoryId: 2, minutes: 60),
+      throwsA(isA<Failure>()),
+    );
+  });
 }

@@ -190,6 +190,40 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
     });
   }
 
+  void _pickCategory(int categoryId) {
+    setState(() {
+      _categoryId = categoryId;
+      _categoryError = null;
+    });
+    _requestEstimate();
+  }
+
+  void _pickHours(int hours) {
+    setState(() => _hours = hours);
+    _requestEstimate();
+  }
+
+  void _requestEstimate() {
+    final categoryId = _categoryId;
+    if (categoryId == null) {
+      return;
+    }
+    unawaited(
+      context.read<PublicBookingCubit>().estimate(
+        categoryId: categoryId,
+        hours: _hours,
+      ),
+    );
+  }
+
+  /// A full reload drops the estimate; the vehicle stays chosen.
+  Future<void> _reload() async {
+    await context.read<PublicBookingCubit>().load(widget.lotId);
+    if (mounted) {
+      _requestEstimate();
+    }
+  }
+
   String? _categoryName(PublicBookingAvailability availability) {
     for (final category in availability.categories) {
       if (category.id == _categoryId) {
@@ -255,8 +289,7 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
             PublicBookingStatus.loading => const SkeletonCardList(itemCount: 3),
             PublicBookingStatus.failure => ErrorState(
               message: bookingErrorText(l10n, state.failure),
-              onRetry: () =>
-                  context.read<PublicBookingCubit>().load(widget.lotId),
+              onRetry: _reload,
             ),
             PublicBookingStatus.loaded => _loaded(context, state, l10n),
           },
@@ -303,8 +336,7 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
               action: IconButton(
                 tooltip: l10n.bookingRefresh,
                 icon: const Icon(Icons.refresh),
-                onPressed: () =>
-                    context.read<PublicBookingCubit>().load(widget.lotId),
+                onPressed: _reload,
               ),
             ),
             const SizedBox(height: Space.sm),
@@ -333,10 +365,7 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
                             selected: _categoryId == category.id,
                             onSelect: category.isFull
                                 ? null
-                                : () => setState(() {
-                                    _categoryId = category.id;
-                                    _categoryError = null;
-                                  }),
+                                : () => _pickCategory(category.id),
                           ),
                         ),
                     ],
@@ -369,7 +398,8 @@ class _PublicBookingPageState extends State<PublicBookingPage> {
                     ? null
                     : bookingErrorText(l10n, state.actionFailure),
                 captcha: _captchaField(context),
-                onHours: (hours) => setState(() => _hours = hours),
+                estimate: state.estimate,
+                onHours: _pickHours,
                 onSubmit: _submit,
                 onPolicies: () => context.push('/policies?lot=${widget.lotId}'),
               ),

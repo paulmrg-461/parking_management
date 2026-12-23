@@ -25,6 +25,7 @@ const _domainCodes = {
   'InvalidExitTimeError',
   'InvalidNameError',
   'InvalidReportRangeError',
+  'InvalidTimezoneError',
   'InvalidTokenError',
   'LostTicketPassMethodError',
   'MissingHourlyTariffError',

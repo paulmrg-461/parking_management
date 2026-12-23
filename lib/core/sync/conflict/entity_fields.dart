@@ -97,6 +97,23 @@ List<FieldSpec> fieldsFor(MutationEntity entity) => switch (entity) {
     _text('moto_out_of_service', (l10n) => l10n.settingsMotoOutOfService),
     _text('legal_policy', (l10n) => l10n.settingsLegalPolicy),
     _text('currency', (l10n) => l10n.settingsCurrency),
+    _text('country', (l10n) => l10n.settingsCountry),
+    _text('business_timezone', (l10n) => l10n.settingsTimezone),
+    _text('online_payments_enabled', (l10n) => l10n.settingsOnlinePayments),
+    _text(
+      'online_payment_grace_minutes',
+      (l10n) => l10n.settingsOnlineGraceMinutes,
+    ),
+    _amount(
+      'online_payment_min_amount',
+      (l10n) => l10n.settingsOnlineMinAmount,
+    ),
+    _text('pass_renewal_enabled', (l10n) => l10n.settingsPassRenewal),
+    _text(
+      'pass_renewal_payment_links',
+      (l10n) => l10n.settingsPassRenewalLinks,
+    ),
+    _text('pass_renewal_cadence', (l10n) => l10n.settingsPassRenewalCadence),
     _text('min_app_version', (l10n) => l10n.settingsMinVersion),
     _text('police_phone', (l10n) => l10n.settingsPolicePhone),
   ],

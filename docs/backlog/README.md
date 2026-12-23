@@ -172,14 +172,14 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | todo |
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | todo |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | todo |
-| [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | todo |
+| [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | done |
 | [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | done |
-| [I18N-03](I18N-03-business-timezone-editor.md) | Edit `business_timezone` from the settings page | flutter | M | none | todo |
+| [I18N-03](I18N-03-business-timezone-editor.md) | Edit `business_timezone` from the settings page | flutter | M | none | done |
 | [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | todo |
-| [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | todo |
+| [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | done |
 | [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | todo |
-| [EDG-02](EDG-02-heartbeat-detector-latency.md) | Real `detector_ms_p95` in LPR heartbeat | edge | S | none | todo |
-| [EDG-03](EDG-03-retry-after-http-date.md) | Parse `Retry-After` HTTP-date | edge | S | none | todo |
+| [EDG-02](EDG-02-heartbeat-detector-latency.md) | Real `detector_ms_p95` in LPR heartbeat | edge | S | none | done |
+| [EDG-03](EDG-03-retry-after-http-date.md) | Parse `Retry-After` HTTP-date | edge | S | none | done |
 
 ### P3
 
@@ -199,7 +199,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-20](UI-20-sidebar-footer-scroll.md) | Sidebar footer scrolls on short windows | ui | S | none | done |
 | [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | blocked: needs user decision |
 | [SEC-07](SEC-07-remove-legacy-evidence-path.md) | Remove legacy evidence/feedback id+plate path | sql/edge/flutter | M | retention window | blocked: wait for retention window to expire |
-| [SEC-09](SEC-09-public-tariff-estimate.md) | Booking price estimate from a public tariff RPC | sql/flutter | M | none | todo |
+| [SEC-09](SEC-09-public-tariff-estimate.md) | Booking price estimate from a public tariff RPC | sql/flutter | M | none | done |
 | [SEC-10](SEC-10-server-withdrawal-limit.md) | Server rule: withdrawal <= expected cash | sql | S | none | blocked: needs user decision |
 | [OPS-02](OPS-02-smoke-gotrue-lockout-hook.md) | Real smoke: GoTrue lockout hook | ops | S | stack | todo (manual) |
 | [OPS-03](OPS-03-smoke-lpr-rtsp-systemd.md) | Real smoke: LPR `--config` with RTSP camera + systemd | ops | M | hardware | todo (manual) |

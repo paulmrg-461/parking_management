@@ -89,6 +89,10 @@ void main() {
     expect(routeForNotification(_n('waitlist_offer')), '/reservations');
   });
 
+  test('Success: a low rating opens the satisfaction report', () {
+    expect(routeForNotification(_n('feedback_low')), '/satisfaction');
+  });
+
   test('Success: cash_anomaly routes to /anomalies', () {
     expect(routeForNotification(_n('cash_anomaly')), '/anomalies');
   });

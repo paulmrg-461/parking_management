@@ -1,6 +1,6 @@
 # I18N-03: edit the business timezone from the app
 
-Priority P3 | Size M | Depends on: none | Status: todo
+Priority P3 | Size M | Depends on: none | Status: done
 
 ## Goal
 A lot admin can pick the lot's `business_timezone` (IANA name) in Ajustes.

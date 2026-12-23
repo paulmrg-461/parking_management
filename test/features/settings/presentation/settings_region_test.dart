@@ -136,4 +136,59 @@ void main() {
     expect(_dropdown<Country>(tester, 'settings_country').onChanged, isNull);
     expect(find.byKey(const Key('settings_region_note')), findsOneWidget);
   });
+
+  testWidgets('Success: the time zone is saved after confirming', (
+    tester,
+  ) async {
+    final repo = FakeParkingSettingsRepository(
+      const ParkingSettings(
+        name: 'Manaus',
+        country: 'BR',
+        currency: 'BRL',
+        businessTimezone: 'America/Sao_Paulo',
+      ),
+    );
+    await _pump(tester, repo);
+
+    await _pick(tester, 'settings_timezone', 'Manaus (America)');
+    await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('hora de corte del día'), findsOneWidget);
+    await tester.tap(find.text('Guardar de todos modos'));
+    await tester.pumpAndSettle();
+
+    expect(repo.settings.businessTimezone, 'America/Manaus');
+  });
+
+  testWidgets('Success: a new country moves only a default time zone', (
+    tester,
+  ) async {
+    final repo = FakeParkingSettingsRepository(
+      const ParkingSettings(name: 'A', businessTimezone: 'America/Bogota'),
+    );
+    await _pump(tester, repo);
+    await _pick(tester, 'settings_country', 'Brasil');
+    await _save(tester);
+    expect(repo.settings.businessTimezone, 'America/Sao_Paulo');
+
+    await _pick(tester, 'settings_timezone', 'Manaus (America)');
+    await _pick(tester, 'settings_country', 'Estados Unidos');
+    await _save(tester);
+    expect(repo.settings.businessTimezone, 'America/Manaus');
+  });
+
+  testWidgets('Security: offline, the time zone cannot change', (tester) async {
+    final repo = FakeParkingSettingsRepository(_colombian)
+      ..regionError = const NetworkFailure('offline');
+    await _pump(tester, repo);
+
+    expect(_dropdown<String>(tester, 'settings_timezone').onChanged, isNull);
+  });
+
+  test('Security: an unknown zone is never written back', () {
+    expect(
+      const ParkingSettings().toPayload().containsKey('business_timezone'),
+      isFalse,
+    );
+  });
 }

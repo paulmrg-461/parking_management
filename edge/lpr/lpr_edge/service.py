@@ -20,7 +20,7 @@ import numpy as np
 
 from .capture import Frame
 from .gateway import GatewayClient, NonRetryableError, RetryableError
-from .health import heartbeat_payload
+from .health import LatencyWindow, heartbeat_payload
 from .models import PlateDetector, PlateOcr
 from .outbox import Outbox
 from .postprocess import PlateRules, normalize
@@ -52,6 +52,8 @@ class Service:
     encoder: Callable[[np.ndarray], bytes] | None = None
     counters: Counters = field(default_factory=Counters)
     wall: Callable[[], float] = time.time
+    monotonic: Callable[[], float] = time.monotonic
+    latency: LatencyWindow = field(default_factory=LatencyWindow)
     _previous_gray: np.ndarray | None = field(default=None, init=False)
     _frame_index: int = field(default=0, init=False)
     _started: float = field(default_factory=time.monotonic, init=False)
@@ -74,7 +76,7 @@ class Service:
         crop, origin = self.sampler.crop_with_origin(frame.image)
         boxes = [
             box.translate(origin[0], origin[1])
-            for box in self.detector.detect(crop)
+            for box in self._detect(crop)
         ]
         tracks = self.tracker.update(boxes, self._frame_index)
         plate = None
@@ -94,6 +96,12 @@ class Service:
                 self.tracker.offer_snapshot(track, jpeg, score)
             self._enqueue(track.id, candidate, confidence)
         return plate
+
+    def _detect(self, crop: np.ndarray) -> list[Box]:
+        started = self.monotonic()
+        boxes = self.detector.detect(crop)
+        self.latency.add((self.monotonic() - started) * 1000)
+        return boxes
 
     def drain(self, now: float) -> int:
         """Send due rows oldest first; returns how many left the queue.
@@ -139,7 +147,7 @@ class Service:
             queue_depth=self.outbox.depth(),
             dropped=self.counters.dropped,
             fps=fps,
-            detector_ms_p95=0.0,
+            detector_ms_p95=self.latency.p95(),
             now=datetime.fromtimestamp(self.wall(), tz=timezone.utc),
         )
 

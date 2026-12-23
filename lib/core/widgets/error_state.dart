@@ -34,8 +34,15 @@ class ErrorState extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (compact) {
-      return Padding(
+      return Container(
         padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(
+            color: scheme.error.withValues(alpha: 0.18),
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

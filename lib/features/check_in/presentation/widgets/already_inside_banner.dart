@@ -22,11 +22,22 @@ class AlreadyInsideBanner extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: Space.sm),
+      child: Container(
+        margin: const EdgeInsets.only(top: Space.sm),
+        padding: const EdgeInsets.fromLTRB(
+          Space.sm,
+          Space.xs,
+          Space.xs,
+          Space.xs,
+        ),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.errorContainer.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: error.withValues(alpha: 0.2)),
+        ),
         child: Row(
           children: [
-            Icon(Icons.info_outline, size: 18, color: error),
+            Icon(Icons.info_outline, size: Layout.navIcon, color: error),
             const SizedBox(width: Space.sm),
             Expanded(
               child: Text(
