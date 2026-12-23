@@ -32,6 +32,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Notification labels**: waitlist, cash anomaly, invoicing, device and bay
   alerts showed the generic "Aviso"; the filter listed "Lista de espera"
   twice, each matching half of the events.
+- **Roles and lots of new accounts** (`0172`): GoTrue writes `app_metadata`
+  after inserting the user, so on a fresh install the first admin was neither
+  platform admin nor lot admin, and a user created for another lot also got
+  into lot 1. `supabase/tests/bootstrap_admin.sh` checks it with a real GoTrue.
+- **CI reaches the tests again**: `flutter analyze` failed on SDK deprecation
+  infos before any test ran; only errors and warnings are fatal now. CI also
+  runs on `develop`.
 - **LPR edge**: the heartbeat reports the measured detector p95 (EDG-02) and
   `Retry-After` is honoured as an HTTP date too (EDG-03).
 - CI pins PlatformIO 6.2.0 (OPS-07).
