@@ -105,6 +105,11 @@ jobs:
         run: |
           cp .env.example .env
           sh supabase/generate-env.sh
+          # Throwaway key: without one the barrier routes answer 503 by design.
+          key=$(sh edge/barrier/tools/gen_command_key.sh | grep '^BARRIER_COMMAND_SIGNING_KEY=')
+          grep -v '^BARRIER_COMMAND_SIGNING_KEY=' .env > .env.next
+          echo "$key" >> .env.next
+          mv .env.next .env
 
       - name: Start the stack
         run: docker compose up -d
