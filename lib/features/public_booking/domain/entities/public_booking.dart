@@ -256,6 +256,31 @@ class PublicBookingAvailability extends Equatable {
   ];
 }
 
+/// Reference price of a stay that starts now (`rpc/public_booking_estimate`).
+class BookingEstimate extends Equatable {
+  const BookingEstimate({
+    required this.minutes,
+    required this.amount,
+    required this.currency,
+  });
+
+  final int minutes;
+
+  /// Minor units of [currency].
+  final int amount;
+  final String currency;
+
+  factory BookingEstimate.fromJson(Map<String, dynamic> json) =>
+      BookingEstimate(
+        minutes: (json['minutes'] as num).toInt(),
+        amount: (json['amount'] as num).toInt(),
+        currency: json['currency'] as String? ?? 'COP',
+      );
+
+  @override
+  List<Object?> get props => [minutes, amount, currency];
+}
+
 /// Confirmed public hold (`rpc/public_create_reservation`).
 class PublicReservation extends Equatable {
   const PublicReservation({

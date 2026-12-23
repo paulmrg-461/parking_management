@@ -7008,4 +7008,30 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get bookingErrorPhoneBr =>
       'Ingresa un celular brasileño válido: DDD + 9 dígitos.';
+
+  @override
+  String bookingEstimate(int hours, String amount) {
+    return 'Estimado por $hours h: $amount';
+  }
+
+  @override
+  String get bookingEstimateNote =>
+      'Valor de referencia si entras ahora. El cobro final depende del tiempo real de estadía.';
+
+  @override
+  String get notifTypeFeedbackLow => 'Calificación baja';
+
+  @override
+  String get settingsTimezone => 'Zona horaria';
+
+  @override
+  String get settingsTimezoneHint =>
+      'Define a qué día pertenece cada movimiento en reportes, tarifas nocturnas y mensualidades.';
+
+  @override
+  String get settingsSensitiveTimezone =>
+      'Cambiar la zona horaria mueve la hora de corte del día: los reportes y las tarifas nocturnas se calcularán con la nueva zona.';
+
+  @override
+  String get errorInvalidTimezone => 'Zona horaria no válida.';
 }

@@ -23,6 +23,7 @@ class PublicBookingState extends Equatable {
     this.lookupDone = false,
     this.lookupResult,
     this.lookupFailure,
+    this.estimate,
   });
 
   final PublicBookingStatus status;
@@ -51,6 +52,10 @@ class PublicBookingState extends Equatable {
   final PublicReservation? lookupResult;
   final Failure? lookupFailure;
 
+  /// Reference price for the chosen vehicle and duration; null while unknown
+  /// (nothing chosen, no tariff, or the call failed).
+  final BookingEstimate? estimate;
+
   PublicBookingState copyWith({
     PublicBookingStatus? status,
     PublicBookingAvailability? availability,
@@ -69,6 +74,8 @@ class PublicBookingState extends Equatable {
     bool clearLookupResult = false,
     Failure? lookupFailure,
     bool clearLookupFailure = false,
+    BookingEstimate? estimate,
+    bool clearEstimate = false,
   }) => PublicBookingState(
     status: status ?? this.status,
     availability: availability ?? this.availability,
@@ -88,6 +95,7 @@ class PublicBookingState extends Equatable {
     lookupFailure: clearLookupFailure
         ? null
         : (lookupFailure ?? this.lookupFailure),
+    estimate: clearEstimate ? null : (estimate ?? this.estimate),
   );
 
   @override
@@ -104,6 +112,7 @@ class PublicBookingState extends Equatable {
     lookupDone,
     lookupResult,
     lookupFailure,
+    estimate,
   ];
 }
 
@@ -113,6 +122,9 @@ class PublicBookingCubit extends ResilientCubit<PublicBookingState> {
 
   final PublicBookingRepository _repository;
   int _lotId = 1;
+
+  /// Bumped per estimate request, so a slow answer never replaces a newer one.
+  int _estimateRequest = 0;
 
   /// What the customer already sent, so the hold can be cancelled without
   /// asking again (the RPC needs id + plate + phone).
@@ -170,6 +182,25 @@ class PublicBookingCubit extends ResilientCubit<PublicBookingState> {
       }
     } on Failure {
       // Keep what the customer is looking at.
+    }
+  }
+
+  /// Prices a stay of [hours] for [categoryId]. Informational: a failure
+  /// hides the estimate and never blocks the booking.
+  Future<void> estimate({required int categoryId, required int hours}) async {
+    final request = ++_estimateRequest;
+    emit(state.copyWith(clearEstimate: true));
+    try {
+      final estimate = await _repository.estimate(
+        lotId: _lotId,
+        categoryId: categoryId,
+        minutes: hours * Duration.minutesPerHour,
+      );
+      if (request == _estimateRequest) {
+        emit(state.copyWith(estimate: estimate));
+      }
+    } on Failure {
+      // The form works without a price.
     }
   }
 

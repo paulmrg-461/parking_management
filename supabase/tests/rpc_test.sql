@@ -3742,7 +3742,7 @@ reset role;
 do $$
 begin
     if exists (
-        select 1 from public.whatsapp_messages where to_phone = '3004445566'
+        select 1 from public.whatsapp_messages where to_phone = '573004445566'
     ) then
         raise exception 'a message was queued with whatsapp_auto off';
     end if;
@@ -3767,7 +3767,7 @@ declare
 begin
     select * into queued
       from public.whatsapp_messages
-     where to_phone = '3004445577';
+     where to_phone = '573004445577';
     if not found then
         raise exception 'the confirmation was not queued';
     end if;
@@ -3866,14 +3866,14 @@ begin
     end if;
     if not exists (
         select 1 from public.whatsapp_messages
-         where to_phone = '3002221133'
+         where to_phone = '573002221133'
            and template = 'reservation_reminder'
            and jsonb_array_length(params) = 4
     ) then
         raise exception 'the reminder was not queued';
     end if;
     if exists (
-        select 1 from public.whatsapp_messages where to_phone = '3002221144'
+        select 1 from public.whatsapp_messages where to_phone = '573002221144'
     ) then
         raise exception 'a hold outside the window was reminded';
     end if;
@@ -3947,7 +3947,7 @@ begin
 
     if not exists (
         select 1 from public.whatsapp_messages
-         where to_phone = '3007778899'
+         where to_phone = '573007778899'
            and template = 'reservation_cancelled'
            and jsonb_array_length(params) = 3
     ) then
@@ -18734,8 +18734,8 @@ begin
        and p.prosecdef
        and has_function_privilege('anon', p.oid, 'execute')
        and p.proname <> all (array[
-           'public_availability', 'public_cancel_reservation',
-           'public_claim_waitlist', 'public_create_reservation',
+           'public_availability', 'public_booking_estimate',
+           'public_cancel_reservation', 'public_claim_waitlist', 'public_create_reservation',
            'public_feedback_session', 'public_feedback_session_by_token',
         'public_join_waitlist',
            'public_leave_waitlist', 'public_lot_profile',
@@ -21273,6 +21273,327 @@ begin
     update public.parking_settings set currency = 'COP' where lot_id = lot;
     if (select shortage_min_amount from public.anomaly_settings where lot_id = lot) <> 5000 then
         raise exception 'ccy: the anomaly settings row was not created';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- WhatsApp numbers carry the lot's dial code (0168).
+-- ===========================================================================
+do $$
+declare
+    lot integer := (select id from public.parking_lots where code = 'CUR2');
+    stored text;
+    sample record;
+begin
+    for sample in
+        select * from (values
+            ('CO', '3001112233', '573001112233'),
+            ('CO', '573001112233', '573001112233'),
+            ('US', '2125550123', '12125550123'),
+            ('US', '12125550123', '12125550123'),
+            ('BR', '11987654321', '5511987654321'),
+            ('BR', '5511987654321', '5511987654321'),
+            -- A foreign number is kept: guessing would send it elsewhere.
+            ('CO', '447911123456', '447911123456')
+        ) as t(country, given, expected)
+    loop
+        update public.parking_settings set country = sample.country where lot_id = lot;
+        insert into public.whatsapp_messages (lot_id, to_phone, template)
+        values (lot, sample.given, 'reservation_confirmed')
+        returning to_phone into stored;
+        if stored <> sample.expected then
+            raise exception 'dial: % % was stored as %, expected %',
+                sample.country, sample.given, stored, sample.expected;
+        end if;
+    end loop;
+    update public.parking_settings set country = 'CO' where lot_id = lot;
+end $$;
+
+-- The per-recipient ceiling counts national and international forms together.
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000d2', 'dialcode', 'Dial code', 'operator')
+on conflict (username) do nothing;
+update public.parking_settings set whatsapp_auto = true where lot_id = 1;
+set local request.headers = '{"x-lot-id":"1"}';
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d2';
+do $$
+begin
+    for i in 1..3 loop
+        perform public.enqueue_whatsapp_message('3019998877', 'receipt');
+    end loop;
+    for i in 1..2 loop
+        perform public.enqueue_whatsapp_message('573019998877', 'receipt');
+    end loop;
+    begin
+        perform public.enqueue_whatsapp_message('3019998877', 'receipt');
+        raise exception 'dial: a national number bypassed the recipient ceiling';
+    exception when others then
+        if sqlerrm not like '%WhatsappRateLimitError%' then raise; end if;
+    end;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- A low rating alerts the admins of the lot, and only them (0169).
+-- ===========================================================================
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000d3', 'lowadmin', 'Low admin', 'operator'),
+       ('00000000-0000-0000-0000-0000000000d4', 'lowother', 'Other admin', 'operator')
+on conflict (username) do nothing;
+insert into public.lot_members (user_id, lot_id, role)
+select u.id, 1, case when u.username = 'lowadmin' then 'admin' else 'operator' end
+  from public.users u where u.username in ('lowadmin', 'lowother', 'dialcode')
+on conflict (user_id, lot_id) do update set role = excluded.role;
+insert into public.lot_members (user_id, lot_id, role)
+select u.id, (select id from public.parking_lots where code = 'CUR2'), 'admin'
+  from public.users u where u.username = 'lowother'
+on conflict (user_id, lot_id) do update set role = excluded.role;
+
+insert into public.vehicles (plate, category_id)
+select 'LOWFB' || g, (select id from public.categories where lot_id = 1 order by id limit 1)
+  from generate_series(1, 2) g;
+insert into public.parking_sessions
+    (vehicle_id, operator_id, lot_id, entry_time, exit_time, status, amount_charged)
+select v.id, 1, 1, now() - interval '3 hours', now() - interval '1 hour', 'closed', 5000
+  from public.vehicles v where v.plate in ('LOWFB1', 'LOWFB2');
+do $$
+begin
+    perform set_config('test.low_bad', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'LOWFB1'), true);
+    perform set_config('test.low_good', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'LOWFB2'), true);
+end $$;
+
+set local role anon;
+do $$
+begin
+    perform public.public_submit_feedback_by_token(
+        current_setting('test.low_bad'), 3, 'Mucha demora');
+    perform public.public_submit_feedback_by_token(
+        current_setting('test.low_good'), 4, 'Bien');
+end $$;
+reset role;
+do $$
+declare
+    alert public.notifications%rowtype;
+begin
+    select n.* into alert
+      from public.notifications n
+      join public.users u on u.id = n.user_id
+     where n.type = 'feedback_low' and n.data ->> 'plate' = 'LOWFB1'
+       and u.username = 'lowadmin';
+    if not found then
+        raise exception 'low: the lot admin was not alerted';
+    end if;
+    if alert.lot_id <> 1 or (alert.data ->> 'rating')::integer <> 3
+       or alert.body not like '%Mucha demora%' then
+        raise exception 'low: wrong alert: %', to_jsonb(alert);
+    end if;
+    if exists (
+        select 1 from public.notifications n
+          join public.users u on u.id = n.user_id
+         where n.type = 'feedback_low' and n.data ->> 'plate' = 'LOWFB1'
+           and u.username in ('lowother', 'dialcode')
+    ) then
+        raise exception 'low: an operator or another lot''s admin was alerted';
+    end if;
+    if exists (
+        select 1 from public.notifications
+         where type = 'feedback_low' and data ->> 'plate' = 'LOWFB2'
+    ) then
+        raise exception 'low: a good rating raised an alert';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- Public price estimate (0170): same figure as the desk, nothing else leaks.
+-- ===========================================================================
+insert into public.categories (name, lot_id)
+select c.name, l.id
+  from public.parking_lots l,
+       (values ('estcar'), ('estfree')) as c(name)
+ where l.code = 'CUR2';
+insert into public.tariffs (category_id, lot_id, type, amount, start_time, end_time, active)
+select c.id, c.lot_id, t.type, t.amount, t.start_time, t.end_time, true
+  from public.categories c,
+       (values ('hourly', 5000, null, null),
+               ('nightly', 3000, '18:00', '06:00'),
+               ('daily', 30000, null, null)) as t(type, amount, start_time, end_time)
+ where c.name = 'estcar';
+do $$
+begin
+    perform set_config('test.est_lot',
+        (select id::text from public.parking_lots where code = 'CUR2'), true);
+    perform set_config('test.est_cat',
+        (select id::text from public.categories where name = 'estcar'), true);
+    perform set_config('test.est_free',
+        (select id::text from public.categories where name = 'estfree'), true);
+    -- What the desk would charge for an hour, a night and a whole day.
+    perform set_config('test.est_' || m, public.fare_breakdown(
+        current_setting('test.est_cat')::integer,
+        now(), now() + m * interval '1 minute', false) ->> 'amount', true)
+      from unnest(array[60, 720, 1440]) m;
+end $$;
+
+set local role anon;
+do $$
+declare
+    lot integer := current_setting('test.est_lot')::integer;
+    cat integer := current_setting('test.est_cat')::integer;
+    minutes integer;
+    estimate jsonb;
+    bad record;
+begin
+    foreach minutes in array array[60, 720, 1440] loop
+        estimate := public.public_booking_estimate(lot, cat, minutes);
+        if (estimate ->> 'amount')::integer
+               <> current_setting('test.est_' || minutes)::integer
+           or (estimate ->> 'amount')::integer <= 0
+           or estimate ->> 'currency' <> 'COP'
+           or (estimate ->> 'minutes')::integer <> minutes then
+            raise exception 'est: % minutes: % vs desk %',
+                minutes, estimate, current_setting('test.est_' || minutes);
+        end if;
+    end loop;
+
+    if public.public_booking_estimate(
+        lot, current_setting('test.est_free')::integer, 60) is not null then
+        raise exception 'est: a category without tariff got a price';
+    end if;
+
+    for bad in
+        select * from (values
+            (lot, cat, 0, 'InvalidDurationError'),
+            (lot, cat, 1441, 'InvalidDurationError'),
+            (lot, cat, null, 'InvalidDurationError'),
+            (999999, cat, 60, 'LotNotFoundError'),
+            -- A category is only priced through its own lot.
+            (1, cat, 60, 'CategoryNotFoundError')
+        ) as t(lot_id, category_id, minutes, error)
+    loop
+        begin
+            perform public.public_booking_estimate(bad.lot_id, bad.category_id, bad.minutes);
+            raise exception 'est: accepted %', to_jsonb(bad);
+        exception when others then
+            if sqlerrm <> bad.error then raise; end if;
+        end;
+    end loop;
+end $$;
+reset role;
+
+-- An active surcharge moves the estimate as it would move the hold's price.
+do $$
+declare
+    lot integer := current_setting('test.est_lot')::integer;
+    cat integer := current_setting('test.est_cat')::integer;
+    base integer := current_setting('test.est_60')::integer;
+    lock jsonb;
+begin
+    update public.parking_settings set pricing_enabled = true where lot_id = lot;
+    lock := public.pricing_lock_for(lot, cat, now(), true);
+    if (public.public_booking_estimate(lot, cat, 60) ->> 'amount')::integer
+           <> coalesce(public.pricing_apply(lock, base), base) then
+        raise exception 'est: the estimate ignores dynamic pricing';
+    end if;
+    update public.parking_settings set pricing_enabled = false where lot_id = lot;
+end $$;
+
+-- ===========================================================================
+-- business_timezone accepts only real region zones (0171).
+-- ===========================================================================
+do $$
+declare
+    lot integer := (select id from public.parking_lots where code = 'CUR2');
+    zone text;
+begin
+    foreach zone in array array['America/Manaus', 'America/Chicago', 'UTC', 'America/Bogota'] loop
+        update public.parking_settings set business_timezone = zone where lot_id = lot;
+    end loop;
+    foreach zone in array array['America/Nowhere', 'EST', 'posix/America/Bogota', 'Etc/GMT+5', ''] loop
+        begin
+            update public.parking_settings set business_timezone = zone where lot_id = lot;
+            raise exception 'tz: % was accepted', zone;
+        exception when others then
+            if sqlerrm <> 'InvalidTimezoneError' then raise; end if;
+        end;
+    end loop;
+
+    -- The country default still follows, and an explicit choice still wins.
+    update public.parking_settings set country = 'BR' where lot_id = lot;
+    if (select business_timezone from public.parking_settings where lot_id = lot)
+           <> 'America/Sao_Paulo' then
+        raise exception 'tz: the country default was not applied';
+    end if;
+    update public.parking_settings
+       set country = 'US', business_timezone = 'America/Denver' where lot_id = lot;
+    if (select business_timezone from public.parking_settings where lot_id = lot)
+           <> 'America/Denver' then
+        raise exception 'tz: the explicit zone was overwritten';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- GoTrue writes app_metadata in a second statement (0172).
+-- ===========================================================================
+reset role;
+set local request.jwt.claim.sub = '';
+do $$
+declare
+    lot2 integer := (select id from public.parking_lots where code = 'INIT2');
+    uid uuid := '00000000-0000-0000-0000-0000000000e1';
+    member record;
+begin
+    insert into auth.users (id, email) values (uid, 'twostep@parking.local');
+    update auth.users
+       set raw_app_meta_data = jsonb_build_object('role', 'admin', 'initial_lot_id', lot2)
+     where id = uid;
+    select count(*) as total, min(lm.lot_id) as lot, min(lm.role) as role,
+           bool_or(u.is_platform_admin) as platform
+      into member
+      from public.users u join public.lot_members lm on lm.user_id = u.id
+     where u.auth_user_id = uid;
+    if member.total <> 1 or member.lot <> lot2 or member.role <> 'admin' then
+        raise exception 'twostep: wrong membership: %', to_jsonb(member);
+    end if;
+    -- Another admin already owns this installation.
+    if member.platform then
+        raise exception 'twostep: a later admin became platform admin';
+    end if;
+
+    -- Once created, a metadata change never touches memberships or ownership.
+    perform set_config('app.creating_auth_user', '', true);
+    insert into public.lot_members (user_id, lot_id, role)
+    select id, 1, 'operator' from public.users where auth_user_id = uid;
+    update auth.users
+       set raw_app_meta_data = jsonb_build_object('role', 'admin') where id = uid;
+    if (select count(*) from public.lot_members lm
+          join public.users u on u.id = lm.user_id where u.auth_user_id = uid) <> 2 then
+        raise exception 'twostep: a later update rewrote the memberships';
+    end if;
+end $$;
+
+-- A profile that predates its account keeps the lots it already had.
+do $$
+declare
+    uid uuid := '00000000-0000-0000-0000-0000000000e2';
+begin
+    insert into public.users (username, display_name, role)
+    values ('claimed', 'Claimed', 'operator');
+    insert into public.lot_members (user_id, lot_id, role)
+    select u.id, l.id, 'operator' from public.users u, public.parking_lots l
+     where u.username = 'claimed' and l.code = 'INIT2'
+    on conflict do nothing;
+    insert into auth.users (id, email) values (uid, 'claimed@parking.local');
+    update auth.users set raw_app_meta_data = '{"role": "operator"}'::jsonb where id = uid;
+    if not exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+          join public.parking_lots l on l.id = lm.lot_id
+         where u.auth_user_id = uid and l.code = 'INIT2'
+    ) then
+        raise exception 'claimed: an existing membership was dropped';
     end if;
 end $$;
 rollback;

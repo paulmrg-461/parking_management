@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/public_booking/application/public_booking_cubit.dart';
@@ -294,5 +296,54 @@ void main() {
     expect(cubit.state.reservation, isNull);
     expect(cubit.state.actionFailure?.code, 'CaptchaFailedError');
     expect(repository.lastCaptchaToken, 'forged');
+  });
+
+  test('Success: the estimate prices the chosen vehicle and hours', () async {
+    final repository = FakePublicBookingRepository()
+      ..availabilityToReturn = sampleAvailability();
+    final cubit = PublicBookingCubit(repository);
+    await cubit.load(1);
+
+    await cubit.estimate(categoryId: 2, hours: 4);
+
+    expect(repository.estimateRequests.single, (categoryId: 2, minutes: 240));
+    expect(cubit.state.estimate?.amount, 20000);
+  });
+
+  test('Failure: a failed estimate hides the price, not the form', () async {
+    final repository = FakePublicBookingRepository()
+      ..availabilityToReturn = sampleAvailability();
+    final cubit = PublicBookingCubit(repository);
+    await cubit.load(1);
+    await cubit.estimate(categoryId: 2, hours: 1);
+
+    repository.estimateError = const NetworkFailure('offline');
+    await cubit.estimate(categoryId: 2, hours: 2);
+
+    expect(cubit.state.estimate, isNull);
+    expect(cubit.state.actionFailure, isNull);
+    expect(cubit.state.status, PublicBookingStatus.loaded);
+  });
+
+  test('Failure: a slow answer never replaces a newer estimate', () async {
+    final slow = Completer<BookingEstimate?>();
+    final repository = FakePublicBookingRepository()
+      ..availabilityToReturn = sampleAvailability()
+      ..onEstimate = (minutes) => minutes == 60
+          ? slow.future
+          : Future.value(
+              BookingEstimate(minutes: minutes, amount: 999, currency: 'COP'),
+            );
+    final cubit = PublicBookingCubit(repository);
+    await cubit.load(1);
+
+    final first = cubit.estimate(categoryId: 2, hours: 1);
+    await cubit.estimate(categoryId: 2, hours: 8);
+    slow.complete(
+      const BookingEstimate(minutes: 60, amount: 1, currency: 'COP'),
+    );
+    await first;
+
+    expect(cubit.state.estimate?.minutes, 480);
   });
 }

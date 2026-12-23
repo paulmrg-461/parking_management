@@ -7,6 +7,12 @@ import '../domain/entities/public_booking.dart';
 abstract class PublicBookingRemoteDataSource {
   Future<PublicBookingAvailability?> availability(int lotId);
 
+  Future<BookingEstimate?> estimate({
+    required int lotId,
+    required int categoryId,
+    required int minutes,
+  });
+
   Future<PublicReservation?> lookup({
     required int lotId,
     required int reservationId,
@@ -64,6 +70,29 @@ class SupabasePublicBookingRemoteDataSource
         logoUrl: logoUrl,
         coverUrl: coverUrl,
       );
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Future<BookingEstimate?> estimate({
+    required int lotId,
+    required int categoryId,
+    required int minutes,
+  }) async {
+    try {
+      final result = await _client.rpc(
+        'public_booking_estimate',
+        params: {
+          'p_lot_id': lotId,
+          'p_category_id': categoryId,
+          'p_minutes': minutes,
+        },
+      );
+      return result is Map
+          ? BookingEstimate.fromJson(Map<String, dynamic>.from(result))
+          : null;
     } catch (error) {
       throw mapSupabaseError(error);
     }

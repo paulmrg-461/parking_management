@@ -1,6 +1,6 @@
 # SEC-14: PBKDF2 PIN hashing blocks the UI thread on web
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 Offline-PIN hashing/verification does not freeze the web UI.

@@ -1,6 +1,6 @@
 # EDG-03: Parse the HTTP-date form of `Retry-After`
 
-Priority P2 | Size S | Depends on: none | Status: todo
+Priority P2 | Size S | Depends on: none | Status: done
 
 ## Goal
 The LPR gateway client honors `Retry-After: Wed, 21 Oct 2026 07:28:00 GMT`

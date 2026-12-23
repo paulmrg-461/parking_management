@@ -12,6 +12,14 @@ class PublicBookingRepositoryImpl implements PublicBookingRepository {
       _remote.availability(lotId);
 
   @override
+  Future<BookingEstimate?> estimate({
+    required int lotId,
+    required int categoryId,
+    required int minutes,
+  }) =>
+      _remote.estimate(lotId: lotId, categoryId: categoryId, minutes: minutes);
+
+  @override
   Future<PublicReservation?> lookup({
     required int lotId,
     required int reservationId,

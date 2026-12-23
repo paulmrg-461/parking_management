@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/l10n/region_labels.dart';
 import '../../../../core/money/currency.dart';
+import '../../../../core/region/business_timezones.dart';
 import '../../../../core/region/country.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../domain/entities/region_status.dart';
 
-/// Country and currency pickers. Both need the server's [region] (online):
+/// Country, currency and time zone pickers. All need the server's [region] (online):
 /// the currency is locked once the lot has amounts in it, and neither may
 /// leave Colombia/COP while electronic invoicing is on.
 class SettingsRegionFields extends StatelessWidget {
@@ -15,18 +16,22 @@ class SettingsRegionFields extends StatelessWidget {
     super.key,
     required this.country,
     required this.currency,
+    required this.timezone,
     required this.region,
     required this.onCountry,
     required this.onCurrency,
+    required this.onTimezone,
   });
 
   final String country;
   final String currency;
+  final String timezone;
 
   /// `null` = unknown (offline or not loaded): pickers stay disabled.
   final RegionStatus? region;
   final ValueChanged<Country> onCountry;
   final ValueChanged<Currency> onCurrency;
+  final ValueChanged<String> onTimezone;
 
   bool get _regionEditable => region != null && !region!.fiscalEnabled;
 
@@ -83,6 +88,13 @@ class SettingsRegionFields extends StatelessWidget {
             onChanged: _currencyEditable ? _pickCurrency : null,
           ),
         ),
+        const SizedBox(height: Space.md),
+        _TimezoneField(
+          country: Country.fromCode(country),
+          timezone: timezone,
+          // Invoicing pins the country, not the zone.
+          onTimezone: region == null ? null : onTimezone,
+        ),
         if (note != null) ...[
           const SizedBox(height: Space.sm),
           _RegionNote(key: const Key('settings_region_note'), text: note),
@@ -118,6 +130,59 @@ class SettingsRegionFields extends StatelessWidget {
       return l10n.settingsCurrencyLocked(reasons);
     }
     return null;
+  }
+}
+
+class _TimezoneField extends StatelessWidget {
+  const _TimezoneField({
+    required this.country,
+    required this.timezone,
+    required this.onTimezone,
+  });
+
+  final Country country;
+  final String timezone;
+  final ValueChanged<String>? onTimezone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final pick = onTimezone;
+    return KeyedSubtree(
+      key: ValueKey('timezone-${country.code}-$timezone'),
+      child: DropdownButtonFormField<String>(
+        key: const Key('settings_timezone'),
+        isExpanded: true,
+        initialValue: timezone.isEmpty ? null : timezone,
+        decoration: InputDecoration(
+          labelText: l10n.settingsTimezone,
+          helperText: l10n.settingsTimezoneHint,
+          helperMaxLines: 3,
+        ),
+        items: [
+          for (final zone in businessTimezonesFor(country, current: timezone))
+            DropdownMenuItem(value: zone, child: Text(_label(zone))),
+        ],
+        onChanged: pick == null
+            ? null
+            : (value) {
+                if (value != null) {
+                  pick(value);
+                }
+              },
+      ),
+    );
+  }
+
+  /// `America/Sao_Paulo` -> `Sao Paulo (America)`: the city is what an admin
+  /// recognises.
+  static String _label(String zone) {
+    final slash = zone.indexOf('/');
+    if (slash < 0) {
+      return zone;
+    }
+    final city = zone.substring(slash + 1).replaceAll('_', ' ');
+    return '$city (${zone.substring(0, slash)})';
   }
 }
 

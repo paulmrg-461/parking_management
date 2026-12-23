@@ -17,6 +17,7 @@ String? routeForNotification(AppNotification notification) {
     'waitlist_joined' ||
     'waitlist_offer' => '/reservations',
     'cash_anomaly' => '/anomalies',
+    'feedback_low' => '/satisfaction',
     'fiscal_document_failed' || 'fiscal_resolution_low' => '/invoicing',
     'device_offline' || 'device_online' || 'device_auth_failed' => '/devices',
     'lpr_pending' || 'lpr_exit' || 'lpr_blacklisted' => '/gate',

@@ -449,6 +449,7 @@ class ParkingSettingsAdapter extends TypeAdapter<ParkingSettings> {
       legalPolicy: fields[14] == null ? '' : fields[14] as String,
       currency: fields[15] == null ? 'COP' : fields[15] as String,
       country: fields[28] == null ? 'CO' : fields[28] as String,
+      businessTimezone: fields[29] == null ? '' : fields[29] as String,
       minAppVersion: fields[16] == null ? '' : fields[16] as String,
       policePhone: fields[17] == null ? '' : fields[17] as String,
       onlinePaymentsEnabled: fields[22] == null ? false : fields[22] as bool,
@@ -468,7 +469,7 @@ class ParkingSettingsAdapter extends TypeAdapter<ParkingSettings> {
   @override
   void write(BinaryWriter writer, ParkingSettings obj) {
     writer
-      ..writeByte(29)
+      ..writeByte(30)
       ..writeByte(0)
       ..write(obj.name)
       ..writeByte(1)
@@ -526,7 +527,9 @@ class ParkingSettingsAdapter extends TypeAdapter<ParkingSettings> {
       ..writeByte(27)
       ..write(obj.passRenewalCadence)
       ..writeByte(28)
-      ..write(obj.country);
+      ..write(obj.country)
+      ..writeByte(29)
+      ..write(obj.businessTimezone);
   }
 
   @override

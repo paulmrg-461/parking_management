@@ -228,7 +228,7 @@ class _StaleDashboardNotice extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Container(
       padding: const EdgeInsets.fromLTRB(
-        Space.md,
+        Space.sm,
         Space.xs,
         Space.xs,
         Space.xs,
@@ -240,10 +240,18 @@ class _StaleDashboardNotice extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 18,
-            color: scheme.onSurfaceVariant,
+          Container(
+            width: Layout.iconTileSm,
+            height: Layout.iconTileSm,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Icon(
+              Icons.cloud_off_outlined,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: Space.sm),
           Expanded(

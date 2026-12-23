@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -68,16 +69,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ('check_in', context.l10n.notifTypeCheckIn),
                   ('check_out', context.l10n.notifTypeCheckOut),
                   ('monthly_pass', context.l10n.notifTypePassExpiring),
-                  (
-                    'pass_renewal_paid',
-                    context.l10n.notifTypePassRenewalPaid,
-                  ),
+                  ('pass_renewal_paid', context.l10n.notifTypePassRenewalPaid),
                   ('overstay', context.l10n.notifTypeOverstay),
                   ('shift_closed', context.l10n.notifTypeShiftClosed),
                   ('public_reservation', context.l10n.notifTypeReservation),
-                  ('waitlist_joined', context.l10n.notifTypeWaitlist),
-                  ('waitlist_offer', context.l10n.notifTypeWaitlist),
+                  ('waitlist', context.l10n.notifTypeWaitlist),
                   ('cash_anomaly', context.l10n.notifTypeCashAnomaly),
+                  ('feedback_low', context.l10n.notifTypeFeedbackLow),
                   (
                     'fiscal_document_failed',
                     context.l10n.notifTypeFiscalFailed,
@@ -248,6 +246,9 @@ class _InboxState extends State<_Inbox> {
     final type = widget.type;
     if (type == null) {
       return true;
+    }
+    if (type == 'waitlist') {
+      return item.type == 'waitlist_joined' || item.type == 'waitlist_offer';
     }
     if (type == 'monthly_pass') {
       return item.type == 'monthly_pass_expiring' ||
@@ -565,6 +566,15 @@ class _NotificationTile extends StatelessWidget {
         'overstay' => l10n.notifTypeOverstay,
         'shift_closed' => l10n.notifTypeShiftClosed,
         'public_reservation' => l10n.notifTypeReservation,
+        'waitlist_joined' || 'waitlist_offer' => l10n.notifTypeWaitlist,
+        'cash_anomaly' => l10n.notifTypeCashAnomaly,
+        'feedback_low' => l10n.notifTypeFeedbackLow,
+        'fiscal_document_failed' => l10n.notifTypeFiscalFailed,
+        'fiscal_resolution_low' => l10n.notifTypeFiscalResolutionLow,
+        'device_offline' ||
+        'device_online' ||
+        'device_auth_failed' => l10n.devicesTitle,
+        'bay_mismatch' || 'bay_sensor_unhealthy' => l10n.baySensorsTitle,
         'online_payment' => l10n.notifTypeOnlinePayment,
         'online_payment_review' => l10n.notifTypeOnlinePaymentReview,
         'lpr_pending' || 'lpr_exit' || 'lpr_blacklisted' => l10n.gateTitle,
@@ -585,6 +595,13 @@ class _NotificationTile extends StatelessWidget {
     'public_reservation' => Icons.event_available_outlined,
     'waitlist_joined' || 'waitlist_offer' => Icons.hourglass_top_outlined,
     'cash_anomaly' => Icons.report_problem_outlined,
+    'feedback_low' => Icons.sentiment_dissatisfied_outlined,
+    'fiscal_document_failed' ||
+    'fiscal_resolution_low' => Icons.receipt_long_outlined,
+    'device_offline' ||
+    'device_online' ||
+    'device_auth_failed' => Icons.router_outlined,
+    'bay_mismatch' || 'bay_sensor_unhealthy' => Icons.sensors_outlined,
     'online_payment' => Icons.qr_code_2_outlined,
     'online_payment_review' => Icons.pending_actions_outlined,
     'lpr_pending' || 'lpr_exit' || 'lpr_blacklisted' => Icons.videocam_outlined,

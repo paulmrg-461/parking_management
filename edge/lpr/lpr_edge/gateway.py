@@ -21,6 +21,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Callable
 
@@ -284,12 +285,21 @@ def _json_object(raw: bytes, *, strict: bool) -> dict:
     return {}
 
 
-def _retry_after(headers: object) -> float | None:
+def _retry_after(headers: object, now: datetime | None = None) -> float | None:
+    """Seconds to wait, from either form of the header (RFC 9110 10.2.3)."""
     value = headers.get("Retry-After") if headers is not None else None  # type: ignore[attr-defined]
-    try:
-        seconds = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    if value is None:
         return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            moment = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        seconds = (moment - (now or datetime.now(timezone.utc))).total_seconds()
     return min(max(seconds, 0.0), MAX_RETRY_AFTER_S) if seconds == seconds else None
 
 

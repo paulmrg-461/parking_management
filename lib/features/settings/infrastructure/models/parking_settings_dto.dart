@@ -27,6 +27,7 @@ class ParkingSettingsDto {
     this.legalPolicy = '',
     this.currency = 'COP',
     this.country = 'CO',
+    this.businessTimezone = '',
     this.minAppVersion = '',
     this.policePhone = '',
     this.onlinePaymentsEnabled = false,
@@ -65,6 +66,9 @@ class ParkingSettingsDto {
 
   @JsonKey(defaultValue: 'CO')
   final String country;
+
+  @JsonKey(defaultValue: '')
+  final String businessTimezone;
   final String minAppVersion;
   final String policePhone;
 
@@ -110,6 +114,7 @@ class ParkingSettingsDto {
     legalPolicy: legalPolicy,
     currency: currency,
     country: country,
+    businessTimezone: businessTimezone,
     minAppVersion: minAppVersion,
     policePhone: policePhone,
     onlinePaymentsEnabled: onlinePaymentsEnabled,

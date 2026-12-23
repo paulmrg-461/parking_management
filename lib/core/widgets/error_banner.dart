@@ -23,7 +23,10 @@ class ErrorBanner extends StatelessWidget {
         padding: const EdgeInsets.all(Space.sm),
         decoration: BoxDecoration(
           color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(Radii.sm),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(
+            color: scheme.error.withValues(alpha: 0.25),
+          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,9 +34,9 @@ class ErrorBanner extends StatelessWidget {
             Icon(
               Icons.error_outline,
               color: scheme.onErrorContainer,
-              size: Space.md + Space.xs,
+              size: Layout.navIcon,
             ),
-            const SizedBox(width: Space.xs),
+            const SizedBox(width: Space.sm),
             Expanded(
               child: Text(
                 message,

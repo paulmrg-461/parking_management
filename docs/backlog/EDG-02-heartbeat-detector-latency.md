@@ -1,6 +1,6 @@
 # EDG-02: Real `detector_ms_p95` in the LPR heartbeat
 
-Priority P2 | Size S | Depends on: none (pairs with EDG-01) | Status: todo
+Priority P2 | Size S | Depends on: none (pairs with EDG-01) | Status: done
 
 ## Goal
 The heartbeat reports the measured detector latency (p95) instead of `0.0`.

@@ -7,6 +7,7 @@ import 'package:parking_management/features/public_booking/application/public_bo
 import 'package:parking_management/features/public_booking/domain/entities/public_booking.dart';
 import 'package:parking_management/features/public_booking/presentation/captcha/captcha_request.dart';
 import 'package:parking_management/features/public_booking/presentation/public_booking_page.dart';
+import 'package:parking_management/features/public_booking/presentation/widgets/booking_category_card.dart';
 
 import '../../../helpers/fake_public_booking_repository.dart';
 import '../../../helpers/test_app.dart';
@@ -722,5 +723,47 @@ void main() {
 
     expect(copied, ['12']);
     expect(find.text('Código copiado'), findsOneWidget);
+  });
+
+  testWidgets('Success: the form estimates the price as choices change', (
+    tester,
+  ) async {
+    final repo = await _pump(tester, size: const Size(800, 2400));
+    expect(find.byKey(const Key('booking_estimate')), findsNothing);
+
+    await tester.tap(find.byType(BookingCategoryCard).first);
+    await tester.pumpAndSettle();
+    expect(find.text(r'Estimado por 2 h: $10.000'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '4 h'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'Estimado por 4 h: $20.000'), findsOneWidget);
+    expect(repo.estimateRequests, hasLength(2));
+
+    // Reloading drops the price; it comes back for the same choice.
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.text(r'Estimado por 4 h: $20.000'), findsOneWidget);
+  });
+
+  testWidgets('Failure: without an estimate the booking still works', (
+    tester,
+  ) async {
+    final repo = FakePublicBookingRepository()
+      ..availabilityToReturn = sampleAvailability()
+      ..estimateError = const NetworkFailure('offline');
+    await _pump(tester, repository: repo, size: const Size(800, 2400));
+
+    await tester.tap(find.byType(BookingCategoryCard).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('booking_estimate')), findsNothing);
+    final submit = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.event_available),
+        matching: find.bySubtype<FilledButton>(),
+      ),
+    );
+    expect(submit.onPressed, isNotNull);
   });
 }

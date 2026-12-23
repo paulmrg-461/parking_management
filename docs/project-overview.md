@@ -164,14 +164,14 @@ Deployment: [`setup-cloud.md`](setup-cloud.md) (single VM + TLS proxy) and
   ASSUMPTION that the owner and their accountant must confirm; the shipped
   default is `mode = 'off'` and, without `FISCAL_PROVIDER_*`, documents stay
   `pending` instead of being transmitted.
-- **COP or USD only** (site-level, integer minor units) and **ES/EN only**
+- **COP, USD or BRL only** (site-level, integer minor units) and **ES/EN only**
   (system/Spanish default; English at key parity).
 - **Operator-provided credentials** for FCM, VAPID and Meta WhatsApp; without
   them the features are inert (in-app notifications still work).
 - **Evidence archival deletes objects.** Backups are the archive of record.
 - **Customer feedback is online-only and unmoderated.** The answer needs the
-  server to verify the session and the one-answer rule, there is no reply or
-  deletion flow, and low ratings do not trigger an alert yet.
+  server to verify the session and the one-answer rule, and there is no reply
+  or deletion flow. Ratings of 1 to 3 stars notify the lot's admins.
 - **`pg_cron` is not available in the shipped image's app database**, so
   scheduled work runs from host cron (documented); the functions are the same.
 - **Single currency and one tax rule.** Prices are tax-inclusive; the fiscal

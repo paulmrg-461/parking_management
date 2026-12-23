@@ -1,6 +1,6 @@
 # I18N-01: WhatsApp numbers must carry the lot's dial code
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 Every queued WhatsApp message stores an E.164 number (`+57...`, `+1...`,

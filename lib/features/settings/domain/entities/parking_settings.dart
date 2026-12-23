@@ -25,6 +25,7 @@ class ParkingSettings extends Equatable {
     this.legalPolicy = '',
     this.currency = 'COP',
     this.country = 'CO',
+    this.businessTimezone = '',
     this.minAppVersion = '',
     this.policePhone = '',
     this.onlinePaymentsEnabled = false,
@@ -91,6 +92,10 @@ class ParkingSettings extends Equatable {
   /// currency and timezone, and whether Colombia-only integrations apply.
   final String country;
 
+  /// IANA zone of business dates (reports, billing, scheduled jobs). '' = not
+  /// known yet (cache from an older build), which is never written back.
+  final String businessTimezone;
+
   /// Oldest app build allowed for this site ('' = no minimum).
   final String minAppVersion;
 
@@ -143,6 +148,7 @@ class ParkingSettings extends Equatable {
     String? legalPolicy,
     String? currency,
     String? country,
+    String? businessTimezone,
     String? minAppVersion,
     String? policePhone,
     bool? onlinePaymentsEnabled,
@@ -174,6 +180,7 @@ class ParkingSettings extends Equatable {
     legalPolicy: legalPolicy ?? this.legalPolicy,
     currency: currency ?? this.currency,
     country: country ?? this.country,
+    businessTimezone: businessTimezone ?? this.businessTimezone,
     minAppVersion: minAppVersion ?? this.minAppVersion,
     policePhone: policePhone ?? this.policePhone,
     onlinePaymentsEnabled: onlinePaymentsEnabled ?? this.onlinePaymentsEnabled,
@@ -207,6 +214,7 @@ class ParkingSettings extends Equatable {
     'legal_policy': legalPolicy,
     'currency': currency,
     'country': country,
+    if (businessTimezone.isNotEmpty) 'business_timezone': businessTimezone,
     'min_app_version': minAppVersion,
     'police_phone': policePhone,
     'online_payments_enabled': onlinePaymentsEnabled,
@@ -239,6 +247,7 @@ class ParkingSettings extends Equatable {
     legalPolicy,
     currency,
     country,
+    businessTimezone,
     minAppVersion,
     policePhone,
     onlinePaymentsEnabled,
