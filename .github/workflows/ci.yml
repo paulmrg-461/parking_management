@@ -184,7 +184,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update && sudo apt-get install -y libssl-dev
-          pip install platformio
+          pip install "platformio==6.2.0"
       - name: Test device core
         working-directory: edge/common/device_core
         run: pio test -e native
