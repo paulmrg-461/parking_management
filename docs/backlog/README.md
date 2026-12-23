@@ -207,7 +207,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [OPS-05](OPS-05-smoke-envoy-xff-hops.md) | Real smoke: `ENVOY_XFF_TRUSTED_HOPS` behind a proxy | ops | S | proxy | todo (manual) |
 | [OPS-09](OPS-09-deno-fmt-decision.md) | Decide and apply Deno formatting style | edge fn | S | none | blocked: needs user decision |
 | [OPS-11](OPS-11-kotlin-agp-warnings.md) | Kotlin / AGP / firebase_core build warnings | build | M | none | todo |
-| [EDG-01](EDG-01-lpr-onnx-detector-adapter.md) | ONNX/TensorRT plate detector adapter | edge | L | none | todo |
+| [EDG-01](EDG-01-lpr-onnx-detector-adapter.md) | ONNX/TensorRT plate detector adapter | edge | L | none | done |
 | [EDG-04a](EDG-04a-barrier-ed25519-port.md) | Barrier firmware: Ed25519 port (mbedTLS/libsodium) | firmware | L | none | todo |
 | [EDG-04b](EDG-04b-barrier-json-parser.md) | Barrier firmware: command JSON parser | firmware | M | none | todo |
 | [EDG-04c](EDG-04c-barrier-ota-signed-rollback.md) | Barrier firmware: signed OTA + rollback | firmware | L | EDG-04a | todo |

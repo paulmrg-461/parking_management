@@ -1,6 +1,6 @@
 # EDG-01: ONNX/TensorRT plate detector adapter for the LPR edge
 
-Priority P3 | Size L (split: detector, OCR, packaging) | Depends on: none | Status: todo
+Priority P3 | Size L (split: detector, OCR, packaging) | Depends on: none | Status: done
 
 ## Goal
 A real-time plate detector adapter (ONNX Runtime, optionally TensorRT) that
@@ -42,9 +42,9 @@ Out of scope: training models, shipping weights, changing the gateway.
 7. Make `onnxruntime` an optional import: tests must pass without it.
 
 ## Acceptance criteria
-- [ ] `pytest` green without `onnxruntime` installed.
-- [ ] Default (VLM) path unchanged.
-- [ ] Docs: how to export YOLO to ONNX and set `sha256`.
+- [x] `pytest` green without `onnxruntime` installed.
+- [x] Default (VLM) path unchanged.
+- [x] Docs: how to export YOLO to ONNX and set `sha256`.
 
 ## Tests to add
 Tests listed in step 2 (success, bad hash, threshold, empty).

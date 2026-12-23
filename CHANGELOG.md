@@ -9,6 +9,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Added
+- **ONNX plate detector (`EDG-01`)**: optional `onnx_detector.py` adapter with
+  SHA-256 pinning, RGB letterbox, score threshold, NMS and p95 latency ring
+  buffer; wired when `DetectorConfig.engine` points to `.onnx`, optional
+  `[onnx]` extra and docs updated.
+
 ### Fixed
 - **Barrier same-second commands (`EDG-05`)**: the device gateway bumps a
   command's signed `issued_at` when it would collide with the device's

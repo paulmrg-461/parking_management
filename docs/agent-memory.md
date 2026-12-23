@@ -82,6 +82,8 @@ flutter test -d linux integration_test/app_flow_test.dart
 
 ## Known gotchas
 
+- `edge/lpr` supports `onnx` detector when `models.detector.engine` ends with
+  `.onnx` (optional `[onnx]` extra; SHA-256 pin checked before load).
 - `build_runner --build-filter` with one file can delete other tracked
   `*.g.dart`; include every tracked generated file and check `git status`.
 - Conflict resolution dialog needs every editable settings field in
