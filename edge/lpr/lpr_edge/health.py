@@ -8,7 +8,9 @@ advance, so a camera that is simply idle never restarts the service.
 
 from __future__ import annotations
 
+import math
 import time
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
@@ -34,6 +36,22 @@ def heartbeat_payload(
         "detector_ms_p95": round(float(detector_ms_p95), 2),
         "captured_at": moment.astimezone(timezone.utc).isoformat(),
     }
+
+
+class LatencyWindow:
+    """Nearest-rank p95 over the last ``maxlen`` detector calls."""
+
+    def __init__(self, maxlen: int = 200) -> None:
+        self._samples: deque[float] = deque(maxlen=maxlen)
+
+    def add(self, milliseconds: float) -> None:
+        self._samples.append(milliseconds)
+
+    def p95(self) -> float:
+        if not self._samples:
+            return 0.0
+        rank = math.ceil(0.95 * len(self._samples))
+        return sorted(self._samples)[rank - 1]
 
 
 @dataclass
