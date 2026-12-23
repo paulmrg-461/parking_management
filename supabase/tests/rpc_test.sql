@@ -3742,7 +3742,7 @@ reset role;
 do $$
 begin
     if exists (
-        select 1 from public.whatsapp_messages where to_phone = '3004445566'
+        select 1 from public.whatsapp_messages where to_phone = '573004445566'
     ) then
         raise exception 'a message was queued with whatsapp_auto off';
     end if;
@@ -3767,7 +3767,7 @@ declare
 begin
     select * into queued
       from public.whatsapp_messages
-     where to_phone = '3004445577';
+     where to_phone = '573004445577';
     if not found then
         raise exception 'the confirmation was not queued';
     end if;
@@ -3866,14 +3866,14 @@ begin
     end if;
     if not exists (
         select 1 from public.whatsapp_messages
-         where to_phone = '3002221133'
+         where to_phone = '573002221133'
            and template = 'reservation_reminder'
            and jsonb_array_length(params) = 4
     ) then
         raise exception 'the reminder was not queued';
     end if;
     if exists (
-        select 1 from public.whatsapp_messages where to_phone = '3002221144'
+        select 1 from public.whatsapp_messages where to_phone = '573002221144'
     ) then
         raise exception 'a hold outside the window was reminded';
     end if;
@@ -3947,7 +3947,7 @@ begin
 
     if not exists (
         select 1 from public.whatsapp_messages
-         where to_phone = '3007778899'
+         where to_phone = '573007778899'
            and template = 'reservation_cancelled'
            and jsonb_array_length(params) = 3
     ) then
@@ -21275,4 +21275,63 @@ begin
         raise exception 'ccy: the anomaly settings row was not created';
     end if;
 end $$;
+
+-- ===========================================================================
+-- WhatsApp numbers carry the lot's dial code (0168).
+-- ===========================================================================
+do $$
+declare
+    lot integer := (select id from public.parking_lots where code = 'CUR2');
+    stored text;
+    sample record;
+begin
+    for sample in
+        select * from (values
+            ('CO', '3001112233', '573001112233'),
+            ('CO', '573001112233', '573001112233'),
+            ('US', '2125550123', '12125550123'),
+            ('US', '12125550123', '12125550123'),
+            ('BR', '11987654321', '5511987654321'),
+            ('BR', '5511987654321', '5511987654321'),
+            -- A foreign number is kept: guessing would send it elsewhere.
+            ('CO', '447911123456', '447911123456')
+        ) as t(country, given, expected)
+    loop
+        update public.parking_settings set country = sample.country where lot_id = lot;
+        insert into public.whatsapp_messages (lot_id, to_phone, template)
+        values (lot, sample.given, 'reservation_confirmed')
+        returning to_phone into stored;
+        if stored <> sample.expected then
+            raise exception 'dial: % % was stored as %, expected %',
+                sample.country, sample.given, stored, sample.expected;
+        end if;
+    end loop;
+    update public.parking_settings set country = 'CO' where lot_id = lot;
+end $$;
+
+-- The per-recipient ceiling counts national and international forms together.
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000d2', 'dialcode', 'Dial code', 'operator')
+on conflict (username) do nothing;
+update public.parking_settings set whatsapp_auto = true where lot_id = 1;
+set local request.headers = '{"x-lot-id":"1"}';
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d2';
+do $$
+begin
+    for i in 1..3 loop
+        perform public.enqueue_whatsapp_message('3019998877', 'receipt');
+    end loop;
+    for i in 1..2 loop
+        perform public.enqueue_whatsapp_message('573019998877', 'receipt');
+    end loop;
+    begin
+        perform public.enqueue_whatsapp_message('3019998877', 'receipt');
+        raise exception 'dial: a national number bypassed the recipient ceiling';
+    exception when others then
+        if sqlerrm not like '%WhatsappRateLimitError%' then raise; end if;
+    end;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
 rollback;
