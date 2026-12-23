@@ -21533,4 +21533,67 @@ begin
         raise exception 'tz: the explicit zone was overwritten';
     end if;
 end $$;
+
+-- ===========================================================================
+-- GoTrue writes app_metadata in a second statement (0172).
+-- ===========================================================================
+reset role;
+set local request.jwt.claim.sub = '';
+do $$
+declare
+    lot2 integer := (select id from public.parking_lots where code = 'INIT2');
+    uid uuid := '00000000-0000-0000-0000-0000000000e1';
+    member record;
+begin
+    insert into auth.users (id, email) values (uid, 'twostep@parking.local');
+    update auth.users
+       set raw_app_meta_data = jsonb_build_object('role', 'admin', 'initial_lot_id', lot2)
+     where id = uid;
+    select count(*) as total, min(lm.lot_id) as lot, min(lm.role) as role,
+           bool_or(u.is_platform_admin) as platform
+      into member
+      from public.users u join public.lot_members lm on lm.user_id = u.id
+     where u.auth_user_id = uid;
+    if member.total <> 1 or member.lot <> lot2 or member.role <> 'admin' then
+        raise exception 'twostep: wrong membership: %', to_jsonb(member);
+    end if;
+    -- Another admin already owns this installation.
+    if member.platform then
+        raise exception 'twostep: a later admin became platform admin';
+    end if;
+
+    -- Once created, a metadata change never touches memberships or ownership.
+    perform set_config('app.creating_auth_user', '', true);
+    insert into public.lot_members (user_id, lot_id, role)
+    select id, 1, 'operator' from public.users where auth_user_id = uid;
+    update auth.users
+       set raw_app_meta_data = jsonb_build_object('role', 'admin') where id = uid;
+    if (select count(*) from public.lot_members lm
+          join public.users u on u.id = lm.user_id where u.auth_user_id = uid) <> 2 then
+        raise exception 'twostep: a later update rewrote the memberships';
+    end if;
+end $$;
+
+-- A profile that predates its account keeps the lots it already had.
+do $$
+declare
+    uid uuid := '00000000-0000-0000-0000-0000000000e2';
+begin
+    insert into public.users (username, display_name, role)
+    values ('claimed', 'Claimed', 'operator');
+    insert into public.lot_members (user_id, lot_id, role)
+    select u.id, l.id, 'operator' from public.users u, public.parking_lots l
+     where u.username = 'claimed' and l.code = 'INIT2'
+    on conflict do nothing;
+    insert into auth.users (id, email) values (uid, 'claimed@parking.local');
+    update auth.users set raw_app_meta_data = '{"role": "operator"}'::jsonb where id = uid;
+    if not exists (
+        select 1 from public.lot_members lm
+          join public.users u on u.id = lm.user_id
+          join public.parking_lots l on l.id = lm.lot_id
+         where u.auth_user_id = uid and l.code = 'INIT2'
+    ) then
+        raise exception 'claimed: an existing membership was dropped';
+    end if;
+end $$;
 rollback;

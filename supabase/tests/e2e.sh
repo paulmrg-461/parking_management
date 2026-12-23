@@ -83,7 +83,10 @@ ticket=$(printf '%s' "$receipt" | json "d['ticket_number']")
 case "$ticket" in TCK-*) ;; *) echo "unexpected ticket: $ticket" >&2; exit 1 ;; esac
 
 echo "== report"
-today=$(date +%F)
+# The report uses the lot's calendar day, not this machine's.
+timezone=$(call GET "/rest/v1/parking_settings?lot_id=eq.$LOT&select=business_timezone" |
+  json "d[0]['business_timezone'] or 'America/Bogota'")
+today=$(TZ="$timezone" date +%F)
 report=$(call POST /rest/v1/rpc/report_revenue \
   "{\"p_start_date\":\"$today\",\"p_end_date\":\"$today\"}")
 total=$(printf '%s' "$report" | json "d['total']")

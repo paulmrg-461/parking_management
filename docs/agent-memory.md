@@ -31,11 +31,16 @@ Last updated: 2026-12-22 (booking estimate, time zone, alerts, see CHANGELOG).
 
 
 
-## Batch 2026-12-22 (`0168`-`0171`)
+## Batch 2026-12-22 (`0168`-`0172`)
 
 - `whatsapp_messages.to_phone` is always international digits without `+`:
   a before-insert trigger applies `lot_phone_e164`. Compare against that form.
   `reservations`/`waitlist` keep the national number.
+- GoTrue inserts `auth.users` WITHOUT `app_metadata` and updates it in the same
+  transaction (`0172`). Anything read from it in `handle_auth_user` must work
+  in the update branch; verify with `sh supabase/tests/bootstrap_admin.sh`.
+- Accounts created between `0163` and `0172` for another lot may hold a stray
+  lot 1 membership; the audit query is in `docs/database.md`.
 - `public_booking_estimate` is anon and in the allowlist test; null = the
   category has no hourly tariff.
 - `parking_settings.business_timezone` is validated by a trigger that must run

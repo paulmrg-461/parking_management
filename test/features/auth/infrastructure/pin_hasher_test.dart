@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/features/auth/infrastructure/local_pin_verifier.dart';
 import 'package:parking_management/features/auth/infrastructure/pin_hasher.dart';
@@ -53,6 +55,42 @@ void main() {
 
       expect(hasher.verify('passwd', rfc), isTrue);
       expect(hasher.verify('123456', iterated), isTrue);
+    });
+  });
+
+  group('PinHasher without isolates (web)', () {
+    const web = PinHasher(iterations: 1000, cooperative: true);
+
+    test('Success: both paths accept each other\'s hashes', () async {
+      final sliced = await web.hashInBackground('123456');
+
+      expect(hasher.verify('123456', sliced), isTrue);
+      expect(
+        await web.verifyInBackground('123456', hasher.hash('123456')),
+        isTrue,
+      );
+    });
+
+    test('Success: a long hash lets the event loop run', () async {
+      const slow = PinHasher(iterations: 60000, cooperative: true);
+      var turns = 0;
+      final timer = Timer.periodic(Duration.zero, (_) => turns++);
+
+      await slow.hashInBackground('123456');
+      timer.cancel();
+
+      expect(turns, greaterThan(1));
+    });
+
+    test('Security: a wrong PIN or a malformed hash never verifies', () async {
+      final encoded = hasher.hash('123456');
+
+      expect(await web.verifyInBackground('123457', encoded), isFalse);
+      expect(await web.verifyInBackground('123456', 'garbage'), isFalse);
+      expect(
+        await web.verifyInBackground('123456', r'pbkdf2-sha256$10$%%$%%'),
+        isFalse,
+      );
     });
   });
 

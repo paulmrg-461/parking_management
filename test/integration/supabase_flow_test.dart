@@ -83,11 +83,15 @@ void main() {
       expect(checkedOut['amount_charged'], isA<int>());
       expect(checkedOut['ticket_number'], startsWith('TCK-'));
 
-      final today = DateTime.now();
+      // The report uses the lot's calendar day, which can be the day before or
+      // after this machine's.
+      final now = DateTime.now();
+      final from = now.subtract(const Duration(days: 1));
+      final to = now.add(const Duration(days: 1));
       final report = Map<String, dynamic>.from(
         await client.rpc(
           'report_revenue',
-          params: {'p_start_date': _date(today), 'p_end_date': _date(today)},
+          params: {'p_start_date': _date(from), 'p_end_date': _date(to)},
         ) as Map,
       );
       expect(

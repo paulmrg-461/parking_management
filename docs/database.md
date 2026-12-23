@@ -763,3 +763,19 @@ the current dynamic-pricing lock. Null without an hourly tariff; raises
 
 **Business time zone (`0171`).** `trg_parking_settings_timezone` accepts only
 IANA region names or `UTC` (`InvalidTimezoneError`).
+
+**Account creation (`0172`).** `handle_auth_user` finishes the account on the
+metadata update GoTrue sends after the insert: platform ownership of the first
+admin, initial lot and lot role. Memberships that the old path left in lot 1
+are not removed automatically, because a deliberate one looks the same. Review
+them with:
+
+```sql
+select u.username, lm.role, a.raw_app_meta_data ->> 'initial_lot_id' as created_for
+  from public.lot_members lm
+  join public.users u on u.id = lm.user_id
+  join auth.users a on a.id = u.auth_user_id
+ where lm.lot_id = 1
+   and lm.created_at = u.created_at
+   and coalesce(a.raw_app_meta_data ->> 'initial_lot_id', '1') <> '1';
+```
