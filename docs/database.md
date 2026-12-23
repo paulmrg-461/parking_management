@@ -745,3 +745,21 @@ auto-resolves and cools down the three mismatch kinds and alerts the lot;
 `bay_occupancy`, `list_bay_sensors`, `map/unmap_bay_sensor`,
 `set_bay_sensor_threshold`, `dismiss_bay_mismatch` and the settings pair are
 the client RPCs. Nothing here touches capacity or a session.
+
+**WhatsApp dial code (`0168`).** `trg_whatsapp_messages_dial_code` (before
+insert) stores `to_phone` as international digits using the lot's country;
+numbers that are already international or foreign are kept.
+
+**Low-rating alert (`0169`).** An insert in `session_feedback` with
+`rating <= 3` creates a `feedback_low` notification for each active admin of
+the lot (`lot_members.role = 'admin'`).
+
+**Public price estimate (`0170`).**
+`public_booking_estimate(p_lot_id, p_category_id, p_minutes)` (anon) returns
+`{minutes, amount, currency}` for a stay starting now: `fare_breakdown` plus
+the current dynamic-pricing lock. Null without an hourly tariff; raises
+`InvalidDurationError` (outside 1..1440), `LotNotFoundError` or
+`CategoryNotFoundError`.
+
+**Business time zone (`0171`).** `trg_parking_settings_timezone` accepts only
+IANA region names or `UTC` (`InvalidTimezoneError`).

@@ -1,6 +1,6 @@
 # OPS-07: Pin PlatformIO in CI
 
-Priority P2 | Size S | Depends on: none | Status: todo
+Priority P2 | Size S | Depends on: none | Status: done
 
 ## Goal
 CI installs a fixed PlatformIO version.

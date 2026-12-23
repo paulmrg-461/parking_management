@@ -7,6 +7,35 @@ and the project aims at [Semantic Versioning](https://semver.org) once it
 publishes its first release. **The project is pre-1.0: there are no tagged
 releases yet; everything below is unreleased work on `feature/supabase`.**
 
+## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
+
+### Added
+- **Price estimate in the public booking form** (`0170`, SEC-09): choosing a
+  vehicle and a duration shows what the stay would cost if it started now,
+  with night/daily tariffs and dynamic pricing. A failed call hides it and
+  never blocks the booking.
+- **Business time zone in Ajustes** (`0171`, I18N-03): lot admins pick the
+  zone (their country's first). The server rejects unknown names
+  (`InvalidTimezoneError`) and the change asks for confirmation.
+- **Low-rating alert** (`0169`): a survey answer of 1 to 3 stars notifies the
+  admins of that lot and opens the satisfaction report.
+
+### Fixed
+- **WhatsApp messages without a dial code** (`0168`, I18N-01): reservation,
+  reminder, cancellation and waitlist messages were queued with the national
+  number, which Meta cannot deliver. A trigger on `whatsapp_messages` adds the
+  lot's dial code for every producer; the per-recipient ceiling now counts
+  both forms as one number.
+- **Hidden settings conflicts**: country, online payment and pass renewal
+  fields had no entry in the conflict catalog, so the resolution dialog
+  dropped them silently.
+- **Notification labels**: waitlist, cash anomaly, invoicing, device and bay
+  alerts showed the generic "Aviso"; the filter listed "Lista de espera"
+  twice, each matching half of the events.
+- **LPR edge**: the heartbeat reports the measured detector p95 (EDG-02) and
+  `Retry-After` is honoured as an HTTP date too (EDG-03).
+- CI pins PlatformIO 6.2.0 (OPS-07).
+
 ## [Unreleased] — 2026-12-09 (security and reliability hardening)
 
 ### Security

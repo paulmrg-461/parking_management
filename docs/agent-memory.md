@@ -4,7 +4,7 @@ Durable context for any agent working on this repo. Read this first, then
 `AGENTS.md` (rules) and `PROGRESS.md` (product history). Keep it short and
 current: append decisions and gotchas, delete what the code now explains.
 
-Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
+Last updated: 2026-12-22 (booking estimate, time zone, alerts, see CHANGELOG).
 
 ## Where we are
 
@@ -30,6 +30,21 @@ Last updated: 2026-12-09 (security/reliability hardening, see CHANGELOG).
 
 
 
+
+## Batch 2026-12-22 (`0168`-`0171`)
+
+- `whatsapp_messages.to_phone` is always international digits without `+`:
+  a before-insert trigger applies `lot_phone_e164`. Compare against that form.
+  `reservations`/`waitlist` keep the national number.
+- `public_booking_estimate` is anon and in the allowlist test; null = the
+  category has no hourly tariff.
+- `parking_settings.business_timezone` is validated by a trigger that must run
+  after `trg_parking_settings_region` (name order).
+- `ParkingSettings.businessTimezone == ''` means "unknown" (old cache) and is
+  left out of `toPayload()`. New editable settings also need a `FieldSpec` in
+  `core/sync/conflict/entity_fields.dart` (a test enforces it).
+- `build_runner --build-filter` with ONE file deleted the other committed
+  `*.g.dart`; pass a filter for every tracked `.g.dart` and check `git status`.
 
 ## Hardening batch (2026-12-09)
 
