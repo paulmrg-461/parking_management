@@ -3593,5 +3593,9 @@
     }
   },
   "bookingEstimateNote": "Reference price if you arrive now. The final charge depends on your actual stay.",
-  "notifTypeFeedbackLow": "Low rating"
+  "notifTypeFeedbackLow": "Low rating",
+  "settingsTimezone": "Time zone",
+  "settingsTimezoneHint": "Sets which day each record belongs to in reports, night rates and monthly passes.",
+  "settingsSensitiveTimezone": "Changing the time zone moves the end of the business day: reports and night rates will use the new zone.",
+  "errorInvalidTimezone": "Invalid time zone."
 }

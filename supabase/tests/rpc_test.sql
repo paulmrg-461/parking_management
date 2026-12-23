@@ -21499,4 +21499,38 @@ begin
     end if;
     update public.parking_settings set pricing_enabled = false where lot_id = lot;
 end $$;
+
+-- ===========================================================================
+-- business_timezone accepts only real region zones (0171).
+-- ===========================================================================
+do $$
+declare
+    lot integer := (select id from public.parking_lots where code = 'CUR2');
+    zone text;
+begin
+    foreach zone in array array['America/Manaus', 'America/Chicago', 'UTC', 'America/Bogota'] loop
+        update public.parking_settings set business_timezone = zone where lot_id = lot;
+    end loop;
+    foreach zone in array array['America/Nowhere', 'EST', 'posix/America/Bogota', 'Etc/GMT+5', ''] loop
+        begin
+            update public.parking_settings set business_timezone = zone where lot_id = lot;
+            raise exception 'tz: % was accepted', zone;
+        exception when others then
+            if sqlerrm <> 'InvalidTimezoneError' then raise; end if;
+        end;
+    end loop;
+
+    -- The country default still follows, and an explicit choice still wins.
+    update public.parking_settings set country = 'BR' where lot_id = lot;
+    if (select business_timezone from public.parking_settings where lot_id = lot)
+           <> 'America/Sao_Paulo' then
+        raise exception 'tz: the country default was not applied';
+    end if;
+    update public.parking_settings
+       set country = 'US', business_timezone = 'America/Denver' where lot_id = lot;
+    if (select business_timezone from public.parking_settings where lot_id = lot)
+           <> 'America/Denver' then
+        raise exception 'tz: the explicit zone was overwritten';
+    end if;
+end $$;
 rollback;

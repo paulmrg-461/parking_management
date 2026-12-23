@@ -12232,6 +12232,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Calificación baja'**
   String get notifTypeFeedbackLow;
+
+  /// No description provided for @settingsTimezone.
+  ///
+  /// In es, this message translates to:
+  /// **'Zona horaria'**
+  String get settingsTimezone;
+
+  /// No description provided for @settingsTimezoneHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Define a qué día pertenece cada movimiento en reportes, tarifas nocturnas y mensualidades.'**
+  String get settingsTimezoneHint;
+
+  /// No description provided for @settingsSensitiveTimezone.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar la zona horaria mueve la hora de corte del día: los reportes y las tarifas nocturnas se calcularán con la nueva zona.'**
+  String get settingsSensitiveTimezone;
+
+  /// No description provided for @errorInvalidTimezone.
+  ///
+  /// In es, this message translates to:
+  /// **'Zona horaria no válida.'**
+  String get errorInvalidTimezone;
 }
 
 class _AppLocalizationsDelegate

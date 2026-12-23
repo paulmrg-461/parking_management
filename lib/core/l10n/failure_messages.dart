@@ -120,6 +120,7 @@ extension FailureMessages on AppLocalizations {
     'CurrencyLockedError' => errorCurrencyLocked,
     'InvalidCountryError' => errorInvalidCountry,
     'InvalidCurrencyError' => errorInvalidCurrency,
+    'InvalidTimezoneError' => errorInvalidTimezone,
     'NothingToPayError' => errorNothingToPay,
     'AmountTooLowError' => errorAmountTooLow,
     'PaymentsNotConfiguredError' => errorPaymentsNotConfigured,

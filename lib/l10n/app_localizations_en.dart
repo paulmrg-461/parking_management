@@ -6960,4 +6960,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifTypeFeedbackLow => 'Low rating';
+
+  @override
+  String get settingsTimezone => 'Time zone';
+
+  @override
+  String get settingsTimezoneHint =>
+      'Sets which day each record belongs to in reports, night rates and monthly passes.';
+
+  @override
+  String get settingsSensitiveTimezone =>
+      'Changing the time zone moves the end of the business day: reports and night rates will use the new zone.';
+
+  @override
+  String get errorInvalidTimezone => 'Invalid time zone.';
 }

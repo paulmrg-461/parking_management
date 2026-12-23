@@ -129,7 +129,7 @@ types:
         index: 7
   ParkingSettings:
     typeId: 9
-    nextIndex: 29
+    nextIndex: 30
     fields:
       name:
         index: 0
@@ -189,3 +189,5 @@ types:
         index: 27
       country:
         index: 28
+      businessTimezone:
+        index: 29

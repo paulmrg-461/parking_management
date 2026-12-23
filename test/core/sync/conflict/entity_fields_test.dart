@@ -5,6 +5,7 @@ import 'package:parking_management/core/money/currency.dart';
 import 'package:parking_management/core/money/money.dart';
 import 'package:parking_management/core/sync/conflict/entity_fields.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
+import 'package:parking_management/features/settings/domain/entities/parking_settings.dart';
 
 /// The conflict granularity of each entity (design §5). A payload key without
 /// a spec would render as an unlabeled row, so this test fails loudly instead.
@@ -35,6 +36,14 @@ const _catalog = {
     'moto_out_of_service',
     'legal_policy',
     'currency',
+    'country',
+    'business_timezone',
+    'online_payments_enabled',
+    'online_payment_grace_minutes',
+    'online_payment_min_amount',
+    'pass_renewal_enabled',
+    'pass_renewal_payment_links',
+    'pass_renewal_cadence',
     'min_app_version',
     'police_phone',
   },
@@ -51,6 +60,13 @@ void main() {
         entry.value,
         reason: 'catalog mismatch for ${entry.key.name}',
       );
+    }
+  });
+
+  test('Success: every settings field the app can edit has a spec', () {
+    const settings = ParkingSettings(businessTimezone: 'America/Bogota');
+    for (final key in settings.toPayload().keys) {
+      expect(fieldFor(MutationEntity.settings, key), isNotNull, reason: key);
     }
   });
 

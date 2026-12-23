@@ -4123,5 +4123,9 @@
     }
   },
   "bookingEstimateNote": "Valor de referencia si entras ahora. El cobro final depende del tiempo real de estadía.",
-  "notifTypeFeedbackLow": "Calificación baja"
+  "notifTypeFeedbackLow": "Calificación baja",
+  "settingsTimezone": "Zona horaria",
+  "settingsTimezoneHint": "Define a qué día pertenece cada movimiento en reportes, tarifas nocturnas y mensualidades.",
+  "settingsSensitiveTimezone": "Cambiar la zona horaria mueve la hora de corte del día: los reportes y las tarifas nocturnas se calcularán con la nueva zona.",
+  "errorInvalidTimezone": "Zona horaria no válida."
 }

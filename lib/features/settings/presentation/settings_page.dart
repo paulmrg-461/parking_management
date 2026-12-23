@@ -37,12 +37,7 @@ import 'widgets/settings_section_index.dart';
 
 /// Admin-only form for the singleton parking identity plus logo upload.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({
-    super.key,
-    this.pickLogo,
-    this.pickCover,
-    this.spotMap,
-  });
+  const SettingsPage({super.key, this.pickLogo, this.pickCover, this.spotMap});
 
   /// Optional map access: when the site already drew bays, out-of-service is
   /// per bay and the count fields are hidden.
@@ -81,6 +76,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _passCadence;
   String _currency = 'COP';
   String _country = 'CO';
+  String _timezone = '';
   bool _onlineEnabled = false;
   bool _passRenewalEnabled = false;
   bool _passRenewalLinks = false;
@@ -270,6 +266,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _legalPolicy.text,
     _currency,
     _country,
+    _timezone,
     _minVersion.text,
     '$_whatsappAuto',
     _onlineGrace.text,
@@ -341,6 +338,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _passRenewalLinks = settings.passRenewalPaymentLinks;
     _currency = settings.currency;
     _country = settings.country;
+    _timezone = settings.businessTimezone;
     _whatsappAuto = settings.whatsappAuto;
     _baseline = _snapshot();
     _recomputeDirty();
@@ -687,9 +685,11 @@ class _SettingsPageState extends State<SettingsPage> {
               SettingsRegionFields(
                 country: _country,
                 currency: _currency,
+                timezone: _timezone,
                 region: state.region,
                 onCountry: _pickCountry,
                 onCurrency: _pickCurrency,
+                onTimezone: _pickTimezone,
               ),
               const SizedBox(height: Space.md),
               TextFormField(
@@ -818,7 +818,11 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, constraints) => constraints.maxWidth < 380
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [grace, const SizedBox(height: Space.md), minAmount],
+              children: [
+                grace,
+                const SizedBox(height: Space.md),
+                minAmount,
+              ],
             )
           : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -929,6 +933,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final version = _minVersion.text.trim();
     final body = _currency != current.currency
         ? l10n.settingsSensitiveCurrency
+        : _timezone != current.businessTimezone
+        ? l10n.settingsSensitiveTimezone
         : version.isNotEmpty && version != current.minAppVersion
         ? l10n.settingsSensitiveMinVersion(version)
         : null;
@@ -975,6 +981,7 @@ class _SettingsPageState extends State<SettingsPage> {
         legalPolicy: _legalPolicy.text.trim(),
         currency: _currency,
         country: _country,
+        businessTimezone: _timezone,
         minAppVersion: _minVersion.text.trim(),
         onlinePaymentsEnabled: _onlineEnabled,
         onlinePaymentGraceMinutes: int.tryParse(_onlineGrace.text.trim()) ?? 15,
@@ -989,11 +996,16 @@ class _SettingsPageState extends State<SettingsPage> {
   /// Wompi and DIAN exist only for Colombian lots billing in pesos.
   bool get _colombian => _country == 'CO' && _currency == 'COP';
 
-  /// A new country proposes its currency (unless locked) and switches off
-  /// what only works in Colombia.
+  /// A new country proposes its currency (unless locked) and its time zone
+  /// (unless a specific one was chosen, the server's rule too), and switches
+  /// off what only works in Colombia.
   void _pickCountry(Country country) {
     final region = _region;
+    final previous = Country.fromCode(_country);
     setState(() {
+      if (_timezone == previous.defaultTimezone) {
+        _timezone = country.defaultTimezone;
+      }
       _country = country.code;
       if (region != null && !region.currencyLocked) {
         _currency = country.defaultCurrency.code;
@@ -1008,6 +1020,11 @@ class _SettingsPageState extends State<SettingsPage> {
       _currency = currency.code;
       _dropColombianOnly();
     });
+    _recomputeDirty();
+  }
+
+  void _pickTimezone(String timezone) {
+    setState(() => _timezone = timezone);
     _recomputeDirty();
   }
 
