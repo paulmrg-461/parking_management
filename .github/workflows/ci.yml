@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, develop, 'feature/**']
   pull_request:
 
 # Least privilege: no job writes to the repo or needs a token scope.
@@ -23,7 +23,9 @@ jobs:
           flutter-version: 3.51.0-0.1.pre
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      # Errors and warnings fail. Infos do not: the pinned beta reports hundreds
+      # of SDK deprecations (ARC-09) and used to stop the job before the tests.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test --coverage
       # Ratchet: keeps global/layer coverage from regressing (tool/check_coverage.dart).
       - run: dart run tool/check_coverage.dart
@@ -87,6 +89,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Apply migrations and run SQL tests
         run: sh supabase/tests/run.sh
+      # Accounts created by a real GoTrue (own throwaway containers).
+      - name: Account bootstrap
+        run: sh supabase/tests/bootstrap_admin.sh
 
   # Real stack: compose up, admin login, API e2e (curl) and the Flutter client
   # e2e (pure-Dart Supabase client) against the same server the app talks to.
