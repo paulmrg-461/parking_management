@@ -212,7 +212,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [EDG-04b](EDG-04b-barrier-json-parser.md) | Barrier firmware: command JSON parser | firmware | M | none | todo |
 | [EDG-04c](EDG-04c-barrier-ota-signed-rollback.md) | Barrier firmware: signed OTA + rollback | firmware | L | EDG-04a | todo |
 | [EDG-04d](EDG-04d-barrier-persisted-nonce-highwater.md) | Barrier firmware: persisted `cmd_hw` | firmware | M | none | todo |
-| [EDG-05](EDG-05-same-second-command-reissue.md) | Server re-issue for same-second command collision | sql/edge | M | none | todo |
+| [EDG-05](EDG-05-same-second-command-reissue.md) | Server re-issue for same-second command collision | sql/edge | M | none | done |
 
 ## Task file layout
 

@@ -9,6 +9,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Fixed
+- **Barrier same-second commands (`EDG-05`)**: the device gateway bumps a
+  command's signed `issued_at` when it would collide with the device's
+  high-water mark, drops commands whose bumped timestamp passes `expires_at`,
+  and documents the behavior in `docs/barrier-control.md`.
+
 ### Added
 - **Public evidence phases (`SEC-08`)**: `public-evidence` returns a tolerant
   `phase` (`entry` default / `exit`), `EvidenceMedia` carries `EvidencePhase`,

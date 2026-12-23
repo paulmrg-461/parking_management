@@ -364,3 +364,50 @@ Deno.test('a camera gets 403 on every barrier route', async () => {
     assertEquals(response.status, 403, path)
   }
 })
+
+Deno.test('barrier next bumps same-second commands per device and drops expired', async () => {
+  const signed: number[] = []
+  const commands = [
+    {
+      id: COMMAND_ID,
+      device_id: 7,
+      issued_at: '2026-11-18T11:59:00Z',
+      expires_at: '2026-11-18T11:59:30Z',
+      nonce: 'a',
+      status: 'delivered',
+    },
+    {
+      id: '6f1c1d8e-0b34-4d44-8a3e-6f5c1c1d9a11',
+      device_id: 7,
+      issued_at: '2026-11-18T11:59:00Z',
+      expires_at: '2026-11-18T11:59:30Z',
+      nonce: 'b',
+      status: 'delivered',
+    },
+    {
+      id: '6f1c1d8e-0b34-4d44-8a3e-6f5c1c1d9a12',
+      device_id: 7,
+      issued_at: '2026-11-18T11:59:01Z',
+      expires_at: '2026-11-18T11:59:02Z',
+      nonce: 'c',
+      status: 'delivered',
+    },
+  ]
+  const handler = createHandler(await authorised({
+    next: () => Promise.resolve(commands.shift() ?? null),
+    signer: () => Promise.resolve({
+      publicKey: '',
+      sign: (command) => {
+        signed.push(command.issued_at)
+        return Promise.resolve('c2ln')
+      },
+    }),
+  }))
+  const first = await handler(request('/v1/barrier/commands/next?wait=0'))
+  const second = await handler(request('/v1/barrier/commands/next?wait=0'))
+  assertEquals((await first.json()).command.issued_at, 1795003140)
+  assertEquals((await second.json()).command.issued_at, 1795003141)
+  const dropped = await handler(request('/v1/barrier/commands/next?wait=0'))
+  assertEquals(dropped.status, 204)
+  assertEquals(signed, [1795003140, 1795003141])
+})

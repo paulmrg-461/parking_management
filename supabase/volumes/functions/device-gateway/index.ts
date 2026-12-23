@@ -239,6 +239,9 @@ export function createHandler(deps: GatewayDeps) {
 
   const BARRIER_VERSION = /^\d+\.\d+\.\d+$/
   const polling = new Set<number>()
+  // Persisted firmware high-water mark: never sign two commands with the
+  // same or a lower issued second for one device.
+  const lastIssued = new Map<number, number>()
   const sleep = (ms: number) => deps.barrier.sleep(ms)
 
   function unixSeconds(value: unknown): number {
@@ -309,8 +312,17 @@ export function createHandler(deps: GatewayDeps) {
         const command = await deps.barrier.next(deviceId)
         if (command !== null) {
           const config = await deps.barrier.config(deviceId)
-          const issuedAt = unixSeconds(command.issued_at)
+          let issuedAt = unixSeconds(command.issued_at)
           const expiresAt = unixSeconds(command.expires_at)
+          const previous = lastIssued.get(deviceId) ?? 0
+          if (issuedAt <= previous) {
+            issuedAt = previous + 1
+          }
+          // A bumped timestamp past the command TTL can never be delivered.
+          if (issuedAt >= expiresAt) {
+            continue
+          }
+          lastIssued.set(deviceId, issuedAt)
           const holdMs = Number(config.open_hold_ms)
           const maxOpenS = Number(config.max_open_seconds)
           const signature = await signer.sign({

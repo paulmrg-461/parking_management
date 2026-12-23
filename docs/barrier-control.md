@@ -43,7 +43,10 @@ the opening. Generate a pair with
 `sh edge/barrier/tools/gen_command_key.sh`; put the private half in `.env`
 and the public half in the firmware. The firmware also rejects a command that
 is expired, replayed (last 16 ids and a persisted monotonic `issued_at`),
-addressed to another device or badly signed.
+addressed to another device or badly signed. If two commands for one barrier
+would be signed in the same second, the gateway bumps the second command's
+`issued_at` by one second (dropping it if that passes `expires_at`), so the
+firmware's strict monotonic high-water mark never rejects a fresh command.
 
 Rotation: ship firmware with the new public key first (the firmware accepts
 two during the window), then switch the server key. `docker compose restart`
