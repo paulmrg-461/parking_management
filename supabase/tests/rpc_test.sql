@@ -18734,8 +18734,8 @@ begin
        and p.prosecdef
        and has_function_privilege('anon', p.oid, 'execute')
        and p.proname <> all (array[
-           'public_availability', 'public_cancel_reservation',
-           'public_claim_waitlist', 'public_create_reservation',
+           'public_availability', 'public_booking_estimate',
+           'public_cancel_reservation', 'public_claim_waitlist', 'public_create_reservation',
            'public_feedback_session', 'public_feedback_session_by_token',
         'public_join_waitlist',
            'public_leave_waitlist', 'public_lot_profile',
@@ -21405,5 +21405,98 @@ begin
     ) then
         raise exception 'low: a good rating raised an alert';
     end if;
+end $$;
+
+-- ===========================================================================
+-- Public price estimate (0170): same figure as the desk, nothing else leaks.
+-- ===========================================================================
+insert into public.categories (name, lot_id)
+select c.name, l.id
+  from public.parking_lots l,
+       (values ('estcar'), ('estfree')) as c(name)
+ where l.code = 'CUR2';
+insert into public.tariffs (category_id, lot_id, type, amount, start_time, end_time, active)
+select c.id, c.lot_id, t.type, t.amount, t.start_time, t.end_time, true
+  from public.categories c,
+       (values ('hourly', 5000, null, null),
+               ('nightly', 3000, '18:00', '06:00'),
+               ('daily', 30000, null, null)) as t(type, amount, start_time, end_time)
+ where c.name = 'estcar';
+do $$
+begin
+    perform set_config('test.est_lot',
+        (select id::text from public.parking_lots where code = 'CUR2'), true);
+    perform set_config('test.est_cat',
+        (select id::text from public.categories where name = 'estcar'), true);
+    perform set_config('test.est_free',
+        (select id::text from public.categories where name = 'estfree'), true);
+    -- What the desk would charge for an hour, a night and a whole day.
+    perform set_config('test.est_' || m, public.fare_breakdown(
+        current_setting('test.est_cat')::integer,
+        now(), now() + m * interval '1 minute', false) ->> 'amount', true)
+      from unnest(array[60, 720, 1440]) m;
+end $$;
+
+set local role anon;
+do $$
+declare
+    lot integer := current_setting('test.est_lot')::integer;
+    cat integer := current_setting('test.est_cat')::integer;
+    minutes integer;
+    estimate jsonb;
+    bad record;
+begin
+    foreach minutes in array array[60, 720, 1440] loop
+        estimate := public.public_booking_estimate(lot, cat, minutes);
+        if (estimate ->> 'amount')::integer
+               <> current_setting('test.est_' || minutes)::integer
+           or (estimate ->> 'amount')::integer <= 0
+           or estimate ->> 'currency' <> 'COP'
+           or (estimate ->> 'minutes')::integer <> minutes then
+            raise exception 'est: % minutes: % vs desk %',
+                minutes, estimate, current_setting('test.est_' || minutes);
+        end if;
+    end loop;
+
+    if public.public_booking_estimate(
+        lot, current_setting('test.est_free')::integer, 60) is not null then
+        raise exception 'est: a category without tariff got a price';
+    end if;
+
+    for bad in
+        select * from (values
+            (lot, cat, 0, 'InvalidDurationError'),
+            (lot, cat, 1441, 'InvalidDurationError'),
+            (lot, cat, null, 'InvalidDurationError'),
+            (999999, cat, 60, 'LotNotFoundError'),
+            -- A category is only priced through its own lot.
+            (1, cat, 60, 'CategoryNotFoundError')
+        ) as t(lot_id, category_id, minutes, error)
+    loop
+        begin
+            perform public.public_booking_estimate(bad.lot_id, bad.category_id, bad.minutes);
+            raise exception 'est: accepted %', to_jsonb(bad);
+        exception when others then
+            if sqlerrm <> bad.error then raise; end if;
+        end;
+    end loop;
+end $$;
+reset role;
+
+-- An active surcharge moves the estimate as it would move the hold's price.
+do $$
+declare
+    lot integer := current_setting('test.est_lot')::integer;
+    cat integer := current_setting('test.est_cat')::integer;
+    base integer := current_setting('test.est_60')::integer;
+    lock jsonb;
+begin
+    update public.parking_settings set pricing_enabled = true where lot_id = lot;
+    lock := public.pricing_lock_for(lot, cat, now(), true);
+    if (public.public_booking_estimate(lot, cat, 60) ->> 'amount')::integer
+           <> coalesce(public.pricing_apply(lock, base), base) then
+        raise exception 'est: the estimate ignores dynamic pricing';
+    end if;
+    update public.parking_settings set pricing_enabled = false where lot_id = lot;
 end $$;
 rollback;

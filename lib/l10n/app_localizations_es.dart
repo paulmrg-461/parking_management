@@ -7010,5 +7010,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Ingresa un celular brasileño válido: DDD + 9 dígitos.';
 
   @override
+  String bookingEstimate(int hours, String amount) {
+    return 'Estimado por $hours h: $amount';
+  }
+
+  @override
+  String get bookingEstimateNote =>
+      'Valor de referencia si entras ahora. El cobro final depende del tiempo real de estadía.';
+
+  @override
   String get notifTypeFeedbackLow => 'Calificación baja';
 }

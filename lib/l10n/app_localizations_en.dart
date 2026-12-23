@@ -6950,5 +6950,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid Brazilian mobile: area code + 9 digits.';
 
   @override
+  String bookingEstimate(int hours, String amount) {
+    return 'Estimate for $hours h: $amount';
+  }
+
+  @override
+  String get bookingEstimateNote =>
+      'Reference price if you arrive now. The final charge depends on your actual stay.';
+
+  @override
   String get notifTypeFeedbackLow => 'Low rating';
 }

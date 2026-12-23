@@ -12215,6 +12215,18 @@ abstract class AppLocalizations {
   /// **'Ingresa un celular brasileño válido: DDD + 9 dígitos.'**
   String get bookingErrorPhoneBr;
 
+  /// No description provided for @bookingEstimate.
+  ///
+  /// In es, this message translates to:
+  /// **'Estimado por {hours} h: {amount}'**
+  String bookingEstimate(int hours, String amount);
+
+  /// No description provided for @bookingEstimateNote.
+  ///
+  /// In es, this message translates to:
+  /// **'Valor de referencia si entras ahora. El cobro final depende del tiempo real de estadía.'**
+  String get bookingEstimateNote;
+
   /// No description provided for @notifTypeFeedbackLow.
   ///
   /// In es, this message translates to:
