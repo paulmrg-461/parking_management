@@ -7008,4 +7008,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get bookingErrorPhoneBr =>
       'Ingresa un celular brasileño válido: DDD + 9 dígitos.';
+
+  @override
+  String get notifTypeFeedbackLow => 'Calificación baja';
 }

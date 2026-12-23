@@ -6948,4 +6948,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bookingErrorPhoneBr =>
       'Enter a valid Brazilian mobile: area code + 9 digits.';
+
+  @override
+  String get notifTypeFeedbackLow => 'Low rating';
 }

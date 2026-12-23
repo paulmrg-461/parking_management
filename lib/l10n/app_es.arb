@@ -4114,5 +4114,6 @@
   "bookingPhoneHintUs": "212 555 1234",
   "bookingPhoneHintBr": "11 98765 4321",
   "bookingErrorPhoneUs": "Ingresa un número válido de EE. UU. (10 dígitos).",
-  "bookingErrorPhoneBr": "Ingresa un celular brasileño válido: DDD + 9 dígitos."
+  "bookingErrorPhoneBr": "Ingresa un celular brasileño válido: DDD + 9 dígitos.",
+  "notifTypeFeedbackLow": "Calificación baja"
 }

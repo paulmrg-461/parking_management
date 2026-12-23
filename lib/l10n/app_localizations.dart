@@ -12214,6 +12214,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Ingresa un celular brasileño válido: DDD + 9 dígitos.'**
   String get bookingErrorPhoneBr;
+
+  /// No description provided for @notifTypeFeedbackLow.
+  ///
+  /// In es, this message translates to:
+  /// **'Calificación baja'**
+  String get notifTypeFeedbackLow;
 }
 
 class _AppLocalizationsDelegate

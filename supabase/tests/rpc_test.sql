@@ -21334,4 +21334,76 @@ begin
 end $$;
 reset role;
 set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- A low rating alerts the admins of the lot, and only them (0169).
+-- ===========================================================================
+insert into public.users (auth_user_id, username, display_name, role)
+values ('00000000-0000-0000-0000-0000000000d3', 'lowadmin', 'Low admin', 'operator'),
+       ('00000000-0000-0000-0000-0000000000d4', 'lowother', 'Other admin', 'operator')
+on conflict (username) do nothing;
+insert into public.lot_members (user_id, lot_id, role)
+select u.id, 1, case when u.username = 'lowadmin' then 'admin' else 'operator' end
+  from public.users u where u.username in ('lowadmin', 'lowother', 'dialcode')
+on conflict (user_id, lot_id) do update set role = excluded.role;
+insert into public.lot_members (user_id, lot_id, role)
+select u.id, (select id from public.parking_lots where code = 'CUR2'), 'admin'
+  from public.users u where u.username = 'lowother'
+on conflict (user_id, lot_id) do update set role = excluded.role;
+
+insert into public.vehicles (plate, category_id)
+select 'LOWFB' || g, (select id from public.categories where lot_id = 1 order by id limit 1)
+  from generate_series(1, 2) g;
+insert into public.parking_sessions
+    (vehicle_id, operator_id, lot_id, entry_time, exit_time, status, amount_charged)
+select v.id, 1, 1, now() - interval '3 hours', now() - interval '1 hour', 'closed', 5000
+  from public.vehicles v where v.plate in ('LOWFB1', 'LOWFB2');
+do $$
+begin
+    perform set_config('test.low_bad', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'LOWFB1'), true);
+    perform set_config('test.low_good', (select s.access_token from public.parking_sessions s
+        join public.vehicles v on v.id = s.vehicle_id where v.plate = 'LOWFB2'), true);
+end $$;
+
+set local role anon;
+do $$
+begin
+    perform public.public_submit_feedback_by_token(
+        current_setting('test.low_bad'), 3, 'Mucha demora');
+    perform public.public_submit_feedback_by_token(
+        current_setting('test.low_good'), 4, 'Bien');
+end $$;
+reset role;
+do $$
+declare
+    alert public.notifications%rowtype;
+begin
+    select n.* into alert
+      from public.notifications n
+      join public.users u on u.id = n.user_id
+     where n.type = 'feedback_low' and n.data ->> 'plate' = 'LOWFB1'
+       and u.username = 'lowadmin';
+    if not found then
+        raise exception 'low: the lot admin was not alerted';
+    end if;
+    if alert.lot_id <> 1 or (alert.data ->> 'rating')::integer <> 3
+       or alert.body not like '%Mucha demora%' then
+        raise exception 'low: wrong alert: %', to_jsonb(alert);
+    end if;
+    if exists (
+        select 1 from public.notifications n
+          join public.users u on u.id = n.user_id
+         where n.type = 'feedback_low' and n.data ->> 'plate' = 'LOWFB1'
+           and u.username in ('lowother', 'dialcode')
+    ) then
+        raise exception 'low: an operator or another lot''s admin was alerted';
+    end if;
+    if exists (
+        select 1 from public.notifications
+         where type = 'feedback_low' and data ->> 'plate' = 'LOWFB2'
+    ) then
+        raise exception 'low: a good rating raised an alert';
+    end if;
+end $$;
 rollback;
