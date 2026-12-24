@@ -28,7 +28,7 @@ abstract class MerchantRemoteDataSource {
   Future<FareQuote> addValidation({
     required int merchantId,
     required int sessionId,
-    String? idempotencyKey,
+    required String idempotencyKey,
   });
 
   Future<void> revokeValidation({
@@ -181,7 +181,7 @@ class SupabaseMerchantRemoteDataSource implements MerchantRemoteDataSource {
   Future<FareQuote> addValidation({
     required int merchantId,
     required int sessionId,
-    String? idempotencyKey,
+    required String idempotencyKey,
   }) async {
     try {
       final result = await _client.rpc(
@@ -189,7 +189,7 @@ class SupabaseMerchantRemoteDataSource implements MerchantRemoteDataSource {
         params: {
           'p_merchant_id': merchantId,
           'p_session_id': sessionId,
-          'p_idempotency_key': ?idempotencyKey,
+          'p_idempotency_key': idempotencyKey,
         },
       );
       final json = Map<String, dynamic>.from(result as Map);

@@ -10,6 +10,7 @@
 
 import { clientIp, createRateLimiter } from '../_shared/rate_limit.ts'
 import { type EvidenceRequest, parseEvidenceRequest } from './request.ts'
+import { publicEvidencePhase } from './phase.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -37,6 +38,7 @@ type MediaRow = {
   taken_at: string
   kind: string
   duration_seconds: number | null
+  phase: string | null
 }
 
 const json = (body: unknown, status = 200) =>
@@ -191,7 +193,7 @@ Deno.serve(async (req) => {
     : null
 
   const media = await rest(
-    'evidence_photos?select=file_path,taken_at,kind,duration_seconds' +
+    'evidence_photos?select=file_path,taken_at,kind,duration_seconds,phase' +
       `&session_id=eq.${id}&order=taken_at`,
   )
   if (!media.ok || !Array.isArray(media.body)) {
@@ -207,14 +209,16 @@ Deno.serve(async (req) => {
       failed++
       continue
     }
+    const phase = publicEvidencePhase(item.phase)
     if (item.kind === 'video') {
       videos.push({
         url,
         taken_at: item.taken_at,
         duration_seconds: item.duration_seconds,
+        phase,
       })
     } else {
-      photos.push({ url, taken_at: item.taken_at })
+      photos.push({ url, taken_at: item.taken_at, phase })
     }
   }
 

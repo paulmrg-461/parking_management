@@ -16,6 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "opencv-python-headless>=4.8"]
 jetson = ["pycuda"]
+onnx = ["onnxruntime>=1.17"]
 
 [tool.setuptools.packages.find]
 include = ["lpr_edge*"]

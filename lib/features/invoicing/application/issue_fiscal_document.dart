@@ -1,4 +1,3 @@
-import '../../../core/error/failure.dart';
 import '../domain/entities/fiscal_customer.dart';
 import '../domain/entities/fiscal_document.dart';
 import '../domain/entities/fiscal_settings.dart';
@@ -33,7 +32,8 @@ class IssueFiscalDocument {
     config: config,
     online: online,
     customer: customer,
-    action: () => _repository.issueForPassPayment(paymentId, customer: customer),
+    action: () =>
+        _repository.issueForPassPayment(paymentId, customer: customer),
   );
 
   Future<FiscalDocSummary?> _issue({
@@ -50,7 +50,7 @@ class IssueFiscalDocument {
     }
     try {
       return await action();
-    } on Failure {
+    } catch (_) {
       return null;
     }
   }

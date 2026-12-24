@@ -37,6 +37,7 @@ extension FailureMessages on AppLocalizations {
     'MinVersionRequiredError' => errorMinVersionRequired,
     'InvalidTokenError' => errorSessionExpired,
     'AdminRequiredError' || 'PermissionDeniedError' => errorForbidden,
+    'PlatformAdminRequiredError' => errorPlatformAdminRequired,
     'VehicleNotFoundError' => errorVehicleNotFound,
     'CategoryNotFoundError' => errorCategoryNotFound,
     'CategoryFullError' => errorCategoryFull,
@@ -76,6 +77,7 @@ extension FailureMessages on AppLocalizations {
     'SessionAlreadyClosedError' => errorSessionAlreadyClosed,
     'IdempotencyKeyInUseError' ||
     'IdempotencyKeyMismatchError' => errorIdempotency,
+    'IdempotencyKeyReusedError' => errorIdempotencyReused,
     'ConflictError' => errorConflict,
     'VehicleNotRegisteredError' => errorVehicleNotRegistered,
     'InvalidPlateError' => errorInvalidPlate,

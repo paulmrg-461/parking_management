@@ -186,3 +186,11 @@ Recommended crons:
    `supabase/tests/e2e.sh` (API-level: login → check-in → check-out → report →
    history) and then the Flutter e2e (`test/integration/supabase_flow_test.dart`,
    pure-Dart client) against the same server.
+
+## Second stack
+
+Compose container names use `${CONTAINER_PREFIX:-supabase}` and the gateway,
+Studio, Postgres and pooler host ports are overridable (`API_GW_HTTP_PORT`,
+`STUDIO_PORT`, `POSTGRES_PORT`, `POOLER_PROXY_PORT_TRANSACTION`). Set
+`CONTAINER_PREFIX=e2e COMPOSE_PROJECT_NAME=e2e` plus different ports to run an isolated e2e stack;
+the `realtime-dev.supabase-realtime` network alias stays stable for Envoy/Kong.

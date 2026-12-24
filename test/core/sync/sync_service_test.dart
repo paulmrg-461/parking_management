@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/network/connectivity_service.dart';
+import 'package:parking_management/core/network/supabase_error_mapper.dart';
 import 'package:parking_management/core/sync/conflict/conflict_resolution.dart';
 import 'package:parking_management/core/sync/mutation_replayer.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:parking_management/core/sync/sync_service.dart';
 import 'package:parking_management/core/sync/user_scoped_sync_outbox.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../helpers/fake_sync_outbox.dart';
 
@@ -660,6 +662,33 @@ void main() {
       expect((await h.outbox.listDeadLetters()).single.value.entityId, 1);
       expect(vehicles.replayed, hasLength(2));
     });
+
+    test(
+      'Security: a key reused with another payload is parked, not retried',
+      () async {
+        final checkOuts = _FakeReplayer(MutationEntity.checkOut, [
+          mapSupabaseError(
+            const PostgrestException(
+              message: 'IdempotencyKeyReusedError',
+              code: 'P0001',
+            ),
+          ),
+        ]);
+        final h = _Harness(replayers: [checkOuts]);
+        await h.outbox.enqueue(_checkOut());
+
+        await h.service.flush();
+        h.now = h.now.add(SyncService.maxBackoff);
+        await h.service.flush();
+
+        expect(checkOuts.replayed, hasLength(1));
+        expect(
+          (await h.outbox.listDeadLetters()).single.value.lastError,
+          'IdempotencyKeyReusedError',
+        );
+        await h.service.dispose();
+      },
+    );
 
     test('Security: legacy check-out without client_ref gets one persisted, reused on retry', () async {
       final checkOuts = _FakeReplayer(MutationEntity.checkOut, [

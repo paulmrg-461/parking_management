@@ -111,8 +111,13 @@ class _GatePageState extends State<GatePage> {
         ],
       ),
       body: BlocConsumer<LprInboxCubit, LprInboxState>(
-        listenWhen: (previous, current) =>
-            _submissionOf(current) is! SubmissionIdle,
+        // Polls re-emit the state: only the transition is news.
+        listenWhen: (previous, current) {
+          final before = _submissionOf(previous);
+          final after = _submissionOf(current);
+          return submissionJustFailed(before, after) ||
+              submissionJustSucceeded(before, after);
+        },
         listener: (context, state) {
           final submission = _submissionOf(state);
           if (submission is SubmissionFailed) {
@@ -135,7 +140,9 @@ class _GatePageState extends State<GatePage> {
             message: l10n.failure(failure),
             onRetry: () => context.read<LprInboxCubit>().load(),
           ),
-          LprInboxEmpty(:final submission) => _GateEmpty(submission: submission),
+          LprInboxEmpty(:final submission) => _GateEmpty(
+            submission: submission,
+          ),
           LprInboxLoaded(:final events, :final submission) => _GateList(
             events: events,
             busy: submission.isInProgress,

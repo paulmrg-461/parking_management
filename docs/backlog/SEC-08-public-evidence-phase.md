@@ -1,6 +1,6 @@
 # SEC-08: `phase` (entry/exit) in the public evidence response
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 The public evidence page can group photos by entry and exit.
@@ -33,8 +33,8 @@ evidence page widgets, l10n, tests.
 5. l10n keys `publicEvidenceEntry`, `publicEvidenceExit` (es + en).
 
 ## Acceptance criteria
-- [ ] Old clients ignore the extra field (additive JSON).
-- [ ] Page shows grouped sections with entry/exit data; one group stays flat.
+- [x] Old clients ignore the extra field (additive JSON).
+- [x] Page shows grouped sections with entry/exit data; one group stays flat.
 
 ## Tests to add
 Deno handler test, entity parsing test, widget test for grouping.

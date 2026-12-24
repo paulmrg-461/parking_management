@@ -12058,6 +12058,12 @@ begin
     delete from public.category_reservations where lot_id = lot;
     update public.pricing_rules set active = true
      where lot_id = lot and name = 'Alta ocupacion';
+    -- check_out charges at now(): without the 22:00-06:00 tariff and rule the
+    -- expected amounts do not depend on the hour the suite runs at.
+    update public.tariffs set active = false
+     where lot_id = lot and type = 'nightly';
+    update public.pricing_rules set active = false
+     where lot_id = lot and name = 'Noche valle';
 
     insert into public.parking_sessions (vehicle_id, operator_id, lot_id, entry_time, status)
     select v.id, 1, lot, now() - interval '1 hour', 'open'
@@ -12088,6 +12094,11 @@ begin
     if public.report_pricing_impact(current_date, current_date) ->> 'locked_sessions' is null then
         raise exception 'the impact report did not answer';
     end if;
+
+    update public.tariffs set active = true
+     where lot_id = lot and type = 'nightly';
+    update public.pricing_rules set active = true
+     where lot_id = lot and name = 'Noche valle';
 end $$;
 
 
@@ -18676,8 +18687,8 @@ begin
         'public.notify_expiring_monthly_passes()',
         'public.notify_overstays()',
         'public.purge_expired_idempotency()',
-        'public.replay_idempotent(text, integer, text)',
-        'public.remember_idempotent(text, integer, text, integer, jsonb)',
+        'public.replay_idempotent(text, integer, text, text)',
+        'public.remember_idempotent(text, integer, text, integer, jsonb, text)',
         'public.reservation_capacity_check(integer, integer, text)',
         'public.spot_target_capacity(integer, text)'
     ] loop
@@ -19725,8 +19736,8 @@ begin
             raise exception 'idm: wrong grants on %', fn;
         end if;
     end loop;
-    if has_function_privilege('authenticated', 'public.claim_idempotent(text,integer,text)', 'execute')
-       or has_function_privilege('anon', 'public.claim_idempotent(text,integer,text)', 'execute') then
+    if has_function_privilege('authenticated', 'public.claim_idempotent(text,integer,text,text)', 'execute')
+       or has_function_privilege('anon', 'public.claim_idempotent(text,integer,text,text)', 'execute') then
         raise exception 'idm: a browser can probe the idempotency store';
     end if;
     if (select count(*) from pg_proc p
@@ -21596,4 +21607,371 @@ begin
         raise exception 'claimed: an existing membership was dropped';
     end if;
 end $$;
+
+-- ===========================================================================
+-- An idempotency key is bound to its payload (0174-0176).
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+-- Runs p_sql and expects the key to be refused because the payload changed.
+create function pg_temp.expect_reused(p_label text, p_sql text)
+returns void
+language plpgsql
+as $$
+begin
+    begin
+        execute p_sql;
+    exception when others then
+        if sqlerrm = 'IdempotencyKeyReusedError' then
+            return;
+        end if;
+        raise exception 'idhash: % raised % instead', p_label, sqlerrm;
+    end;
+    raise exception 'idhash: % replayed a changed payload', p_label;
+end;
+$$;
+
+-- Runs p_sql and expects the first response back.
+create function pg_temp.expect_replay(p_label text, p_first jsonb, p_sql text)
+returns void
+language plpgsql
+as $$
+declare
+    again jsonb;
+begin
+    execute p_sql into again;
+    if p_first is null or again is distinct from p_first then
+        raise exception 'idhash: % did not replay: % vs %', p_label, p_first, again;
+    end if;
+end;
+$$;
+grant execute on function pg_temp.expect_reused(text, text),
+    pg_temp.expect_replay(text, jsonb, text) to authenticated;
+
+do $$
+declare
+    actor integer;
+    category integer;
+    vehicle integer;
+    session integer;
+    merchant integer;
+    pass bigint;
+    payment bigint;
+begin
+    insert into public.users (auth_user_id, username, display_name, role)
+    values ('00000000-0000-0000-0000-0000000000f7', 'idhash', 'Id hash', 'operator')
+    returning id into actor;
+    insert into public.lot_members (user_id, lot_id, role)
+    values (actor, 1, 'admin')
+    on conflict (user_id, lot_id) do update set role = 'admin';
+    update public.parking_settings set merchant_max_per_session = 5 where lot_id = 1;
+
+    insert into public.categories (name, lot_id) values ('idhash', 1)
+    returning id into category;
+    insert into public.tariffs (category_id, type, amount, active, lot_id)
+    values (category, 'hourly', 3000, true, 1);
+    insert into public.vehicles (plate, category_id) values ('IDHMER', category)
+    returning id into vehicle;
+    insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status, entry_time)
+    values (vehicle, actor, 1, 'open', now() - interval '1 hour')
+    returning id into session;
+    insert into public.merchants (lot_id, name, benefit_kind, benefit_value)
+    values (1, 'Idhash Cafe', 'free_minutes', 30)
+    returning id into merchant;
+    insert into public.vehicles (plate, category_id) values ('IDHPAS', category)
+    returning id into vehicle;
+    insert into public.monthly_passes (vehicle_id, start_date, end_date, amount, lot_id)
+    values (vehicle, current_date, current_date + 29, 90000, 1)
+    returning id into pass;
+    update public.monthly_pass_payments
+       set payment_method = 'card', status = 'pending'
+     where monthly_pass_id = pass
+    returning id into payment;
+
+    perform set_config('test.idh_category', category::text, true);
+    perform set_config('test.idh_session', session::text, true);
+    perform set_config('test.idh_merchant', merchant::text, true);
+    perform set_config('test.idh_payment', payment::text, true);
+end $$;
+
+-- Helpers: only two known, different hashes are a mismatch.
+do $$
+declare
+    actor integer := (select id from public.users where username = 'idhash');
+    stored jsonb := '{"ok": true}';
+begin
+    perform public.remember_idempotent('idh-help-0001', actor, 'rpc/x', 200, stored, 'aaa');
+    perform public.remember_idempotent('idh-help-0002', actor, 'rpc/x', 200, stored);
+    if public.claim_idempotent('idh-help-0001', actor, 'rpc/x', 'aaa') is distinct from stored
+       or public.claim_idempotent('idh-help-0001', actor, 'rpc/x') is distinct from stored
+       or public.claim_idempotent('idh-help-0002', actor, 'rpc/x', 'bbb') is distinct from stored
+       or public.claim_idempotent('idh-help-0002', actor, 'rpc/x') is distinct from stored
+       or public.replay_idempotent('idh-help-0001', actor, 'rpc/x') is distinct from stored then
+        raise exception 'idhash: a call that must replay did not';
+    end if;
+    if public.claim_idempotent('idh-help-none', actor, 'rpc/x', 'aaa') is not null then
+        raise exception 'idhash: an unknown key replayed something';
+    end if;
+    perform pg_temp.expect_reused('claim', format(
+        'select public.claim_idempotent(%L, %s, %L, %L)', 'idh-help-0001', actor, 'rpc/x', 'bbb'));
+    perform pg_temp.expect_reused('replay', format(
+        'select public.replay_idempotent(%L, %s, %L, %L)', 'idh-help-0001', actor, 'rpc/x', 'bbb'));
+    -- Security: the owner check answers first, so a stranger learns nothing
+    -- about the payload.
+    begin
+        perform public.claim_idempotent('idh-help-0001', actor + 1, 'rpc/x', 'bbb');
+        raise exception 'idhash: another user replayed a response';
+    exception when others then
+        if sqlerrm <> 'IdempotencyKeyInUseError' then raise; end if;
+    end;
+    if (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('claim_idempotent', 'replay_idempotent',
+                             'remember_idempotent')) <> 3 then
+        raise exception 'idhash: an idempotency helper has more than one overload';
+    end if;
+end $$;
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000f7';
+set local role authenticated;
+
+-- Shift money: same payload replays (blank/trimmed text is the same payload),
+-- a changed one is refused and writes nothing.
+do $$
+declare
+    first jsonb;
+    sid bigint;
+begin
+    first := public.open_shift(5000, 'idh-open');
+    sid := (first ->> 'id')::bigint;
+    perform pg_temp.expect_replay('open_shift', first,
+        $q$select public.open_shift(5000, 'idh-open')$q$);
+    perform pg_temp.expect_reused('open_shift amount',
+        $q$select public.open_shift(6000, 'idh-open')$q$);
+
+    first := public.add_cash_movement('deposit', 700, 'cambio', 'idh-mov');
+    perform pg_temp.expect_replay('add_cash_movement', first,
+        $q$select public.add_cash_movement('deposit', 700, ' cambio ', 'idh-mov')$q$);
+    perform pg_temp.expect_reused('add_cash_movement amount',
+        $q$select public.add_cash_movement('deposit', 900, 'cambio', 'idh-mov')$q$);
+    perform pg_temp.expect_reused('add_cash_movement type',
+        $q$select public.add_cash_movement('withdrawal', 700, 'cambio', 'idh-mov')$q$);
+    perform pg_temp.expect_reused('add_cash_movement reason',
+        $q$select public.add_cash_movement('deposit', 700, 'otro', 'idh-mov')$q$);
+    if (select count(*) from public.cash_movements where shift_id = sid) <> 1 then
+        raise exception 'idhash: a refused movement was recorded';
+    end if;
+
+    first := public.close_shift(5700, null, 'idh-close');
+    perform pg_temp.expect_replay('close_shift', first,
+        $q$select public.close_shift(5700, '  ', 'idh-close')$q$);
+    perform pg_temp.expect_reused('close_shift counted',
+        $q$select public.close_shift(5600, null, 'idh-close')$q$);
+    perform pg_temp.expect_reused('close_shift notes',
+        $q$select public.close_shift(5700, 'nota', 'idh-close')$q$);
+
+    first := public.adjust_shift(sid, 5500, 'recuento', 'idh-adj');
+    perform pg_temp.expect_replay('adjust_shift', first, format(
+        'select public.adjust_shift(%s, 5500, %L, %L)', sid, 'recuento ', 'idh-adj'));
+    perform pg_temp.expect_reused('adjust_shift counted', format(
+        'select public.adjust_shift(%s, 5400, %L, %L)', sid, 'recuento', 'idh-adj'));
+    perform pg_temp.expect_reused('adjust_shift reason', format(
+        'select public.adjust_shift(%s, 5500, %L, %L)', sid, 'otro', 'idh-adj'));
+    perform pg_temp.expect_reused('adjust_shift shift', format(
+        'select public.adjust_shift(%s, 5500, %L, %L)', sid + 1, 'recuento', 'idh-adj'));
+end $$;
+
+-- Desk money.
+do $$
+declare
+    sid integer := current_setting('test.idh_session')::integer;
+    mid integer := current_setting('test.idh_merchant')::integer;
+    pid bigint := current_setting('test.idh_payment')::bigint;
+    first jsonb;
+begin
+    first := public.add_merchant_validation(mid, sid, 'idh-val');
+    perform pg_temp.expect_replay('add_merchant_validation', first, format(
+        'select public.add_merchant_validation(%s, %s, %L)', mid, sid, 'idh-val'));
+    perform pg_temp.expect_reused('add_merchant_validation merchant', format(
+        'select public.add_merchant_validation(%s, %s, %L)', mid + 1, sid, 'idh-val'));
+    perform pg_temp.expect_reused('add_merchant_validation session', format(
+        'select public.add_merchant_validation(%s, %s, %L)', mid, sid + 1, 'idh-val'));
+
+    first := public.register_pass_payment(pid, 'card', 'idh-pay');
+    perform pg_temp.expect_replay('register_pass_payment', first, format(
+        'select public.register_pass_payment(%s, %L, %L)', pid, ' card ', 'idh-pay'));
+    perform pg_temp.expect_reused('register_pass_payment method', format(
+        'select public.register_pass_payment(%s, %L, %L)', pid, 'cash', 'idh-pay'));
+    perform pg_temp.expect_reused('register_pass_payment payment', format(
+        'select public.register_pass_payment(%s, %L, %L)', pid + 1, 'card', 'idh-pay'));
+end $$;
+
+-- Check-in: an outbox replay adds the entry time and the lot, re-stamps (or
+-- re-uploads) the evidence, and the LPR gate re-reads its default category.
+-- None of that may refuse the retry; another car, spot or key custody must.
+do $$
+declare
+    category integer := current_setting('test.idh_category')::integer;
+    first jsonb;
+begin
+    first := public.check_in(
+        p_plate => 'idh 001', p_category_id => category,
+        p_color => 'rojo', p_brand => 'Mazda',
+        p_client_entry_time => now() - interval '2 hours',
+        p_idempotency_key => 'idh-in');
+    perform pg_temp.expect_replay('check_in', first, format(
+        $q$select public.check_in(p_plate => 'IDH001', p_category_id => %s,
+            p_color => 'rojo', p_brand => 'Mazda', p_left_keys => false,
+            p_client_entry_time => now() - interval '2 hours',
+            p_idempotency_key => 'idh-in')$q$, category));
+    perform pg_temp.expect_replay('check_in volatile params', first,
+        $q$select public.check_in(p_plate => 'IDH001', p_category_id => null,
+            p_color => ' rojo ', p_brand => 'Mazda',
+            p_photos => '[{"path": "other/0.jpg", "taken_at": "2026-01-01T00:00:00Z"}]',
+            p_videos => '[{"path": "other/video.mp4"}]',
+            p_client_entry_time => now() - interval '3 hours',
+            p_lot_id => 1, p_idempotency_key => 'idh-in')$q$);
+    perform pg_temp.expect_reused('check_in plate',
+        $q$select public.check_in(p_plate => 'IDH002', p_color => 'rojo',
+            p_brand => 'Mazda', p_idempotency_key => 'idh-in')$q$);
+    perform pg_temp.expect_reused('check_in color',
+        $q$select public.check_in(p_plate => 'IDH001', p_color => 'azul',
+            p_brand => 'Mazda', p_idempotency_key => 'idh-in')$q$);
+    perform pg_temp.expect_reused('check_in brand',
+        $q$select public.check_in(p_plate => 'IDH001', p_color => 'rojo',
+            p_brand => 'Kia', p_idempotency_key => 'idh-in')$q$);
+    perform pg_temp.expect_reused('check_in left keys',
+        $q$select public.check_in(p_plate => 'IDH001', p_color => 'rojo',
+            p_brand => 'Mazda', p_left_keys => true, p_idempotency_key => 'idh-in')$q$);
+    perform pg_temp.expect_reused('check_in spot',
+        $q$select public.check_in(p_plate => 'IDH001', p_color => 'rojo',
+            p_brand => 'Mazda', p_spot_id => 1, p_idempotency_key => 'idh-in')$q$);
+    perform set_config('test.idh_checkout', first ->> 'id', true);
+end $$;
+
+-- Check-out: the replay adds the exit time and the lot; irrelevant inputs
+-- (card type of a cash payment, reason of a zero discount) are not payload.
+do $$
+declare
+    sid integer := current_setting('test.idh_checkout')::integer;
+    first jsonb;
+begin
+    first := public.check_out(
+        p_session_id => sid, p_payment_method => 'cash',
+        p_cash_received => 50000, p_discount_amount => 500,
+        p_discount_reason => 'cortesia', p_idempotency_key => 'idh-out');
+    perform pg_temp.expect_replay('check_out', first, format(
+        $q$select public.check_out(p_session_id => %s, p_payment_method => 'cash',
+            p_cash_received => 50000, p_discount_amount => 500,
+            p_discount_reason => 'cortesia', p_idempotency_key => 'idh-out')$q$, sid));
+    perform pg_temp.expect_replay('check_out volatile params', first, format(
+        $q$select public.check_out(p_session_id => %s,
+            p_client_exit_time => now() - interval '10 minutes', p_lot_id => 1,
+            p_payment_method => null, p_card_type => 'debit',
+            p_cash_received => 50000, p_discount_amount => 500,
+            p_discount_reason => ' cortesia ', p_lost_ticket_reason => 'x',
+            p_idempotency_key => 'idh-out')$q$, sid));
+    perform pg_temp.expect_reused('check_out session', format(
+        $q$select public.check_out(p_session_id => %s, p_cash_received => 50000,
+            p_discount_amount => 500, p_discount_reason => 'cortesia',
+            p_idempotency_key => 'idh-out')$q$, sid + 1));
+    perform pg_temp.expect_reused('check_out cash received', format(
+        $q$select public.check_out(p_session_id => %s, p_cash_received => 20000,
+            p_discount_amount => 500, p_discount_reason => 'cortesia',
+            p_idempotency_key => 'idh-out')$q$, sid));
+    perform pg_temp.expect_reused('check_out discount', format(
+        $q$select public.check_out(p_session_id => %s, p_cash_received => 50000,
+            p_discount_amount => 900, p_discount_reason => 'cortesia',
+            p_idempotency_key => 'idh-out')$q$, sid));
+    perform pg_temp.expect_reused('check_out discount reason', format(
+        $q$select public.check_out(p_session_id => %s, p_cash_received => 50000,
+            p_discount_amount => 500, p_discount_reason => 'otra',
+            p_idempotency_key => 'idh-out')$q$, sid));
+    perform pg_temp.expect_reused('check_out method', format(
+        $q$select public.check_out(p_session_id => %s, p_payment_method => 'transfer',
+            p_discount_amount => 500, p_discount_reason => 'cortesia',
+            p_idempotency_key => 'idh-out')$q$, sid));
+    perform pg_temp.expect_reused('check_out lost ticket', format(
+        $q$select public.check_out(p_session_id => %s, p_cash_received => 50000,
+            p_discount_amount => 500, p_discount_reason => 'cortesia',
+            p_lost_ticket => true, p_lost_ticket_reason => 'perdido',
+            p_idempotency_key => 'idh-out')$q$, sid));
+end $$;
+
+-- The server may settle with another method (a pass makes it free): the hash
+-- covers what the desk asked for, so the retry still replays. Card type and
+-- lost-ticket reason are payload when they apply.
+do $$
+declare
+    first jsonb;
+    sid integer;
+begin
+    sid := (public.check_in(p_plate => 'IDHPAS',
+        p_client_entry_time => now() - interval '2 hours') ->> 'id')::integer;
+    first := public.check_out(p_session_id => sid, p_payment_method => 'card',
+        p_card_type => 'debit', p_idempotency_key => 'idh-out-pass');
+    if first ->> 'payment_method' <> 'monthly_pass' then
+        raise exception 'idhash: the pass did not cover the stay: %', first;
+    end if;
+    perform pg_temp.expect_replay('check_out with a pass', first, format(
+        $q$select public.check_out(p_session_id => %s, p_payment_method => 'card',
+            p_card_type => 'DEBIT', p_idempotency_key => 'idh-out-pass')$q$, sid));
+    perform pg_temp.expect_reused('check_out card type', format(
+        $q$select public.check_out(p_session_id => %s, p_payment_method => 'card',
+            p_card_type => 'credit', p_idempotency_key => 'idh-out-pass')$q$, sid));
+
+    sid := (public.check_in(p_plate => 'IDH001',
+        p_client_entry_time => now() - interval '1 hour') ->> 'id')::integer;
+    first := public.check_out(p_session_id => sid, p_lost_ticket => true,
+        p_lost_ticket_reason => 'perdido', p_idempotency_key => 'idh-out-lost');
+    perform pg_temp.expect_replay('check_out lost ticket', first, format(
+        $q$select public.check_out(p_session_id => %s, p_lost_ticket => true,
+            p_lost_ticket_reason => ' perdido ', p_cash_received => 0,
+            p_idempotency_key => 'idh-out-lost')$q$, sid));
+    perform pg_temp.expect_reused('check_out lost reason', format(
+        $q$select public.check_out(p_session_id => %s, p_lost_ticket => true,
+            p_lost_ticket_reason => 'robado', p_idempotency_key => 'idh-out-lost')$q$, sid));
+end $$;
+reset role;
+
+-- Every RPC stored its hash; rows written before 0174 have none and keep
+-- replaying whatever the retry carries.
+do $$
+begin
+    if (select count(*) from public.idempotency_keys
+         where key in ('idh-open', 'idh-mov', 'idh-close', 'idh-adj', 'idh-val',
+                       'idh-pay', 'idh-in', 'idh-out')
+           and request_hash is not null) <> 8 then
+        raise exception 'idhash: an RPC did not store its request hash';
+    end if;
+    update public.idempotency_keys set request_hash = null where key like 'idh-%';
+    perform set_config('test.idh_' || replace(key, '-', '_'), response_body, true)
+       from public.idempotency_keys where key like 'idh-%';
+end $$;
+set local role authenticated;
+do $$
+declare
+    legacy record;
+begin
+    for legacy in
+        select * from (values
+            ('idh-open', $q$select public.open_shift(1, 'idh-open')$q$),
+            ('idh-mov', $q$select public.add_cash_movement('deposit', 1, 'x', 'idh-mov')$q$),
+            ('idh-close', $q$select public.close_shift(1, 'x', 'idh-close')$q$),
+            ('idh-adj', $q$select public.adjust_shift(1, 1, 'x', 'idh-adj')$q$),
+            ('idh-val', $q$select public.add_merchant_validation(1, 1, 'idh-val')$q$),
+            ('idh-pay', $q$select public.register_pass_payment(1, 'cash', 'idh-pay')$q$),
+            ('idh-in', $q$select public.check_in(p_plate => 'IDH009', p_idempotency_key => 'idh-in')$q$),
+            ('idh-out', $q$select public.check_out(p_session_id => 1, p_idempotency_key => 'idh-out')$q$)
+        ) as rows(key, sql)
+    loop
+        perform pg_temp.expect_replay('legacy ' || legacy.key,
+            current_setting('test.idh_' || replace(legacy.key, '-', '_'))::jsonb,
+            legacy.sql);
+    end loop;
+end $$;
+reset role;
+set local request.jwt.claim.sub = '';
 rollback;

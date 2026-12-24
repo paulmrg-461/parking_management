@@ -1,6 +1,6 @@
 # OPS-12: Compact `docs/agent-memory.md` and `CHANGELOG.md`
 
-Priority P2 | Size M | Depends on: none (do it when no other agent is editing them) | Status: todo
+Priority P2 | Size M | Depends on: none (do it when no other agent is editing them) | Status: done
 
 ## Goal
 `docs/agent-memory.md` (2913 lines; meant to be short) is a current-state
@@ -35,9 +35,9 @@ deleting facts that are still true.
 5. Update `docs/README.md` with the archive location.
 
 ## Acceptance criteria
-- [ ] `wc -l docs/agent-memory.md` below 400.
-- [ ] Archive contains the full old text.
-- [ ] AGENTS.md references still resolve.
+- [x] `wc -l docs/agent-memory.md` below 400.
+- [x] Archive contains the full old text.
+- [x] AGENTS.md references still resolve.
 
 ## Tests to add
 None.

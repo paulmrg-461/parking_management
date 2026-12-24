@@ -29,6 +29,7 @@ from .capture import ReconnectingSource, RtspSource
 from .config import Config, ConfigError, GatewayConfig, load_config
 from .gateway import GatewayClient, GatewayState, urllib_transport
 from .logs import configure_logging
+from .onnx_detector import OnnxPlateDetector
 from .outbox import Outbox
 from .postprocess import PlateRules
 from .runner import Notifier, Runner, check_gateway_url
@@ -77,6 +78,13 @@ def _vlm_client() -> VlmClient:
     ))
 
 
+
+def _detector(config: Config, vlm: VlmClient):
+    if config.models.detector.engine.endswith('.onnx'):
+        return OnnxPlateDetector(config.models.detector)
+    return VlmPlateDetector(vlm)
+
+
 def build_runner(config: Config) -> Runner:
     """Wire the long-running service from a validated ``lpr.yaml``."""
     gateway_config = GatewayConfig(
@@ -102,7 +110,7 @@ def build_runner(config: Config) -> Runner:
             read_interval_ms=tracking.read_interval_ms,
             max_reads_per_track=tracking.max_reads_per_track,
         )),
-        detector=VlmPlateDetector(vlm),
+        detector=_detector(config, vlm),
         ocr=VlmPlateOcr(vlm),
         rules=PlateRules(
             patterns=config.plate.patterns,

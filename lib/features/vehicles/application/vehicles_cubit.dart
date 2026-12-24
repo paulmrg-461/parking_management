@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/pagination/paged_result.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../../categories/domain/entities/category.dart';
 import '../../categories/domain/repositories/category_repository.dart';
@@ -81,6 +82,20 @@ final class VehiclesLoaded extends VehiclesState {
     lastAction: lastAction ?? this.lastAction,
   );
 
+  /// The list after vehicle [id] was deleted.
+  VehiclesLoaded without(int id) {
+    final rows = [
+      for (final vehicle in vehicles)
+        if (vehicle.id != id) vehicle,
+    ];
+    final removed = vehicles.length - rows.length;
+    return copyWith(
+      vehicles: rows,
+      total: total == null ? null : total! - removed,
+      loadingMore: false,
+    );
+  }
+
   @override
   List<Object?> get props => [
     vehicles,
@@ -107,7 +122,8 @@ final class VehiclesFailure extends VehiclesState {
   List<Object?> get props => [message, failure?.code];
 }
 
-class VehiclesCubit extends ResilientCubit<VehiclesState> {
+class VehiclesCubit extends ResilientCubit<VehiclesState>
+    with SingleFlight<VehiclesState> {
   VehiclesCubit(
     this._repository,
     this._categories, {
@@ -121,12 +137,12 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
   final Duration searchDebounce;
 
   Timer? _searchTimer;
+
+  /// Latest first-page request: older answers are dropped.
   int _searchToken = 0;
 
-  String get _query {
-    final current = state;
-    return current is VehiclesLoaded ? current.query : '';
-  }
+  /// Search last asked for; the state follows when its page arrives.
+  String _query = '';
 
   Future<void> load() => _loadPage(_query);
 
@@ -138,14 +154,11 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
 
   Future<void> _loadPage(String query) async {
     final token = ++_searchToken;
+    _query = query;
     emit(const VehiclesLoading());
     final categories = _loadCategories();
     try {
-      final page = await _repository.listPage(
-        offset: 0,
-        limit: pageSize,
-        query: query.isEmpty ? null : query,
-      );
+      final page = await _page(0, query);
       final loadedCategories = await categories;
       if (token != _searchToken) {
         return;
@@ -160,82 +173,127 @@ class VehiclesCubit extends ResilientCubit<VehiclesState> {
     }
   }
 
+  /// The page is only appended to the list it was asked for: a search or a
+  /// refresh that landed meanwhile makes it useless.
   Future<void> loadMore() async {
     final current = state;
     if (current is! VehiclesLoaded || !current.hasMore || current.loadingMore) {
       return;
     }
     emit(current.copyWith(loadingMore: true));
+    final vehicles = current.vehicles;
     try {
-      final page = await _repository.listPage(
-        offset: current.vehicles.length,
-        limit: pageSize,
-        query: current.query.isEmpty ? null : current.query,
-      );
-      emit(
-        current.copyWith(
-          vehicles: [...current.vehicles, ...page.items],
-          total: page.total,
-          loadingMore: false,
-        ),
-      );
+      final page = await _page(vehicles.length, current.query);
+      final latest = state;
+      if (latest is VehiclesLoaded && identical(latest.vehicles, vehicles)) {
+        emit(
+          latest.copyWith(
+            vehicles: [...vehicles, ...page.items],
+            total: page.total,
+            loadingMore: false,
+          ),
+        );
+      }
     } on Failure catch (failure) {
-      emit(
-        current.copyWith(
-          loadingMore: false,
-          submission: SubmissionFailed.of(failure),
-        ),
-      );
+      final latest = state;
+      if (latest is VehiclesLoaded && identical(latest.vehicles, vehicles)) {
+        emit(
+          latest.copyWith(
+            loadingMore: false,
+            // While a write runs the submission belongs to it.
+            submission: isWriting ? null : SubmissionFailed.of(failure),
+          ),
+        );
+      }
     }
   }
 
   Future<void> create(CreateVehicleCommand command) => _submit(
     () => _repository.create(command),
-    reportSuccess: true,
-    actionType: VehiclesAction.created,
+    action: VehiclesAction.created,
+    apply: (loaded, _) => loaded,
   );
 
   Future<void> update(UpdateVehicleCommand command) => _submit(
     () => _repository.update(command),
-    reportSuccess: true,
-    actionType: VehiclesAction.updated,
+    action: VehiclesAction.updated,
+    apply: (loaded, updated) => loaded.copyWith(
+      vehicles: [
+        for (final vehicle in loaded.vehicles)
+          vehicle.id == updated.id ? updated : vehicle,
+      ],
+    ),
   );
 
-  Future<void> delete(int id) => _submit(() => _repository.delete(id));
+  Future<void> delete(int id) => _submit(() async {
+    await _repository.delete(id);
+    return id;
+  }, apply: (loaded, id) => loaded.without(id));
 
-  /// Keeps the list on screen while [action] runs; afterwards the first page
-  /// is refetched. Failures surface as [SubmissionFailed].
-  Future<void> _submit(
-    Future<Object?> Function() action, {
-    bool reportSuccess = false,
-    VehiclesAction? actionType,
+  /// Keeps the list on screen while [write] runs and reports the outcome as
+  /// soon as it is committed ([apply] reflects its answer). The refresh is
+  /// best effort: its failure never turns a saved change into an error.
+  Future<void> _submit<T extends Object>(
+    Future<T> Function() write, {
+    required VehiclesLoaded Function(VehiclesLoaded loaded, T result) apply,
+    VehiclesAction? action,
   }) async {
     final current = state;
     if (current is! VehiclesLoaded) {
       return;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final result = await action();
-      final page = await _repository.listPage(
-        offset: 0,
-        limit: pageSize,
-        query: current.query.isEmpty ? null : current.query,
-      );
-      emit(
-        current.copyWith(
-          vehicles: page.items,
-          total: page.total,
-          submission: reportSuccess
-              ? SubmissionSucceeded<Object?>(result)
-              : const SubmissionIdle(),
-          lastAction: reportSuccess ? actionType : null,
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final result = await write();
+        emit(
+          apply(latestOr(current), result).copyWith(
+            submission: action == null
+                ? const SubmissionIdle()
+                : SubmissionSucceeded<Object?>(result),
+            lastAction: action,
+          ),
+        );
+        return true;
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+    });
+    if (committed ?? false) {
+      await _refresh();
     }
   }
+
+  Future<void> _refresh() async {
+    final token = ++_searchToken;
+    final query = _query;
+    try {
+      final page = await _page(0, query);
+      final latest = state;
+      if (token == _searchToken && latest is VehiclesLoaded) {
+        emit(
+          latest.copyWith(
+            vehicles: page.items,
+            total: page.total,
+            query: query,
+            loadingMore: false,
+          ),
+        );
+      }
+    } on Failure {
+      // Keep the list on screen; the next load refreshes it.
+    }
+  }
+
+  Future<PagedResult<Vehicle>> _page(int offset, String query) =>
+      _repository.listPage(
+        offset: offset,
+        limit: pageSize,
+        query: query.isEmpty ? null : query,
+      );
 
   /// Best-effort: without categories rows fall back to `Category <id>`.
   Future<List<Category>> _loadCategories() async {

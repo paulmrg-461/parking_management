@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/fare/fare_adjustment.dart';
+import 'session_evidence.dart';
 
 /// One photo or video of a session, behind a short-lived signed URL.
 class EvidenceMedia extends Equatable {
@@ -8,11 +9,13 @@ class EvidenceMedia extends Equatable {
     required this.url,
     required this.takenAt,
     this.durationSeconds,
+    this.phase = EvidencePhase.entry,
   });
 
   final String url;
   final DateTime takenAt;
   final int? durationSeconds;
+  final EvidencePhase phase;
 
   Duration? get duration =>
       durationSeconds == null ? null : Duration(seconds: durationSeconds!);
@@ -21,10 +24,11 @@ class EvidenceMedia extends Equatable {
     url: json['url'] as String,
     takenAt: DateTime.parse(json['taken_at'] as String),
     durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
+    phase: EvidencePhase.fromWire(json['phase']),
   );
 
   @override
-  List<Object?> get props => [url, takenAt, durationSeconds];
+  List<Object?> get props => [url, takenAt, durationSeconds, phase];
 }
 
 /// Contact/branding of the site shown on the public QR page.

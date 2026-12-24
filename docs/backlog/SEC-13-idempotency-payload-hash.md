@@ -1,6 +1,6 @@
 # SEC-13: Reject idempotency-key reuse with a different payload
 
-Priority P2 | Size L (split: infrastructure, then one RPC per commit) | Depends on: none | Status: todo
+Priority P2 | Size L (split: infrastructure, then one RPC per commit) | Depends on: none | Status: done
 
 ## Goal
 Reusing an `Idempotency-Key` with different parameters raises an error instead

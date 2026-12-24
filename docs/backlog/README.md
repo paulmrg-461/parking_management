@@ -150,12 +150,13 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-01](ARC-01-home-presentation-to-cubits.md) | Home: no domain repositories/serviceLocator in presentation | flutter | M | none | done |
 | [ARC-02](ARC-02-checkin-checkout-presentation-to-cubits.md) | Check-in/out/loyalty: same, part 2 | flutter | M | none | done |
 | [ARC-03](ARC-03-remaining-presentation-to-cubits.md) | Remaining presentation files: same, part 3 | flutter | L | ARC-01 | done |
-| [ARC-04](ARC-04-check-out-flow-cubit.md) | `CheckOutFlowCubit` | flutter | L | ARC-02 | todo |
-| [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | todo |
+| [ARC-04](ARC-04-check-out-flow-cubit.md) | `CheckOutFlowCubit` | flutter | L | ARC-02 | done |
+| [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | done |
 | [ARC-06](ARC-06-extra-lints.md) | Enable `discarded_futures`, `cancel_subscriptions`, `close_sinks` | lint | M | none | done |
 | [ARC-07](ARC-07-layer-rules-test.md) | Layer-rule test (no infra imports / serviceLocator in UI) | test | M | ARC-01..03 | done |
+| [ARC-14](ARC-14-assistant-cancel-and-pass-refresh.md) | Assistant `cancel()` is a no-op; pass refresh loses order and filter | flutter | S | none | todo |
 | [ARC-10](ARC-10-settings-page-split.md) | Split `settings_page.dart` | flutter | L | none | todo |
-| [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | todo |
+| [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | done |
 | [ARC-13](ARC-13-check-in-form-controller.md) | `CheckInFormController` | flutter | M | none | todo |
 | [UI-01](UI-01-money-text-uses-money.md) | `MoneyText` -> `Money.format` | ui-kit | S | none | done (country/currency change) |
 | [UI-02](UI-02-search-field-icon-buttons.md) | SearchField buttons -> `AppIconButton` | ui-kit | S | none | done |
@@ -168,16 +169,17 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-11](UI-11-exit-photos-photo-strip.md) | Exit-photo chips -> `PhotoStrip` | ui | S | none | done |
 | [UI-13](UI-13-online-payment-helper-text.md) | Helper text for online-payment grace/min fields | settings | S | none | done |
 | [UI-14](UI-14-settings-dirty-indicator.md) | Reactive "unsaved changes" in settings save bar | settings | M | ARC-10 | done |
-| [SEC-05](SEC-05-platform-admin-error-code.md) | Specific "platform admin required" error | sql/flutter | M | none | todo |
-| [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | todo |
-| [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | todo |
+| [SEC-05](SEC-05-platform-admin-error-code.md) | Specific "platform admin required" error | sql/flutter | M | none | done |
+| [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | done |
+| [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | done |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | done |
 | [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | done |
 | [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | done |
 | [I18N-03](I18N-03-business-timezone-editor.md) | Edit `business_timezone` from the settings page | flutter | M | none | done |
-| [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | todo |
+| [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | done |
 | [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | done |
-| [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | todo |
+| [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | done |
+| [EDG-06](EDG-06-barrier-open-idempotency.md) | Idempotency key for manual barrier openings | sql/flutter | M | none | todo |
 | [EDG-02](EDG-02-heartbeat-detector-latency.md) | Real `detector_ms_p95` in LPR heartbeat | edge | S | none | done |
 | [EDG-03](EDG-03-retry-after-http-date.md) | Parse `Retry-After` HTTP-date | edge | S | none | done |
 
@@ -207,12 +209,12 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [OPS-05](OPS-05-smoke-envoy-xff-hops.md) | Real smoke: `ENVOY_XFF_TRUSTED_HOPS` behind a proxy | ops | S | proxy | todo (manual) |
 | [OPS-09](OPS-09-deno-fmt-decision.md) | Decide and apply Deno formatting style | edge fn | S | none | blocked: needs user decision |
 | [OPS-11](OPS-11-kotlin-agp-warnings.md) | Kotlin / AGP / firebase_core build warnings | build | M | none | todo |
-| [EDG-01](EDG-01-lpr-onnx-detector-adapter.md) | ONNX/TensorRT plate detector adapter | edge | L | none | todo |
+| [EDG-01](EDG-01-lpr-onnx-detector-adapter.md) | ONNX/TensorRT plate detector adapter | edge | L | none | done |
 | [EDG-04a](EDG-04a-barrier-ed25519-port.md) | Barrier firmware: Ed25519 port (mbedTLS/libsodium) | firmware | L | none | todo |
 | [EDG-04b](EDG-04b-barrier-json-parser.md) | Barrier firmware: command JSON parser | firmware | M | none | todo |
 | [EDG-04c](EDG-04c-barrier-ota-signed-rollback.md) | Barrier firmware: signed OTA + rollback | firmware | L | EDG-04a | todo |
 | [EDG-04d](EDG-04d-barrier-persisted-nonce-highwater.md) | Barrier firmware: persisted `cmd_hw` | firmware | M | none | todo |
-| [EDG-05](EDG-05-same-second-command-reissue.md) | Server re-issue for same-second command collision | sql/edge | M | none | todo |
+| [EDG-05](EDG-05-same-second-command-reissue.md) | Server re-issue for same-second command collision | sql/edge | M | none | done |
 
 ## Task file layout
 

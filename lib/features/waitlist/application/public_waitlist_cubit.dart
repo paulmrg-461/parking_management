@@ -91,6 +91,13 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
   String? _phone;
   int? _entryId;
 
+  /// Bumped by every load and customer action: a poll that started before is
+  /// older than what the action left on screen.
+  int _revision = 0;
+
+  /// Revision of the poll in flight (one per revision is enough).
+  int? _pollingRevision;
+
   /// The mobile the customer typed (kept so claim/leave need no retyping).
   String? get phone => _phone;
 
@@ -99,6 +106,7 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
 
   Future<void> load(int lotId) async {
     _lotId = lotId;
+    _revision++;
     emit(const PublicWaitlistLoading());
     try {
       final info = await _repository.info(lotId);
@@ -124,9 +132,12 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
     String? captchaToken,
   }) async {
     final current = state;
-    if (current is! PublicWaitlistReady || _lotId == null) {
+    if (current is! PublicWaitlistReady ||
+        current.submitting ||
+        _lotId == null) {
       return;
     }
+    _revision++;
     emit(current.copyWith(submitting: true, clearError: true));
     try {
       final entry = await _repository.join(
@@ -152,9 +163,12 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
   /// Finds the customer's turn with the code and the mobile.
   Future<void> lookup(int entryId, String phone) async {
     final current = state;
-    if (current is! PublicWaitlistReady || _lotId == null) {
+    if (current is! PublicWaitlistReady ||
+        current.submitting ||
+        _lotId == null) {
       return;
     }
+    _revision++;
     emit(current.copyWith(submitting: true, clearError: true));
     try {
       final entry = await _repository.lookup(
@@ -187,11 +201,13 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
     final current = state;
     final entry = current is PublicWaitlistReady ? current.entry : null;
     if (current is! PublicWaitlistReady ||
+        current.submitting ||
         entry == null ||
         _lotId == null ||
         _phone == null) {
       return;
     }
+    _revision++;
     emit(current.copyWith(submitting: true, clearError: true));
     try {
       final reservation = await _repository.claim(
@@ -217,11 +233,13 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
     final current = state;
     final entry = current is PublicWaitlistReady ? current.entry : null;
     if (current is! PublicWaitlistReady ||
+        current.submitting ||
         entry == null ||
         _lotId == null ||
         _phone == null) {
       return;
     }
+    _revision++;
     emit(current.copyWith(submitting: true, clearError: true));
     try {
       await _repository.leave(
@@ -247,23 +265,33 @@ class PublicWaitlistCubit extends ResilientCubit<PublicWaitlistState> {
     final current = state;
     final entry = current is PublicWaitlistReady ? current.entry : null;
     if (current is! PublicWaitlistReady ||
+        current.submitting ||
         entry == null ||
         _lotId == null ||
-        _phone == null) {
+        _phone == null ||
+        _pollingRevision == _revision) {
       return;
     }
+    final revision = _pollingRevision = _revision;
     try {
       final fresh = await _repository.lookup(
         lotId: _lotId!,
         entryId: entry.id,
         phone: _phone!,
       );
-      if (fresh != null && !isClosed) {
-        emit(current.copyWith(entry: fresh));
+      final latest = state;
+      if (fresh != null &&
+          revision == _revision &&
+          latest is PublicWaitlistReady) {
+        emit(latest.copyWith(entry: fresh));
         _syncPolling();
       }
     } on Failure {
       // A poll is best effort: the buttons keep working.
+    } finally {
+      if (_pollingRevision == revision) {
+        _pollingRevision = null;
+      }
     }
   }
 

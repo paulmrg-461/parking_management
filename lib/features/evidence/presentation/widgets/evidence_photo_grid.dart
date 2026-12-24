@@ -14,10 +14,14 @@ class EvidencePhotoGrid extends StatelessWidget {
     super.key,
     required this.photos,
     required this.onOpenOriginal,
+    this.firstIndex = 1,
+    this.total,
   });
 
   final List<EvidenceMedia> photos;
   final ValueChanged<String> onOpenOriginal;
+  final int firstIndex;
+  final int? total;
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +36,8 @@ class EvidencePhotoGrid extends StatelessWidget {
         for (var index = 0; index < photos.length; index++)
           EvidencePhotoTile(
             media: photos[index],
-            index: index + 1,
-            total: photos.length,
+            index: firstIndex + index,
+            total: total ?? photos.length,
             onTap: () => showEvidencePhotoViewer(
               context,
               media: photos[index],

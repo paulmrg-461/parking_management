@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/money/currency.dart';
 import 'package:parking_management/core/money/money.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
+import 'package:parking_management/features/check_out/application/checkout_choice.dart';
 import 'package:parking_management/features/check_out/domain/entities/check_out_preview.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/fare/fare_quote.dart';

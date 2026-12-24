@@ -158,4 +158,41 @@ void main() {
 
     expect(mapSupabaseError(conflict), same(conflict));
   });
+
+  test('Security: platform-only checks keep their specific code', () {
+    final failure = mapSupabaseError(
+      const PostgrestException(
+        message: 'PlatformAdminRequiredError',
+        code: 'P0001',
+      ),
+    );
+
+    expect(
+      failure,
+      const ValidationFailure(
+        'PlatformAdminRequiredError',
+        'PlatformAdminRequiredError',
+      ),
+    );
+  });
+
+  test(
+    'Security: a key reused with another payload is final, not transient',
+    () {
+      const code = 'IdempotencyKeyReusedError';
+
+      expect(
+        mapSupabaseError(
+          const PostgrestException(message: code, code: 'P0001'),
+        ),
+        const ValidationFailure(code, code),
+      );
+      expect(
+        mapSupabaseError(
+          const FunctionException(status: 409, details: {'message': code}),
+        ),
+        const ValidationFailure(code, code),
+      );
+    },
+  );
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -59,8 +60,11 @@ class _BarrierPageState extends State<BarrierPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.barrierTitle)),
       body: BlocConsumer<BarrierCubit, BarrierState>(
-        listenWhen: (_, current) =>
-            _submissionOf(current) is SubmissionFailed,
+        // Polls re-emit the state: only the transition is news.
+        listenWhen: (previous, current) => submissionJustFailed(
+          _submissionOf(previous),
+          _submissionOf(current),
+        ),
         listener: (context, state) {
           final submission = _submissionOf(state);
           if (submission is SubmissionFailed) {
@@ -101,7 +105,8 @@ class _BarrierPageState extends State<BarrierPage> {
                       onHistory: () =>
                           showBarrierHistorySheet(context, barrier, _cubit),
                       onConfig: widget.isAdmin
-                          ? () => showBarrierConfigSheet(context, barrier, _cubit)
+                          ? () =>
+                                showBarrierConfigSheet(context, barrier, _cubit)
                           : null,
                     ),
                   ),
@@ -134,10 +139,7 @@ class _TrackingBanner extends StatelessWidget {
       BarrierCommandStatus.queued ||
       BarrierCommandStatus.delivered => (l10n.barrierOpening, scheme.primary),
       BarrierCommandStatus.executed => (l10n.barrierOpened, scheme.primary),
-      _ => (
-        l10n.barrierOpenFailed(command.status.name),
-        scheme.error,
-      ),
+      _ => (l10n.barrierOpenFailed(command.status.name), scheme.error),
     };
     return Semantics(
       liveRegion: true,
@@ -160,7 +162,9 @@ class _TrackingBanner extends StatelessWidget {
               color: tone,
             ),
             const SizedBox(width: Space.sm),
-            Expanded(child: Text(text, style: TextStyle(color: tone))),
+            Expanded(
+              child: Text(text, style: TextStyle(color: tone)),
+            ),
           ],
         ),
       ),

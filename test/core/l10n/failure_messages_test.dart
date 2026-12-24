@@ -100,6 +100,15 @@ void main() {
     }
   });
 
+  test('Success: a key reused with other data has its own text', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const reused = ValidationFailure('x', 'IdempotencyKeyReusedError');
+
+    expect(es.failure(reused), es.errorIdempotencyReused);
+    expect(en.failure(reused), en.errorIdempotencyReused);
+    expect(es.failure(reused), isNot(es.errorIdempotency));
+  });
+
   test('Failure: unknown code falls back to the backend detail', () {
     const failure = ValidationFailure('PIN must be 4 to 6 digits', 'Weird');
     expect(es.failure(failure), 'PIN must be 4 to 6 digits');

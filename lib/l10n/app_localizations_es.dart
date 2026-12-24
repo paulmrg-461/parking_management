@@ -398,6 +398,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get evidenceNoPhotos => 'Sin fotos.';
 
   @override
+  String get publicEvidenceEntry => 'Fotos de entrada';
+
+  @override
+  String get publicEvidenceExit => 'Fotos de salida';
+
+  @override
   String evidencePhotos(int count) {
     return 'Fotos ($count)';
   }
@@ -519,7 +525,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorAdminRequired => 'Solo un administrador puede hacer esto';
 
   @override
+  String get errorPlatformAdminRequired =>
+      'Solo un administrador de la plataforma puede hacer esto';
+
+  @override
   String get errorIdempotency => 'Esta operación ya se había enviado';
+
+  @override
+  String get errorIdempotencyReused =>
+      'Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo';
 
   @override
   String get errorEmptyPlate => 'Ingresa la placa';
@@ -7034,4 +7048,52 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get errorInvalidTimezone => 'Zona horaria no válida.';
+
+  @override
+  String get settingsBookingProtection => 'Protección de reservas web';
+
+  @override
+  String get settingsBookingCaptcha => 'Exigir captcha al reservar';
+
+  @override
+  String get settingsBookingCaptchaHint =>
+      'El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.';
+
+  @override
+  String get settingsBookingCaptchaMissingKey =>
+      'No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.';
+
+  @override
+  String get settingsBookingCaptchaBlocked =>
+      'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.';
+
+  @override
+  String get settingsBookingLimit => 'Reservas web por hora';
+
+  @override
+  String get settingsBookingLimitHint =>
+      'Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).';
+
+  @override
+  String get settingsBookingLimitInvalid => 'Escribe un número entre 1 y 1000';
+
+  @override
+  String get settingsBookingSave => 'Guardar protección';
+
+  @override
+  String get settingsBookingSaved => 'Protección de reservas guardada';
+
+  @override
+  String get settingsBookingEmpty =>
+      'Esta sede todavía no tiene ajustes de reservas web.';
+
+  @override
+  String get settingsBookingConfirmTitle => '¿Activar el captcha?';
+
+  @override
+  String get settingsBookingConfirmBody =>
+      'La app no puede comprobar si el servidor tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY). Si falta o es incorrecta, se bloquearán todas las reservas en línea de esta sede. Haz una reserva de prueba después de activarlo; puedes desactivarlo aquí en cualquier momento.';
+
+  @override
+  String get settingsBookingConfirm => 'Activar captcha';
 }

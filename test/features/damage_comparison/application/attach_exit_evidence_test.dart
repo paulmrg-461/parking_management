@@ -9,7 +9,7 @@ import 'package:parking_management/features/damage_comparison/domain/repositorie
 class _FakeRemote implements ExitEvidenceRepository {
   int calls = 0;
   int? count = 2;
-  Failure? error;
+  Object? error;
 
   @override
   Future<int> attach({
@@ -55,15 +55,42 @@ void main() {
     expect(remote.calls, 0);
   });
 
-  test('over five photos is rejected', () async {
+  test('over five photos is not uploaded and reports the failure', () async {
     final remote = _FakeRemote();
     expect(
-      () => AttachExitEvidence(remote)(
+      await AttachExitEvidence(remote)(
         sessionId: 1,
         photos: List.filled(6, photos.first),
         clientRef: 'ref',
       ),
-      throwsA(isA<ValidationFailure>()),
+      isNull,
+    );
+    expect(remote.calls, 0);
+  });
+
+  test('a photo over 5 MB is not uploaded and reports the failure', () async {
+    final remote = _FakeRemote();
+    final heavy = XFile.fromData(Uint8List(5 * 1024 * 1024 + 1), name: 'b.jpg');
+    expect(
+      await AttachExitEvidence(remote)(
+        sessionId: 1,
+        photos: [photos.first, heavy],
+        clientRef: 'ref',
+      ),
+      isNull,
+    );
+    expect(remote.calls, 0);
+  });
+
+  test('an unexpected error returns null', () async {
+    final remote = _FakeRemote()..error = StateError('disk');
+    expect(
+      await AttachExitEvidence(remote)(
+        sessionId: 1,
+        photos: photos,
+        clientRef: 'ref',
+      ),
+      isNull,
     );
   });
 

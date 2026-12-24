@@ -200,6 +200,8 @@
   },
   "evidenceEmpty": "This visit has no photos or videos.",
   "evidenceNoPhotos": "No photos.",
+  "publicEvidenceEntry": "Entry photos",
+  "publicEvidenceExit": "Exit photos",
   "evidencePhotos": "Photos ({count})",
   "@evidencePhotos": {
     "placeholders": {
@@ -249,7 +251,9 @@
   "errorPhotoTooLarge": "Each photo must be 5 MB or smaller",
   "errorTooManyPhotos": "Too many photos for one check-in",
   "errorAdminRequired": "Admin required",
+  "errorPlatformAdminRequired": "Only a platform administrator can do this",
   "errorIdempotency": "This operation was already sent",
+  "errorIdempotencyReused": "This operation was already recorded with different data. Check the record before trying again",
   "errorEmptyPlate": "Enter the plate",
   "errorOcrNoText": "Could not read the plate from the photo",
   "errorScanUnavailable": "Plate scanning is not available here",
@@ -3597,5 +3601,19 @@
   "settingsTimezone": "Time zone",
   "settingsTimezoneHint": "Sets which day each record belongs to in reports, night rates and monthly passes.",
   "settingsSensitiveTimezone": "Changing the time zone moves the end of the business day: reports and night rates will use the new zone.",
-  "errorInvalidTimezone": "Invalid time zone."
+  "errorInvalidTimezone": "Invalid time zone.",
+  "settingsBookingProtection": "Web booking protection",
+  "settingsBookingCaptcha": "Require a captcha to book",
+  "settingsBookingCaptchaHint": "The customer completes a Cloudflare Turnstile check before booking online.",
+  "settingsBookingCaptchaMissingKey": "It cannot be turned on: this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY), so nobody could book online.",
+  "settingsBookingCaptchaBlocked": "The captcha is on, but this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY). Customers may be unable to book online: turn it off or ask for the key to be configured.",
+  "settingsBookingLimit": "Web bookings per hour",
+  "settingsBookingLimitHint": "Most online bookings the site accepts within one hour (1 to 1000).",
+  "settingsBookingLimitInvalid": "Enter a number between 1 and 1000",
+  "settingsBookingSave": "Save protection",
+  "settingsBookingSaved": "Booking protection saved",
+  "settingsBookingEmpty": "This site has no web booking settings yet.",
+  "settingsBookingConfirmTitle": "Turn on the captcha?",
+  "settingsBookingConfirmBody": "The app cannot check whether the server has the Turnstile secret key (TURNSTILE_SECRET_KEY). If it is missing or wrong, every online booking for this site will be blocked. Make a test booking after turning it on; you can turn it off here at any time.",
+  "settingsBookingConfirm": "Turn on captcha"
 }

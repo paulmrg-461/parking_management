@@ -126,7 +126,9 @@ class PublicFeedbackCubit extends ResilientCubit<PublicFeedbackState> {
   Future<void> submit({required int rating, String comment = ''}) async {
     final current = state;
     final sessionId = _sessionId;
-    if (current is! FeedbackReady || (_token.isEmpty && sessionId == null)) {
+    if (current is! FeedbackReady ||
+        current.submitting ||
+        (_token.isEmpty && sessionId == null)) {
       return;
     }
     emit(current.copyWith(submitting: true, clearFailure: true));

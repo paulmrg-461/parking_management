@@ -52,6 +52,49 @@ final class DamageLoaded extends DamageState {
     failure: clearFailure ? null : (failure ?? this.failure),
   );
 
+  DamageLoaded withReview(DamageFinding reviewed) {
+    final comparison = view.comparison;
+    if (comparison == null) {
+      return copyWith(clearFailure: true);
+    }
+    return copyWith(
+      clearFailure: true,
+      view: DamageView(
+        sessionId: view.sessionId,
+        runs: view.runs,
+        stale: view.stale,
+        comparison: _withFinding(comparison, reviewed),
+      ),
+    );
+  }
+
+  static DamageComparison _withFinding(
+    DamageComparison comparison,
+    DamageFinding reviewed,
+  ) => DamageComparison(
+    id: comparison.id,
+    runNumber: comparison.runNumber,
+    status: comparison.status,
+    overall: comparison.overall,
+    summary: comparison.summary,
+    quality: comparison.quality,
+    model: comparison.model,
+    entryPhotoCount: comparison.entryPhotoCount,
+    exitPhotoCount: comparison.exitPhotoCount,
+    errorCode: comparison.errorCode,
+    createdAt: comparison.createdAt,
+    completedAt: comparison.completedAt,
+    findings: [
+      for (final finding in comparison.findings)
+        finding.id == reviewed.id
+            ? finding.copyWith(
+                reviewStatus: reviewed.reviewStatus,
+                reviewNote: reviewed.reviewNote,
+              )
+            : finding,
+    ],
+  );
+
   @override
   List<Object?> get props => [view, ai, running, failure];
 }
@@ -80,24 +123,22 @@ class DamageComparisonCubit extends ResilientCubit<DamageState> {
 
   Future<void> run() async {
     final current = state;
-    if (current is! DamageLoaded || current.running ||
-        !current.ai.configured) {
+    if (current is! DamageLoaded || current.running || !current.ai.configured) {
       return;
     }
     emit(current.copyWith(running: true, clearFailure: true));
     try {
       final view = await _repository.run(sessionId: sessionId);
-      emit(current.copyWith(view: view, running: false, clearFailure: true));
+      emit(
+        _latest(current)
+            .copyWith(view: view, running: false, clearFailure: true),
+      );
     } on Failure catch (failure) {
-      emit(current.copyWith(running: false, failure: failure));
+      emit(_latest(current).copyWith(running: false, failure: failure));
     }
   }
 
-  Future<void> review(
-    int findingId,
-    FindingReview status,
-    String note,
-  ) async {
+  Future<void> review(int findingId, FindingReview status, String note) async {
     final current = state;
     if (current is! DamageLoaded) {
       return;
@@ -106,7 +147,10 @@ class DamageComparisonCubit extends ResilientCubit<DamageState> {
         (note.trim().length < 3 || note.trim().length > 400)) {
       emit(
         current.copyWith(
-          failure: const ValidationFailure('InvalidDataError', 'InvalidDataError'),
+          failure: const ValidationFailure(
+            'InvalidDataError',
+            'InvalidDataError',
+          ),
         ),
       );
       return;
@@ -117,46 +161,15 @@ class DamageComparisonCubit extends ResilientCubit<DamageState> {
         status: status,
         note: note.trim(),
       );
-      final findings = <DamageFinding>[
-        for (final finding in current.view.comparison?.findings ?? const <DamageFinding>[])
-          if (finding.id == findingId)
-            finding.copyWith(
-              reviewStatus: updated.reviewStatus,
-              reviewNote: updated.reviewNote,
-            )
-          else
-            finding,
-      ];
-      final comparison = current.view.comparison;
-      emit(
-        current.copyWith(
-          view: DamageView(
-            sessionId: current.view.sessionId,
-            runs: current.view.runs,
-            stale: current.view.stale,
-            comparison: comparison == null
-                ? null
-                : DamageComparison(
-                    id: comparison.id,
-                    runNumber: comparison.runNumber,
-                    status: comparison.status,
-                    overall: comparison.overall,
-                    summary: comparison.summary,
-                    quality: comparison.quality,
-                    model: comparison.model,
-                    entryPhotoCount: comparison.entryPhotoCount,
-                    exitPhotoCount: comparison.exitPhotoCount,
-                    errorCode: comparison.errorCode,
-                    createdAt: comparison.createdAt,
-                    completedAt: comparison.completedAt,
-                    findings: findings,
-                  ),
-          ),
-          clearFailure: true,
-        ),
-      );
+      emit(_latest(current).withReview(updated));
     } on Failure catch (failure) {
-      emit(current.copyWith(failure: failure));
+      emit(_latest(current).copyWith(failure: failure));
     }
+  }
+
+  /// A run and a review can overlap: each one builds on what is on screen.
+  DamageLoaded _latest(DamageLoaded captured) {
+    final latest = state;
+    return latest is DamageLoaded ? latest : captured;
   }
 }

@@ -27,6 +27,14 @@ void main() {
     expect(await useCase.forSession(3, config: _onRequest), isNull);
   });
 
+  test('Failure: an unexpected error also returns null', () async {
+    final repository = FakeInvoicingRepository()
+      ..writeError = StateError('malformed response');
+    final useCase = IssueFiscalDocument(repository);
+
+    expect(await useCase.forSession(3, config: _onRequest), isNull);
+  });
+
   test('Success: does nothing when the mode is off', () async {
     final repository = FakeInvoicingRepository();
     final useCase = IssueFiscalDocument(repository);

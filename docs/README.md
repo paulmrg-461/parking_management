@@ -61,3 +61,7 @@ flowchart LR
 - New cross-cutting flow (e.g. a payment provider) → update `architecture.md`.
 - New setup step or required secret → update `setup-local.md` **and**
   `setup-cloud.md`; secrets go in `.env.example` with a safe default.
+
+## Archive
+
+Dated history: [`archive/agent-memory-2026.md`](archive/agent-memory-2026.md) and [`archive/CHANGELOG-2026-11-and-earlier.md`](archive/CHANGELOG-2026-11-and-earlier.md).

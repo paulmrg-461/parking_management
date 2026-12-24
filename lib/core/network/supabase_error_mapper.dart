@@ -10,6 +10,7 @@ import '../error/failure.dart';
 /// layer localizes them through `FailureMessages`.
 const _domainCodes = {
   'AdminRequiredError',
+  'PlatformAdminRequiredError',
   'AuthenticationError',
   'CategoryNotFoundError',
   'ConflictError',
@@ -20,6 +21,7 @@ const _domainCodes = {
   'EvidenceAlreadyUsedError',
   'EvidenceNotFoundError',
   'FeedbackAlreadyError',
+  'IdempotencyKeyReusedError',
   'InvalidBillingPeriodError',
   'InvalidEntryTimeError',
   'InvalidExitTimeError',

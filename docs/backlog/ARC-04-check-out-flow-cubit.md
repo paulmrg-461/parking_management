@@ -1,6 +1,6 @@
 # ARC-04: CheckOutFlowCubit
 
-Priority P2 | Size L | Depends on: ARC-02 | Status: todo
+Priority P2 | Size L | Depends on: ARC-02 | Status: done
 
 ## Goal
 Move the check-out orchestration (preview, merchant validations, fiscal
@@ -40,10 +40,10 @@ Out of scope: UI redesign (UI-12), merchant slot move (ARC-05), receipt layout.
 7. Run the existing check-out widget tests; adapt only their setup.
 
 ## Acceptance criteria
-- [ ] `_CheckOutPageState` has no `await` on repositories/use cases.
-- [ ] Double-tap on "Cobrar" calls the server once (test).
-- [ ] The state is a sealed `Equatable` hierarchy covering the 4 UI states.
-- [ ] `check_out_page.dart` shrinks by at least 150 lines.
+- [x] `_CheckOutPageState` has no `await` on repositories/use cases.
+- [x] Double-tap on "Cobrar" calls the server once (test).
+- [x] The state is a sealed `Equatable` hierarchy covering the 4 UI states.
+- [x] `check_out_page.dart` shrinks by at least 150 lines.
 
 ## Tests to add
 `test/features/check_out/application/check_out_flow_cubit_test.dart` (cases in

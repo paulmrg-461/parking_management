@@ -40,10 +40,12 @@ final class SimulationFailure extends PricingSimulationState {
 }
 
 class PricingSimulationCubit extends ResilientCubit<PricingSimulationState> {
-  PricingSimulationCubit(this._repository)
-    : super(const SimulationIdle());
+  PricingSimulationCubit(this._repository) : super(const SimulationIdle());
 
   final PricingRepository _repository;
+
+  /// Latest run: the answer of an older window is dropped.
+  int _token = 0;
   int _days = 30;
   List<PricingRuleDraft>? _candidates;
 
@@ -53,15 +55,20 @@ class PricingSimulationCubit extends ResilientCubit<PricingSimulationState> {
   }) async {
     _days = days;
     _candidates = candidates;
+    final token = ++_token;
     emit(const SimulationRunning());
     try {
-      emit(
-        SimulationDone(
-          await _repository.simulate(days: days, candidates: candidates),
-        ),
+      final result = await _repository.simulate(
+        days: days,
+        candidates: candidates,
       );
+      if (token == _token) {
+        emit(SimulationDone(result));
+      }
     } on Failure catch (failure) {
-      emit(SimulationFailure(failure));
+      if (token == _token) {
+        emit(SimulationFailure(failure));
+      }
     }
   }
 
