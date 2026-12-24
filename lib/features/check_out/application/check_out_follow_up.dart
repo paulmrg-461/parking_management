@@ -8,7 +8,7 @@ import '../../evidence/application/evidence_link_resolver.dart';
 import '../../feedback/application/feedback_link_resolver.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
-import '../../invoicing/domain/entities/fiscal_document.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../loyalty/domain/entities/loyalty_status.dart';
 import '../domain/entities/check_out_receipt.dart';
@@ -23,7 +23,7 @@ class CheckOutOutcome extends Equatable {
   const CheckOutOutcome({
     required this.receipt,
     this.exitPhotos = ExitPhotosOutcome.none,
-    this.fiscal,
+    this.fiscal = const FiscalNotApplicable(),
     this.loyalty,
     this.evidenceUrl,
     this.feedbackUrl,
@@ -31,7 +31,7 @@ class CheckOutOutcome extends Equatable {
 
   final CheckOutReceipt receipt;
   final ExitPhotosOutcome exitPhotos;
-  final FiscalDocSummary? fiscal;
+  final FiscalOutcome fiscal;
   final LoyaltyStatus? loyalty;
   final String? evidenceUrl;
   final String? feedbackUrl;
@@ -53,7 +53,8 @@ typedef ExitPhotos = ({List<XFile> files, String clientRef});
 
 /// Optional work after the payment: exit photos, fiscal document, loyalty
 /// progress and receipt links. The money is already recorded, so it NEVER
-/// throws: a step that fails is just missing from the outcome.
+/// throws: a step that fails is just missing from the outcome, except the
+/// fiscal document, whose failure the operator has to know.
 class CheckOutFollowUp {
   const CheckOutFollowUp({
     this.desk,
@@ -78,15 +79,21 @@ class CheckOutFollowUp {
     ExitPhotos? photos,
     FiscalConfig? fiscal,
     FiscalCustomer? customer,
+    UnexpectedErrorSink? onUnexpected,
   }) async {
     final exitPhotos = await _attach(receipt, photos);
-    final document = await bestEffort(
-      () => _issue(receipt.id, config: fiscal, customer: customer),
+    final document = await issueFiscal?.forSession(
+      receipt.id,
+      config: fiscal,
+      customer: customer,
+      online: isOnline(),
+      paymentQueued: receipt.pendingSync,
+      onUnexpected: onUnexpected,
     );
     return CheckOutOutcome(
       receipt: receipt,
       exitPhotos: exitPhotos,
-      fiscal: document,
+      fiscal: document ?? const FiscalNotApplicable(),
       loyalty: await desk?.loyaltyStatus(receipt.plate),
       evidenceUrl: await bestEffort(() => _evidenceUrl(receipt)),
       feedbackUrl: await bestEffort(() => _feedbackUrl(receipt)),
@@ -114,17 +121,6 @@ class CheckOutFollowUp {
     );
     return count == null ? ExitPhotosOutcome.failed : ExitPhotosOutcome.saved;
   }
-
-  Future<FiscalDocSummary?> _issue(
-    int sessionId, {
-    FiscalConfig? config,
-    FiscalCustomer? customer,
-  }) async => issueFiscal?.forSession(
-    sessionId,
-    config: config,
-    customer: customer,
-    online: isOnline(),
-  );
 
   /// Token link when a resolver is wired, legacy session link otherwise.
   Future<String?> _evidenceUrl(CheckOutReceipt receipt) async {

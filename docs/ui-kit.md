@@ -30,6 +30,7 @@ Every data screen maps its cubit state to one of four explicit views:
 | `ListPageScaffold` | App bar + `SyncBadge` + add FAB + pull-to-refresh for CRUD lists. |
 | `EmptyState` / `ErrorState` | The empty and error states above. |
 | `ErrorBanner` | A rejection with no field of its own (server refused the form): error container, icon, text in a live region. |
+| `NoticeBanner` | Something to know about work that did succeed (a paid check-out whose invoice was not issued): title, next steps and an optional action, in warning or success tone. The text is a live region; the action stays outside it. |
 | `CopyableCode` | A short code shown large with a copy button and a snack confirmation; the caller passes the localized label, tooltip and message. |
 | `StatusChip` | Filled semantic status pill (success / warning / pending / neutral); foreground/background pairs come from `StatusColors`. |
 | `SearchField` | List search with desktop autofocus, `Esc` to clear and optional plate keypad. |
@@ -37,7 +38,7 @@ Every data screen maps its cubit state to one of four explicit views:
 | `MoneyText` | Money in the site currency (see `docs/database.md`, `0068`). |
 | `AppIconButton` | Icon action with a required tooltip and a 48 dp target. Use it instead of `IconButton(visualDensity: compact)` in rows (check-out reprint, history actions). |
 | `PlateText` / `PlateText.styleFor` | The only plate typography (monospace, tabular). Dense places (slot cells, list rows) copy `styleFor` at a smaller size; never set `fontFamily: 'monospace'` by hand. |
-| `ReceiptSummaryDialog` | Post-action summary. With `onPrint` the primary is a filled **Imprimir** (closes, then prints post-frame) and the full receipt is a secondary **Ver recibo** text button; without a printer **Generar recibo** stays primary. `nextActionLabel` renders as a tonal button. |
+| `ReceiptSummaryDialog` | Post-action summary. With `onPrint` the primary is a filled **Imprimir** (closes, then prints post-frame) and the full receipt is a secondary **Ver recibo** text button; without a printer **Generar recibo** stays primary. `nextActionLabel` renders as a tonal button. `live` (`LiveReceipt`) updates the receipt while it is open and adds an on-screen notice that never reaches the printer. |
 
 ## Tokens and accessibility
 

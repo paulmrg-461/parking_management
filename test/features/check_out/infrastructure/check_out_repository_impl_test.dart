@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:parking_management/core/lot/lot_session.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
+import 'package:parking_management/core/sync/client_ref.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:parking_management/core/error/failure.dart';
@@ -93,6 +94,10 @@ class _FakeRemote implements CheckOutRemoteDataSource {
   }
 }
 
+/// A new confirmation: every call has its own key.
+WriteAttempt _attempt({int? lotId}) =>
+    WriteAttempt(clientRef: newClientRef(), lotId: lotId);
+
 void main() {
   final receipt = CheckOutReceipt(
     id: 1,
@@ -107,14 +112,11 @@ void main() {
     'Success: checkOut sends an Idempotency-Key but no clientExitTime',
     () async {
       final remote = _FakeRemote(receiptToReturn: receipt);
-      final repository = CheckOutRepositoryImpl(
-        remote,
-        FakeSyncOutbox(),
-        LotSession(),
-      );
+      final repository = CheckOutRepositoryImpl(remote, FakeSyncOutbox());
 
       final result = await repository.checkOut(
         1,
+        attempt: _attempt(),
         paymentMethod: 'card',
         discountAmount: 1000,
         discountReason: 'cortesia',
@@ -132,10 +134,9 @@ void main() {
   test('Failure: NetworkFailure queues a checkOut/close mutation and returns a pending receipt instead of rethrowing', () async {
     final remote = _FakeRemote(error: const NetworkFailure('offline'));
     final outbox = FakeSyncOutbox();
-    final lots = LotSession()..select(2);
-    final repository = CheckOutRepositoryImpl(remote, outbox, lots);
+    final repository = CheckOutRepositoryImpl(remote, outbox);
 
-    final result = await repository.checkOut(1);
+    final result = await repository.checkOut(1, attempt: _attempt(lotId: 2));
 
     expect(result.pendingSync, isTrue);
     expect(result.amountCharged, isNull);
@@ -157,10 +158,10 @@ void main() {
     () async {
       final remote = _FakeRemote(error: const NetworkFailure('offline'));
       final outbox = FakeSyncOutbox();
-      final repository = CheckOutRepositoryImpl(remote, outbox, LotSession());
+      final repository = CheckOutRepositoryImpl(remote, outbox);
 
-      await repository.checkOut(1);
-      await repository.checkOut(2);
+      await repository.checkOut(1, attempt: _attempt());
+      await repository.checkOut(2, attempt: _attempt());
 
       final refs = outbox.enqueued
           .map((m) => m.decodePayload()['client_ref'] as String)
@@ -172,10 +173,10 @@ void main() {
   test('Security/robustness: the queued client_exit_time is the attempt time, captured at call time', () async {
     final remote = _FakeRemote(error: const NetworkFailure('offline'));
     final outbox = FakeSyncOutbox();
-    final repository = CheckOutRepositoryImpl(remote, outbox, LotSession());
+    final repository = CheckOutRepositoryImpl(remote, outbox);
 
     final before = DateTime.now();
-    await repository.checkOut(1);
+    await repository.checkOut(1, attempt: _attempt());
     final after = DateTime.now();
 
     final payload =
@@ -189,10 +190,10 @@ void main() {
   test('Failure: a non-network failure still propagates un-queued', () async {
     final remote = _FakeRemote(error: const ValidationFailure('Conflict'));
     final outbox = FakeSyncOutbox();
-    final repository = CheckOutRepositoryImpl(remote, outbox, LotSession());
+    final repository = CheckOutRepositoryImpl(remote, outbox);
 
     await expectLater(
-      repository.checkOut(1),
+      repository.checkOut(1, attempt: _attempt()),
       throwsA(isA<ValidationFailure>()),
     );
     expect(outbox.enqueued, isEmpty);
@@ -205,10 +206,10 @@ void main() {
       final remote = _FakeRemote(
         error: const AuthenticationFailure('Invalid credentials'),
       );
-      final repository = CheckOutRepositoryImpl(remote, outbox, LotSession());
+      final repository = CheckOutRepositoryImpl(remote, outbox);
 
       await expectLater(
-        repository.checkOut(1),
+        repository.checkOut(1, attempt: _attempt()),
         throwsA(isA<AuthenticationFailure>()),
       );
       expect(outbox.enqueued, isEmpty);
@@ -220,12 +221,12 @@ void main() {
       final repository = CheckOutRepositoryImpl(
         _FakeRemote(error: const NetworkFailure('offline')),
         FakeSyncOutbox(),
-        LotSession(),
       );
       final entry = DateTime(2026, 1, 1, 8, 30);
 
       final result = await repository.checkOut(
         1,
+        attempt: _attempt(),
         plate: 'ABC123',
         entryTime: entry,
         paymentMethod: 'cash',
@@ -244,10 +245,9 @@ void main() {
         final repository = CheckOutRepositoryImpl(
           _FakeRemote(error: const NetworkFailure('offline')),
           FakeSyncOutbox(),
-          LotSession(),
         );
 
-        final result = await repository.checkOut(1);
+        final result = await repository.checkOut(1, attempt: _attempt());
 
         expect(result.plate, isEmpty);
         expect(result.entryTime, result.exitTime);
@@ -261,11 +261,11 @@ void main() {
         final repository = CheckOutRepositoryImpl(
           _FakeRemote(error: const NetworkFailure('offline')),
           outbox,
-          LotSession(),
         );
 
         await repository.checkOut(
           1,
+          attempt: _attempt(),
           plate: 'ABC123',
           entryTime: DateTime(2026),
         );

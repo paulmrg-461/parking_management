@@ -24,7 +24,9 @@ import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/search_field.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
+import '../../invoicing/presentation/fiscal_notice_controller.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
+import '../../invoicing/presentation/widgets/fiscal_notice.dart';
 import '../../../core/widgets/icon_tile.dart';
 import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../core/widgets/plate_text.dart';
@@ -480,99 +482,99 @@ class _MonthlyPassTile extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
         title: Row(
-        children: [
-          PlateText(plate),
-          const SizedBox(width: Space.sm),
-          AnimatedSwitcher(
-            duration: Motion.short,
-            child: StatusChip(
-              key: ValueKey(statusLabel),
-              label: statusLabel,
-              tone: statusTone,
-            ),
-          ),
-          const SizedBox(width: Space.sm),
-          if (_offerOf(context) case final offer?)
-            if (offer.isPaid)
-              StatusChip(
-                label: l10n.passRenewalRenewedOnline,
-                tone: StatusTone.success,
-                icon: Icons.autorenew,
-              )
-            else if (offer.isOpen)
-              StatusChip(
-                label: l10n.passRenewalLinkSent,
-                tone: StatusTone.warning,
-                icon: Icons.link,
+          children: [
+            PlateText(plate),
+            const SizedBox(width: Space.sm),
+            AnimatedSwitcher(
+              duration: Motion.short,
+              child: StatusChip(
+                key: ValueKey(statusLabel),
+                label: statusLabel,
+                tone: statusTone,
               ),
-        ],
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$period · ${Formatters.money(monthlyPass.amount)}'
-            '${monthlyPass.autoRenew ? ' · ${l10n.monthlyPassAutoRenew}' : ''}',
-          ),
-          if (ownerName != null && ownerName!.isNotEmpty)
+            ),
+            const SizedBox(width: Space.sm),
+            if (_offerOf(context) case final offer?)
+              if (offer.isPaid)
+                StatusChip(
+                  label: l10n.passRenewalRenewedOnline,
+                  tone: StatusTone.success,
+                  icon: Icons.autorenew,
+                )
+              else if (offer.isOpen)
+                StatusChip(
+                  label: l10n.passRenewalLinkSent,
+                  tone: StatusTone.warning,
+                  icon: Icons.link,
+                ),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              '${l10n.vehicleOwner}: $ownerName',
-              style: Theme.of(context).textTheme.bodySmall,
+              '$period · ${Formatters.money(monthlyPass.amount)}'
+              '${monthlyPass.autoRenew ? ' · ${l10n.monthlyPassAutoRenew}' : ''}',
             ),
-          if (monthlyPass.active && monthlyPass.needsRenewal())
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => _renew(context),
-                icon: const Icon(Icons.event_repeat, size: 18),
-                label: Text(l10n.monthlyPassRenew),
+            if (ownerName != null && ownerName!.isNotEmpty)
+              Text(
+                '${l10n.vehicleOwner}: $ownerName',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            if (monthlyPass.active && monthlyPass.needsRenewal())
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _renew(context),
+                  icon: const Icon(Icons.event_repeat, size: 18),
+                  label: Text(l10n.monthlyPassRenew),
+                ),
+              ),
+          ],
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              label: l10n.monthlyPassActiveLabel(plate),
+              child: Switch(
+                value: monthlyPass.active,
+                onChanged: (_) => _toggle(context),
               ),
             ),
-        ],
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            label: l10n.monthlyPassActiveLabel(plate),
-            child: Switch(
-              value: monthlyPass.active,
-              onChanged: (_) => _toggle(context),
-            ),
-          ),
-          if (monthlyPass.autoRenew)
-            Icon(
-              Icons.autorenew,
-              color: Theme.of(context).colorScheme.primary,
-              semanticLabel: l10n.monthlyPassAutoRenew,
-            ),
-          if (phone != null && monthlyPass.active)
+            if (monthlyPass.autoRenew)
+              Icon(
+                Icons.autorenew,
+                color: Theme.of(context).colorScheme.primary,
+                semanticLabel: l10n.monthlyPassAutoRenew,
+              ),
+            if (phone != null && monthlyPass.active)
+              AppIconButton(
+                icon: Icons.chat_outlined,
+                tooltip: l10n.monthlyPassWhatsapp,
+                onPressed: () => _notify(context),
+              ),
+            if (phone != null &&
+                monthlyPass.active &&
+                passRenewalLinksEnabled(context) &&
+                _offerOf(context)?.isPaid != true)
+              AppIconButton(
+                icon: Icons.link,
+                tooltip: l10n.passRenewalSendLink,
+                onPressed: () => unawaited(_sendRenewalLink(context)),
+              ),
             AppIconButton(
-              icon: Icons.chat_outlined,
-              tooltip: l10n.monthlyPassWhatsapp,
-              onPressed: () => _notify(context),
+              icon: Icons.edit_outlined,
+              tooltip: l10n.monthlyPassEditTooltip(plate),
+              onPressed: () => _edit(context),
             ),
-          if (phone != null &&
-              monthlyPass.active &&
-              passRenewalLinksEnabled(context) &&
-              _offerOf(context)?.isPaid != true)
             AppIconButton(
-              icon: Icons.link,
-              tooltip: l10n.passRenewalSendLink,
-              onPressed: () => unawaited(_sendRenewalLink(context)),
+              icon: Icons.delete_outline,
+              tooltip: l10n.monthlyPassDeleteTooltip(plate),
+              onPressed: () => _confirmDelete(context),
             ),
-          AppIconButton(
-            icon: Icons.edit_outlined,
-            tooltip: l10n.monthlyPassEditTooltip(plate),
-            onPressed: () => _edit(context),
-          ),
-          AppIconButton(
-            icon: Icons.delete_outline,
-            tooltip: l10n.monthlyPassDeleteTooltip(plate),
-            onPressed: () => _confirmDelete(context),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -699,20 +701,31 @@ class _PendingPaymentTile extends StatelessWidget {
   Future<void> _pay(BuildContext context) async {
     final cubit = context.read<MonthlyPassesCubit>();
     final online = _readOnline(context);
+    // This row leaves the list once the payment is registered.
+    final navigator = Navigator.of(context);
     final fiscal = await cubit.paymentFiscalConfig();
     if (!context.mounted) return;
-    final choice = await showDialog<({PaymentMethod method, FiscalCustomer? customer})>(
-      context: context,
-      builder: (_) => _PaymentMethodDialog(fiscal: fiscal),
-    );
-    if (choice != null && context.mounted) {
-      await cubit.registerPayment(payment.id, choice.method.wire);
+    final choice =
+        await showDialog<({PaymentMethod method, FiscalCustomer? customer})>(
+          context: context,
+          builder: (_) => _PaymentMethodDialog(fiscal: fiscal),
+        );
+    if (choice == null ||
+        !context.mounted ||
+        !await cubit.registerPayment(payment.id, choice.method.wire)) {
+      return;
+    }
+    final invoice = FiscalNoticeController(
       await cubit.issuePaymentFiscal(
         payment.id,
         config: fiscal,
         customer: choice.customer,
         online: online,
-      );
+      ),
+      send: cubit.retryPaymentFiscal,
+    );
+    if (invoice.visible && navigator.mounted) {
+      await showFiscalNotice(navigator.context, invoice);
     }
   }
 }
@@ -733,6 +746,8 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // The open customer form is taller than a small screen.
+      scrollable: true,
       title: Text(context.l10n.paymentMethodTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -768,9 +783,7 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
             if (!(_fiscalKey.currentState?.isValid ?? true)) {
               return;
             }
-            Navigator.of(context).pop(
-              (method: _method, customer: customer),
-            );
+            Navigator.of(context).pop((method: _method, customer: customer));
           },
           child: Text(context.l10n.actionConfirm),
         ),

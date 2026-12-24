@@ -12,11 +12,16 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ### Added
 - **Web booking protection in Ajustes**: lot admins set the captcha requirement
   and the hourly ceiling of the public booking page (`0103`) from the settings
-  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`
-  and asks for confirmation otherwise, because the server never reports whether
-  it holds the secret; turning it off is always possible. It saves online only
+  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`,
+  nor when the server reports that it has no `TURNSTILE_SECRET_KEY`
+  (`public-booking` answers a boolean to the new `captcha_status` action, never
+  the key). A server that gives no answer, such as an older one, keeps the
+  confirmation; turning it off is always possible. It saves online only
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
+- **Stop an assistant answer**: a "Detener respuesta" button shows while the
+  report assistant is answering. A stopped question reads as stopped and can be
+  retried, and text typed during an answer is kept instead of being cleared.
 
 ### Security
 - **A pass no longer exposes another lot's customer** (`0184`): a lot admin
@@ -25,6 +30,17 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   vehicle must now be one the seller can already read; an unknown id and a
   vehicle of another lot get the same answer. Sales, edits and renewals made
   from the app do not change.
+- **Wompi events cannot be re-split**: Wompi joins the signed values without a
+  separator and the event itself names them, so one captured event could be
+  presented as another transaction and credited to another payment. An event now
+  counts by itself only if it is recent (10 minutes) and signs exactly Wompi's
+  default list, with strict types. Any other signed event is looked up at Wompi
+  by transaction id, and only Wompi's answer is applied. This needs
+  `WOMPI_PRIVATE_KEY` in the `functions` service, which the reconcile job
+  already uses.
+- **Public booking no longer reveals parked vehicles** (`0182`): booking or
+  joining the waitlist answers the same whether or not the plate is inside a
+  lot. Staff reservations keep the precise error.
 - **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and
   `pass-renewal-intent` no longer answer `*`. Only the origin of
   `PAYMENT_REDIRECT_BASE_URL`, or the list in the new `PUBLIC_ALLOWED_ORIGINS`,
@@ -46,6 +62,97 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   without the migration the app uses the previous query.
 - **SQL suite independent of the hour**: loyalty and merchant tests assumed a
   daytime clock and failed at night and between 06:00 and 08:40.
+- **Assistant with an expired session** (`SEC-15`): `report-assistant` and
+  `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
+  caller's token, instead of 502 `AiUpstreamError`, and the app says that the
+  session expired instead of "wrong username or PIN". So does every other call
+  whose token PostgREST (`PGRST301`/`PGRST303`) or the functions router
+  (`FUNCTIONS_VERIFY_JWT=true`) rejects; pages without a login say that the
+  server is not available instead. A token that expires
+  during an answer ends it instead of going to the model as a tool error.
+- **Damage comparison that failed to run** no longer stays "running": the error
+  is shown and it can be run again.
+- **Pass cache and the vehicle filter** (`ARC-15`): reading the passes of one
+  vehicle no longer removes the rest of the lot from the offline list, and the
+  same read offline returns only that vehicle's passes.
+- **Retrying a check-in or check-out returns the original**: when the server
+  saved it but the answer was lost and the device could not queue it, the
+  operator's retry now sends the same idempotency key and gets the first
+  receipt or session instead of "already closed" or "already inside". A
+  movement that is already queued keeps its key when it is sent again, also
+  from a reopened page, and is not queued twice. Any changed field (method,
+  discount, plate, spot, photos...) is a new attempt. A check-in retry counts
+  as such for ten minutes, so a car that returns is never taken for one.
+- **Switching sites during a check-in or check-out**: the movement stays in the
+  site where it was confirmed, both when it is queued and when evidence is still
+  uploading.
+- **An invoice that was not issued is no longer hidden**: after a check-out or a
+  pass payment, the operator now sees that the payment is saved, why there is no
+  electronic invoice, what to do next and the customer data that was typed, with
+  a retry that sends the same data and cannot create two documents. A lost
+  answer says that the invoice could not be confirmed, not that it was not
+  issued. If the payment already had a POS document without the customer, it says
+  so. Offline, with invoicing off or for a sale that takes no document it stays
+  silent, unless customer data was typed. The notice is never printed.
+- **Cancelling "Emitir factura electrónica" in the vehicle history** issued a POS
+  document without customer data; now it issues nothing.
+- **A pass payment that was rejected** no longer asks the server for its invoice,
+  and the pass payment dialog scrolls when the customer form is open.
+- **A saved check-in or pass payment is never shown as an error** because the
+  list could not be refreshed afterwards: the success and the new session stay
+  on screen and the error is reported.
+- **Unexpected errors reach `client_error_reports`**: errors handed to
+  `addError` were lost, and a check-in, check-out, sign-in, dashboard or report
+  section that broke for an unexpected reason only showed a generic message or
+  an empty value. They are now reported; what the user sees does not change.
+  Expected failures are not reported, and a message that could carry a plate, a
+  path or a row is replaced by the type of the error.
+- **A stay keeps its own category** (`0178`): a session stores the category it
+  entered with, so an edit or a check-in at another lot no longer changes the
+  price, the capacity or the past reports of this one. An admin correction in
+  the session's own lot still applies to the open session, never to closed
+  ones. Existing sessions are filled in on upgrade, and a parked car never
+  moves to a category without a tariff; the migration locks
+  `parking_sessions` while it runs (about 8 s with 200k sessions).
+- **Late reservations keep their place** (`0178`): walk-ins and price rules now
+  count a hold until the end of its grace window, like the booking page. The
+  home capacity, the occupancy and the space board count it too, so no screen
+  offers a place that check-in rejects.
+- **Check-out dialog with an online payment**: a discount above what is left to
+  collect is explained before sending it, and a lost ticket shows what the desk
+  really collects (the fee less the online payment, nothing inside the exit
+  window) with the right change.
+- **Online payment charges the desk amount** (`0179`): price rules, merchant
+  benefits and rewards are included, so a fully validated stay is no longer
+  charged online. A merchant that validates after an online payment is billed
+  only for what was left to pay. Payments already started settle as before.
+- **Price rules on long stays** (`0179`): a base of 180,000 with a 20 % rule
+  overflowed and the car could not be checked out.
+- **Check-in and check-out guards** (`0180`): entries more than 7 days old are
+  rejected with a clear message (a device clock at 1970 opened a stay that
+  could not be closed), a discount cannot exceed what the desk still collects on
+  a session paid online, a retry sent while the first call is running gets the
+  same answer, and revoking an agreement during a check-out no longer undoes the
+  benefit just applied.
+- **Online payments** (`0181`): a payment whose webhook was lost is recovered
+  even after its intent expired (24 h window, rotating so abandoned intents do
+  not block others); a void that arrives before its approval no longer credits
+  the payment; voiding one of two payments recomputes the grace window, so the
+  stay does not close underpaid; paying the same debt twice asks a lot admin to
+  review the excess. Wompi's late webhook retries (up to 48 h) are no longer
+  refused: they are confirmed at Wompi first. The grace window starts when the
+  customer paid, not when the payment was credited, so a payment recovered hours
+  later no longer lets the stay leave at the old price. A payment declined first
+  and approved on a second attempt with the same reference is recovered too.
+- **Invoicing** (`0182`): the scheduled issuance no longer creates a new
+  document after a credit note; reissuing stays a manual action.
+- **LPR gate** (`0182`): the monthly pass is checked on the lot's business day
+  instead of the Bogota day.
+- **Platform admin in any lot** (`0182`): offline replays and gate confirmations
+  no longer fail with `LotRequiredError` in a lot without membership.
+- **AI quota** (`0183`): a session that expires during an answer no longer keeps
+  60000 tokens reserved all day. Damage comparisons that cannot start give the
+  reservation back, and failed ones count the tokens they spent.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

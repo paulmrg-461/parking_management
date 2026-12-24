@@ -78,7 +78,8 @@ class AuthCubit extends ResilientCubit<AuthState> {
         return;
       }
       await _signedIn(session);
-    } on Object {
+    } on Object catch (error, stack) {
+      reportUnexpected(error, stack);
       // Corrupt local storage must never leave the app on the splash forever.
       emit(const AuthUnauthenticated());
     }
@@ -90,7 +91,8 @@ class AuthCubit extends ResilientCubit<AuthState> {
       await _signedIn(await _repository.login(username, pin));
     } on Failure catch (failure) {
       emit(AuthFailure.of(failure));
-    } on Exception {
+    } on Exception catch (error, stack) {
+      reportUnexpected(error, stack);
       emit(const AuthFailure('Login failed'));
     }
   }
@@ -134,7 +136,8 @@ class AuthCubit extends ResilientCubit<AuthState> {
   Future<int> pendingSyncCount() async {
     try {
       return await _hooks.pendingWork?.call() ?? 0;
-    } on Object {
+    } on Object catch (error, stack) {
+      reportUnexpected(error, stack);
       return 0;
     }
   }

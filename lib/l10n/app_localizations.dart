@@ -905,6 +905,12 @@ abstract class AppLocalizations {
   /// **'Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago'**
   String get errorLostTicketPassMethod;
 
+  /// No description provided for @errorInvalidEntryTime.
+  ///
+  /// In es, this message translates to:
+  /// **'La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo'**
+  String get errorInvalidEntryTime;
+
   /// No description provided for @errorStaleExitTime.
   ///
   /// In es, this message translates to:
@@ -5386,6 +5392,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Descuento'**
   String get discountAmount;
+
+  /// No description provided for @discountAboveDue.
+  ///
+  /// In es, this message translates to:
+  /// **'El descuento supera lo que falta cobrar en caja ({amount})'**
+  String discountAboveDue(String amount);
 
   /// No description provided for @discountReason.
   ///
@@ -9965,6 +9977,102 @@ abstract class AppLocalizations {
   /// **'Revisa los datos del cliente'**
   String get fiscalInvalidCustomer;
 
+  /// No description provided for @fiscalNotIssuedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. La factura electrónica no se emitió.'**
+  String get fiscalNotIssuedTitle;
+
+  /// No description provided for @fiscalUnconfirmedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.'**
+  String get fiscalUnconfirmedTitle;
+
+  /// No description provided for @fiscalQueuedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado en este dispositivo. La factura electrónica no se emitió.'**
+  String get fiscalQueuedTitle;
+
+  /// No description provided for @fiscalCustomerIgnoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. El documento {number} salió sin los datos del cliente.'**
+  String fiscalCustomerIgnoredTitle(String number);
+
+  /// No description provided for @fiscalRetryAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar factura'**
+  String get fiscalRetryAction;
+
+  /// No description provided for @fiscalRetrying.
+  ///
+  /// In es, this message translates to:
+  /// **'Enviando de nuevo la factura electrónica…'**
+  String get fiscalRetrying;
+
+  /// No description provided for @fiscalRetrySafe.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes reintentar aquí con los mismos datos: no se crean dos documentos.'**
+  String get fiscalRetrySafe;
+
+  /// No description provided for @fiscalLaterSession.
+  ///
+  /// In es, this message translates to:
+  /// **'También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalLaterSession;
+
+  /// No description provided for @fiscalLaterQueued.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalLaterQueued;
+
+  /// No description provided for @fiscalLaterPass.
+  ///
+  /// In es, this message translates to:
+  /// **'Si cierras este aviso, la app ya no puede emitirla para este pago.'**
+  String get fiscalLaterPass;
+
+  /// No description provided for @fiscalServerPos.
+  ///
+  /// In es, this message translates to:
+  /// **'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.'**
+  String get fiscalServerPos;
+
+  /// No description provided for @fiscalServerPosOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.'**
+  String get fiscalServerPosOnly;
+
+  /// No description provided for @fiscalIgnoredSession.
+  ///
+  /// In es, this message translates to:
+  /// **'Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalIgnoredSession;
+
+  /// No description provided for @fiscalIgnoredPass.
+  ///
+  /// In es, this message translates to:
+  /// **'Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.'**
+  String get fiscalIgnoredPass;
+
+  /// No description provided for @fiscalCustomerData.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos del cliente: {data}'**
+  String fiscalCustomerData(String data);
+
+  /// No description provided for @fiscalPassNoticeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Factura de la mensualidad'**
+  String get fiscalPassNoticeTitle;
+
   /// No description provided for @receiptFiscalPending.
   ///
   /// In es, this message translates to:
@@ -10186,6 +10294,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Consultando tus reportes…'**
   String get assistantThinking;
+
+  /// No description provided for @assistantStop.
+  ///
+  /// In es, this message translates to:
+  /// **'Detener respuesta'**
+  String get assistantStop;
+
+  /// No description provided for @assistantStopped.
+  ///
+  /// In es, this message translates to:
+  /// **'Detuviste esta respuesta.'**
+  String get assistantStopped;
 
   /// No description provided for @assistantToolRunning.
   ///
@@ -12316,6 +12436,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.'**
   String get settingsBookingCaptchaBlocked;
+
+  /// No description provided for @settingsBookingSecretMissing.
+  ///
+  /// In es, this message translates to:
+  /// **'No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.'**
+  String get settingsBookingSecretMissing;
+
+  /// No description provided for @settingsBookingSecretBlocked.
+  ///
+  /// In es, this message translates to:
+  /// **'El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.'**
+  String get settingsBookingSecretBlocked;
 
   /// No description provided for @settingsBookingLimit.
   ///

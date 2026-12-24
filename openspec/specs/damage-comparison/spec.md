@@ -69,7 +69,7 @@ The function SHALL treat the model output as a proposal and MUST normalise it be
 - **THEN** the function responds with `AiRefusedError` or `AiAnswerInvalidError`, the comparison is `failed`, the usage is recorded and no partial result is stored
 
 ### Requirement: Only the service can write results
-The tables `damage_comparisons` and `damage_findings` SHALL be lot-scoped (`lot_id`), readable only when `lot_id = current_lot_id()`, and writable only through functions. `store_damage_comparison` and `fail_damage_comparison` MUST be executable by `service_role` only (revoked from `public`, `anon` and `authenticated`). The Edge Function MUST use the service-role key only for those two calls and the string `SUPABASE_SERVICE_ROLE_KEY` MUST appear only in `damage-compare/store.ts`.
+The tables `damage_comparisons` and `damage_findings` SHALL be lot-scoped (`lot_id`), readable only when `lot_id = current_lot_id()`, and writable only through functions. `store_damage_comparison` and `fail_damage_comparison` MUST be executable by `service_role` only (revoked from `public`, `anon` and `authenticated`). The Edge Function MUST use the service-role key only for those two calls (`damage-compare/store.ts`) and to close its own AI reservation (`_shared/ai/usage.ts`); no other file of the function may read `SUPABASE_SERVICE_ROLE_KEY`.
 
 #### Scenario: Operator cannot write a result
 - **WHEN** an authenticated operator calls `rpc/store_damage_comparison` with invented findings

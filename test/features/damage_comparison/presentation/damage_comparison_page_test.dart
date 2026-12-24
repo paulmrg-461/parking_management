@@ -4,14 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/damage_comparison/application/damage_comparison_cubit.dart';
 import 'package:parking_management/features/damage_comparison/domain/entities/damage_comparison.dart';
+import 'package:parking_management/features/damage_comparison/domain/repositories/damage_comparison_repository.dart';
+import 'package:parking_management/features/damage_comparison/infrastructure/damage_comparison_remote_data_source.dart';
 import 'package:parking_management/features/damage_comparison/presentation/damage_comparison_page.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../../../helpers/fake_damage_repository.dart';
 import '../../../helpers/test_app.dart';
 
 Future<DamageComparisonCubit> _pump(
   WidgetTester tester,
-  FakeDamageRepository repository,
+  DamageComparisonRepository repository,
 ) async {
   tester.view.physicalSize = const Size(900, 1600);
   tester.view.devicePixelRatio = 1;
@@ -41,7 +44,9 @@ void main() {
     expect(repository.runCalls, 1);
   });
 
-  testWidgets('loaded shows the advisory banner and the verdict', (tester) async {
+  testWidgets('loaded shows the advisory banner and the verdict', (
+    tester,
+  ) async {
     await _pump(tester, FakeDamageRepository(view: sampleDamageView()));
 
     expect(find.text('Análisis orientativo con IA'), findsOneWidget);
@@ -86,5 +91,31 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const Key('damage_run')), findsNothing);
+  });
+
+  testWidgets('Security: an expired session is named, not a wrong PIN', (
+    tester,
+  ) async {
+    final expired = SupabaseDamageComparisonRemoteDataSource(
+      (name, body, {headers}) async => body['mode'] == 'status'
+          ? {'configured': true}
+          : throw const FunctionException(
+              status: 401,
+              details: {'message': 'InvalidTokenError'},
+            ),
+      (name, params) async => {'session_id': 1, 'runs': 0},
+    );
+    final cubit = await _pump(tester, DamageComparisonRepositoryImpl(expired));
+
+    await tester.tap(find.byKey(const Key('damage_run')));
+    await tester.pumpAndSettle();
+
+    expect((cubit.state as DamageLoaded).running, isFalse);
+
+    expect(
+      find.text('Tu sesión expiró. Vuelve a iniciar sesión'),
+      findsOneWidget,
+    );
+    expect(find.text('Usuario o PIN incorrectos'), findsNothing);
   });
 }

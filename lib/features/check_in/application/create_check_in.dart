@@ -1,6 +1,7 @@
 import 'package:cross_file/cross_file.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/sync/write_attempt.dart';
 import '../../plate_scanning/domain/normalize_plate.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
@@ -15,6 +16,7 @@ class CreateCheckIn {
   final CheckInRepository _repository;
 
   Future<ParkingSession> call({
+    required WriteAttempt attempt,
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
@@ -26,6 +28,7 @@ class CreateCheckIn {
     await _validatePhotos(photos);
     await _validateVideo(video);
     return _repository.createCheckIn(
+      attempt: attempt,
       plate: normalized,
       photos: photos,
       newVehicle: newVehicle,

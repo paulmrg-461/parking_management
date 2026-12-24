@@ -248,6 +248,7 @@
   "errorDuplicateCategory": "Ya existe una categoría con ese nombre",
   "errorDuplicateUsername": "Ese nombre de usuario ya existe",
   "errorLostTicketPassMethod": "Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago",
+  "errorInvalidEntryTime": "La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo",
   "errorStaleExitTime": "Esta salida se registró sin conexión hace más de 12 horas y no se puede sincronizar; regístrala de nuevo",
   "errorEvidenceNotFound": "No se encontraron las fotos de evidencia; tómalas de nuevo",
   "errorEvidenceAlreadyUsed": "Estas fotos de evidencia ya se usaron en otra entrada; tómalas de nuevo",
@@ -1808,6 +1809,14 @@
   "lostTicketReason": "Motivo (ticket perdido)",
   "lostTicketReasonRequired": "Indica el motivo del ticket perdido",
   "discountAmount": "Descuento",
+  "discountAboveDue": "El descuento supera lo que falta cobrar en caja ({amount})",
+  "@discountAboveDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "discountReason": "Motivo del descuento",
   "discountReasonRequired": "Indica el motivo del descuento",
   "paymentUnknown": "Otro",
@@ -3464,6 +3473,36 @@
   "fiscalName": "Nombre o razón social",
   "fiscalEmail": "Correo electrónico",
   "fiscalInvalidCustomer": "Revisa los datos del cliente",
+  "fiscalNotIssuedTitle": "El cobro está guardado. La factura electrónica no se emitió.",
+  "fiscalUnconfirmedTitle": "El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.",
+  "fiscalQueuedTitle": "El cobro está guardado en este dispositivo. La factura electrónica no se emitió.",
+  "fiscalCustomerIgnoredTitle": "El cobro está guardado. El documento {number} salió sin los datos del cliente.",
+  "@fiscalCustomerIgnoredTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalRetryAction": "Reintentar factura",
+  "fiscalRetrying": "Enviando de nuevo la factura electrónica…",
+  "fiscalRetrySafe": "Puedes reintentar aquí con los mismos datos: no se crean dos documentos.",
+  "fiscalLaterSession": "También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalLaterQueued": "Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalLaterPass": "Si cierras este aviso, la app ya no puede emitirla para este pago.",
+  "fiscalServerPos": "Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.",
+  "fiscalServerPosOnly": "Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.",
+  "fiscalIgnoredSession": "Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalIgnoredPass": "Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.",
+  "fiscalCustomerData": "Datos del cliente: {data}",
+  "@fiscalCustomerData": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalPassNoticeTitle": "Factura de la mensualidad",
   "receiptFiscalPending": "Documento electrónico en proceso",
   "notifTypeFiscalFailed": "Documento electrónico con problema",
   "notifTypeFiscalResolutionLow": "Resolución de numeración por agotarse",
@@ -3508,6 +3547,8 @@
     }
   },
   "assistantThinking": "Consultando tus reportes…",
+  "assistantStop": "Detener respuesta",
+  "assistantStopped": "Detuviste esta respuesta.",
   "assistantToolRunning": "Consultando {report}…",
   "@assistantToolRunning": {
     "placeholders": {
@@ -4145,6 +4186,8 @@
   "settingsBookingCaptchaHint": "El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.",
   "settingsBookingCaptchaMissingKey": "No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.",
   "settingsBookingCaptchaBlocked": "El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.",
+  "settingsBookingSecretMissing": "No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.",
+  "settingsBookingSecretBlocked": "El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.",
   "settingsBookingLimit": "Reservas web por hora",
   "settingsBookingLimitHint": "Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).",
   "settingsBookingLimitInvalid": "Escribe un número entre 1 y 1000",

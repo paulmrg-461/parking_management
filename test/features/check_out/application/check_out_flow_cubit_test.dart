@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
@@ -20,8 +21,11 @@ import 'package:parking_management/features/damage_comparison/application/attach
 import 'package:parking_management/features/damage_comparison/domain/repositories/exit_evidence_repository.dart';
 import 'package:parking_management/features/invoicing/application/fiscal_config_loader.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_customer.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/loyalty/domain/entities/loyalty_choice.dart';
 
+import '../../../helpers/cubit_errors.dart';
 import '../../../helpers/fake_check_out_repository.dart';
 import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_key_value_store.dart';
@@ -68,6 +72,7 @@ class _Repository extends FakeCheckOutRepository {
   @override
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -123,6 +128,12 @@ OpenSession _session(int id) => OpenSession(
 
 const _cash = CheckoutChoice(method: PaymentMethod.cash);
 
+const _customer = FiscalCustomer(
+  documentType: FiscalIdType.cc,
+  documentNumber: '12345',
+  name: 'Ana',
+);
+
 CheckoutChoice _withPhoto() => CheckoutChoice(
   method: PaymentMethod.cash,
   exitPhotos: [XFile.fromData(Uint8List(3), name: 'exit.jpg')],
@@ -155,6 +166,7 @@ void main() {
     flow = CheckOutFlowCubit(
       sessions: sessions,
       desk: desk,
+      activeLot: () => 1,
       followUp: CheckOutFollowUp(
         desk: desk,
         attachEvidence: AttachExitEvidence(evidence),
@@ -279,7 +291,7 @@ void main() {
         CheckOutFlowDone,
       ]);
       expect(outcome().receipt.ticketNumber, 'TCK-1');
-      expect(outcome().fiscal?.fullNumber, 'SETP7');
+      expect(outcome().fiscal.document?.fullNumber, 'SETP7');
       expect(outcome().loyalty, sampleStatus);
       expect(outcome().exitPhotos, ExitPhotosOutcome.none);
       expect(store.values['preferences/last_payment_method'], 'transfer');
@@ -314,6 +326,7 @@ void main() {
       final scanned = CheckOutFlowCubit(
         sessions: unloaded,
         desk: desk,
+        activeLot: () => 1,
         followUp: CheckOutFollowUp(desk: desk),
       );
       addTearDown(unloaded.close);
@@ -368,7 +381,7 @@ void main() {
 
       expect(outcome().receipt.id, 1);
       expect(outcome().exitPhotos, ExitPhotosOutcome.failed);
-      expect(outcome().fiscal, isNotNull);
+      expect(outcome().fiscal, isA<FiscalIssued>());
     });
 
     test('Failure: a fiscal or loyalty error keeps the receipt', () async {
@@ -379,8 +392,68 @@ void main() {
       await flow.pay(_cash);
 
       expect(outcome().receipt.id, 1);
-      expect(outcome().fiscal, isNull);
+      final fiscal = outcome().fiscal as FiscalNotIssued;
+      expect(fiscal.failure, const ServerFailure('dian'));
+      expect(fiscal.request.sourceId, 1);
       expect(outcome().loyalty, isNull);
+    });
+
+    test('Success: the invoice can be sent again with the same data', () async {
+      invoicing.writeError = const NetworkFailure('timeout');
+      await flow.open(_session(1));
+      await flow.pay(
+        const CheckoutChoice(
+          method: PaymentMethod.cash,
+          fiscalCustomer: _customer,
+        ),
+      );
+      final failed = outcome().fiscal as FiscalNotIssued;
+      invoicing.writeError = null;
+
+      final retried = await flow.retryFiscal(failed.request);
+
+      expect(retried.document?.fullNumber, 'SETP7');
+      expect(invoicing.lastCustomer, _customer);
+      expect(repository.paid, [1]);
+    });
+
+    test('Failure: a queued charge keeps the typed customer data', () async {
+      await flow.open(_session(1));
+      repository.pendingSync = true;
+
+      await flow.pay(
+        const CheckoutChoice(
+          method: PaymentMethod.cash,
+          fiscalCustomer: _customer,
+        ),
+      );
+
+      final fiscal = outcome().fiscal as FiscalNotIssued;
+      expect(fiscal.kind, FiscalFailureKind.paymentQueued);
+      expect(fiscal.canRetry, isFalse);
+      expect(fiscal.request.customer, _customer);
+      expect(invoicing.issueCalls, 0);
+    });
+
+    test('Failure: a malformed fiscal answer is reported', () async {
+      final errors = recordCubitErrors();
+      final flow = CheckOutFlowCubit(
+        sessions: sessions,
+        desk: DeskOptionsService(),
+        activeLot: () => 1,
+        followUp: CheckOutFollowUp(issueFiscal: IssueFiscalDocument(invoicing)),
+        fiscalConfig: FiscalConfigLoader(invoicing),
+      );
+      addTearDown(flow.close);
+      invoicing.writeError = StateError('malformed answer');
+      await flow.open(_session(1));
+
+      await flow.pay(_cash);
+
+      final done = flow.state as CheckOutFlowDone;
+      expect(done.outcome.receipt.id, 1);
+      expect(done.outcome.fiscal, isA<FiscalNotIssued>());
+      expect(errors, [isStateError]);
     });
 
     test('Security: leaving the page still finishes a paid session', () async {

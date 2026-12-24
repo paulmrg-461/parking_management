@@ -45,5 +45,7 @@ export function fromPostgrest(status: number, body: unknown): AiError {
     return new AiError(message, STATUS[message])
   }
   // Never leak the upstream body or a service key into the client error.
-  return new AiError('AiUpstreamError', status >= 500 ? 502 : 502)
+  // PostgREST answers 401 with its own text when the caller's JWT expired.
+  if (status === 401) return new AiError('InvalidTokenError', 401)
+  return aiErrors.upstream()
 }

@@ -41,4 +41,44 @@ void main() {
   test('Success: the default keys are unguessable client refs', () {
     expect(AttemptKey().keyFor('a'), matches(RegExp(r'^\d+-[0-9a-f]{32}$')));
   });
+
+  group('several attempts', () {
+    late DateTime now;
+    late AttemptKeys many;
+
+    setUp(() {
+      var next = 0;
+      now = DateTime.utc(2026);
+      many = AttemptKeys(
+        newKey: () => 'key-${++next}',
+        maxAge: const Duration(minutes: 10),
+        clock: () => now,
+      );
+    });
+
+    test('Success: each one keeps its key while others run', () {
+      expect(many.keyFor('a'), 'key-1');
+      expect(many.keyFor('b'), 'key-2');
+      expect(many.keyFor('a'), 'key-1');
+    });
+
+    test('Success: releasing one leaves the others', () {
+      many
+        ..keyFor('a')
+        ..keyFor('b')
+        ..release('a');
+
+      expect(many.keyFor('a'), 'key-3');
+      expect(many.keyFor('b'), 'key-2');
+    });
+
+    test('Security: a key is not lent after its maximum age', () {
+      many.keyFor('a');
+      now = now.add(const Duration(minutes: 10));
+      expect(many.keyFor('a'), 'key-1');
+
+      now = now.add(const Duration(seconds: 1));
+      expect(many.keyFor('a'), 'key-2');
+    });
+  });
 }

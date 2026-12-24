@@ -191,19 +191,19 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
             .getHourlyTraffic(startDate: startDate, endDate: endDate)
             .then<HourlyTraffic>(
               (report) => report,
-              onError: (Object _) => HourlyTraffic.empty,
+              onError: orElse(HourlyTraffic.empty),
             ),
         _repository
             .getPeriodComparison(months: comparisonMonths)
             .then<PeriodComparison?>(
               (report) => report,
-              onError: (Object _) => null,
+              onError: orElse<PeriodComparison?>(null),
             ),
         _repository
             .getReservationReport(startDate: startDate, endDate: endDate)
             .then<ReservationReport>(
               (report) => report,
-              onError: (Object _) => ReservationReport.empty,
+              onError: orElse(ReservationReport.empty),
             ),
         _repository
             .getRevenueReport(
@@ -213,13 +213,13 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
             )
             .then<RevenueReport?>(
               (report) => report,
-              onError: (Object _) => null,
+              onError: orElse<RevenueReport?>(null),
             ),
         _repository
             .getOnlinePayments(startDate: startDate, endDate: endDate)
             .then<OnlinePaymentReport>(
               (report) => report,
-              onError: (Object _) => OnlinePaymentReport.empty,
+              onError: orElse(OnlinePaymentReport.empty),
             ),
       ]);
       if (token != _reportToken) {

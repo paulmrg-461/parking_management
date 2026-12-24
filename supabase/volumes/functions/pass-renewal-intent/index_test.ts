@@ -18,6 +18,7 @@ function gateway(configured = true): PaymentGateway {
           `&redirect=${encodeURIComponent(input.redirectUrl)}`,
       }),
     verifyEvent: () => Promise.resolve(null),
+    findTransaction: () => Promise.resolve(null),
     findByReference: () => Promise.resolve([]),
   }
 }

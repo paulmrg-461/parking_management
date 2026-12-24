@@ -31,6 +31,26 @@ Deno.test('fromPostgrest maps typed names and hides internals', () => {
   assertEquals(JSON.stringify(unknown).includes('secret'), false)
 })
 
+Deno.test('fromPostgrest reports an expired session, not an AI error', () => {
+  const expired = fromPostgrest(401, { code: 'PGRST303', message: 'JWT expired' })
+  assertEquals(expired.code, 'InvalidTokenError')
+  assertEquals(expired.status, 401)
+  assertEquals(expired.message, 'InvalidTokenError')
+  // A 401 without a readable body is still the caller's session.
+  assertEquals(fromPostgrest(401, null).code, 'InvalidTokenError')
+  // A typed name wins over the status.
+  assertEquals(fromPostgrest(401, { message: 'AdminRequiredError' }).status, 403)
+})
+
+Deno.test('fromPostgrest keeps other unknown failures as upstream errors', () => {
+  for (const status of [400, 403, 404, 409, 429, 500, 503]) {
+    const error = fromPostgrest(status, { message: 'apikey=secret' })
+    assertEquals(error.code, 'AiUpstreamError')
+    assertEquals(error.status, 502)
+    assertEquals(error.message.includes('secret'), false)
+  }
+})
+
 Deno.test('caller requires authorization and lot', () => {
   assertThrows(
     () => callerFrom(new Request('https://x', { method: 'POST' }), 'anon'),

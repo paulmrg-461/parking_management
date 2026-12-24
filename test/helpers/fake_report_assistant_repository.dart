@@ -39,11 +39,13 @@ class FakeReportAssistantRepository implements ReportAssistantRepository {
       remainingRequests: 100,
     ),
     List<AssistantEvent>? events,
-  }) : events = events ?? [
-         AssistantStarted(1),
-         AssistantAnswered(sampleAnswer()),
-         const AssistantDone(remainingRequests: 99, remainingTokens: 900),
-       ];
+  }) : events =
+           events ??
+           [
+             AssistantStarted(1),
+             AssistantAnswered(sampleAnswer()),
+             const AssistantDone(remainingRequests: 99, remainingTokens: 900),
+           ];
 
   AssistantStatus statusResult;
   List<AssistantEvent> events;
@@ -75,5 +77,23 @@ class FakeReportAssistantRepository implements ReportAssistantRepository {
     for (final event in events) {
       yield event;
     }
+  }
+}
+
+/// One hand-fed stream per question, so a run can be left open.
+class OpenReportAssistantRepository extends FakeReportAssistantRepository {
+  final runs = <StreamController<AssistantEvent>>[];
+
+  @override
+  Stream<AssistantEvent> ask(
+    AssistantQuestion question,
+    List<AssistantTurn> history,
+  ) {
+    askCalls++;
+    lastQuestion = question.text;
+    lastHistory = history;
+    final run = StreamController<AssistantEvent>();
+    runs.add(run);
+    return run.stream;
   }
 }

@@ -183,24 +183,27 @@ class DashboardCubit extends ResilientCubit<DashboardState> {
     // failed, so a degraded load never overwrites a good cached snapshot.
     var complete = true;
     final (today, trend, capacity, slotBoard, inside, setup, forecast) = await (
-      _sessions.todaySummary().catchError((Object _) {
+      _sessions.todaySummary().catchError((Object error, StackTrace stack) {
         complete = false;
-        return TodaySummary.empty;
+        return orElse(TodaySummary.empty)(error, stack);
       }),
-      _sessions.dashboardTrend(days: 14).catchError((Object _) {
+      _sessions.dashboardTrend(days: 14).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
         complete = false;
-        return DashboardTrend.empty;
+        return orElse(DashboardTrend.empty)(error, stack);
       }),
-      _sessions.capacitySnapshot().catchError((Object _) {
+      _sessions.capacitySnapshot().catchError((Object error, StackTrace stack) {
         complete = false;
-        return CapacitySnapshot.empty;
+        return orElse(CapacitySnapshot.empty)(error, stack);
       }),
-      _sessions.slotBoard().catchError((Object _) => SlotBoard.empty),
+      _sessions.slotBoard().catchError(orElse(SlotBoard.empty)),
       _inside(),
-      _sessions.lotSetup().catchError((Object _) => LotSetupStatus.unknown),
+      _sessions.lotSetup().catchError(orElse(LotSetupStatus.unknown)),
       // Not part of the cache: a failure here must not block the snapshot.
       _sessions.occupancyForecast().catchError(
-        (Object _) => OccupancyForecast.unavailable,
+        orElse(OccupancyForecast.unavailable),
       ),
     ).wait;
     return (
@@ -225,7 +228,8 @@ class DashboardCubit extends ResilientCubit<DashboardState> {
   Future<List<OpenSession>> _inside() async {
     try {
       return (await _sessions.listOpenSessions(offset: 0, limit: 5)).items;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return const <OpenSession>[];
     }
   }

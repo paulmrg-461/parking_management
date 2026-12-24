@@ -481,6 +481,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago';
 
   @override
+  String get errorInvalidEntryTime =>
+      'La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo';
+
+  @override
   String get errorStaleExitTime =>
       'Esta salida se registró sin conexión hace más de 12 horas y no se puede sincronizar; regístrala de nuevo';
 
@@ -3050,6 +3054,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get discountAmount => 'Descuento';
+
+  @override
+  String discountAboveDue(String amount) {
+    return 'El descuento supera lo que falta cobrar en caja ($amount)';
+  }
 
   @override
   String get discountReason => 'Motivo del descuento';
@@ -5718,6 +5727,69 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fiscalInvalidCustomer => 'Revisa los datos del cliente';
 
   @override
+  String get fiscalNotIssuedTitle =>
+      'El cobro está guardado. La factura electrónica no se emitió.';
+
+  @override
+  String get fiscalUnconfirmedTitle =>
+      'El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.';
+
+  @override
+  String get fiscalQueuedTitle =>
+      'El cobro está guardado en este dispositivo. La factura electrónica no se emitió.';
+
+  @override
+  String fiscalCustomerIgnoredTitle(String number) {
+    return 'El cobro está guardado. El documento $number salió sin los datos del cliente.';
+  }
+
+  @override
+  String get fiscalRetryAction => 'Reintentar factura';
+
+  @override
+  String get fiscalRetrying => 'Enviando de nuevo la factura electrónica…';
+
+  @override
+  String get fiscalRetrySafe =>
+      'Puedes reintentar aquí con los mismos datos: no se crean dos documentos.';
+
+  @override
+  String get fiscalLaterSession =>
+      'También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalLaterQueued =>
+      'Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalLaterPass =>
+      'Si cierras este aviso, la app ya no puede emitirla para este pago.';
+
+  @override
+  String get fiscalServerPos =>
+      'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.';
+
+  @override
+  String get fiscalServerPosOnly =>
+      'Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.';
+
+  @override
+  String get fiscalIgnoredSession =>
+      'Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalIgnoredPass =>
+      'Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.';
+
+  @override
+  String fiscalCustomerData(String data) {
+    return 'Datos del cliente: $data';
+  }
+
+  @override
+  String get fiscalPassNoticeTitle => 'Factura de la mensualidad';
+
+  @override
   String get receiptFiscalPending => 'Documento electrónico en proceso';
 
   @override
@@ -5848,6 +5920,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get assistantThinking => 'Consultando tus reportes…';
+
+  @override
+  String get assistantStop => 'Detener respuesta';
+
+  @override
+  String get assistantStopped => 'Detuviste esta respuesta.';
 
   @override
   String assistantToolRunning(String report) {
@@ -7071,6 +7149,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get settingsBookingCaptchaBlocked =>
       'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.';
+
+  @override
+  String get settingsBookingSecretMissing =>
+      'No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.';
+
+  @override
+  String get settingsBookingSecretBlocked =>
+      'El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.';
 
   @override
   String get settingsBookingLimit => 'Reservas web por hora';

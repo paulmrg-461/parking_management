@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/widgets/empty_state.dart';
 import 'package:parking_management/core/widgets/skeleton.dart';
 import 'package:parking_management/features/merchants/application/merchant_validation_cubit.dart';
@@ -13,6 +14,9 @@ import '../../../helpers/fake_merchant_repository.dart';
 import '../../../helpers/test_app.dart';
 
 const _token = 'abcdef0123456789abcdef0123456789abcdef0123456789';
+
+const _unavailable =
+    'El servidor no está disponible. Intenta de nuevo en un momento';
 
 Future<MerchantValidationCubit> _pump(
   WidgetTester tester, {
@@ -112,10 +116,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(
-      find.text('PIN incorrecto. Intentos restantes: 4'),
-      findsOneWidget,
-    );
+    expect(find.text('PIN incorrecto. Intentos restantes: 4'), findsOneWidget);
   });
 
   testWidgets('Security: a locked merchant disables the form', (tester) async {
@@ -142,5 +143,47 @@ void main() {
       repository: FakePublicMerchantRepository(portalResult: samplePortal),
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('Security: a merchant is never told about a session (load)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakePublicMerchantRepository(
+        portalError: const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+      ),
+    );
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
+  });
+
+  testWidgets('Security: a merchant is never told about a session (submit)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakePublicMerchantRepository(
+        portalResult: samplePortal,
+        error: const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'ABC123');
+    await tester.enterText(find.byKey(const Key('validate_pin')), '123456');
+    await tester.tap(find.byKey(const Key('validate_submit')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
   });
 }

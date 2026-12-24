@@ -6,8 +6,14 @@
 // Duplicates and unknown references answer 200 (Wompi stops retrying), a bad
 // checksum is 401 (nothing is written) and an RPC failure is 500 (Wompi
 // retries).
+//
+// A signed event that the signature alone does not prove (late, or with another
+// list of signed fields) is only a hint: the transaction is looked up at Wompi
+// and what Wompi answers is applied, when it is the same payment. If it is not,
+// 200 and nothing is applied; if Wompi cannot answer, 500 so it retries. An
+// event with a bad signature never causes a call to Wompi.
 
-import type { PaymentGateway } from '../_shared/payment_gateway.ts'
+import type { GatewayEvent, PaymentGateway } from '../_shared/payment_gateway.ts'
 import {
   errorName,
   json,
@@ -31,6 +37,13 @@ function defaultDeps(): PaymentWebhookDeps {
     configured: () => (Deno.env.get('WOMPI_EVENTS_SECRET') ?? '') !== '',
     rpc: (name, params) => serviceRpc(supabaseUrl, serviceKey, name, params),
   }
+}
+
+function isSamePayment(event: GatewayEvent, found: GatewayEvent): boolean {
+  return found.transactionId === event.transactionId &&
+    found.reference === event.reference &&
+    found.amount === event.amount &&
+    found.currency === event.currency
 }
 
 export async function handle(
@@ -62,9 +75,22 @@ export async function handle(
     return done({ ignored: true })
   }
 
-  const event = await deps.gateway.verifyEvent(raw, req.headers)
-  if (event === null) {
+  const verified = await deps.gateway.verifyEvent(raw, req.headers)
+  if (verified === null) {
     return done({ message: 'InvalidSignatureError' }, 401)
+  }
+  let event: GatewayEvent = verified
+  if (!verified.trusted) {
+    let found: GatewayEvent | null
+    try {
+      found = await deps.gateway.findTransaction(verified.transactionId)
+    } catch (_) {
+      return done({ message: 'PaymentLookupError' }, 500)
+    }
+    if (found === null || !isSamePayment(verified, found)) {
+      return done({ applied: false, outcome: 'not_confirmed' })
+    }
+    event = found
   }
   if (event.status === 'PENDING') {
     return done({ ignored: true })

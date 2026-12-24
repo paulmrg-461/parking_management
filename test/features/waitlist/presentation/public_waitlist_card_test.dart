@@ -10,6 +10,9 @@ import 'package:parking_management/features/waitlist/presentation/public_waitlis
 import '../../../helpers/fake_public_waitlist_repository.dart';
 import '../../../helpers/test_app.dart';
 
+const _unavailable =
+    'El servidor no está disponible. Intenta de nuevo en un momento';
+
 Future<PublicWaitlistCubit> _pump(
   WidgetTester tester,
   FakePublicWaitlistRepository repository, {
@@ -160,5 +163,47 @@ void main() {
 
     expect(tester.takeException(), isNull, reason: 'offer card');
     expect(find.byKey(const Key('waitlist-claim')), findsOneWidget);
+  });
+
+  testWidgets('Security: a customer is never told about a session (load)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakePublicWaitlistRepository()
+        ..infoError = const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+    );
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
+  });
+
+  testWidgets('Security: a customer is never told about a session (join)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakePublicWaitlistRepository()
+        ..joinError = const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+    );
+    await tester.enterText(find.byKey(const Key('waitlist-plate')), 'ABC123');
+    await tester.enterText(find.byKey(const Key('waitlist-name')), 'Ana');
+    await tester.enterText(
+      find.byKey(const Key('waitlist-phone')),
+      '3001112233',
+    );
+    await tester.tap(find.byKey(const Key('waitlist-join')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
   });
 }

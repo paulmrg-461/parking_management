@@ -26,6 +26,9 @@ class BookingProtectionRepositoryImpl implements BookingProtectionRepository {
   }
 
   @override
+  Future<CaptchaServer> captchaServer() => _remote.captchaServer();
+
+  @override
   Future<BookingProtection> save(
     BookingProtection next, {
     required BookingProtection base,

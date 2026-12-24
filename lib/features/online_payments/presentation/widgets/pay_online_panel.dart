@@ -95,16 +95,14 @@ class _PayOnlinePanelState extends State<PayOnlinePanel> {
         }
       },
       builder: (context, state) => switch (state) {
-        OnlinePaymentInitial() || OnlinePaymentLoading() => const _Card(
-          child: SkeletonCard(),
-        ),
+        OnlinePaymentInitial() ||
+        OnlinePaymentLoading() => const _Card(child: SkeletonCard()),
         OnlinePaymentNothingDue() => const SizedBox.shrink(),
         OnlinePaymentFailure(:final failure) => _Card(
           child: ErrorState(
-            message: l10n.failure(failure),
-            onRetry: () => context.read<OnlinePaymentCubit>().prepare(
-              widget.summary,
-            ),
+            message: l10n.publicFailure(failure),
+            onRetry: () =>
+                context.read<OnlinePaymentCubit>().prepare(widget.summary),
           ),
         ),
         OnlinePaymentReady ready => _Ready(
@@ -145,10 +143,7 @@ class _Card extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(base, scheme.primaryContainer, 0.35)!,
-              base,
-            ],
+            colors: [Color.lerp(base, scheme.primaryContainer, 0.35)!, base],
           ),
         ),
         child: Padding(padding: const EdgeInsets.all(Space.md), child: child),
@@ -197,10 +192,7 @@ class _Ready extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.md),
-          Text(
-            l10n.onlinePayDue,
-            style: hintStyle,
-          ),
+          Text(l10n.onlinePayDue, style: hintStyle),
           Text(
             Money.formatAs(summary.currency, state.amountDue),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -269,7 +261,7 @@ class _Ready extends StatelessWidget {
             if (submission is SubmissionFailed) ...[
               const SizedBox(height: Space.sm),
               ErrorState(
-                message: l10n.errorText(
+                message: l10n.publicErrorText(
                   submission.message,
                   submission.failure,
                 ),
