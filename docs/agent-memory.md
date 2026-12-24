@@ -10,13 +10,17 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0177` (applied by
+- Schema owner: `supabase/migrations/0001..0187` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
   `0172` GoTrue metadata second-write fix, `0173` platform-admin error code,
   `0174`-`0176` idempotency keys bound to a payload hash,
-  `0177` idempotent manual barrier openings.
+  `0177` idempotent manual barrier openings, `0178` category stored on the
+  session, `0179` bigint pricing, `0180` entry age and discount limits,
+  `0181` payment reconciliation, `0182` fiscal sweeper and LPR time zone,
+  `0183` AI usage ledger, `0184` pass vehicle scope, `0185` `search_vehicles`,
+  `0186` invoice requests, `0187` uninvoiced pass payments.
 - Flutter: ~2392 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
@@ -46,6 +50,17 @@ Last updated: 2026-12-24.
 - A key reused with another payload raises `IdempotencyKeyReusedError`. The
   check-in/out hash leaves out what an outbox replay may change (client times,
   lot, evidence, category): never add those to it.
+- A stay is priced with `parking_sessions.category_id`, never with the
+  vehicle's current category.
+- Retry keys live in the cubit (`AttemptKeys`), with the lot captured before
+  the first request. Never show an error after a committed write: report the
+  invoice result apart (`FiscalOutcome`).
+- Wompi: only a fresh event that signs the default property list is trusted
+  directly; any other signed event is confirmed with the Wompi API first
+  (`_shared/wompi_gateway.ts`). Do not widen that window.
+- `fiscal_invoice_requests` holds personal data: no API role may read it.
+- `search_vehicles` repeats the scope of `vehicle_in_current_lot`; change both
+  together (parity test in `vehicle_scope_test.sql`).
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.
 - WhatsApp queue `to_phone` is international digits without `+` (trigger
@@ -108,5 +123,5 @@ flutter test -d linux integration_test/app_flow_test.dart
 - Documented operator flows needing real external smoke: GoTrue lockout hook,
   LPR RTSP + systemd, Wompi sandbox, Envoy XFF hops, backup drill. Leave to
   owner/hardware.
-- Remaining backlog: ARC-08/10/13/15, SEC-15, EDG-04a-d, OPS-11, UI-19;
+- Remaining backlog: ARC-08/10/13, EDG-04a-d, OPS-11, UI-19;
   blocked/owner decisions: SEC-07/10, OPS-09, ARC-09/12.
