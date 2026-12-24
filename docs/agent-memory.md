@@ -82,6 +82,11 @@ flutter test -d linux integration_test/app_flow_test.dart
 
 ## Known gotchas
 
+- Cubit writes: use `SingleFlight` (`lib/core/state/single_flight.dart`), not a
+  guard read from the state (a refresh replaces it). After an `await` build on
+  `latestOr(captured)`, emit success before the refresh, and keep the refresh
+  best effort behind a request token. Reproduce races with
+  `test/helpers/gate.dart` in `*_race_test.dart`.
 - `edge/lpr` supports `onnx` detector when `models.detector.engine` ends with
   `.onnx` (optional `[onnx]` extra; SHA-256 pin checked before load).
 - `build_runner --build-filter` with one file can delete other tracked

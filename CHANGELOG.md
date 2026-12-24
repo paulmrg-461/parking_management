@@ -9,6 +9,25 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Fixed
+- **Saved actions reported as failed**: a committed write now reports success
+  first and refreshes the list as best effort, so a dropped connection after
+  the write no longer invites the operator to repeat it (loyalty, invoicing,
+  vehicles, tariffs, categories, users, waitlist, barrier, LPR inbox,
+  anomalies, shifts and bay alerts).
+- **Double taps and pull to refresh**: non-idempotent writes run one at a time
+  through `SingleFlight`, whose guard survives a refresh of the state (credit
+  notes, point adjustments, passes, reservations, merchants, lots, pricing
+  rules, device keys, barrier openings, online payments and map bays).
+- **Late answers**: searches, filters, pages and polls drop answers older than
+  the last request or write (records, vehicles, invoicing, audit, anomalies,
+  reports, feedback, price quotes, settlements, shifts, vehicle history,
+  public waitlist and online payments).
+- **Active lot**: a lot picked while a creation or a reload ran stays active on
+  screen, matching the `x-lot-id` that requests carry.
+- **Partial rollbacks**: a failed move of a bay or a failed "mark as read" only
+  reverts itself. Barrier and gate polls no longer repeat the last error.
+
 ### Changed
 - **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
   `slot_cell`, `session_sheet` and `slot_board_view` now render through small
