@@ -110,7 +110,7 @@ class _PassRenewalPageState extends State<PassRenewalPage> {
           PassRenewalFailure(:final failure) => Padding(
             padding: const EdgeInsets.all(Space.lg),
             child: ErrorState(
-              message: l10n.failure(failure),
+              message: l10n.publicFailure(failure),
               onRetry: () => unawaited(_start()),
             ),
           ),
@@ -195,7 +195,10 @@ class _OfferBody extends StatelessWidget {
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: Space.sm),
-                  Text(l10n.passRenewalAmount, style: theme.textTheme.bodySmall),
+                  Text(
+                    l10n.passRenewalAmount,
+                    style: theme.textTheme.bodySmall,
+                  ),
                   Text(
                     Money.formatAs(offer.currency, offer.amount),
                     style: theme.textTheme.headlineSmall?.copyWith(
@@ -231,7 +234,10 @@ class _OfferBody extends StatelessWidget {
                   if (failed != null) ...[
                     const SizedBox(height: Space.sm),
                     ErrorState(
-                      message: l10n.errorText(failed.message, failed.failure),
+                      message: l10n.publicErrorText(
+                        failed.message,
+                        failed.failure,
+                      ),
                       onRetry: onPay,
                     ),
                   ],

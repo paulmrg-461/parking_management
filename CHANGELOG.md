@@ -41,7 +41,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Assistant with an expired session** (`SEC-15`): `report-assistant` and
   `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
   caller's token, instead of 502 `AiUpstreamError`, and the app says that the
-  session expired instead of "wrong username or PIN". A token that expires
+  session expired instead of "wrong username or PIN". So does every other call
+  whose token PostgREST (`PGRST301`/`PGRST303`) or the functions router
+  (`FUNCTIONS_VERIFY_JWT=true`) rejects; pages without a login say that the
+  server is not available instead. A token that expires
   during an answer ends it instead of going to the model as a tool error.
 - **Damage comparison that failed to run** no longer stays "running": the error
   is shown and it can be run again.

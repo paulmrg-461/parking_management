@@ -92,6 +92,6 @@ String bookingErrorText(AppLocalizations l10n, Failure? failure) {
     'CaptchaFailedError' => l10n.bookingCaptchaFailed,
     'CaptchaUnavailableError' ||
     'BookingUnavailableError' => l10n.bookingCaptchaUnavailable,
-    _ => l10n.failure(failure),
+    _ => l10n.publicFailure(failure),
   };
 }

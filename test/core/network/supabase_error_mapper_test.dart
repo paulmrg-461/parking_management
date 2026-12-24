@@ -73,7 +73,7 @@ void main() {
   test('Security: any other function 401 stays without a code', () {
     for (final details in <Object>[
       {'message': 'AuthenticationError'},
-      {'message': 'Invalid JWT', 'code': 'UNAUTHORIZED_LEGACY_JWT'},
+      {'message': 'Invalid JWT'},
       'Unauthorized',
     ]) {
       final failure = mapSupabaseError(
@@ -83,6 +83,35 @@ void main() {
       expect(failure, isA<AuthenticationFailure>(), reason: '$details');
       expect(failure.code, isNull, reason: '$details');
     }
+  });
+
+  test('Security: a token the functions router rejects is expired', () {
+    for (final code in [
+      'UNAUTHORIZED_LEGACY_JWT',
+      'UNAUTHORIZED_ASYMMETRIC_JWT',
+      'UNAUTHORIZED_INVALID_JWT_FORMAT',
+    ]) {
+      final failure = mapSupabaseError(
+        FunctionException(
+          status: 401,
+          details: {'code': code, 'message': 'Invalid JWT', 'msg': 'x'},
+        ),
+      );
+
+      expect(failure, isA<AuthenticationFailure>(), reason: code);
+      expect(failure.code, 'InvalidTokenError', reason: code);
+    }
+  });
+
+  test('Failure: a router error that is not a 401 is not a session', () {
+    final failure = mapSupabaseError(
+      const FunctionException(
+        status: 503,
+        details: {'code': 'BOOT_ERROR', 'message': 'Function failed'},
+      ),
+    );
+
+    expect(failure, isA<ServerFailure>());
   });
 
   test('Failure: network errors are offline failures', () {
@@ -125,13 +154,19 @@ void main() {
       }
     });
 
-    test('Security: PGRST303 (bad JWT claims) is an auth failure', () {
-      final failure = mapSupabaseError(
-        const PostgrestException(message: 'JWT claims', code: 'PGRST303'),
-      );
+    test(
+      'Security: PGRST301/303 (bad or expired JWT) is an expired session',
+      () {
+        for (final code in ['PGRST301', 'PGRST303']) {
+          final failure = mapSupabaseError(
+            PostgrestException(message: 'JWT expired', code: code),
+          );
 
-      expect(failure, isA<AuthenticationFailure>());
-    });
+          expect(failure, isA<AuthenticationFailure>(), reason: code);
+          expect(failure.code, 'InvalidTokenError', reason: code);
+        }
+      },
+    );
 
     test(
       'Security: InvalidTokenError (message or hint) is an auth failure',

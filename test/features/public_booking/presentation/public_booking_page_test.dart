@@ -12,6 +12,9 @@ import 'package:parking_management/features/public_booking/presentation/widgets/
 import '../../../helpers/fake_public_booking_repository.dart';
 import '../../../helpers/test_app.dart';
 
+const _unavailable =
+    'El servidor no está disponible. Intenta de nuevo en un momento';
+
 Future<FakePublicBookingRepository> _pump(
   WidgetTester tester, {
   FakePublicBookingRepository? repository,
@@ -765,5 +768,22 @@ void main() {
       ),
     );
     expect(submit.onPressed, isNotNull);
+  });
+
+  testWidgets('Security: a customer is never told about a session', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakePublicBookingRepository()
+        ..availabilityError = const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+    );
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
   });
 }

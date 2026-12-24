@@ -161,6 +161,9 @@ Failure mapSupabaseError(Object error) {
         ServerFailure(error.message);
   }
   if (error is sb.FunctionException) {
+    if (_isTokenRejectedByRouter(error)) {
+      return _expiredSession;
+    }
     final message = _functionMessage(error);
     return _status(error.status, message) ?? ValidationFailure(message);
   }
@@ -170,6 +173,23 @@ Failure mapSupabaseError(Object error) {
     return const NetworkFailure('Unable to reach the server');
   }
   return ServerFailure(error.runtimeType.toString());
+}
+
+/// A token the server no longer accepts. Sign-in never gets here: a wrong PIN
+/// comes from GoTrue and is mapped by the auth data source.
+const _expiredSession = AuthenticationFailure(
+  'Invalid credentials',
+  'InvalidTokenError',
+);
+
+/// With `FUNCTIONS_VERIFY_JWT=true` the functions router (`functions/main`)
+/// refuses a bad token before the function runs, with its own code names.
+bool _isTokenRejectedByRouter(sb.FunctionException error) {
+  final details = error.details;
+  final code = details is Map ? details['code'] : null;
+  return error.status == 401 &&
+      code is String &&
+      code.startsWith('UNAUTHORIZED_');
 }
 
 /// Whether a GoTrue session is present. Swapped in tests; defaults to `true`
@@ -192,10 +212,7 @@ const _transientCodes = {'40001', '40P01', '57014', '53300'};
 Failure _postgrest(sb.PostgrestException error) {
   final message = error.message;
   if (_isInvalidToken(error)) {
-    return const AuthenticationFailure(
-      'Invalid credentials',
-      'InvalidTokenError',
-    );
+    return _expiredSession;
   }
   // Raised by `update_vehicle_details` (and any RPC that checks a version):
   // the repository parks the conflict, so keep the typed failure.
@@ -245,7 +262,7 @@ Failure _postgrestCode(sb.PostgrestException error) {
     case 'PGRST116': // 0 rows for .single()
       return const ValidationFailure('Not found', 'NotFoundError');
     case 'PGRST301' || 'PGRST303': // JWT expired / invalid claims
-      return const AuthenticationFailure('Invalid credentials');
+      return _expiredSession;
     case 'P0001':
       return ValidationFailure(message, message);
     default:
