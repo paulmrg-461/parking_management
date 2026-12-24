@@ -6,21 +6,25 @@ import '../../../../core/widgets/dialog_header.dart';
 import '../../domain/entities/barrier.dart';
 
 /// Asks for the mandatory reason (3..200 characters). Returns the trimmed
-/// reason, or null when cancelled.
+/// reason, or null when cancelled. [initialReason] is the one of an opening
+/// whose outcome is unknown, so that confirming it is a retry.
 Future<String?> showOpenBarrierDialog(
   BuildContext context,
-  Barrier barrier,
-) {
+  Barrier barrier, {
+  String? initialReason,
+}) {
   return showDialog<String>(
     context: context,
-    builder: (context) => _OpenBarrierDialog(barrier: barrier),
+    builder: (context) =>
+        _OpenBarrierDialog(barrier: barrier, initialReason: initialReason),
   );
 }
 
 class _OpenBarrierDialog extends StatefulWidget {
-  const _OpenBarrierDialog({required this.barrier});
+  const _OpenBarrierDialog({required this.barrier, this.initialReason});
 
   final Barrier barrier;
+  final String? initialReason;
 
   @override
   State<_OpenBarrierDialog> createState() => _OpenBarrierDialogState();
@@ -28,7 +32,7 @@ class _OpenBarrierDialog extends StatefulWidget {
 
 class _OpenBarrierDialogState extends State<_OpenBarrierDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialReason);
 
   @override
   void dispose() {
