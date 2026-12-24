@@ -234,21 +234,15 @@ class _CheckOutPageState extends State<CheckOutPage> {
     );
   }
 
-  static Submission? _submissionOf(CheckOutState state) =>
-      state is CheckOutLoaded ? state.submission : null;
-
   static bool _submissionSettled(
     CheckOutState previous,
     CheckOutState current,
-  ) {
-    final before = _submissionOf(previous);
-    final after = _submissionOf(current);
-    return submissionJustFailed(before, after) ||
-        submissionJustSucceeded(before, after);
-  }
+  ) =>
+      submissionJustFailed(previous.submission, current.submission) ||
+      submissionJustSucceeded(previous.submission, current.submission);
 
   void _onSubmission(BuildContext context, CheckOutState state) {
-    switch (_submissionOf(state)) {
+    switch (state.submission) {
       case SubmissionSucceeded<CheckOutReceipt>(:final result):
         LocalActivity.remember('check_out', result.id);
         _announce(context, result);

@@ -543,4 +543,178 @@ void main() {
       expect(loaded().hasMore, isFalse);
     });
   });
+
+  group('list not loaded', () {
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+    /// Starts a load that waits on the returned gate.
+    (Future<void>, Completer<void>) slowLoad() {
+      final gate = repository.listGate = Completer<void>();
+      final load = cubit.loadOpenSessions();
+      repository.listGate = null;
+      return (load, gate);
+    }
+
+    test('Success: a search during the first load wins', () async {
+      final (load, gate) = slowLoad();
+      repository.sessions = [_session(2, 20)];
+      cubit.search('xyz');
+      await settle();
+
+      gate.complete();
+      await load;
+
+      expect(repository.lastPlate, 'xyz');
+      expect(loaded().query, 'xyz');
+      expect(loaded().visible.map((s) => s.id), [2]);
+    });
+
+    test('Failure: a search after a failed load asks again', () async {
+      repository.listError = const NetworkFailure('offline');
+      await cubit.loadOpenSessions();
+      repository.listError = null;
+
+      cubit.search('xyz');
+      await settle();
+
+      expect(loaded().query, 'xyz');
+      expect(repository.lastPlate, 'xyz');
+    });
+
+    test('Success: a retry keeps the query on screen', () async {
+      await cubit.loadOpenSessions();
+      cubit.search('xyz');
+      await settle();
+
+      await cubit.loadOpenSessions();
+
+      expect(loaded().query, 'xyz');
+      expect(repository.lastPlate, 'xyz');
+    });
+
+    test('Failure: an older load does not overwrite a newer one', () async {
+      final (oldLoad, gate) = slowLoad();
+      repository.sessions = [_session(2, 20)];
+      await cubit.loadOpenSessions();
+
+      gate.complete();
+      await oldLoad;
+
+      expect(loaded().sessions.map((s) => s.id), [2]);
+    });
+
+    test('Failure: an older load that fails is ignored too', () async {
+      repository.listError = const NetworkFailure('offline');
+      final (oldLoad, gate) = slowLoad();
+      repository.listError = null;
+      await cubit.loadOpenSessions();
+
+      gate.complete();
+      await oldLoad;
+
+      expect(loaded().sessions, hasLength(2));
+    });
+
+    test('Security: a reload keeps the double-charge guard', () async {
+      await cubit.loadOpenSessions();
+      final payment = repository.checkOutGate = Completer<void>();
+      final closing = cubit.checkOut(1);
+
+      await cubit.loadOpenSessions();
+      expect(loaded().submission, const SubmissionInProgress());
+      expect(await cubit.checkOut(1), isNull);
+      expect(repository.checkOutCalls, 1);
+
+      payment.complete();
+      await closing;
+      expect(loaded().submission, isA<SubmissionSucceeded<CheckOutReceipt>>());
+      expect(loaded().sessions.map((s) => s.id), [2]);
+    });
+
+    test('Security: a reload does not announce the last receipt again',
+        () async {
+      await cubit.loadOpenSessions();
+      await cubit.checkOut(1);
+      final outcomes = <Submission>[];
+      final subscription = cubit.stream.listen(
+        (state) => outcomes.add(state.submission),
+      );
+
+      await cubit.loadOpenSessions();
+      await settle();
+
+      expect(
+        outcomes,
+        everyElement(SubmissionSucceeded<CheckOutReceipt>(_receipt)),
+      );
+      await subscription.cancel();
+    });
+
+    test('Success: a session is charged while the list loads', () async {
+      final (load, gate) = slowLoad();
+
+      final outcome = await cubit.checkOut(1, session: _session(1, 10));
+
+      expect(outcome, SubmissionSucceeded<CheckOutReceipt>(_receipt));
+      expect(repository.checkedOutPlate, 'ABC123');
+      expect(loaded().submission, outcome);
+      gate.complete();
+      await load;
+      expect(loaded().sessions.map((s) => s.id), [2]);
+    });
+
+    test('Success: a session is charged although the list failed', () async {
+      repository.listError = const NetworkFailure('offline');
+      await cubit.loadOpenSessions();
+
+      await cubit.checkOut(1);
+
+      expect(repository.checkOutCalls, 1);
+      expect(cubit.state, isA<CheckOutFailure>());
+      expect(
+        cubit.state.submission,
+        SubmissionSucceeded<CheckOutReceipt>(_receipt),
+      );
+    });
+
+    test('Failure: a charge during a load that cannot refresh offers a retry',
+        () async {
+      final (load, gate) = slowLoad();
+      repository.listError = const NetworkFailure('offline');
+
+      await cubit.checkOut(1);
+      gate.complete();
+      await load;
+
+      expect(cubit.state, isA<CheckOutFailure>());
+      expect(
+        cubit.state.submission,
+        SubmissionSucceeded<CheckOutReceipt>(_receipt),
+      );
+    });
+
+    test('Security: without a list a double submission is still ignored',
+        () async {
+      repository.listError = const NetworkFailure('offline');
+      await cubit.loadOpenSessions();
+      final payment = repository.checkOutGate = Completer<void>();
+
+      final first = cubit.checkOut(1);
+      expect(await cubit.checkOut(1), isNull);
+      payment.complete();
+      await first;
+
+      expect(repository.checkOutCalls, 1);
+    });
+
+    test('Failure: without a list a rejected charge is reported', () async {
+      repository.listError = const NetworkFailure('offline');
+      await cubit.loadOpenSessions();
+      repository.checkOutError = const ValidationFailure('rejected');
+
+      await cubit.checkOut(1);
+
+      expect(cubit.state.submission, const SubmissionFailed('rejected'));
+    });
+  });
 }

@@ -308,6 +308,25 @@ void main() {
       expect(repository.paid, isEmpty);
     });
 
+    test('Success: a scanned car is charged without a loaded list', () async {
+      final unloaded = CheckOutCubit(CheckOutVehicle(repository), repository);
+      final desk = DeskOptionsService();
+      final scanned = CheckOutFlowCubit(
+        sessions: unloaded,
+        desk: desk,
+        followUp: CheckOutFollowUp(desk: desk),
+      );
+      addTearDown(unloaded.close);
+      addTearDown(scanned.close);
+      await scanned.openPlate('ABC002');
+
+      await scanned.pay(_cash);
+
+      final done = scanned.state as CheckOutFlowDone;
+      expect(done.outcome.receipt.plate, 'ABC002');
+      expect(repository.paid, [2]);
+    });
+
     test('Failure: a rejected charge can be retried', () async {
       const failure = ValidationFailure('rejected');
       await flow.open(_session(1));

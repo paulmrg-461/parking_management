@@ -14,6 +14,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   check-out no longer leaves it "in progress", re-announces the previous
   receipt, releases the double-charge guard, mixes pages of two queries or
   shows the closed car again; the "inside" total follows the refreshed list.
+- **Check-out without a loaded list**: a plate search made while the list is
+  loading (or after it failed) is no longer lost, a scanned car can be charged
+  and its result is always announced, and a reload neither shows an older
+  answer nor releases the double-charge guard.
 - **Receipt after payment**: exit photos over the limits, or any unexpected
   upload/fiscal error, no longer hide the receipt of a paid check-out, and the
   photo upload reference is never reused by another session.

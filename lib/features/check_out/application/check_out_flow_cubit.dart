@@ -106,7 +106,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     final session = ready.session;
     emit(CheckOutFlowPaying(session.id));
     final photos = _photosOf(choice, session.id);
-    switch (await _charge(session.id, choice)) {
+    switch (await _charge(session, choice)) {
       case SubmissionSucceeded<CheckOutReceipt>(:final result):
         _confirmPaid(result, choice.method);
         await _finish(result, ready: ready, choice: choice, photos: photos);
@@ -180,9 +180,10 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
       ? null
       : (files: choice.exitPhotos, clientRef: _photosKey.keyFor('$sessionId'));
 
-  Future<Submission?> _charge(int sessionId, CheckoutChoice choice) =>
+  Future<Submission?> _charge(OpenSession session, CheckoutChoice choice) =>
       _sessions.checkOut(
-        sessionId,
+        session.id,
+        session: session,
         paymentMethod: choice.method.wire,
         discountAmount: choice.discountAmount,
         discountReason: choice.discountReason,

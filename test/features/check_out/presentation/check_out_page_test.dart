@@ -108,6 +108,9 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   int listCalls = 0;
   bool hasPass = false;
   bool empty = false;
+
+  /// The list cannot be read, but a single plate still resolves.
+  bool listDown = false;
   CheckOutPreview? previewToReturn;
   bool? lastLostTicket;
   String? lastLostTicketReason;
@@ -149,6 +152,9 @@ class _FakeCheckOutRepository implements CheckOutRepository {
     String? plate,
   }) async {
     listCalls++;
+    if (listDown && limit > 2) {
+      throw const ServerFailure('list');
+    }
     if (empty) {
       return const PagedResult([], total: 0);
     }
@@ -267,6 +273,7 @@ void main() {
     UserRole? role,
     String? lotRole,
     bool empty = false,
+    bool listDown = false,
     SessionEvidenceRepository? evidence,
     bool offline = false,
     bool receiptPending = false,
@@ -276,7 +283,8 @@ void main() {
       ..receiptPending = receiptPending
       ..firstHasPass = firstHasPass
       ..firstOnlinePaid = firstOnlinePaid
-      ..empty = empty;
+      ..empty = empty
+      ..listDown = listDown;
     occupancy = FakeCheckOutRepository();
     notifications = FakeNotificationRepository();
     notificationsCubit = NotificationsCubit(notifications);
@@ -918,6 +926,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.lastCardType, 'credit');
+  });
+
+  group('charge with the list down', () {
+    Future<void> scanAndCharge(WidgetTester tester, {Failure? error}) async {
+      await pumpPage(tester, listDown: true, scanQr: (_) async => 'XYZ999');
+      repository.checkOutError = error;
+      await tester.tap(find.byTooltip('Escanear el QR del recibo'));
+      await tester.pumpAndSettle();
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Success: a scanned plate is charged', (tester) async {
+      await scanAndCharge(tester);
+
+      expect(find.text('Ver recibo'), findsOneWidget);
+    });
+
+    testWidgets('Failure: a rejected charge is explained', (tester) async {
+      await scanAndCharge(
+        tester,
+        error: const ValidationFailure('Session already closed'),
+      );
+
+      expect(find.text('Session already closed'), findsOneWidget);
+    });
   });
 
   group('charge flow feedback', () {
