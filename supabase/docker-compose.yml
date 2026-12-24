@@ -495,7 +495,7 @@ services:
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # Staff Edge Functions CORS allowlist (admin-users, report-assistant):
       # comma-separated origins, e.g. "https://app.example.com". Empty keeps
-      # the legacy "*" (logged once); public functions always allow "*".
+      # the legacy "*" (logged once); other public functions always allow "*".
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       # Optional: Web Push (VAPID) keys used by push-dispatch. Empty disables
       # web push; the public key must also be passed to the Flutter web build.
@@ -526,6 +526,9 @@ services:
       WOMPI_API_URL: ${WOMPI_API_URL:-}
       WOMPI_CHECKOUT_URL: ${WOMPI_CHECKOUT_URL:-}
       PAYMENT_REDIRECT_BASE_URL: ${PAYMENT_REDIRECT_BASE_URL:-}
+      # Origins that may start a payment from a browser (payment-intent,
+      # pass-renewal-intent). Empty = the origin of PAYMENT_REDIRECT_BASE_URL.
+      PUBLIC_ALLOWED_ORIGINS: ${PUBLIC_ALLOWED_ORIGINS:-}
       # Optional: fiscal "proveedor tecnologico". Empty keeps fiscal-dispatch
       # inert ({configured:false}); documents stay pending and mode is off.
       FISCAL_PROVIDER_URL: ${FISCAL_PROVIDER_URL:-}
