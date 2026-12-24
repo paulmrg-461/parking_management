@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
@@ -38,6 +40,7 @@ final class BookingProtectionLoaded extends BookingProtectionState {
     required this.captcha,
     required this.limitInput,
     this.submission = const SubmissionIdle(),
+    this.server = CaptchaServer.unknown,
   });
 
   BookingProtectionLoaded.of(
@@ -56,6 +59,7 @@ final class BookingProtectionLoaded extends BookingProtectionState {
   /// Text as typed, so an invalid ceiling can be shown and corrected.
   final String limitInput;
   final Submission submission;
+  final CaptchaServer server;
 
   /// Null while the typed ceiling is out of range.
   int? get limit => BookingProtection.parseHourlyLimit(limitInput);
@@ -68,16 +72,18 @@ final class BookingProtectionLoaded extends BookingProtectionState {
   BookingProtectionLoaded copyWith({
     bool? captcha,
     String? limitInput,
+    CaptchaServer? server,
     Submission submission = const SubmissionIdle(),
   }) => BookingProtectionLoaded(
     saved: saved,
     captcha: captcha ?? this.captcha,
     limitInput: limitInput ?? this.limitInput,
     submission: submission,
+    server: server ?? this.server,
   );
 
   @override
-  List<Object?> get props => [saved, captcha, limitInput, submission];
+  List<Object?> get props => [saved, captcha, limitInput, submission, server];
 }
 
 /// Captcha requirement and hourly ceiling of the public booking page.
@@ -94,6 +100,10 @@ class BookingProtectionCubit extends ResilientCubit<BookingProtectionState> {
   /// Drops a read that an edit's save or a newer read made stale.
   int _revision = 0;
 
+  /// Last answer about the server's secret, and the request it came from.
+  CaptchaServer _server = CaptchaServer.unknown;
+  int _serverRequest = 0;
+
   /// Edits held while a failed refresh hides the form.
   BookingProtectionLoaded? _held;
 
@@ -109,6 +119,7 @@ class BookingProtectionCubit extends ResilientCubit<BookingProtectionState> {
 
   /// Unsaved edits of the same lot survive a refresh, even a failed one.
   Future<void> load() async {
+    unawaited(_askServer());
     final revision = ++_revision;
     _held = _draft;
     if (_held == null || state is! BookingProtectionLoaded) {
@@ -117,7 +128,11 @@ class BookingProtectionCubit extends ResilientCubit<BookingProtectionState> {
     try {
       final saved = await _repository.load();
       if (revision == _revision) {
-        emit(saved == null ? const BookingProtectionEmpty() : _merge(saved));
+        emit(
+          saved == null
+              ? const BookingProtectionEmpty()
+              : _withServer(_merge(saved)),
+        );
       }
     } on Failure catch (failure) {
       if (revision == _revision) {
@@ -125,6 +140,33 @@ class BookingProtectionCubit extends ResilientCubit<BookingProtectionState> {
       }
     }
   }
+
+  /// Beside the form, never before it: the answer only adds a safeguard.
+  Future<void> _askServer() async {
+    final request = ++_serverRequest;
+    final answer = await _repository.captchaServer();
+    if (request != _serverRequest) {
+      return;
+    }
+    _server = answer;
+    final current = state;
+    if (current is BookingProtectionLoaded) {
+      emit(_withServer(current));
+    }
+  }
+
+  /// [form] with the last known answer. It undoes a switch turned on before
+  /// the server said it cannot check a captcha, unless a save already sent it.
+  BookingProtectionLoaded _withServer(BookingProtectionLoaded form) =>
+      form.copyWith(
+        captcha:
+            form.submission.isInProgress ||
+                _canRequire(form.captcha, form.saved)
+            ? null
+            : form.saved.captcha,
+        server: _server,
+        submission: form.submission,
+      );
 
   BookingProtectionLoaded _merge(BookingProtection saved) {
     final fresh = BookingProtectionLoaded.of(saved);
@@ -142,7 +184,9 @@ class BookingProtectionCubit extends ResilientCubit<BookingProtectionState> {
 
   /// Turning the captcha off, or leaving it on, is always possible.
   bool _canRequire(bool captcha, BookingProtection saved) =>
-      !captcha || captchaConfigured || saved.captcha;
+      !captcha ||
+      saved.captcha ||
+      (captchaConfigured && _server != CaptchaServer.missing);
 
   void editCaptcha(bool value) {
     final current = _editable();
@@ -182,13 +226,17 @@ class BookingProtectionCubit extends ResilientCubit<BookingProtectionState> {
         base: current.saved,
       );
       emit(
-        BookingProtectionLoaded.of(
-          saved,
-          submission: SubmissionSucceeded(saved),
+        _withServer(
+          BookingProtectionLoaded.of(
+            saved,
+            submission: SubmissionSucceeded(saved),
+          ),
         ),
       );
     } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+      emit(
+        _withServer(current.copyWith(submission: SubmissionFailed.of(failure))),
+      );
     }
   }
 }

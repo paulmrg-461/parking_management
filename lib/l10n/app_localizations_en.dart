@@ -7019,6 +7019,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The captcha is on, but this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY). Customers may be unable to book online: turn it off or ask for the key to be configured.';
 
   @override
+  String get settingsBookingSecretMissing =>
+      'It cannot be turned on: the server has no Turnstile secret key (TURNSTILE_SECRET_KEY), so it would refuse every web booking of this site. Ask for it to be configured and open Settings again.';
+
+  @override
+  String get settingsBookingSecretBlocked =>
+      'The captcha is on, but the server has no Turnstile secret key (TURNSTILE_SECRET_KEY) and refuses every web booking of this site. Turn it off or ask for the key to be configured.';
+
+  @override
   String get settingsBookingLimit => 'Web bookings per hour';
 
   @override

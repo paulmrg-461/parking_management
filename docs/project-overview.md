@@ -188,9 +188,12 @@ Deployment: [`setup-cloud.md`](setup-cloud.md) (single VM + TLS proxy) and
   `--dart-define=TURNSTILE_SITE_KEY`) **and** a lot admin turns the
   requirement on for that lot (Ajustes, "Protección de reservas web", which
   also sets the hourly ceiling; online only). The app refuses to enable it in a
-  build without the site key, but it cannot see whether the server holds the
-  secret, so it asks for confirmation. Without the captcha, a caller who rotates plates and phones is
-  stopped only by the hourly ceiling. There is no per-IP limit.
+  build without the site key or when the server says it has no secret
+  (`public-booking`, action `captcha_status`, a boolean only), and asks for
+  confirmation when the server gives no answer. It cannot tell a wrong secret
+  from a good one, so make a test booking after turning it on. Without the
+  captcha, a caller who rotates plates and phones is stopped only by the hourly
+  ceiling. There is no per-IP limit.
 - **Beta Flutter SDK pinned**; analyzer output is limited to SDK deprecation
   infos until the pin moves to stable.
 

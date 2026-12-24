@@ -20,6 +20,10 @@ class FakeBookingProtectionRepository implements BookingProtectionRepository {
 
   /// When set, `save` waits for it (double-submission tests).
   Completer<void>? saveGate;
+  CaptchaServer server = CaptchaServer.unknown;
+
+  /// When set, `captchaServer` waits for it (late answers).
+  Completer<void>? serverGate;
   int loads = 0;
   final saves = <BookingProtection>[];
 
@@ -30,6 +34,12 @@ class FakeBookingProtectionRepository implements BookingProtectionRepository {
       throw error;
     }
     return stored;
+  }
+
+  @override
+  Future<CaptchaServer> captchaServer() async {
+    await serverGate?.future;
+    return server;
   }
 
   @override

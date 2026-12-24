@@ -7079,6 +7079,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.';
 
   @override
+  String get settingsBookingSecretMissing =>
+      'No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.';
+
+  @override
+  String get settingsBookingSecretBlocked =>
+      'El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.';
+
+  @override
   String get settingsBookingLimit => 'Reservas web por hora';
 
   @override

@@ -83,6 +83,17 @@ WHERE a Turnstile secret is configured, the `public-booking` Edge Function SHALL
 - **WHEN** the verified RPC raises `BookingThrottledError`
 - **THEN** the function answers HTTP 429 with that error name
 
+### Requirement: Captcha readiness
+WHEN the `public-booking` Edge Function receives the action `captcha_status`, it SHALL answer only `captcha_configured`, a boolean that tells whether it holds a Turnstile secret, without calling the database or Cloudflare. WHILE the server reports no secret, the settings page SHALL NOT let a lot admin turn the captcha requirement on and SHALL explain why. IF the server gives no such answer, THEN the settings page SHALL ask for confirmation before turning it on. The settings page SHALL always let the admin turn the requirement off.
+
+#### Scenario: Secret missing
+- **WHEN** an admin opens the settings and the server reports no secret
+- **THEN** the captcha cannot be turned on and the page names the missing key
+
+#### Scenario: Older server
+- **WHEN** the function answers `InvalidDataError` to `captcha_status`
+- **THEN** turning the captcha on asks for confirmation, as before
+
 ### Requirement: Booking form captcha
 WHERE a Turnstile site key is configured and the platform can render the widget, the booking form SHALL show the captcha above the submit action and SHALL send its token with the booking. WHERE no site key is configured or the platform cannot render the widget, the form SHALL show no captcha and SHALL book through the anonymous RPC. WHILE the captcha is shown and no valid token is held, the form SHALL NOT send a booking and SHALL tell the customer to complete the check. WHEN the token expires or the widget fails, the form SHALL discard the token and show a localized message with a retry action that renders a new challenge. WHEN a submit finishes, the form SHALL discard the token and render a new challenge. IF the server answers `BookingThrottledError`, `CaptchaRequiredError`, `CaptchaExpiredError`, `CaptchaFailedError` or `CaptchaUnavailableError`, THEN the form SHALL stay visible with a localized message in Spanish or English.
 

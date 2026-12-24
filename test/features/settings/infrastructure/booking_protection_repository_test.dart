@@ -44,6 +44,9 @@ class _Server {
   bool offline = false;
   bool readsFail = false;
 
+  /// Answer of `public-booking` to the captcha status call.
+  (int, Object) function = (200, {'captcha_configured': true});
+
   /// Bumps the RPC adds on top of its own (another admin's edit).
   int foreignEdits = 0;
   final sent = <http.Request>[];
@@ -52,6 +55,9 @@ class _Server {
     sent.add(request);
     if (offline) {
       throw http.ClientException('offline');
+    }
+    if (request.url.path.contains('/functions/')) {
+      return _json(function.$2, request, function.$1);
     }
     return request.url.path.contains('/rpc/') ? _rpc(request) : _read(request);
   }
@@ -132,6 +138,44 @@ void main() {
       server.offline = true;
 
       await expectLater(repository.load(), throwsA(isA<NetworkFailure>()));
+    });
+  });
+
+  group('captchaServer', () {
+    test('Success: reports whether the server holds the secret', () async {
+      expect(await repository.captchaServer(), CaptchaServer.ready);
+
+      server.function = (200, {'captcha_configured': false});
+      expect(await repository.captchaServer(), CaptchaServer.missing);
+    });
+
+    test('Security: the call carries only the action', () async {
+      await repository.captchaServer();
+
+      final request = server.sent.single;
+      expect(request.url.path, endsWith('/functions/v1/public-booking'));
+      expect(jsonDecode(request.body), {'action': 'captcha_status'});
+    });
+
+    for (final (name, answer) in <(String, (int, Object))>[
+      ('an old server', (400, {'message': 'InvalidDataError'})),
+      ('no function', (404, {'message': 'Requested function was not found'})),
+      ('a server error', (503, {'message': 'down'})),
+      ('a non-boolean', (200, {'captcha_configured': 'false'})),
+      ('a missing field', (200, <String, Object>{})),
+      ('another body', (200, <Object>[])),
+    ]) {
+      test('Failure: $name reads as unknown', () async {
+        server.function = answer;
+
+        expect(await repository.captchaServer(), CaptchaServer.unknown);
+      });
+    }
+
+    test('Failure: offline reads as unknown, never throws', () async {
+      server.offline = true;
+
+      expect(await repository.captchaServer(), CaptchaServer.unknown);
     });
   });
 

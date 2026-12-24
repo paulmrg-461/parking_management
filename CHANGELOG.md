@@ -12,9 +12,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ### Added
 - **Web booking protection in Ajustes**: lot admins set the captcha requirement
   and the hourly ceiling of the public booking page (`0103`) from the settings
-  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`
-  and asks for confirmation otherwise, because the server never reports whether
-  it holds the secret; turning it off is always possible. It saves online only
+  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`,
+  nor when the server reports that it has no `TURNSTILE_SECRET_KEY`
+  (`public-booking` answers a boolean to the new `captcha_status` action, never
+  the key). A server that gives no answer, such as an older one, keeps the
+  confirmation; turning it off is always possible. It saves online only
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
 - **Stop an assistant answer**: a "Detener respuesta" button shows while the
