@@ -16,6 +16,10 @@ for file in migrations/*.sql; do
 done
 
 echo "running SQL regression tests..."
-$PSQL -f tests/rpc_test.sql
+# Every *_test.sql runs in its own transaction and rolls back.
+for file in tests/*_test.sql; do
+  echo "  $file"
+  $PSQL -f "$file"
+done
 
 echo "SQL tests passed"
