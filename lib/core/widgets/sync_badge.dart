@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -102,10 +103,7 @@ class _SyncDetailsSheetState extends State<_SyncDetailsSheet> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
           children: [
-            DialogHeader(
-              icon: Icons.sync,
-              title: context.l10n.syncSheetTitle,
-            ),
+            DialogHeader(icon: Icons.sync, title: context.l10n.syncSheetTitle),
             const SizedBox(height: Space.md),
             if (status.pendingCount > 0)
               Align(
@@ -195,6 +193,7 @@ class _DeadLetterTile extends StatelessWidget {
         MutationEntity.checkIn => l10n.entityCheckIn,
         MutationEntity.checkOut => l10n.entityCheckOut,
         MutationEntity.settings => l10n.entitySettings,
+        MutationEntity.fiscalRequest => l10n.entityFiscalRequest,
       };
 
   static String _reason(AppLocalizations l10n, String? error) =>

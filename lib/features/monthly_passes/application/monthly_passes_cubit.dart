@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
@@ -10,6 +12,7 @@ import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
+import '../../invoicing/domain/entities/uninvoiced_payment.dart';
 import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
 import '../../vehicles/domain/repositories/vehicle_repository.dart';
@@ -49,6 +52,7 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
     this.vehicles = const [],
     this.plates = const {},
     this.pendingPayments = const [],
+    this.uninvoiced = const [],
     this.tariffs = const [],
     this.offers = const {},
     this.submission = const SubmissionIdle(),
@@ -61,6 +65,9 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
   final Submission submission;
   final MonthlyPassAction? lastAction;
   final List<MonthlyPassPayment> pendingPayments;
+
+  /// Paid charges that can still be invoiced (online only).
+  final List<UninvoicedPassPayment> uninvoiced;
 
   /// Price catalog; the pass dialog prefills the monthly amount from here.
   final List<Tariff> tariffs;
@@ -96,17 +103,20 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
 
   /// Same search for a pending charge (it only carries the plate, so the
   /// owner data is resolved through the loaded vehicles).
-  bool matchesPayment(MonthlyPassPayment payment, String query) {
+  bool matchesPayment(MonthlyPassPayment payment, String query) =>
+      matchesPlate(payment.plate, query);
+
+  bool matchesPlate(String plate, String query) {
     String? name;
     String? phone;
     for (final vehicle in vehicles) {
-      if (vehicle.plate == payment.plate) {
+      if (vehicle.plate == plate) {
         name = vehicle.ownerName;
         phone = vehicle.ownerPhone;
         break;
       }
     }
-    return _matchesText(payment.plate, name, phone, query);
+    return _matchesText(plate, name, phone, query);
   }
 
   static bool _matchesText(
@@ -149,6 +159,7 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
     List<Vehicle>? vehicles,
     Map<int, String>? plates,
     List<MonthlyPassPayment>? pendingPayments,
+    List<UninvoicedPassPayment>? uninvoiced,
     List<Tariff>? tariffs,
     Map<int, PassRenewalOfferSummary>? offers,
     Submission? submission,
@@ -156,6 +167,7 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
   }) => MonthlyPassesLoaded(
     monthlyPasses: monthlyPasses ?? this.monthlyPasses,
     pendingPayments: pendingPayments ?? this.pendingPayments,
+    uninvoiced: uninvoiced ?? this.uninvoiced,
     tariffs: tariffs ?? this.tariffs,
     offers: offers ?? this.offers,
     vehicles: vehicles ?? this.vehicles,
@@ -170,6 +182,7 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
     vehicles,
     plates,
     pendingPayments,
+    uninvoiced,
     tariffs,
     offers,
     submission,
@@ -197,6 +210,7 @@ class _PassLists {
   const _PassLists({
     required this.passes,
     required this.pending,
+    this.uninvoiced,
     this.vehicles,
     this.tariffs,
     this.offers,
@@ -204,6 +218,7 @@ class _PassLists {
 
   final List<MonthlyPass> passes;
   final List<MonthlyPassPayment> pending;
+  final List<UninvoicedPassPayment>? uninvoiced;
   final List<Vehicle>? vehicles;
   final List<Tariff>? tariffs;
   final List<PassRenewalOfferSummary>? offers;
@@ -211,6 +226,7 @@ class _PassLists {
   MonthlyPassesLoaded applyTo(MonthlyPassesLoaded base) => base.copyWith(
     monthlyPasses: sortMonthlyPasses(passes),
     pendingPayments: pending,
+    uninvoiced: uninvoiced,
     vehicles: vehicles,
     plates: _platesOf(vehicles),
     tariffs: tariffs,
@@ -314,6 +330,13 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
         onUnexpected: reportUnexpected,
       ) ??
       const FiscalNotApplicable();
+
+  /// Issues the document of an earlier payment and refreshes the lists.
+  Future<FiscalOutcome> issueFiscalLater(FiscalRequest request) async {
+    final outcome = await retryPaymentFiscal(request);
+    unawaited(_refreshLists());
+    return outcome;
+  }
 
   /// Sends the document of a collected payment again, with the same data.
   Future<FiscalOutcome> retryPaymentFiscal(FiscalRequest request) async =>
@@ -505,13 +528,24 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
       () async => await _tariffs?.list() ?? const [],
     );
     final offers = _optional(_repository.renewalOffers);
-    await Future.wait<Object?>([passes, pending, vehicles, tariffs, offers]);
+    final uninvoiced = _optional<UninvoicedPassPayment>(
+      () async => await _invoicing?.uninvoicedPassPayments() ?? const [],
+    );
+    await Future.wait<Object?>([
+      passes,
+      pending,
+      vehicles,
+      tariffs,
+      offers,
+      uninvoiced,
+    ]);
     return _PassLists(
       passes: await passes,
       pending: await pending,
       vehicles: await vehicles,
       tariffs: await tariffs,
       offers: await offers,
+      uninvoiced: await uninvoiced,
     );
   }
 

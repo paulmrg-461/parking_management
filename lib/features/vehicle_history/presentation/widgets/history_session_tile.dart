@@ -15,9 +15,10 @@ import '../../../../core/widgets/submission_feedback.dart';
 import '../../../feedback/application/feedback_link_resolver.dart';
 import '../../../feedback/presentation/receipt_feedback_url.dart';
 import '../../../invoicing/domain/entities/fiscal_document.dart';
+import '../../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../../invoicing/domain/entities/fiscal_resolution.dart';
 import '../../../invoicing/domain/entities/fiscal_settings.dart';
-import '../../../invoicing/presentation/widgets/fiscal_customer_form.dart';
+import '../../../invoicing/presentation/issue_fiscal_later.dart';
 import '../../../settings/application/whatsapp_mode.dart';
 import '../../../settings/domain/whatsapp_url.dart';
 import '../../../../core/widgets/money_text.dart';
@@ -190,33 +191,15 @@ class HistorySessionTile extends StatelessWidget {
         }
         config = value;
     }
-    final choice = await showFiscalCustomerDialog(context, config: config);
-    if (choice == null || !context.mounted) {
-      return;
-    }
-    final result = await cubit.issueFiscalDocument(
-      session.id,
-      customer: choice.customer,
+    await issueFiscalLater(
+      context,
+      request: FiscalRequest(
+        source: FiscalSource.session,
+        sourceId: session.id,
+        config: config,
+      ),
+      send: cubit.issueFiscal,
     );
-    if (!context.mounted) {
-      return;
-    }
-    switch (result) {
-      case HistoryResultOk(:final value)
-          when choice.customer != null &&
-              value.docType != FiscalDocType.invoice:
-        // The sale already had a POS document and the server kept it.
-        showErrorSnack(
-          context,
-          context.l10n.fiscalCustomerIgnoredTitle(value.fullNumber),
-        );
-      case HistoryResultOk(:final value):
-        showInfoSnack(context, context.l10n.invoicingIssued(value.fullNumber));
-      case HistoryResultFailure(:final failure):
-        showErrorSnack(context, context.l10n.failure(failure));
-      case HistoryResultUnavailable():
-        break;
-    }
   }
 
   /// Amount, method and ticket number; wraps on a narrow phone instead of

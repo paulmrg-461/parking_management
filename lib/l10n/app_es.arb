@@ -3489,11 +3489,11 @@
   "fiscalRetrySafe": "Puedes reintentar aquí con los mismos datos: no se crean dos documentos.",
   "fiscalLaterSession": "También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».",
   "fiscalLaterQueued": "Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».",
-  "fiscalLaterPass": "Si cierras este aviso, la app ya no puede emitirla para este pago.",
-  "fiscalServerPos": "Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.",
+  "fiscalLaterPass": "También puedes emitirla después en Mensualidades, en «Pagos sin factura».",
+  "fiscalServerPos": "Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento, para facturar con los datos del cliente hace falta una nota crédito.",
   "fiscalServerPosOnly": "Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.",
   "fiscalIgnoredSession": "Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».",
-  "fiscalIgnoredPass": "Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.",
+  "fiscalIgnoredPass": "Este pago ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, emite la factura en Mensualidades, en «Pagos sin factura».",
   "fiscalCustomerData": "Datos del cliente: {data}",
   "@fiscalCustomerData": {
     "placeholders": {
@@ -3502,6 +3502,22 @@
       }
     }
   },
+  "fiscalServerPosUnlessSent": "Si la conexión no vuelve en unos 10 minutos, el sistema puede generar antes un documento POS sin estos datos. Un administrador recibirá un aviso.",
+  "fiscalKeptServer": "Los datos del cliente quedaron guardados. El sistema intentará emitir la factura con ellos durante 30 días y avisará a un administrador si falla.",
+  "fiscalKeptDevice": "Los datos del cliente quedaron guardados en este dispositivo. Se enviarán con tu usuario cuando haya conexión y el sistema emitirá la factura con ellos.",
+  "fiscalNoticeTitle": "Factura electrónica",
+  "fiscalUninvoicedTitle": "Pagos sin factura",
+  "fiscalUninvoicedPaid": "Pagado el {date}",
+  "@fiscalUninvoicedPaid": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalUninvoicedRequested": "Datos del cliente guardados",
+  "fiscalConfigUnavailable": "La facturación no está disponible. Revisa la conexión e inténtalo de nuevo.",
+  "entityFiscalRequest": "Datos para factura",
   "fiscalPassNoticeTitle": "Factura de la mensualidad",
   "receiptFiscalPending": "Documento electrónico en proceso",
   "notifTypeFiscalFailed": "Documento electrónico con problema",

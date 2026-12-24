@@ -4,7 +4,17 @@ import 'package:equatable/equatable.dart';
 
 /// Which aggregate a queued mutation targets. Persisted as `.name`, which is
 /// byte-identical to the legacy string values, so old queues still parse.
-enum MutationEntity { vehicle, tariff, category, checkIn, checkOut, settings }
+enum MutationEntity {
+  vehicle,
+  tariff,
+  category,
+  checkIn,
+  checkOut,
+  settings,
+
+  /// Customer data for an invoice. An older build skips these entries.
+  fiscalRequest,
+}
 
 /// What to do with the entity. Persisted as `.name` (legacy compatible).
 enum MutationOperation { create, update, delete, close }

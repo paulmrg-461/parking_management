@@ -10034,13 +10034,13 @@ abstract class AppLocalizations {
   /// No description provided for @fiscalLaterPass.
   ///
   /// In es, this message translates to:
-  /// **'Si cierras este aviso, la app ya no puede emitirla para este pago.'**
+  /// **'También puedes emitirla después en Mensualidades, en «Pagos sin factura».'**
   String get fiscalLaterPass;
 
   /// No description provided for @fiscalServerPos.
   ///
   /// In es, this message translates to:
-  /// **'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.'**
+  /// **'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento, para facturar con los datos del cliente hace falta una nota crédito.'**
   String get fiscalServerPos;
 
   /// No description provided for @fiscalServerPosOnly.
@@ -10058,7 +10058,7 @@ abstract class AppLocalizations {
   /// No description provided for @fiscalIgnoredPass.
   ///
   /// In es, this message translates to:
-  /// **'Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.'**
+  /// **'Este pago ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, emite la factura en Mensualidades, en «Pagos sin factura».'**
   String get fiscalIgnoredPass;
 
   /// No description provided for @fiscalCustomerData.
@@ -10066,6 +10066,60 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Datos del cliente: {data}'**
   String fiscalCustomerData(String data);
+
+  /// No description provided for @fiscalServerPosUnlessSent.
+  ///
+  /// In es, this message translates to:
+  /// **'Si la conexión no vuelve en unos 10 minutos, el sistema puede generar antes un documento POS sin estos datos. Un administrador recibirá un aviso.'**
+  String get fiscalServerPosUnlessSent;
+
+  /// No description provided for @fiscalKeptServer.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente quedaron guardados. El sistema intentará emitir la factura con ellos durante 30 días y avisará a un administrador si falla.'**
+  String get fiscalKeptServer;
+
+  /// No description provided for @fiscalKeptDevice.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente quedaron guardados en este dispositivo. Se enviarán con tu usuario cuando haya conexión y el sistema emitirá la factura con ellos.'**
+  String get fiscalKeptDevice;
+
+  /// No description provided for @fiscalNoticeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Factura electrónica'**
+  String get fiscalNoticeTitle;
+
+  /// No description provided for @fiscalUninvoicedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Pagos sin factura'**
+  String get fiscalUninvoicedTitle;
+
+  /// No description provided for @fiscalUninvoicedPaid.
+  ///
+  /// In es, this message translates to:
+  /// **'Pagado el {date}'**
+  String fiscalUninvoicedPaid(String date);
+
+  /// No description provided for @fiscalUninvoicedRequested.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos del cliente guardados'**
+  String get fiscalUninvoicedRequested;
+
+  /// No description provided for @fiscalConfigUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'La facturación no está disponible. Revisa la conexión e inténtalo de nuevo.'**
+  String get fiscalConfigUnavailable;
+
+  /// No description provided for @entityFiscalRequest.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos para factura'**
+  String get entityFiscalRequest;
 
   /// No description provided for @fiscalPassNoticeTitle.
   ///

@@ -72,15 +72,23 @@ class FiscalNotice extends StatelessWidget {
     AppLocalizations l10n,
     FiscalNotIssued outcome,
   ) => [
+    ...switch (outcome.kept) {
+      KeptCustomer.onServer => [l10n.fiscalKeptServer],
+      KeptCustomer.onDevice => [l10n.fiscalKeptDevice],
+      KeptCustomer.no => const <String>[],
+    },
     if (outcome.canRetry) l10n.fiscalRetrySafe,
-    if (!outcome.isFinal) _later(l10n, outcome),
+    if (!outcome.isFinal && outcome.kept == KeptCustomer.no)
+      _later(l10n, outcome),
     if (outcome.serverWillIssuePos)
-      outcome.request.customer == null
-          ? l10n.fiscalServerPosOnly
-          : l10n.fiscalServerPos,
+      switch (outcome.kept) {
+        KeptCustomer.onDevice => l10n.fiscalServerPosUnlessSent,
+        _ when outcome.request.customer == null => l10n.fiscalServerPosOnly,
+        _ => l10n.fiscalServerPos,
+      },
   ];
 
-  /// Only the vehicle history can issue later, and only for a parking session.
+  /// Where the operator can issue it later.
   static String _later(AppLocalizations l10n, FiscalNotIssued outcome) =>
       switch ((outcome.request.source, outcome.kind)) {
         (FiscalSource.passPayment, _) => l10n.fiscalLaterPass,
@@ -123,17 +131,18 @@ class _RetryButton extends StatelessWidget {
   );
 }
 
-/// The notice of a payment that shows no receipt (a monthly pass).
+/// The notice of a payment that shows no receipt.
 Future<void> showFiscalNotice(
   BuildContext context,
-  FiscalNoticeController controller,
-) => showDialog<void>(
+  FiscalNoticeController controller, {
+  String? title,
+}) => showDialog<void>(
   context: context,
   barrierDismissible: false,
   builder: (context) => AlertDialog(
     key: const Key('fiscal_notice_dialog'),
     scrollable: true,
-    title: Text(context.l10n.fiscalPassNoticeTitle),
+    title: Text(title ?? context.l10n.fiscalPassNoticeTitle),
     content: SizedBox(
       width: Layout.maxForm,
       child: FiscalNotice(controller: controller),

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/uninvoiced_payment.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/presentation/monthly_passes_page.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
@@ -401,6 +402,70 @@ void main() {
       expect(find.text('Documento creado: FE8'), findsOneWidget);
       expect(invoicing.lastCustomer?.documentNumber, '12345');
       expect(repository.paid, [7]);
+    });
+
+    testWidgets('Success: an earlier payment is invoiced from the list', (
+      tester,
+    ) async {
+      invoicing.uninvoiced = [
+        UninvoicedPassPayment(
+          paymentId: 9,
+          plate: 'ABC123',
+          amount: 80000,
+          paidAt: DateTime(2026, 12, 20, 15),
+          invoiceRequested: true,
+        ),
+      ];
+      await pumpPage(tester, invoicing: invoicing);
+      expect(find.text('Pagos sin factura'), findsOneWidget);
+      expect(
+        find.text('Pagado el 20/12/2026 · Datos del cliente guardados'),
+        findsOneWidget,
+      );
+
+      invoicing.uninvoiced = const [];
+      await tester.tap(find.byTooltip('Emitir factura electrónica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fiscal_issue_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Documento creado: FE8'), findsOneWidget);
+      expect(find.byKey(const Key('uninvoiced_9')), findsNothing);
+    });
+
+    testWidgets('Failure: an earlier payment that fails is told', (
+      tester,
+    ) async {
+      invoicing.uninvoiced = [
+        UninvoicedPassPayment(
+          paymentId: 9,
+          plate: 'ABC123',
+          amount: 80000,
+          paidAt: DateTime(2026, 12, 20, 15),
+        ),
+      ];
+      await pumpPage(tester, invoicing: invoicing);
+      invoicing.writeError = const ValidationFailure(
+        '',
+        'FiscalResolutionMissingError',
+      );
+
+      await tester.tap(find.byTooltip('Emitir factura electrónica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(invoicing.issueCalls, 0);
+
+      await tester.tap(find.byTooltip('Emitir factura electrónica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fiscal_issue_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fiscal_notice_dialog')), findsOneWidget);
+      expect(
+        find.text('No hay resolución de numeración activa'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Security: a rejected payment is never invoiced', (
