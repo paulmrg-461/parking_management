@@ -123,6 +123,22 @@ void main() {
   });
 
   group('lot-scoped reference-data caches', () {
+    test('Security: a switch while caching never mixes lots', () async {
+      final session = LotSession()..select(1);
+      final categories = HiveCategoryLocalDataSource(session);
+
+      final caching = categories.cacheAll(const [
+        Category(id: 1, name: 'Car'),
+        Category(id: 2, name: 'Moto'),
+      ]);
+      session.select(2);
+      await caching;
+
+      expect(await categories.readAll(), isEmpty);
+      session.select(1);
+      expect(await categories.readAll(), hasLength(2));
+    });
+
     test('Security: categories, tariffs and passes never mix lots', () async {
       final session = LotSession()..select(1);
       final categories = HiveCategoryLocalDataSource(session);

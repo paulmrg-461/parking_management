@@ -5,6 +5,7 @@ import '../../../core/lot/lot_session.dart';
 
 import '../../../core/sync/sync_outbox.dart';
 import '../../../features/categories/application/categories_cubit.dart';
+import '../../../features/categories/application/warm_categories.dart';
 import '../../../features/categories/domain/repositories/category_repository.dart';
 import '../../../features/categories/infrastructure/category_local_data_source.dart';
 import '../../../features/categories/infrastructure/category_remote_data_source.dart';
@@ -16,7 +17,10 @@ void registerCategoriesModule(GetIt sl) {
       () => HiveCategoryLocalDataSource(sl<LotSession>()),
     )
     ..registerLazySingleton<CategoryRemoteDataSource>(
-      () => SupabaseCategoryRemoteDataSource(sl<SupabaseClient>()),
+      () => SupabaseCategoryRemoteDataSource(
+        sl<SupabaseClient>(),
+        sl<LotSession>(),
+      ),
     )
     ..registerLazySingleton<CategoryRepository>(
       () => CategoryRepositoryImpl(
@@ -24,6 +28,9 @@ void registerCategoriesModule(GetIt sl) {
         sl<CategoryLocalDataSource>(),
         sl<SyncOutbox>(),
       ),
+    )
+    ..registerLazySingleton<WarmCategories>(
+      () => WarmCategories(sl<CategoryRepository>()),
     )
     ..registerFactory<CategoriesCubit>(
       () => CategoriesCubit(sl<CategoryRepository>()),

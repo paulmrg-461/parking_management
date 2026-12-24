@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/features/lots/application/lots_cubit.dart';
+import 'package:parking_management/core/lot/lot_session.dart';
+import 'package:parking_management/core/lot/lot_context.dart';
 import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/categories/domain/entities/category.dart';
@@ -44,6 +47,7 @@ import 'package:parking_management/features/vehicles/domain/commands/update_vehi
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 import 'package:parking_management/features/vehicles/domain/repositories/vehicle_repository.dart';
 
+import '../../../helpers/fake_lots_repository.dart';
 import '../../../helpers/fake_check_out_repository.dart';
 import '../../../helpers/fake_reservation_repository.dart';
 import '../../../helpers/fake_key_value_store.dart';
@@ -176,7 +180,7 @@ class _FakeCategoryRepository implements CategoryRepository {
     Category(id: 2, name: 'Motorcycle'),
   ];
 
-  final List<Category> categories;
+  List<Category> categories;
 
   @override
   Future<List<Category>> list() async => categories;
@@ -264,11 +268,13 @@ void main() {
     Future<XFile?> Function()? recordVideo,
     int? initialSpotId,
     List<Category>? categories,
+    _FakeCategoryRepository? categoryRepository,
     Size size = const Size(800, 1600),
     LoyaltyStatusCubit? loyalty,
     bool offline = false,
     Failure? listError,
     bool pendingResult = false,
+    LotsCubit? lots,
   }) async {
     // Tall viewport: the form, the keys switch and the sessions accordion must
     // fit without fighting the CustomScrollView while tapping.
@@ -309,15 +315,17 @@ void main() {
             BlocProvider<VehicleLookupCubit>(
               create: (_) => VehicleLookupCubit(
                 _FakeVehicleRepository(),
-                categories == null
-                    ? _FakeCategoryRepository()
-                    : _FakeCategoryRepository(categories: categories),
+                categoryRepository ??
+                    (categories == null
+                        ? _FakeCategoryRepository()
+                        : _FakeCategoryRepository(categories: categories)),
               ),
             ),
             BlocProvider<PlateScanningCubit>(
               create: (_) =>
                   PlateScanningCubit(scanner ?? _FakeScanner(plate: 'ABC123')),
             ),
+            if (lots != null) BlocProvider<LotsCubit>.value(value: lots),
             if (loyalty != null)
               BlocProvider<LoyaltyStatusCubit>.value(value: loyalty),
           ],
@@ -1411,5 +1419,36 @@ void main() {
         expect(size.height, greaterThanOrEqualTo(48));
       }
     });
+  });
+
+  testWidgets('Security: a lot switch replaces the categories on screen', (
+    tester,
+  ) async {
+    final lots = LotsCubit(
+      FakeLotsRepository([sampleLot(), sampleLot(id: 2, code: 'N2')]),
+      LotContext(FakeKeyValueStore(), LotSession()),
+    );
+    addTearDown(lots.close);
+    await lots.load();
+    final categories = _FakeCategoryRepository();
+    await pumpPage(
+      tester,
+      initialPlate: 'NEW222',
+      lots: lots,
+      categoryRepository: categories,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('check_in_category_1')));
+    await tester.pump();
+
+    categories.categories = const [Category(id: 9, name: 'Truck')];
+    await lots.select(2);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('check_in_category_1')), findsNothing);
+    final truck = tester.widget<ChoiceChip>(
+      find.byKey(const ValueKey('check_in_category_9')),
+    );
+    expect(truck.selected, isFalse);
   });
 }

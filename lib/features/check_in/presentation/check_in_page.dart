@@ -45,6 +45,7 @@ import '../domain/evidence_policy.dart';
 import 'widgets/check_in_helpers.dart';
 import 'widgets/evidence_section.dart';
 import 'widgets/holds_sheet.dart';
+import 'widgets/lot_switch_listener.dart';
 import 'widgets/open_sessions_section.dart';
 import 'widgets/plate_helpers.dart';
 import 'widgets/plate_memory.dart';
@@ -548,12 +549,28 @@ class _CheckInPageState extends State<CheckInPage> {
     unawaited(_loadHolds());
   }
 
+  /// Categories, bays and open sessions belong to a lot: ask again for the
+  /// typed plate in the new one.
+  void _onLotSwitched() {
+    setState(() {
+      _categoryId = null;
+      _spotId = null;
+      _requestedSpotId = null;
+    });
+    context.read<VehicleLookupCubit>().reset();
+    _lookupNow();
+    _refreshFromActivity();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return RealtimeActivityListener(
-      onActivity: _refreshFromActivity,
-      child: _scaffold(context, l10n),
+    return LotSwitchListener(
+      onSwitched: _onLotSwitched,
+      child: RealtimeActivityListener(
+        onActivity: _refreshFromActivity,
+        child: _scaffold(context, l10n),
+      ),
     );
   }
 
@@ -660,7 +677,10 @@ class _CheckInPageState extends State<CheckInPage> {
             _buildPlateField(context),
             _buildPlateHints(context),
             const SizedBox(height: Space.sm),
-            VehicleLookupSection(state: lookup, registration: _buildRegistration),
+            VehicleLookupSection(
+              state: lookup,
+              registration: _buildRegistration,
+            ),
             SpotSection(
               lookup: lookup,
               categoryId: _categoryId,
