@@ -392,6 +392,30 @@ begin
         (receipt ->> 'amount_charged')::integer, 9000);
 end $$;
 
+-- The preview says what the desk collects if the ticket is lost: the fee less
+-- the online payment, and nothing inside the grace window, as check_out does.
+do $$
+declare
+    s integer;
+    due integer;
+    c record;
+begin
+    update public.parking_settings set lost_ticket_fee = 20000 where lot_id = pg_temp.id('lot_a');
+    for c in select * from (values
+        ('BILLOA', 0, '1 minute', 20000), ('BILLOB', 6000, '40 minutes', 14000),
+        ('BILLOC', 6000, '1 minute', 0), ('BILLOD', 25000, '40 minutes', 0)
+    ) as t(plate, paid, ago, expected) loop
+        s := pg_temp.stay(c.plate);
+        perform pg_temp.pay(s, c.paid, c.ago::interval);
+        due := (public.check_out_preview(s) ->> 'lost_ticket_due')::integer;
+        perform pg_temp.expect('lost ticket: preview ' || c.plate, due, c.expected);
+        perform pg_temp.expect('lost ticket: check-out ' || c.plate, (public.check_out(
+            s, p_lost_ticket => true, p_lost_ticket_reason => 'lost'
+        ) ->> 'amount_charged')::integer - c.paid, due);
+    end loop;
+    update public.parking_settings set lost_ticket_fee = null where lot_id = pg_temp.id('lot_a');
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- 6. A hold in its grace window keeps its place
 -- ---------------------------------------------------------------------------
@@ -411,6 +435,26 @@ begin
     perform pg_temp.expect('grace: price occupancy',
         public.pricing_group_occupancy(lot, 'moto'), 100);
 
+    -- Every screen counts that hold too: none offers the place.
+    perform pg_temp.expect('grace: capacity', (
+        select format('%s %s %s', c ->> 'moto_reserved', c ->> 'reservations_active',
+                      c ->> 'reservations_expiring')
+          from public.capacity_snapshot() c), '1 1 0');
+    perform pg_temp.expect('grace: board', (
+        select string_agg(h ->> 'plate', ',')
+          from jsonb_array_elements(public.slot_board() -> 'holds') h), 'BILHOLD');
+    perform pg_temp.expect('grace: public page', (
+        select (c ->> 'available')::integer
+          from jsonb_array_elements(public.public_availability(lot) -> 'categories') c
+         where (c ->> 'id')::integer = pg_temp.id('moto_a')), 0);
+    update public.categories set capacity = 1 where id = pg_temp.id('moto_a');
+    perform pg_temp.expect('grace: occupancy', (
+        select format('%s %s %s %s', o ->> 'total_reserved', c ->> 'reserved',
+                      c ->> 'available', c ->> 'is_full')
+          from public.occupancy_snapshot() o, jsonb_array_elements(o -> 'by_category') c
+         where (c ->> 'category_id')::integer = pg_temp.id('moto_a')), '1 1 0 true');
+    update public.categories set capacity = 0 where id = pg_temp.id('moto_a');
+
     -- The holder converts the hold, then the place is really taken.
     perform public.check_in('BILHOLD', pg_temp.id('moto_a'));
     perform pg_temp.expect_error('grace: holder inside', 'ParkingFullError', walk_in);
@@ -421,6 +465,8 @@ begin
     update public.category_reservations set status = 'active' where plate = 'BILHOLD';
     update public.parking_settings set reservation_grace_minutes = 0 where lot_id = lot;
     perform pg_temp.expect('grace: off', public.pricing_group_occupancy(lot, 'moto'), 0);
+    perform pg_temp.expect('grace: off, screens',
+        public.capacity_snapshot() ->> 'moto_reserved', '0');
     execute walk_in;
 end $$;
 

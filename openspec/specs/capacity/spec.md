@@ -16,6 +16,10 @@ hold its place until the end of its grace window.
 - **WHEN** a reservation ended 5 minutes ago in a lot with 15 minutes of grace, it holds the last place and a walk-in arrives
 - **THEN** the walk-in is rejected as full and the reserved plate can still enter
 
+#### Scenario: Screens agree with the entry
+- **WHEN** that hold is in its grace window
+- **THEN** the home capacity, the occupancy, the space board and the public page count it and none shows a free place
+
 #### Scenario: Capacity shown to the operator
 - **WHEN** the dashboard loads
 - **THEN** it shows used/total vehicles, a progress bar and the names of full

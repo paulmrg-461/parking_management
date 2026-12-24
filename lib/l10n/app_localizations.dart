@@ -5393,6 +5393,12 @@ abstract class AppLocalizations {
   /// **'Descuento'**
   String get discountAmount;
 
+  /// No description provided for @discountAboveDue.
+  ///
+  /// In es, this message translates to:
+  /// **'El descuento supera lo que falta cobrar en caja ({amount})'**
+  String discountAboveDue(String amount);
+
   /// No description provided for @discountReason.
   ///
   /// In es, this message translates to:

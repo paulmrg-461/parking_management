@@ -11,10 +11,14 @@
 --   1. the vehicle's category belongs to the session's lot: that category;
 --   2. it belongs to another lot: the category of the session's lot with the
 --      same name (the rule check_in applies to a plate known elsewhere);
---   3. the lot has no category with that name: the vehicle's category as it is
---      today, so the stay keeps its current price. The count of these rows is
---      printed. An admin of the lot fixes an open one by saving the vehicle
---      with a category of the lot; closed ones only affect report labels.
+--   3. the lot has no category with that name, or the stay is open and that
+--      category has no active hourly tariff while the vehicle's has one: the
+--      vehicle's category as it is today, so the price does not change and the
+--      car can leave. Both counts are printed.
+-- An open stay without an hourly tariff either way could not be charged before
+-- and still raises MissingHourlyTariffError: an admin of the lot adds the
+-- tariff to the category, or saves the vehicle with a category of the lot that
+-- has one (update_vehicle_details moves the open stay).
 --
 -- Lock: ACCESS EXCLUSIVE on parking_sessions from the ALTER to the commit
 -- (every row is rewritten once). No trigger fires on this column.
@@ -43,29 +47,46 @@ alter table public.parking_sessions
 do $$
 declare
     foreign_rows integer;
+    unpriced_rows integer;
 begin
     with mapping as materialized (
-        select pair.category_id, pair.lot_id,
-               public.category_in_lot(pair.category_id, pair.lot_id) as resolved
+        select pair.category_id, pair.lot_id, pair.resolved,
+               pair.resolved <> pair.category_id
+                   and exists (
+                       select 1 from public.tariffs t
+                        where t.category_id = pair.category_id
+                          and t.type = 'hourly' and t.active
+                   )
+                   and not exists (
+                       select 1 from public.tariffs t
+                        where t.category_id = pair.resolved
+                          and t.type = 'hourly' and t.active
+                   ) as loses_price
           from (
-            select distinct v.category_id, s.lot_id
-              from public.parking_sessions s
+            select distinct v.category_id, s.lot_id,
+                   public.category_in_lot(v.category_id, s.lot_id) as resolved
+              from (select distinct vehicle_id, lot_id from public.parking_sessions) s
               join public.vehicles v on v.id = s.vehicle_id
           ) pair
+    ), filled as (
+        update public.parking_sessions s
+           set category_id = case when s.status = 'open' and m.loses_price
+                                  then m.category_id else m.resolved end
+          from public.vehicles v, mapping m
+         where v.id = s.vehicle_id
+           and m.category_id = v.category_id
+           and m.lot_id = s.lot_id
+           and s.category_id is null
+        returning s.status = 'open' and m.loses_price as kept_price
     )
-    update public.parking_sessions s
-       set category_id = m.resolved
-      from public.vehicles v, mapping m
-     where v.id = s.vehicle_id
-       and m.category_id = v.category_id
-       and m.lot_id = s.lot_id
-       and s.category_id is null;
+    select count(*) filter (where kept_price) into unpriced_rows from filled;
 
     select count(*) into foreign_rows
       from public.parking_sessions s
       join public.categories c on c.id = s.category_id
      where c.lot_id <> s.lot_id;
-    raise notice 'sessions left with a category of another lot: %', foreign_rows;
+    raise notice 'sessions left with a category of another lot: % (% open ones because the category of their lot has no active hourly tariff)',
+        foreign_rows, unpriced_rows;
 end $$;
 
 -- An insert that names no category gets the vehicle's, as its lot calls it.
@@ -640,6 +661,7 @@ declare
     settle jsonb;
     quote jsonb;
     running integer;
+    lost_amount integer;
 begin
     perform public.require_app_user();
 
@@ -693,13 +715,20 @@ begin
         grace
     );
 
+    lost_amount := public.lost_ticket_amount(session.id, preview_at);
+
     return breakdown || jsonb_build_object(
         'session_id', session.id,
         'amount', (quote ->> 'gross')::integer,
         'has_pass', (quote ->> 'has_pass')::boolean,
         'entry_time', session.entry_time,
         'previewed_at', preview_at,
-        'lost_ticket_amount', public.lost_ticket_amount(session.id, preview_at),
+        'lost_ticket_amount', lost_amount,
+        -- What check_out would collect at the desk if the ticket is lost.
+        'lost_ticket_due', (public.online_settlement_amounts(
+            lost_amount, session.online_paid_amount, session.online_paid_at,
+            preview_at, grace
+        ) ->> 'desk_due')::integer,
         'online_paid_amount', session.online_paid_amount,
         'online_paid_at', session.online_paid_at,
         'grace_active', (settle ->> 'grace_active')::boolean,
@@ -878,7 +907,9 @@ end;
 $function$;
 
 -- ---------------------------------------------------------------------------
--- Occupancy and availability.
+-- Occupancy and availability. The desk screens count a hold until the end of its
+-- grace window, as the entry guard does: no screen offers a place that check_in
+-- rejects.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.capacity_snapshot()
  RETURNS jsonb
@@ -927,7 +958,7 @@ begin
       from public.category_reservations r
       join public.categories c on c.id = r.category_id
      where r.status = 'active'
-       and r.reserved_until > now()
+       and r.reserved_until + public.reservation_grace(lot) > now()
        and r.lot_id = lot
        and lower(c.name) in ('car', 'carro', 'auto', 'camioneta', 'suv');
 
@@ -935,14 +966,14 @@ begin
       from public.category_reservations r
       join public.categories c on c.id = r.category_id
      where r.status = 'active'
-       and r.reserved_until > now()
+       and r.reserved_until + public.reservation_grace(lot) > now()
        and r.lot_id = lot
        and lower(c.name) in ('moto', 'motos', 'motorcycle');
 
     select count(*) into reservations_active
       from public.category_reservations r
      where r.status = 'active'
-       and r.reserved_until > now()
+       and r.reserved_until + public.reservation_grace(lot) > now()
        and r.lot_id = lot;
 
     select count(*) into reservations_expiring
@@ -1042,7 +1073,7 @@ begin
     select count(*) into total_reserved
       from public.category_reservations r
      where r.status = 'active'
-       and r.reserved_until > now()
+       and r.reserved_until + public.reservation_grace(public.current_lot_id()) > now()
        and r.lot_id = public.current_lot_id();
 
     select coalesce(jsonb_agg(item order by item ->> 'category_name'), '[]'::jsonb)
@@ -1058,7 +1089,7 @@ begin
                         where r.category_id = c.id
                           and r.lot_id = public.current_lot_id()
                           and r.status = 'active'
-                          and r.reserved_until > now()
+                          and r.reserved_until + public.reservation_grace(public.current_lot_id()) > now()
                    ), 0),
                    'available', greatest(
                        c.capacity
@@ -1067,7 +1098,7 @@ begin
                            select count(*) from public.category_reservations r
                             where r.category_id = c.id
                               and r.status = 'active'
-                              and r.reserved_until > now()
+                              and r.reserved_until + public.reservation_grace(public.current_lot_id()) > now()
                          ), 0),
                        0
                    ),
@@ -1078,7 +1109,7 @@ begin
                             where r.category_id = c.id
                               and r.lot_id = public.current_lot_id()
                               and r.status = 'active'
-                              and r.reserved_until > now()
+                              and r.reserved_until + public.reservation_grace(public.current_lot_id()) > now()
                          ), 0) >= c.capacity
                    )
                ) as item
@@ -1200,7 +1231,7 @@ begin
           join public.categories c on c.id = r.category_id
          where r.lot_id = lot
            and r.status = 'active'
-           and r.reserved_until > now()
+           and r.reserved_until + public.reservation_grace(lot) > now()
       ) rows;
 
     return jsonb_build_object(

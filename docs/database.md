@@ -560,8 +560,10 @@ Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
 4. Grant `execute` explicitly; PostgREST does not expose functions otherwise.
 5. Add a regression to `supabase/tests/rpc_test.sql`, or to a new
    `supabase/tests/*_test.sql` with its own transaction and fixtures (Success /
-   Failure / Security); two-connection races go in `billing_races.sh`, which
-   runs last. `supabase/tests/run.sh` runs them all.
+   Failure / Security). An upgrade over existing data goes in
+   `billing_upgrade.sh`; two-connection races go in `billing_races.sh`, which
+   stays last because it commits its fixtures. `supabase/tests/run.sh` runs
+   them all.
 
 ## 6. Useful queries
 
@@ -609,6 +611,11 @@ header) are the only readers left. An insert without a category gets the
 vehicle's through `category_in_lot`. `update_vehicle_details` moves an open
 session only when the new category belongs to the session's lot; closed
 sessions are never rewritten. A category used by a session cannot be deleted.
+The `0178` backfill keeps an open stay on the vehicle's old category when the
+lot's own one has no active hourly tariff and the old one does. A stay whose
+category has no active hourly tariff raises `MissingHourlyTariffError`: a lot
+admin adds the tariff to that category, or saves the vehicle with a category of
+the lot that has one, and the operator charges it again.
 
 **Monthly pass.** A stay is free only with an active pass of the **session's
 lot** covering the lot's business date (`check_out`, `check_out_preview`,
@@ -626,9 +633,13 @@ operator pick cash/card/transfer and retries). `check_out_preview` returns:
   "hourly_rate": 3000, "nightly_rate": null, "daily_rate": null,
   "day_hours": 2, "night_hours": 0, "days": 1,
   "daily_cap_applied": false, "elapsed_seconds": 5400,
-  "lost_ticket_amount": 9000
+  "lost_ticket_amount": 9000, "lost_ticket_due": 9000
 }
 ```
+
+`lost_ticket_due` is what the desk collects for a lost ticket after the online
+payment (0 inside the grace window), by the rule `check_out` applies; the app
+derives it when an older server does not send it.
 
 **Entry time.** `p_client_entry_time` must not be later than now + 5 min nor
 older than `max_client_entry_age()` (7 days, `0180`), else
@@ -715,7 +726,10 @@ shift's lot (`is_lot_admin`).
 **Capacity locks.** `check_in`, `enforce_category_capacity` and
 `create_reservation` take `group:<lot>:<category_group(name)>` before
 `category:<id>`. Holds count until `reserved_until + reservation_grace(lot)`
-for walk-ins, new holds and the occupancy that price rules read.
+for walk-ins, new holds, the occupancy that price rules read and every screen
+with free places (`capacity_snapshot`, `occupancy_snapshot`, `slot_board`,
+`public_availability`). `reservations_expiring` counts only holds before
+`reserved_until`.
 
 **Pass renewal.** `renew_monthly_passes` renews active auto-renew passes whose
 `end_date` is before the lot's local today and deactivates only those. A
