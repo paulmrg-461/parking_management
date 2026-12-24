@@ -63,7 +63,7 @@ class FakeInvoicingRepository implements InvoicingRepository {
   List<FiscalDocument> documentRows;
   int? total;
   Failure? loadError;
-  Failure? writeError;
+  Object? writeError;
   int saveSettingsCalls = 0;
   int saveResolutionCalls = 0;
   int retryCalls = 0;

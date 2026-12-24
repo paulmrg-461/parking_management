@@ -150,8 +150,8 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-01](ARC-01-home-presentation-to-cubits.md) | Home: no domain repositories/serviceLocator in presentation | flutter | M | none | done |
 | [ARC-02](ARC-02-checkin-checkout-presentation-to-cubits.md) | Check-in/out/loyalty: same, part 2 | flutter | M | none | done |
 | [ARC-03](ARC-03-remaining-presentation-to-cubits.md) | Remaining presentation files: same, part 3 | flutter | L | ARC-01 | done |
-| [ARC-04](ARC-04-check-out-flow-cubit.md) | `CheckOutFlowCubit` | flutter | L | ARC-02 | todo |
-| [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | todo |
+| [ARC-04](ARC-04-check-out-flow-cubit.md) | `CheckOutFlowCubit` | flutter | L | ARC-02 | done |
+| [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | done |
 | [ARC-06](ARC-06-extra-lints.md) | Enable `discarded_futures`, `cancel_subscriptions`, `close_sinks` | lint | M | none | done |
 | [ARC-07](ARC-07-layer-rules-test.md) | Layer-rule test (no infra imports / serviceLocator in UI) | test | M | ARC-01..03 | done |
 | [ARC-10](ARC-10-settings-page-split.md) | Split `settings_page.dart` | flutter | L | none | todo |

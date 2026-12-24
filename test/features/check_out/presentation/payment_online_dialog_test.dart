@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
+import 'package:parking_management/features/check_out/application/checkout_choice.dart';
 import 'package:parking_management/features/check_out/domain/entities/check_out_preview.dart';
 import 'package:parking_management/features/check_out/presentation/payment_method_dialog.dart';
 

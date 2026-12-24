@@ -52,45 +52,34 @@ void main() {
     repository = MerchantRepositoryImpl(remote);
   });
 
-  test('Success: a retry after a timeout reuses the validation key', () async {
-    remote.nextError = const NetworkFailure('timeout');
+  Future<FareQuote> validate(String key) => repository.addValidation(
+    merchantId: 1,
+    sessionId: 3,
+    idempotencyKey: key,
+  );
 
-    await expectLater(
-      repository.addValidation(merchantId: 1, sessionId: 3),
-      throwsA(isA<NetworkFailure>()),
-    );
-    final quote = await repository.addValidation(merchantId: 1, sessionId: 3);
+  test('Success: the key of the caller reaches the data source', () async {
+    final quote = await validate('key-1');
 
     expect(quote.amountDue, 9000);
-    expect(remote.keys, hasLength(2));
-    expect(remote.keys.first, isNotNull);
-    expect(remote.keys.last, remote.keys.first);
+    expect(remote.keys, ['key-1']);
   });
 
-  test('Failure: another merchant or session is a new attempt', () async {
+  test('Failure: an error keeps no state between attempts', () async {
     remote.nextError = const NetworkFailure('timeout');
 
-    await expectLater(
-      repository.addValidation(merchantId: 1, sessionId: 3),
-      throwsA(isA<NetworkFailure>()),
-    );
-    await repository.addValidation(merchantId: 2, sessionId: 3);
-    await repository.addValidation(merchantId: 2, sessionId: 4);
+    await expectLater(validate('key-1'), throwsA(isA<NetworkFailure>()));
+    await validate('key-1');
+    await validate('key-2');
 
-    expect(remote.keys.toSet(), hasLength(3));
+    expect(remote.keys, ['key-1', 'key-1', 'key-2']);
   });
 
-  test('Security: a success or a revoke never replays an old key', () async {
-    await repository.addValidation(merchantId: 1, sessionId: 3);
-    await repository.addValidation(merchantId: 1, sessionId: 3);
-    remote.nextError = const NetworkFailure('timeout');
-    await expectLater(
-      repository.addValidation(merchantId: 1, sessionId: 3),
-      throwsA(isA<NetworkFailure>()),
-    );
+  test('Security: a revoke does not alter the next key', () async {
+    await validate('key-1');
     await repository.revokeValidation(validationId: 5, reason: 'error');
-    await repository.addValidation(merchantId: 1, sessionId: 3);
+    await validate('key-2');
 
-    expect(remote.keys.toSet(), hasLength(4));
+    expect(remote.keys, ['key-1', 'key-2']);
   });
 }

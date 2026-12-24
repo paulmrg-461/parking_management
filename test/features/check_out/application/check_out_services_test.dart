@@ -33,7 +33,11 @@ void main() {
       final desk = DeskOptionsService();
       expect(await desk.activeMerchants(), isEmpty);
       expect(desk.hasLoyalty, isFalse);
-      await desk.addValidation(merchantId: 1, sessionId: 2);
+      await desk.addValidation(
+        merchantId: 1,
+        sessionId: 2,
+        idempotencyKey: 'key-1',
+      );
       await desk.chooseLoyalty(sessionId: 2, choice: LoyaltyChoice.skip);
     });
 
@@ -44,8 +48,13 @@ void main() {
 
       expect((await desk.activeMerchants()).single.name, 'Cafe Uno');
       expect(desk.hasLoyalty, isTrue);
-      await desk.addValidation(merchantId: 1, sessionId: 9);
+      await desk.addValidation(
+        merchantId: 1,
+        sessionId: 9,
+        idempotencyKey: 'key-1',
+      );
       expect(merchants.applied, [1]);
+      expect(merchants.validationKeys, ['key-1']);
       await desk.revokeValidation(validationId: 3, reason: 'error');
       expect(merchants.revoked.single.id, 3);
       await desk.chooseLoyalty(sessionId: 9, choice: LoyaltyChoice.redeem);
@@ -57,6 +66,37 @@ void main() {
         ..listActiveError = const NetworkFailure('offline');
       final desk = DeskOptionsService(merchants: merchants);
       expect(await desk.activeMerchants(), isEmpty);
+    });
+  });
+
+  group('DeskOptionsService loyalty status', () {
+    test('Success: returns the progress of the plate', () async {
+      final loyalty = FakeLoyaltyRepository();
+      final desk = DeskOptionsService(loyalty: loyalty);
+
+      expect(await desk.loyaltyStatus(' abc 123'), sampleStatus);
+      expect(loyalty.lastPlate, 'ABC123');
+    });
+
+    test('Failure: an error only hides the progress', () async {
+      final loyalty = FakeLoyaltyRepository()
+        ..statusError = const NetworkFailure('offline');
+
+      expect(
+        await DeskOptionsService(loyalty: loyalty).loyaltyStatus('ABC123'),
+        isNull,
+      );
+    });
+
+    test('Security: no program or no plate asks nothing', () async {
+      final loyalty = FakeLoyaltyRepository();
+
+      expect(await DeskOptionsService().loyaltyStatus('ABC123'), isNull);
+      expect(
+        await DeskOptionsService(loyalty: loyalty).loyaltyStatus(''),
+        isNull,
+      );
+      expect(loyalty.statusCalls, 0);
     });
   });
 

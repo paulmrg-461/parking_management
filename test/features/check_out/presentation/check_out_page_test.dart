@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +16,10 @@ import 'package:parking_management/core/widgets/qr_code.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
 import 'package:parking_management/core/storage/key_value_store.dart';
 import 'package:parking_management/features/check_out/application/check_out_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_flow_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_follow_up.dart';
 import 'package:parking_management/features/check_out/application/check_out_preferences.dart';
+import 'package:parking_management/features/check_out/application/desk_options_service.dart';
 import 'package:parking_management/features/notifications/application/notifications_cubit.dart';
 import 'package:parking_management/features/notifications/domain/entities/app_notification.dart';
 import 'package:parking_management/features/check_out/application/check_out_vehicle.dart';
@@ -32,6 +37,7 @@ import 'package:parking_management/features/check_out/domain/repositories/check_
 import 'package:parking_management/features/check_out/presentation/check_out_page.dart';
 import 'package:parking_management/features/evidence/domain/repositories/session_evidence_repository.dart';
 import 'package:parking_management/features/damage_comparison/application/attach_exit_evidence.dart';
+import 'package:parking_management/features/damage_comparison/domain/repositories/exit_evidence_repository.dart';
 import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
 import 'package:parking_management/features/evidence/presentation/session_evidence_sheet.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
@@ -40,6 +46,7 @@ import 'package:parking_management/features/invoicing/domain/repositories/invoic
 import 'package:parking_management/features/auth/application/auth_cubit.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
 import 'package:parking_management/features/home/application/dashboard_cubit.dart';
+import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 
 import '../../../helpers/app_harness.dart';
 import '../../../helpers/fake_auth_repository.dart';
@@ -49,6 +56,7 @@ import '../../../helpers/fake_notification_repository.dart';
 import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_session_evidence_repository.dart';
 import '../../../helpers/test_app.dart';
+import '../../../helpers/test_png.dart';
 
 import 'package:parking_management/features/lots/application/effective_role_cubit.dart';
 
@@ -64,6 +72,30 @@ class _OfflineConnectivity implements ConnectivityService {
   Stream<bool> get onConnectivityChanged => const Stream.empty();
 }
 
+class _FakeCapture implements PlateImageCapture {
+  Uint8List bytes = testPng;
+
+  @override
+  Future<XFile?> capture() async => XFile.fromData(bytes, name: 'exit.png');
+}
+
+class _FakeExitEvidence implements ExitEvidenceRepository {
+  final List<({int sessionId, String clientRef})> uploads = [];
+  Object? error;
+
+  @override
+  Future<int> attach({
+    required int sessionId,
+    required List<XFile> photos,
+    required String clientRef,
+  }) async {
+    uploads.add((sessionId: sessionId, clientRef: clientRef));
+    final failure = error;
+    if (failure != null) throw failure;
+    return photos.length;
+  }
+}
+
 class _FakeCheckOutRepository implements CheckOutRepository {
   bool receiptPending = false;
 
@@ -76,6 +108,9 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   int listCalls = 0;
   bool hasPass = false;
   bool empty = false;
+
+  /// The list cannot be read, but a single plate still resolves.
+  bool listDown = false;
   CheckOutPreview? previewToReturn;
   bool? lastLostTicket;
   String? lastLostTicketReason;
@@ -117,6 +152,9 @@ class _FakeCheckOutRepository implements CheckOutRepository {
     String? plate,
   }) async {
     listCalls++;
+    if (listDown && limit > 2) {
+      throw const ServerFailure('list');
+    }
     if (empty) {
       return const PagedResult([], total: 0);
     }
@@ -194,6 +232,31 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   }
 }
 
+T? _registered<T extends Object>() =>
+    serviceLocator.isRegistered<T>() ? serviceLocator<T>() : null;
+
+CheckOutFlowCubit _flowFor(
+  CheckOutCubit sessions, {
+  required bool Function() isOnline,
+}) {
+  final store = _registered<KeyValueStore>();
+  final invoicing = _registered<InvoicingRepository>();
+  final desk = DeskOptionsService();
+  return CheckOutFlowCubit(
+    sessions: sessions,
+    desk: desk,
+    followUp: CheckOutFollowUp(
+      desk: desk,
+      attachEvidence: _registered<AttachExitEvidence>(),
+      issueFiscal: _registered<IssueFiscalDocument>(),
+      isOnline: isOnline,
+    ),
+    fiscalConfig: invoicing == null ? null : FiscalConfigLoader(invoicing),
+    preferences: store == null ? null : CheckOutPreferences(store),
+    isOnline: isOnline,
+  );
+}
+
 void main() {
   late _FakeCheckOutRepository repository;
   late FakeCheckOutRepository occupancy;
@@ -210,15 +273,18 @@ void main() {
     UserRole? role,
     String? lotRole,
     bool empty = false,
+    bool listDown = false,
     SessionEvidenceRepository? evidence,
     bool offline = false,
     bool receiptPending = false,
+    PlateImageCapture? capture,
   }) async {
     repository = _FakeCheckOutRepository()
       ..receiptPending = receiptPending
       ..firstHasPass = firstHasPass
       ..firstOnlinePaid = firstOnlinePaid
-      ..empty = empty;
+      ..empty = empty
+      ..listDown = listDown;
     occupancy = FakeCheckOutRepository();
     notifications = FakeNotificationRepository();
     notificationsCubit = NotificationsCubit(notifications);
@@ -247,6 +313,12 @@ void main() {
                 searchDebounce: Duration.zero,
               ),
             ),
+            BlocProvider<CheckOutFlowCubit>(
+              create: (context) => _flowFor(
+                context.read<CheckOutCubit>(),
+                isOnline: () => !offline,
+              ),
+            ),
             BlocProvider<DashboardCubit>(
               create: (_) => DashboardCubit(occupancy),
             ),
@@ -265,6 +337,7 @@ void main() {
             initialQuery: initialQuery,
             scanPlate: initialScan,
             scanQr: scanQr,
+            capture: capture,
             onOpenEvidence: evidence == null
                 ? null
                 : (context, sessionId, plate) => showSessionEvidence(
@@ -273,19 +346,6 @@ void main() {
                     plate: plate,
                     loader: SessionEvidenceLoader(evidence),
                   ),
-            preferences: serviceLocator.isRegistered<KeyValueStore>()
-                ? CheckOutPreferences(serviceLocator<KeyValueStore>())
-                : null,
-            attachExitEvidence: serviceLocator.isRegistered<AttachExitEvidence>()
-                ? serviceLocator<AttachExitEvidence>()
-                : null,
-            issueFiscalDocument:
-                serviceLocator.isRegistered<IssueFiscalDocument>()
-                ? serviceLocator<IssueFiscalDocument>()
-                : null,
-            fiscalConfig: serviceLocator.isRegistered<InvoicingRepository>()
-                ? FiscalConfigLoader(serviceLocator<InvoicingRepository>())
-                : null,
           ),
         ),
       ),
@@ -868,6 +928,32 @@ void main() {
     expect(repository.lastCardType, 'credit');
   });
 
+  group('charge with the list down', () {
+    Future<void> scanAndCharge(WidgetTester tester, {Failure? error}) async {
+      await pumpPage(tester, listDown: true, scanQr: (_) async => 'XYZ999');
+      repository.checkOutError = error;
+      await tester.tap(find.byTooltip('Escanear el QR del recibo'));
+      await tester.pumpAndSettle();
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Success: a scanned plate is charged', (tester) async {
+      await scanAndCharge(tester);
+
+      expect(find.text('Ver recibo'), findsOneWidget);
+    });
+
+    testWidgets('Failure: a rejected charge is explained', (tester) async {
+      await scanAndCharge(
+        tester,
+        error: const ValidationFailure('Session already closed'),
+      );
+
+      expect(find.text('Session already closed'), findsOneWidget);
+    });
+  });
+
   group('charge flow feedback', () {
     testWidgets('Success: the opening row shows progress and is disabled', (
       tester,
@@ -1000,6 +1086,100 @@ void main() {
       expect(invoicing.issueCalls, 1);
       expect(find.text('SETP7'), findsNothing);
       expect(find.text('Ver recibo'), findsOneWidget);
+    });
+  });
+
+  group('exit photos', () {
+    late _FakeExitEvidence evidence;
+    late _FakeCapture capture;
+
+    setUp(() {
+      evidence = _FakeExitEvidence();
+      capture = _FakeCapture();
+      serviceLocator.registerSingleton<AttachExitEvidence>(
+        AttachExitEvidence(evidence),
+      );
+      addTearDown(serviceLocator.reset);
+    });
+
+    Future<void> chargeWithPhoto(WidgetTester tester, int sessionId) async {
+      await tester.tap(find.byKey(ValueKey('check_out_charge_$sessionId')));
+      await tester.pumpAndSettle();
+      final add = find.byKey(const Key('damage_add_exit_photo'));
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Failure: a photo over the limit does not hide the receipt', (
+      tester,
+    ) async {
+      await pumpPage(tester, capture: capture);
+      capture.bytes = Uint8List(5 * 1024 * 1024 + testPng.length)
+        ..setAll(0, testPng);
+
+      await chargeWithPhoto(tester, 1);
+
+      expect(find.text('Ver recibo'), findsOneWidget);
+      expect(
+        find.text('No se pudieron guardar las fotos de salida'),
+        findsOneWidget,
+      );
+      expect(evidence.uploads, isEmpty);
+    });
+
+    testWidgets('Failure: an unexpected upload error does not hide the '
+        'receipt', (tester) async {
+      await pumpPage(tester, capture: capture);
+      evidence.error = StateError('disk');
+
+      await chargeWithPhoto(tester, 1);
+
+      expect(find.text('Ver recibo'), findsOneWidget);
+      expect(
+        find.text('No se pudieron guardar las fotos de salida'),
+        findsOneWidget,
+      );
+    });
+
+    /// `newClientRef()` starts with the microseconds it was created at.
+    int createdAt(String clientRef) => int.parse(clientRef.split('-').first);
+
+    testWidgets('Security: a failed check-out does not lend its upload '
+        'reference to another session', (tester) async {
+      await pumpPage(tester, capture: capture);
+      repository.checkOutError = const ValidationFailure('rejected');
+      await chargeWithPhoto(tester, 1);
+      final failedAt = DateTime.now().microsecondsSinceEpoch;
+      repository.checkOutError = null;
+
+      await chargeWithPhoto(tester, 2);
+
+      expect(evidence.uploads.single.sessionId, 2);
+      expect(
+        createdAt(evidence.uploads.single.clientRef),
+        greaterThanOrEqualTo(failedAt),
+      );
+    });
+
+    testWidgets('Success: a retry of the same session keeps its upload '
+        'reference', (tester) async {
+      await pumpPage(tester, capture: capture);
+      repository.checkOutError = const ValidationFailure('rejected');
+      await chargeWithPhoto(tester, 1);
+      final failedAt = DateTime.now().microsecondsSinceEpoch;
+      repository.checkOutError = null;
+
+      await chargeWithPhoto(tester, 1);
+
+      expect(evidence.uploads.single.sessionId, 1);
+      expect(
+        createdAt(evidence.uploads.single.clientRef),
+        lessThanOrEqualTo(failedAt),
+      );
     });
   });
 }

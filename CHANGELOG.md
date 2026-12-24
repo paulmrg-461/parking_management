@@ -17,8 +17,28 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   it holds the secret; turning it off is always possible. It saves online only
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
+### Fixed
+- **Check-out races**: a list search, page or refresh that overlaps a
+  check-out no longer leaves it "in progress", re-announces the previous
+  receipt, releases the double-charge guard, mixes pages of two queries or
+  shows the closed car again; the "inside" total follows the refreshed list.
+- **Check-out without a loaded list**: a plate search made while the list is
+  loading (or after it failed) is no longer lost, a scanned car can be charged
+  and its result is always announced, and a reload neither shows an older
+  answer nor releases the double-charge guard.
+- **Receipt after payment**: exit photos over the limits, or any unexpected
+  upload/fiscal error, no longer hide the receipt of a paid check-out, and the
+  photo upload reference is never reused by another session.
 
 ### Changed
+- **Check-out flow (`ARC-04`)**: `CheckOutFlowCubit` owns the preview,
+  agreements, payment, exit photos, fiscal document and receipt links behind a
+  sealed state; `CheckOutPage` only renders and opens dialogs. A receipt that
+  completes while the next car is being charged waits for that settlement
+  instead of opening on top of it.
+- **Agreement idempotency key (`ARC-05`)**: `CheckOutFlowCubit` holds the key
+  of the merchant validation being applied and `MerchantRepositoryImpl` is
+  stateless; a cancelled settlement no longer leaves its key behind.
 - **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
   `slot_cell`, `session_sheet` and `slot_board_view` now render through small
   private widgets with build methods under 20 lines; behavior unchanged.
