@@ -6984,4 +6984,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorInvalidTimezone => 'Invalid time zone.';
+
+  @override
+  String get settingsBookingProtection => 'Web booking protection';
+
+  @override
+  String get settingsBookingCaptcha => 'Require a captcha to book';
+
+  @override
+  String get settingsBookingCaptchaHint =>
+      'The customer completes a Cloudflare Turnstile check before booking online.';
+
+  @override
+  String get settingsBookingCaptchaMissingKey =>
+      'It cannot be turned on: this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY), so nobody could book online.';
+
+  @override
+  String get settingsBookingCaptchaBlocked =>
+      'The captcha is on, but this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY). Customers may be unable to book online: turn it off or ask for the key to be configured.';
+
+  @override
+  String get settingsBookingLimit => 'Web bookings per hour';
+
+  @override
+  String get settingsBookingLimitHint =>
+      'Most online bookings the site accepts within one hour (1 to 1000).';
+
+  @override
+  String get settingsBookingLimitInvalid => 'Enter a number between 1 and 1000';
+
+  @override
+  String get settingsBookingSave => 'Save protection';
+
+  @override
+  String get settingsBookingSaved => 'Booking protection saved';
+
+  @override
+  String get settingsBookingEmpty =>
+      'This site has no web booking settings yet.';
+
+  @override
+  String get settingsBookingConfirmTitle => 'Turn on the captcha?';
+
+  @override
+  String get settingsBookingConfirmBody =>
+      'The app cannot check whether the server has the Turnstile secret key (TURNSTILE_SECRET_KEY). If it is missing or wrong, every online booking for this site will be blocked. Make a test booking after turning it on; you can turn it off here at any time.';
+
+  @override
+  String get settingsBookingConfirm => 'Turn on captcha';
 }
