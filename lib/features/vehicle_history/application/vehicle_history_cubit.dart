@@ -42,6 +42,9 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
   final CustomerMessageRepository? _customerMessages;
   final InvoicingRepository? _invoicing;
 
+  /// Latest search: older answers are dropped.
+  int _searchToken = 0;
+
   /// Whether the site has fiscal invoicing configured.
   bool get canInvoice => _invoicing != null;
 
@@ -149,32 +152,45 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
         ownerPhone: ownerPhone,
         ownerName: ownerName,
       );
-      emit(
-        VehicleHistoryState(
-          status: VehicleHistoryStatus.loaded,
-          history: history.withFlags(
-            isBlacklisted: flags.isBlacklisted,
-            notes: flags.notes,
-            replaceNotes: true,
-            ownerPhone: flags.ownerPhone,
-            replaceOwnerPhone: true,
-            ownerName: flags.ownerName,
-            replaceOwnerName: true,
-          ),
-        ),
-      );
+      _applyFlags(history.plate, flags);
     } on Failure catch (failure) {
-      emit(
-        VehicleHistoryState(
-          status: VehicleHistoryStatus.loaded,
-          history: history,
-          failure: failure,
-        ),
-      );
+      // Reported even when another plate is on screen by now.
+      if (state.history != null) {
+        emit(
+          VehicleHistoryState(
+            status: state.status,
+            history: state.history,
+            failure: failure,
+          ),
+        );
+      }
     }
   }
 
+  /// Only touches the vehicle the flags belong to.
+  void _applyFlags(String plate, VehicleFlags flags) {
+    final shown = state.history;
+    if (shown == null || shown.plate != plate) {
+      return;
+    }
+    emit(
+      VehicleHistoryState(
+        status: state.status,
+        history: shown.withFlags(
+          isBlacklisted: flags.isBlacklisted,
+          notes: flags.notes,
+          replaceNotes: true,
+          ownerPhone: flags.ownerPhone,
+          replaceOwnerPhone: true,
+          ownerName: flags.ownerName,
+          replaceOwnerName: true,
+        ),
+      ),
+    );
+  }
+
   Future<void> search(String rawPlate) async {
+    final token = ++_searchToken;
     final String plate;
     try {
       plate = normalizePlate(rawPlate);
@@ -196,6 +212,9 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
     );
     try {
       final history = await _repository.lookup(plate);
+      if (token != _searchToken) {
+        return;
+      }
       emit(
         VehicleHistoryState(
           status: VehicleHistoryStatus.loaded,
@@ -203,6 +222,9 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
         ),
       );
     } on Failure catch (failure) {
+      if (token != _searchToken) {
+        return;
+      }
       emit(
         VehicleHistoryState(
           status: VehicleHistoryStatus.failure,
@@ -213,7 +235,10 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
     }
   }
 
-  void clear() => emit(const VehicleHistoryState());
+  void clear() {
+    _searchToken++;
+    emit(const VehicleHistoryState());
+  }
 
   /// Drops a one-shot action error without touching the loaded history.
   void clearFailure() {

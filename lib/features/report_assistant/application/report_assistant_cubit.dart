@@ -38,8 +38,10 @@ final class AssistantReady extends ReportAssistantState {
   final List<AssistantTurn> turns;
   final AssistantStatus status;
 
-  AssistantReady copyWith({List<AssistantTurn>? turns, AssistantStatus? status}) =>
-      AssistantReady(turns ?? this.turns, status ?? this.status);
+  AssistantReady copyWith({
+    List<AssistantTurn>? turns,
+    AssistantStatus? status,
+  }) => AssistantReady(turns ?? this.turns, status ?? this.status);
 
   @override
   List<Object?> get props => [turns, status];
@@ -76,7 +78,11 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
     if (question.isEmpty || current.status.remainingRequests == 0) {
       return;
     }
-    final turn = AssistantTurn(id: _nextId++, question: question, isRunning: true);
+    final turn = AssistantTurn(
+      id: _nextId++,
+      question: question,
+      isRunning: true,
+    );
     final withTurn = current.copyWith(turns: [...current.turns, turn]);
     emit(withTurn);
     await _run(question, turn.id);
@@ -84,7 +90,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
 
   Future<void> retry(int turnId) async {
     final current = state;
-    if (current is! AssistantReady) {
+    if (current is! AssistantReady || _running) {
       return;
     }
     final turn = current.turns.firstWhere(
@@ -99,11 +105,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
         turns: [
           for (final item in current.turns)
             if (item.id == turnId)
-              item.copyWith(
-                isRunning: true,
-                failure: null,
-                tools: const [],
-              )
+              item.copyWith(isRunning: true, failure: null, tools: const [])
             else
               item,
         ],
@@ -142,7 +144,9 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
             break;
           case AssistantToolEvent(:final progress):
             final tools = [...turn.tools];
-            final at = tools.indexWhere((item) => item.callId == progress.callId);
+            final at = tools.indexWhere(
+              (item) => item.callId == progress.callId,
+            );
             if (at >= 0) {
               tools[at] = tools[at].copyWith(
                 state: progress.state,

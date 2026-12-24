@@ -65,6 +65,28 @@ final class AnomaliesLoaded extends AnomaliesState {
     notice: clearNotice ? null : (notice ?? this.notice),
   );
 
+  /// Without the [reviewed] anomaly when it no longer matches the filter.
+  AnomaliesLoaded withReviewed(CashAnomaly reviewed) {
+    final wasOpen = list.items.any(
+      (item) => item.id == reviewed.id && item.status == AnomalyStatus.open,
+    );
+    return copyWith(
+      list: AnomalyList(
+        items: [
+          for (final item in list.items)
+            if (item.id != reviewed.id)
+              item
+            else if (reviewed.status == status)
+              reviewed,
+        ],
+        openCount: wasOpen && list.openCount > 0
+            ? list.openCount - 1
+            : list.openCount,
+      ),
+      clearResolving: true,
+    );
+  }
+
   @override
   List<Object?> get props => [
     list,
@@ -94,6 +116,9 @@ class AnomaliesCubit extends ResilientCubit<AnomaliesState> {
   AnomalyRule? _rule;
   AnomalySeverity? _severity;
 
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
+
   Future<void> load({
     AnomalyStatus? status,
     AnomalyRule? rule,
@@ -109,13 +134,19 @@ class AnomaliesCubit extends ResilientCubit<AnomaliesState> {
     _rule = rule ?? _rule;
     _severity = severity ?? _severity;
     emit(const AnomaliesLoading());
+    await _read();
+  }
+
+  /// A [quiet] read keeps the list on screen when it fails.
+  Future<void> _read({bool quiet = false}) async {
+    final token = ++_listToken;
     try {
       final list = await _repository.list(
         status: _status,
         rule: _rule,
         severity: _severity,
       );
-      if (!isClosed) {
+      if (token == _listToken) {
         emit(
           AnomaliesLoaded(
             list,
@@ -126,32 +157,39 @@ class AnomaliesCubit extends ResilientCubit<AnomaliesState> {
         );
       }
     } on Failure catch (failure) {
-      if (!isClosed) {
+      if (token == _listToken && !(quiet && state is AnomaliesLoaded)) {
         emit(AnomaliesFailure(failure));
       }
     }
   }
 
-  /// Acknowledges or dismisses one anomaly and reloads with the same filters.
+  /// Acknowledges or dismisses one anomaly and refreshes with the same
+  /// filters; a failed refresh never hides the saved review.
   Future<void> resolve({
     required int id,
     required AnomalyStatus status,
     String? note,
   }) async {
     final current = state;
-    if (current is! AnomaliesLoaded) {
+    if (current is! AnomaliesLoaded || current.resolvingId == id) {
       return;
     }
     emit(current.copyWith(resolvingId: id, clearNotice: true));
     try {
-      await _repository.resolve(id: id, status: status, note: note);
-      if (!isClosed) {
-        await load();
+      final reviewed = await _repository.resolve(
+        id: id,
+        status: status,
+        note: note,
+      );
+      final latest = state;
+      if (latest is AnomaliesLoaded) {
+        emit(latest.withReviewed(reviewed));
       }
+      await _read(quiet: true);
     } on Failure catch (failure) {
-      if (!isClosed) {
-        emit(current.copyWith(clearResolving: true, notice: failure));
-      }
+      final latest = state;
+      final shown = latest is AnomaliesLoaded ? latest : current;
+      emit(shown.copyWith(clearResolving: true, notice: failure));
     }
   }
 

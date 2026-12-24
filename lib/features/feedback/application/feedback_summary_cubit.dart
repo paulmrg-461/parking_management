@@ -62,7 +62,11 @@ class FeedbackSummaryCubit extends ResilientCubit<FeedbackSummaryState> {
 
   final FeedbackRepository _repository;
 
+  /// Latest period asked: older answers are dropped.
+  int _token = 0;
+
   Future<void> load([int days = 30]) async {
+    final token = ++_token;
     final current = state;
     if (current is FeedbackSummaryLoaded) {
       emit(current.copyWith(days: days, refreshing: true));
@@ -71,9 +75,13 @@ class FeedbackSummaryCubit extends ResilientCubit<FeedbackSummaryState> {
     }
     try {
       final summary = await _repository.summary(days);
-      emit(FeedbackSummaryLoaded(summary, days));
+      if (token == _token) {
+        emit(FeedbackSummaryLoaded(summary, days));
+      }
     } on Failure catch (failure) {
-      emit(FeedbackSummaryFailure(failure));
+      if (token == _token) {
+        emit(FeedbackSummaryFailure(failure));
+      }
     }
   }
 }
