@@ -3006,11 +3006,11 @@
   "fiscalRetrySafe": "You can retry here with the same data: it never creates two documents.",
   "fiscalLaterSession": "You can also issue it later: search the plate in History and tap \"Issue electronic invoice\".",
   "fiscalLaterQueued": "Once the payment syncs, search the plate in History and tap \"Issue electronic invoice\".",
-  "fiscalLaterPass": "If you close this notice, the app can no longer issue it for this payment.",
-  "fiscalServerPos": "About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on it cannot be issued with the customer's data.",
+  "fiscalLaterPass": "You can also issue it later in Monthly passes, under \"Payments without an invoice\".",
+  "fiscalServerPos": "About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on, invoicing with the customer's data needs a credit note.",
   "fiscalServerPosOnly": "If you do not issue it, the system creates the POS document about 10 minutes after the payment.",
   "fiscalIgnoredSession": "This payment already had that document. Ask an administrator for a credit note in Invoicing; then search the plate in History and tap \"Issue electronic invoice\".",
-  "fiscalIgnoredPass": "This payment already had that document. Tell an administrator and give them the customer's data.",
+  "fiscalIgnoredPass": "This payment already had that document. Ask an admin for a credit note in Invoicing; then issue the invoice in Monthly passes, under \"Payments without an invoice\".",
   "fiscalCustomerData": "Customer data: {data}",
   "@fiscalCustomerData": {
     "placeholders": {
@@ -3019,6 +3019,22 @@
       }
     }
   },
+  "fiscalServerPosUnlessSent": "If the connection is not back in about 10 minutes, the system may first create a POS document without this data. An admin will get a notice.",
+  "fiscalKeptServer": "The customer's data was saved. The system will try to issue the invoice with it for 30 days and will tell an admin if it fails.",
+  "fiscalKeptDevice": "The customer's data was saved on this device. It will be sent with your user when there is a connection, and the system will issue the invoice with it.",
+  "fiscalNoticeTitle": "Electronic invoice",
+  "fiscalUninvoicedTitle": "Payments without an invoice",
+  "fiscalUninvoicedPaid": "Paid on {date}",
+  "@fiscalUninvoicedPaid": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalUninvoicedRequested": "Customer data saved",
+  "fiscalConfigUnavailable": "Invoicing is not available. Check the connection and try again.",
+  "entityFiscalRequest": "Invoice data",
   "fiscalPassNoticeTitle": "Monthly pass invoice",
   "receiptFiscalPending": "Electronic document in process",
   "notifTypeFiscalFailed": "Electronic document problem",

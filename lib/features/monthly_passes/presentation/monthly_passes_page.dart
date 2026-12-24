@@ -23,8 +23,11 @@ import '../../../core/widgets/metric_card.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/search_field.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
+import '../../invoicing/domain/entities/uninvoiced_payment.dart';
 import '../../invoicing/presentation/fiscal_notice_controller.dart';
+import '../../invoicing/presentation/issue_fiscal_later.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../invoicing/presentation/widgets/fiscal_notice.dart';
 import '../../../core/widgets/icon_tile.dart';
@@ -80,6 +83,7 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
               current is! MonthlyPassesLoaded ||
               previous.monthlyPasses != current.monthlyPasses ||
               previous.pendingPayments != current.pendingPayments ||
+              previous.uninvoiced != current.uninvoiced ||
               previous.plates != current.plates,
           builder: (context, state) => AsyncView<MonthlyPassesLoaded>(
             status: _status(context, state),
@@ -159,6 +163,10 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
       for (final payment in loaded.pendingPayments)
         if (loaded.matchesPayment(payment, _query)) payment,
     ];
+    final uninvoiced = [
+      for (final payment in loaded.uninvoiced)
+        if (loaded.matchesPlate(payment.plate, _query)) payment,
+    ];
     final passes = [
       for (final pass in loaded.monthlyPasses)
         if (loaded.matchesPass(pass, _query) &&
@@ -166,7 +174,7 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
           pass,
     ];
     final filtered = _query.trim().isNotEmpty || _onlyActive;
-    if (payments.isEmpty && passes.isEmpty) {
+    if (payments.isEmpty && uninvoiced.isEmpty && passes.isEmpty) {
       return EmptyState(
         icon: filtered ? Icons.filter_alt_off_outlined : Icons.search_off,
         title: filtered ? l10n.monthlyPassesFilteredEmpty : null,
@@ -214,6 +222,21 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
             ),
           ),
           for (final payment in payments) _PendingPaymentTile(payment: payment),
+          const Divider(),
+        ],
+        if (uninvoiced.isNotEmpty) ...[
+          SectionHeader(
+            icon: Icons.receipt_long_outlined,
+            title: l10n.fiscalUninvoicedTitle,
+            padding: const EdgeInsets.fromLTRB(
+              Space.md,
+              Space.sm,
+              Space.md,
+              Space.sm,
+            ),
+          ),
+          for (final payment in uninvoiced)
+            _UninvoicedPaymentTile(payment: payment),
           const Divider(),
         ],
         if (passes.isNotEmpty) ...[
@@ -652,6 +675,73 @@ class _MonthlyPassTile extends StatelessWidget {
   }
 }
 
+bool _watchOnline(BuildContext context) {
+  try {
+    return context.watch<ConnectivityCubit>().state;
+  } on ProviderNotFoundException {
+    return true;
+  }
+}
+
+/// A paid charge without a document: the only way back to its invoice.
+class _UninvoicedPaymentTile extends StatelessWidget {
+  const _UninvoicedPaymentTile({required this.payment});
+
+  final UninvoicedPassPayment payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Card(
+      key: Key('uninvoiced_${payment.paymentId}'),
+      margin: const EdgeInsets.symmetric(
+        horizontal: Space.sm,
+        vertical: Space.xs,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
+        leading: const IconTile(icon: Icons.receipt_long_outlined),
+        title: Text('${payment.plate} · ${Formatters.money(payment.amount)}'),
+        subtitle: Text(
+          [
+            l10n.fiscalUninvoicedPaid(
+              Formatters.date(payment.paidAt.toLocal()),
+            ),
+            if (payment.invoiceRequested) l10n.fiscalUninvoicedRequested,
+          ].join(' · '),
+        ),
+        trailing: AppIconButton(
+          icon: Icons.post_add,
+          tooltip: l10n.invoicingIssue,
+          onPressed: _watchOnline(context) ? () => _issue(context) : null,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _issue(BuildContext context) async {
+    final cubit = context.read<MonthlyPassesCubit>();
+    final config = await cubit.paymentFiscalConfig();
+    if (!context.mounted) {
+      return;
+    }
+    if (config == null) {
+      showErrorSnack(context, context.l10n.fiscalConfigUnavailable);
+      return;
+    }
+    await issueFiscalLater(
+      context,
+      request: FiscalRequest(
+        source: FiscalSource.passPayment,
+        sourceId: payment.paymentId,
+        config: config,
+      ),
+      send: cubit.issueFiscalLater,
+    );
+  }
+}
+
 class _PendingPaymentTile extends StatelessWidget {
   const _PendingPaymentTile({required this.payment});
 
@@ -675,19 +765,11 @@ class _PendingPaymentTile extends StatelessWidget {
           '${paymentMethodLabel(l10n, payment.paymentMethod)}',
         ),
         trailing: FilledButton(
-          onPressed: _online(context) ? () => _pay(context) : null,
+          onPressed: _watchOnline(context) ? () => _pay(context) : null,
           child: Text(l10n.monthlyPassCharge),
         ),
       ),
     );
-  }
-
-  bool _online(BuildContext context) {
-    try {
-      return context.watch<ConnectivityCubit>().state;
-    } on ProviderNotFoundException {
-      return true;
-    }
   }
 
   bool _readOnline(BuildContext context) {

@@ -16,17 +16,55 @@ class FiscalRequest extends Equatable {
     required this.sourceId,
     this.config = const FiscalConfig(mode: FiscalMode.off),
     this.customer,
+    this.lotId,
   });
 
   final FiscalSource source;
   final int sourceId;
+
+  /// Lot of the payment, fixed when it was made: the customer may be sent
+  /// later, with another lot selected.
+  final int? lotId;
   final FiscalConfig config;
 
   /// What the operator typed for the invoice; null for a final consumer.
   final FiscalCustomer? customer;
 
+  FiscalRequest copyWith({FiscalCustomer? customer, int? lotId}) =>
+      FiscalRequest(
+        source: source,
+        sourceId: sourceId,
+        config: config,
+        customer: customer ?? this.customer,
+        lotId: lotId ?? this.lotId,
+      );
+
   @override
-  List<Object?> get props => [source, sourceId, config, customer];
+  List<Object?> get props => [source, sourceId, config, customer, lotId];
+}
+
+/// Where the typed customer waits for an invoice that is not issued yet.
+enum KeptCustomer {
+  /// Only on the screen.
+  no,
+
+  /// In the offline queue of this device.
+  onDevice,
+
+  /// On the server, which issues the invoice with it.
+  onServer,
+}
+
+/// Answer to keeping a customer: where it is, or the [document] the source
+/// already had.
+class KeepCustomerResult extends Equatable {
+  const KeepCustomerResult(this.kept, {this.document});
+
+  final KeptCustomer kept;
+  final FiscalDocSummary? document;
+
+  @override
+  List<Object?> get props => [kept, document];
 }
 
 /// What happened to the document of a payment that is already saved.
@@ -84,7 +122,12 @@ enum FiscalFailureKind {
 }
 
 final class FiscalNotIssued extends FiscalOutcome {
-  const FiscalNotIssued(this.request, this.failure, this.kind);
+  const FiscalNotIssued(
+    this.request,
+    this.failure,
+    this.kind, {
+    this.kept = KeptCustomer.no,
+  });
 
   /// Reads from [failure] whether the server really refused.
   FiscalNotIssued.of(FiscalRequest request, Failure failure)
@@ -99,6 +142,16 @@ final class FiscalNotIssued extends FiscalOutcome {
   final FiscalRequest request;
   final Failure failure;
   final FiscalFailureKind kind;
+  final KeptCustomer kept;
+
+  FiscalNotIssued keptAt(KeptCustomer place) =>
+      FiscalNotIssued(request, failure, kind, kept: place);
+
+  /// The customer can still be used by the server later.
+  bool get canKeepCustomer =>
+      (request.customer?.isValid ?? false) &&
+      request.config.enabled &&
+      !isFinal;
 
   /// No document exists for this sale and none will.
   bool get isFinal =>
@@ -124,9 +177,13 @@ final class FiscalNotIssued extends FiscalOutcome {
       };
 
   /// In this mode the server later issues a POS document on its own, without
-  /// the customer, for a payment that still has none.
+  /// the customer, for a payment that still has none. Not when it has the
+  /// customer, or will get it together with the queued payment.
   bool get serverWillIssuePos =>
       !isFinal &&
+      kept != KeptCustomer.onServer &&
+      !(kept == KeptCustomer.onDevice &&
+          kind == FiscalFailureKind.paymentQueued) &&
       request.config.mode == FiscalMode.always &&
       request.config.hasPosResolution &&
       !(request.customer == null && _resolutionCodes.contains(failure.code));
@@ -152,5 +209,5 @@ final class FiscalNotIssued extends FiscalOutcome {
   };
 
   @override
-  List<Object?> get props => [request, failure, kind];
+  List<Object?> get props => [request, failure, kind, kept];
 }

@@ -113,7 +113,7 @@ void main() {
     expect(find.textContaining('Unos 10 minutos después'), findsOneWidget);
   });
 
-  testWidgets('Failure: a pass payment is not sent to the history', (
+  testWidgets('Failure: a pass payment is sent to the passes page', (
     tester,
   ) async {
     await pump(
@@ -121,8 +121,58 @@ void main() {
       FiscalNotIssued.of(_request(source: FiscalSource.passPayment), _expired),
     );
 
-    expect(find.textContaining('Si cierras este aviso'), findsOneWidget);
+    expect(
+      find.textContaining('Mensualidades, en «Pagos sin factura»'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Historial'), findsNothing);
+  });
+
+  testWidgets('Success: a customer kept on the server needs no more work', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FiscalNotIssued.of(
+        _request(config: _always),
+        _expired,
+      ).keptAt(KeptCustomer.onServer),
+    );
+
+    expect(find.textContaining('durante 30 días'), findsOneWidget);
+    expect(find.textContaining('10 minutos'), findsNothing);
+    expect(find.textContaining('Historial'), findsNothing);
+    expect(retry, findsOneWidget);
+  });
+
+  testWidgets('Failure: kept on the device warns that a POS may go first', (
+    tester,
+  ) async {
+    const lost = NetworkFailure('timeout');
+    await pump(
+      tester,
+      FiscalNotIssued.of(
+        _request(config: _always),
+        lost,
+      ).keptAt(KeptCustomer.onDevice),
+    );
+    expect(
+      find.textContaining('guardados en este dispositivo'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Si la conexión no vuelve'), findsOneWidget);
+
+    await pump(
+      tester,
+      FiscalNotIssued(
+        _request(config: _always),
+        lost,
+        FiscalFailureKind.paymentQueued,
+        kept: KeptCustomer.onDevice,
+      ),
+    );
+    expect(find.textContaining('Si la conexión no vuelve'), findsNothing);
+    expect(find.textContaining('Cuando el cobro se sincronice'), findsNothing);
   });
 
   testWidgets('Failure: a queued payment waits for the sync', (tester) async {

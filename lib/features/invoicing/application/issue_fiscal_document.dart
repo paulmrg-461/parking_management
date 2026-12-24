@@ -12,11 +12,15 @@ typedef UnexpectedErrorSink = void Function(Object error, StackTrace stack);
 /// document, there is nothing to issue, or it failed and why.
 ///
 /// Offline and with invoicing off nothing is sent. That is silent, unless the
-/// operator typed customer data: then it is a failure, so it is not lost.
+/// operator typed customer data: then it is a failure, and the customer is left
+/// for the server to use (see [InvoicingRepository.keepCustomer]).
 class IssueFiscalDocument {
-  const IssueFiscalDocument(this._repository);
+  const IssueFiscalDocument(this._repository, {this.activeLot = _noLot});
 
   final InvoicingRepository _repository;
+  final int? Function() activeLot;
+
+  static int? _noLot() => null;
 
   /// [paymentQueued]: the check-out waits in the outbox, so the server does not
   /// have it yet.
@@ -59,13 +63,53 @@ class IssueFiscalDocument {
     onUnexpected: onUnexpected,
   );
 
-  /// Sends [request] again and always says how it went. It cannot create a
-  /// second document: the server answers a repeated request with the one it
-  /// already has.
+  /// Sends [request], for the first time or again, and always says how it went.
+  /// It cannot create a second document: the server answers a repeated request
+  /// with the one it already has.
   Future<FiscalOutcome> retry(
     FiscalRequest request, {
     UnexpectedErrorSink? onUnexpected,
   }) async {
+    final fixed = request.copyWith(lotId: request.lotId ?? activeLot());
+    return _keepCustomer(
+      await _issue(fixed, onUnexpected),
+      onUnexpected: onUnexpected,
+    );
+  }
+
+  /// The customer survives a failure. Not being able to keep it changes
+  /// nothing else: the notice shows what was typed.
+  Future<FiscalOutcome> _keepCustomer(
+    FiscalOutcome outcome, {
+    UnexpectedErrorSink? onUnexpected,
+  }) async {
+    if (outcome is! FiscalNotIssued || !outcome.canKeepCustomer) {
+      return outcome;
+    }
+    try {
+      final result = await _repository.keepCustomer(
+        outcome.request,
+        isQueued: switch (outcome.kind) {
+          FiscalFailureKind.paymentQueued || FiscalFailureKind.offline => true,
+          _ => false,
+        },
+      );
+      final document = result.document;
+      return document == null
+          ? outcome.keptAt(result.kept)
+          : FiscalIssued(outcome.request, document);
+    } on Failure {
+      return outcome;
+    } catch (error, stack) {
+      onUnexpected?.call(error, stack);
+      return outcome;
+    }
+  }
+
+  Future<FiscalOutcome> _issue(
+    FiscalRequest request,
+    UnexpectedErrorSink? onUnexpected,
+  ) async {
     if (!request.config.enabled) {
       return FiscalNotIssued.of(request, _notEnabled);
     }
@@ -89,7 +133,14 @@ class IssueFiscalDocument {
   }) async {
     final outcome = blocked == null
         ? await retry(request, onUnexpected: onUnexpected)
-        : FiscalNotIssued(request, const NetworkFailure(), blocked);
+        : await _keepCustomer(
+            FiscalNotIssued(
+              request.copyWith(lotId: activeLot()),
+              const NetworkFailure(),
+              blocked,
+            ),
+            onUnexpected: onUnexpected,
+          );
     return outcome is FiscalNotIssued && outcome.nothingExpected
         ? const FiscalNotApplicable()
         : outcome;

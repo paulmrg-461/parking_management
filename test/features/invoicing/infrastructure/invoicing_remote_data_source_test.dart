@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_customer.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
 import 'package:parking_management/features/invoicing/infrastructure/invoicing_remote_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -195,5 +196,88 @@ void main() {
   test('Failure: a network drop maps to NetworkFailure', () {
     final harness = _harness(networkError: true);
     expect(() => harness.remote.config(), throwsA(isA<NetworkFailure>()));
+  });
+
+  group('requestInvoice', () {
+    const request = FiscalRequest(
+      source: FiscalSource.passPayment,
+      sourceId: 9,
+      lotId: 4,
+      customer: FiscalCustomer(
+        documentType: FiscalIdType.cc,
+        documentNumber: '12345',
+        name: 'Ana',
+      ),
+    );
+
+    test('Success: sends the source, the lot and the customer', () async {
+      final harness = _harness(body: {'outcome': 'stored'});
+
+      final result = await harness.remote.requestInvoice(request);
+
+      expect(result.kept, KeptCustomer.onServer);
+      expect(_rpc(harness.sent.single), 'request_fiscal_invoice');
+      expect(jsonDecode(harness.sent.single.body), {
+        'p_source_kind': 'pass_payment',
+        'p_source_id': 9,
+        'p_customer': request.customer!.toJson(),
+        'p_lot_id': 4,
+      });
+    });
+
+    test('Success: tells the document that exists', () async {
+      final harness = _harness(
+        body: {
+          'outcome': 'documented',
+          'document': {
+            'document_id': 8,
+            'doc_type': 'pos',
+            'full_number': 'SETP8',
+            'status': 'pending',
+          },
+        },
+      );
+
+      final result = await harness.remote.requestInvoice(request);
+
+      expect(result.kept, KeptCustomer.no);
+      expect(result.document?.fullNumber, 'SETP8');
+    });
+
+    test('Failure: an older database is told apart', () {
+      final harness = _harness(
+        status: 404,
+        body: {'code': 'PGRST202', 'message': 'Could not find the function'},
+      );
+
+      expect(
+        () => harness.remote.requestInvoice(request),
+        throwsA(isA<FiscalRpcMissingFailure>()),
+      );
+      expect(
+        () => harness.remote.uninvoicedPassPayments(),
+        throwsA(isA<FiscalRpcMissingFailure>()),
+      );
+    });
+  });
+
+  test('Success: uninvoicedPassPayments reads the rows', () async {
+    final harness = _harness(
+      body: [
+        {
+          'payment_id': 9,
+          'plate': 'ABC123',
+          'amount': 80000,
+          'paid_at': '2026-12-20T15:00:00+00:00',
+          'invoice_requested': true,
+        },
+      ],
+    );
+
+    final row = (await harness.remote.uninvoicedPassPayments()).single;
+
+    expect(_rpc(harness.sent.single), 'list_uninvoiced_pass_payments');
+    expect((row.paymentId, row.plate, row.amount), (9, 'ABC123', 80000));
+    expect(row.invoiceRequested, isTrue);
   });
 }

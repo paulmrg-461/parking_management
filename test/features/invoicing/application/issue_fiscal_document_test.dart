@@ -260,4 +260,100 @@ void main() {
       expect(await useCase.retry(failed.request), isA<FiscalNotIssued>());
     });
   });
+
+  group('the customer is left for the server', () {
+    const onServer = KeepCustomerResult(KeptCustomer.onServer);
+    const onDevice = KeepCustomerResult(KeptCustomer.onDevice);
+
+    test('Success: a refused invoice keeps it, with the lot of the '
+        'payment', () async {
+      repository.keepResult = onServer;
+      useCase = IssueFiscalDocument(repository, activeLot: () => 4);
+
+      final outcome = await failWith(
+        _code('FiscalResolutionMissingError'),
+        config: _always,
+      );
+
+      final (request, isQueued) = repository.kept.single;
+      expect((request.sourceId, request.lotId, isQueued), (3, 4, false));
+      expect(request.customer, _customer);
+      expect(outcome.kept, KeptCustomer.onServer);
+      expect(outcome.serverWillIssuePos, isFalse);
+      expect(outcome.canRetry, isTrue);
+    });
+
+    test('Success: a queued payment queues it too', () async {
+      repository.keepResult = onDevice;
+
+      final outcome = await useCase.forSession(
+        3,
+        config: _always,
+        customer: _customer,
+        paymentQueued: true,
+      ) as FiscalNotIssued;
+
+      expect(repository.kept.single.$2, isTrue);
+      expect(outcome.kept, KeptCustomer.onDevice);
+      // Both reach the server together.
+      expect(outcome.serverWillIssuePos, isFalse);
+    });
+
+    test('Failure: kept only here, the server may still go first', () async {
+      repository.keepResult = onDevice;
+
+      final outcome = await failWith(
+        const NetworkFailure('timeout'),
+        config: _always,
+      );
+
+      expect(outcome.serverWillIssuePos, isTrue);
+    });
+
+    test('Success: a lost answer shows the document that exists', () async {
+      repository.keepResult = KeepCustomerResult(
+        KeptCustomer.no,
+        document: sampleInvoice,
+      );
+      repository.writeError = const NetworkFailure('timeout');
+
+      final outcome = await useCase.forSession(
+        3,
+        config: _onRequest,
+        customer: _customer,
+      );
+
+      expect(outcome.document?.fullNumber, 'FE8');
+      expect(outcome.needsAttention, isFalse);
+    });
+
+    test('Failure: not being able to keep it changes nothing else', () async {
+      for (final error in [_code('InvalidDataError'), StateError('broken')]) {
+        repository.keepError = error;
+
+        final outcome = await failWith(_code('FiscalResolutionMissingError'));
+
+        expect(outcome.kept, KeptCustomer.no);
+        expect(outcome.failure.code, 'FiscalResolutionMissingError');
+      }
+    });
+
+    test('Security: nothing is kept without need', () async {
+      await failWith(const NetworkFailure('timeout'), customer: null);
+      await failWith(_code('FiscalSourceNotBillableError'));
+      await failWith(const NetworkFailure('timeout'), config: _off);
+      await failWith(
+        const NetworkFailure('timeout'),
+        customer: const FiscalCustomer(
+          documentType: FiscalIdType.cc,
+          documentNumber: '1',
+          name: 'A',
+        ),
+      );
+      repository.writeError = null;
+      await useCase.forSession(3, config: _onRequest, customer: _customer);
+
+      expect(repository.kept, isEmpty);
+    });
+  });
 }

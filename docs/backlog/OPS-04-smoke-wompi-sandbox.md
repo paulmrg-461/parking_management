@@ -44,12 +44,17 @@ differs from the vectors.
    `GET /v1/transactions?reference=` lists both.
 10. Lost webhook: repeat step 9 with the webhook URL disabled and run
     `supabase/jobs.sh`: the reconcile job must credit the approved attempt.
-11. Record date + result in `docs/agent-memory.md`.
+11. Link expiry: open a fresh checkout link; Wompi must accept its signature with
+    `expiration-time`. Open it again after the intent expired: it must refuse to
+    start a payment. Then start a payment just before the expiry and finish it
+    after: it must still be credited.
+12. Record date + result in `docs/agent-memory.md`.
 
 ## Acceptance criteria
 - [ ] Real event accepted; tampered one rejected; replay idempotent.
 - [ ] Fresh real event applied without a lookup; late retry applied after one.
 - [ ] Lookups by id and by reference answer with the sandbox private key.
+- [ ] Link with a signed `expiration-time` accepted, and refused once expired.
 - [ ] Second attempt with the same reference credited, with and without webhook.
 
 ## Tests to add

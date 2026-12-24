@@ -377,7 +377,8 @@ enabled" and no reservation or outbound call happens.
 A separate call after check-out (or the cron sweeper in `always` mode) creates
 a numbered fiscal document: a POS equivalent for a final consumer, an invoice
 when the operator captures the optional customer data, or a credit note when an
-admin reverses an accepted document. Numbering is gap-free under the
+admin reverses an accepted document. A customer whose
+invoice failed is kept for the sweeper (`request_fiscal_invoice`). Numbering is gap-free under the
 resolution's row lock, documents are immutable once numbered, and every
 provider rule sits behind `fiscal-dispatch`'s `FiscalProvider` port with one
 generic REST adapter. The app never talks to the DIAN or holds the provider

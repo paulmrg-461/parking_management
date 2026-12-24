@@ -5717,11 +5717,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fiscalLaterPass =>
-      'If you close this notice, the app can no longer issue it for this payment.';
+      'You can also issue it later in Monthly passes, under \"Payments without an invoice\".';
 
   @override
   String get fiscalServerPos =>
-      'About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on it cannot be issued with the customer\'s data.';
+      'About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on, invoicing with the customer\'s data needs a credit note.';
 
   @override
   String get fiscalServerPosOnly =>
@@ -5733,12 +5733,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fiscalIgnoredPass =>
-      'This payment already had that document. Tell an administrator and give them the customer\'s data.';
+      'This payment already had that document. Ask an admin for a credit note in Invoicing; then issue the invoice in Monthly passes, under \"Payments without an invoice\".';
 
   @override
   String fiscalCustomerData(String data) {
     return 'Customer data: $data';
   }
+
+  @override
+  String get fiscalServerPosUnlessSent =>
+      'If the connection is not back in about 10 minutes, the system may first create a POS document without this data. An admin will get a notice.';
+
+  @override
+  String get fiscalKeptServer =>
+      'The customer\'s data was saved. The system will try to issue the invoice with it for 30 days and will tell an admin if it fails.';
+
+  @override
+  String get fiscalKeptDevice =>
+      'The customer\'s data was saved on this device. It will be sent with your user when there is a connection, and the system will issue the invoice with it.';
+
+  @override
+  String get fiscalNoticeTitle => 'Electronic invoice';
+
+  @override
+  String get fiscalUninvoicedTitle => 'Payments without an invoice';
+
+  @override
+  String fiscalUninvoicedPaid(String date) {
+    return 'Paid on $date';
+  }
+
+  @override
+  String get fiscalUninvoicedRequested => 'Customer data saved';
+
+  @override
+  String get fiscalConfigUnavailable =>
+      'Invoicing is not available. Check the connection and try again.';
+
+  @override
+  String get entityFiscalRequest => 'Invoice data';
 
   @override
   String get fiscalPassNoticeTitle => 'Monthly pass invoice';

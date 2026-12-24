@@ -57,6 +57,13 @@ WHEN a customer requests an online payment for an open session with the session 
 - **WHEN** a client holding only the anon key calls `create_session_payment_intent`
 - **THEN** Postgres denies the call with insufficient privilege
 
+### Requirement: Checkout links expire with their intent
+THE SYSTEM SHALL send the intent's expiry to Wompi as `expiration-time` (UTC, ISO 8601) and SHALL include it in the integrity signature after the currency. A payment approved after the expiry SHALL still be credited.
+
+#### Scenario: Signed expiry
+- **WHEN** a checkout link is created for an intent that expires at 12:30 UTC
+- **THEN** the link carries that time and its signature covers reference, amount, currency, that same text and the secret
+
 ### Requirement: Confirmation only by a verified webhook
 The system SHALL mark an intent as paid only when the `payment-webhook` Edge Function receives an event whose checksum verifies against `WOMPI_EVENTS_SECRET` and passes it to `apply_payment_event`. The system SHALL NOT change an intent or a session because of a browser redirect. IF the checksum is invalid, THEN the function SHALL answer 401 `InvalidSignatureError` and write nothing. IF the events secret is not configured, THEN the function SHALL answer 503 with `configured: false`.
 

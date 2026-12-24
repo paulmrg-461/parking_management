@@ -2,11 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/vehicle_history/application/history_action_result.dart';
 import 'package:parking_management/features/vehicle_history/application/vehicle_history_cubit.dart';
+import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
 
 import '../../../helpers/fake_customer_message_repository.dart';
 import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_vehicle_history_repository.dart';
+
+const _issue = FiscalRequest(
+  source: FiscalSource.session,
+  sourceId: 9,
+  config: FiscalConfig(mode: FiscalMode.onRequest),
+);
 
 void main() {
   test(
@@ -198,20 +206,18 @@ void main() {
         final cubit = VehicleHistoryCubit(
           FakeVehicleHistoryRepository(),
           invoicing: invoicing,
+          issueFiscalDocument: IssueFiscalDocument(invoicing),
         );
         addTearDown(cubit.close);
 
         final config = await cubit.fiscalConfig();
         final document = await cubit.fiscalDocumentFor(9);
-        final issued = await cubit.issueFiscalDocument(9);
+        final issued = await cubit.issueFiscal(_issue);
 
         expect(cubit.canInvoice, isTrue);
         expect((config as HistoryResultOk<FiscalConfig>).value.enabled, isTrue);
         expect(document?.fullNumber, sampleSummary.fullNumber);
-        expect(
-          (issued as HistoryResultOk).value.fullNumber,
-          sampleSummary.fullNumber,
-        );
+        expect(issued.document?.fullNumber, sampleSummary.fullNumber);
         expect(invoicing.issueCalls, 1);
       },
     );
@@ -223,15 +229,16 @@ void main() {
       final cubit = VehicleHistoryCubit(
         FakeVehicleHistoryRepository(),
         invoicing: invoicing,
+        issueFiscalDocument: IssueFiscalDocument(invoicing),
       );
       addTearDown(cubit.close);
 
       final config = await cubit.fiscalConfig();
-      final issued = await cubit.issueFiscalDocument(9);
+      final issued = await cubit.issueFiscal(_issue);
       final document = await cubit.fiscalDocumentFor(9);
 
       expect(config, isA<HistoryResultFailure<FiscalConfig>>());
-      expect(issued, isA<HistoryResultFailure>());
+      expect((issued as FiscalNotIssued).failure.code, 'FiscalError');
       expect(document, isNull);
     });
   });

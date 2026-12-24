@@ -10,6 +10,14 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
 ### Added
+- **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
+  without a document in «Pagos sin factura» (`0187`), with the same form and
+  result notice as the vehicle history.
+- **The customer of an invoice survives a failure** (`0186`): when an invoice
+  typed at the desk cannot be issued, or its payment waits in the offline queue,
+  the customer is kept (on the server, or in the device's queue until it
+  connects) and the scheduled job issues the invoice with it, instead of a POS
+  document without it. It is deleted once used, or after 30 days.
 - **Web booking protection in Ajustes**: lot admins set the captcha requirement
   and the hourly ceiling of the public booking page (`0103`) from the settings
   page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`,
@@ -49,6 +57,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Scheduled invoicing no longer fails in silence** (`0186`): a document that
+  could not be issued notifies the lot admins once a day, without customer data
+  or the database message. Numbering errors are grouped per lot and document
+  type.
+- **Wompi links end with their price**: the checkout link carries the payment
+  intent's expiry (`expiration-time`, signed), so an old link should not start a
+  payment at a frozen price. A payment that arrives anyway is still credited.
 - **Assistant with an expired session** (`SEC-15`): `report-assistant` and
   `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
   caller's token, instead of 502 `AiUpstreamError`, and the app says that the

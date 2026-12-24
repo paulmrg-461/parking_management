@@ -226,9 +226,11 @@ Deno.test('createCheckout signs amount x 100 and includes the redirect', async (
       amount: 6000,
       currency: 'COP',
       redirectUrl: 'https://parking.example.com/evidence?session=55&pay=PM-1A2B3C4D5E6F',
-      expiresAt: '2026-11-17T12:30:00.000Z',
+      // As PostgreSQL writes it: offset and microseconds.
+      expiresAt: '2026-11-17T07:30:00.123456-05:00',
     })
     const url = new URL(checkoutUrl)
+    assertEquals(url.searchParams.get('expiration-time'), '2026-11-17T12:30:00.123Z')
     assertEquals(url.searchParams.get('public-key'), 'pub_test_123')
     assertEquals(url.searchParams.get('amount-in-cents'), '600000')
     assertEquals(url.searchParams.get('currency'), 'COP')
@@ -236,7 +238,7 @@ Deno.test('createCheckout signs amount x 100 and includes the redirect', async (
     assert(url.searchParams.get('redirect-url')!.includes('/evidence?session=55'))
     const signature = url.searchParams.get('signature:integrity')!
     assertEquals(signature, await sha256Hex(
-      `PM-1A2B3C4D5E6F600000COP${INTEGRITY}`,
+      `PM-1A2B3C4D5E6F600000COP2026-11-17T12:30:00.123Z${INTEGRITY}`,
     ))
     assert(!checkoutUrl.includes(INTEGRITY))
   } finally {
@@ -246,6 +248,50 @@ Deno.test('createCheckout signs amount x 100 and includes the redirect', async (
       'WOMPI_EVENTS_SECRET',
       'WOMPI_PRIVATE_KEY',
     ])
+  }
+})
+
+// The worked example of https://docs.wompi.co/docs/colombia/widget-checkout-web/
+Deno.test('createCheckout signs the documented example with its expiry', async () => {
+  const secret = 'prod_integrity_Z5mMke9x0k8gpErbDqwrJXMqsI6SFli6'
+  setEnv({ WOMPI_PUBLIC_KEY: 'pub_test_123', WOMPI_INTEGRITY_SECRET: secret })
+  try {
+    const { checkoutUrl } = await new WompiGateway().createCheckout({
+      reference: 'sk8-438k4-xmxm392-sn2m',
+      amount: 24900,
+      currency: 'COP',
+      redirectUrl: 'https://example.com',
+      expiresAt: '2023-06-09T20:28:50.000Z',
+    })
+    const params = new URL(checkoutUrl).searchParams
+    assertEquals(params.get('expiration-time'), '2023-06-09T20:28:50.000Z')
+    assertEquals(
+      params.get('signature:integrity'),
+      await sha256Hex(
+        `sk8-438k4-xmxm392-sn2m2490000COP2023-06-09T20:28:50.000Z${secret}`,
+      ),
+    )
+  } finally {
+    clearEnv(['WOMPI_PUBLIC_KEY', 'WOMPI_INTEGRITY_SECRET'])
+  }
+})
+
+Deno.test('createCheckout never answers a link without a valid expiry', async () => {
+  setEnv({ WOMPI_PUBLIC_KEY: 'pub_test_123', WOMPI_INTEGRITY_SECRET: INTEGRITY })
+  try {
+    for (const expiresAt of ['', 'soon']) {
+      await assertRejects(() =>
+        new WompiGateway().createCheckout({
+          reference: 'PM-1',
+          amount: 6000,
+          currency: 'COP',
+          redirectUrl: 'https://example.com',
+          expiresAt,
+        })
+      )
+    }
+  } finally {
+    clearEnv(['WOMPI_PUBLIC_KEY', 'WOMPI_INTEGRITY_SECRET'])
   }
 })
 
