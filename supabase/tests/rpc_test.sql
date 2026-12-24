@@ -21974,4 +21974,197 @@ begin
 end $$;
 reset role;
 set local request.jwt.claim.sub = '';
+
+-- ===========================================================================
+-- Manual barrier openings are idempotent (0177): a retry never opens twice and
+-- a genuinely new request still opens.
+-- ===========================================================================
+do $$
+begin
+    insert into public.users (auth_user_id, username, display_name, role)
+    values ('00000000-0000-0000-0000-0000000000f8', 'baridem', 'Bar idem', 'operator');
+    insert into public.lot_members (user_id, lot_id, role)
+    select id, 1, 'operator' from public.users where username = 'baridem'
+    on conflict (user_id, lot_id) do nothing;
+    delete from public.barrier_commands where lot_id = 1;
+    update public.lot_devices set last_seen_at = now()
+     where id = current_setting('app.bar_entry')::integer;
+end $$;
+
+-- Commands and admin notifications of the entry barrier, as "commands/alerts".
+create function pg_temp.bar_counts()
+returns text
+language sql
+security definer
+as $$
+    select (select count(*) from public.barrier_commands
+             where device_id = current_setting('app.bar_entry')::integer)
+        || '/' ||
+           (select count(distinct data ->> 'command_id') from public.notifications
+             where type = 'barrier_manual_open'
+               and data ->> 'command_id' in (
+                   select id::text from public.barrier_commands
+                    where device_id = current_setting('app.bar_entry')::integer));
+$$;
+
+-- Moves a command as the device or the clock would.
+create function pg_temp.bar_set(p_id uuid, p_status text, p_expires timestamptz)
+returns void
+language sql
+security definer
+as $$
+    update public.barrier_commands
+       set status = p_status, expires_at = p_expires where id = p_id;
+$$;
+
+create function pg_temp.bar_expect(p_label text, p_error text, p_sql text)
+returns void
+language plpgsql
+as $$
+begin
+    begin
+        execute p_sql;
+    exception when others then
+        if sqlerrm = p_error then
+            return;
+        end if;
+        raise exception 'baridem: % raised % instead of %', p_label, sqlerrm, p_error;
+    end;
+    raise exception 'baridem: % was accepted', p_label;
+end;
+$$;
+grant execute on function pg_temp.bar_counts(),
+    pg_temp.bar_set(uuid, text, timestamptz),
+    pg_temp.bar_expect(text, text, text) to authenticated;
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000f8';
+set local role authenticated;
+do $$
+declare
+    barrier integer := current_setting('app.bar_entry')::integer;
+    later timestamptz := now() + interval '30 seconds';
+    past timestamptz := now() - interval '1 second';
+    first jsonb;
+    again jsonb;
+    other jsonb;
+    counts text;
+begin
+    -- A retry while the command is pending answers with that command.
+    first := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-idem-1');
+    if first ->> 'status' <> 'queued' or (first ->> 'replayed')::boolean then
+        raise exception 'baridem: wrong first answer: %', first;
+    end if;
+    again := public.request_manual_barrier_open(barrier, '  Sin ticket ', 'bar-idem-1');
+    if again ->> 'command_id' <> first ->> 'command_id'
+       or again ->> 'expires_at' <> first ->> 'expires_at'
+       or again ->> 'status' <> 'queued'
+       or not (again ->> 'replayed')::boolean then
+        raise exception 'baridem: the retry did not replay: % vs %', first, again;
+    end if;
+    if pg_temp.bar_counts() <> '1/1' then
+        raise exception 'baridem: a retry left %', pg_temp.bar_counts();
+    end if;
+
+    -- The bug: a retry after the barrier already opened must not open again,
+    -- and it reports what happened, not the status stored at the first call.
+    perform pg_temp.bar_set((first ->> 'command_id')::uuid, 'executed', later);
+    again := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-idem-1');
+    if again ->> 'command_id' <> first ->> 'command_id'
+       or again ->> 'status' <> 'executed' then
+        raise exception 'baridem: wrong replay after the opening: %', again;
+    end if;
+    if pg_temp.bar_counts() <> '1/1' then
+        raise exception 'baridem: a late retry left %', pg_temp.bar_counts();
+    end if;
+
+    -- The key is bound to the device and the reason.
+    perform pg_temp.bar_expect('another reason', 'IdempotencyKeyReusedError', format(
+        'select public.request_manual_barrier_open(%s, %L, %L)', barrier, 'Otro motivo', 'bar-idem-1'));
+    perform pg_temp.bar_expect('another barrier', 'IdempotencyKeyReusedError', format(
+        'select public.request_manual_barrier_open(%s, %L, %L)',
+        current_setting('app.bar_exit'), 'Sin ticket', 'bar-idem-1'));
+    perform pg_temp.bar_expect('a blank key', 'InvalidIdempotencyKeyError', format(
+        'select public.request_manual_barrier_open(%s, %L, %L)', barrier, 'Sin ticket', ' '));
+
+    -- A new key is a new opening, even with the same barrier and reason.
+    other := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-idem-2');
+    if other ->> 'command_id' = first ->> 'command_id'
+       or pg_temp.bar_counts() <> '2/2' then
+        raise exception 'baridem: a new key did not open: % %', other, pg_temp.bar_counts();
+    end if;
+    -- A refused request stores nothing: its key works once the barrier is free.
+    perform pg_temp.bar_expect('a busy barrier', 'BarrierBusyError', format(
+        'select public.request_manual_barrier_open(%s, %L, %L)', barrier, 'Sin ticket', 'bar-idem-3'));
+
+    -- Overdue but not swept by the job yet: the replay says expired, and the
+    -- next request is not blocked by the dead command.
+    perform pg_temp.bar_set((other ->> 'command_id')::uuid, 'delivered', past);
+    again := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-idem-2');
+    if again ->> 'command_id' <> other ->> 'command_id'
+       or again ->> 'status' <> 'expired' then
+        raise exception 'baridem: an overdue command was not reported expired: %', again;
+    end if;
+    other := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-idem-3');
+    if other ->> 'status' <> 'queued' or pg_temp.bar_counts() <> '3/3' then
+        raise exception 'baridem: no new opening after an expired one: % %',
+            other, pg_temp.bar_counts();
+    end if;
+    perform pg_temp.bar_set((other ->> 'command_id')::uuid, 'queued', past);
+
+    -- A client that sends no key keeps working, and keeps its guards.
+    other := public.request_manual_barrier_open(barrier, 'Sin ticket');
+    if other ->> 'status' <> 'queued' or pg_temp.bar_counts() <> '4/4' then
+        raise exception 'baridem: no key: % %', other, pg_temp.bar_counts();
+    end if;
+    perform pg_temp.bar_expect('no key while busy', 'BarrierBusyError', format(
+        'select public.request_manual_barrier_open(%s, %L)', barrier, 'Sin ticket'));
+    perform pg_temp.bar_set((other ->> 'command_id')::uuid, 'rejected', later);
+
+    -- At the hourly limit a retry still replays; only a new request is refused.
+    for i in 5 .. 10 loop
+        other := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-lim-' || i);
+        perform public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-lim-' || i);
+        perform pg_temp.bar_set((other ->> 'command_id')::uuid, 'executed', later);
+    end loop;
+    counts := pg_temp.bar_counts();
+    again := public.request_manual_barrier_open(barrier, 'Sin ticket', 'bar-lim-10');
+    if again ->> 'command_id' <> other ->> 'command_id'
+       or counts <> '10/10' or pg_temp.bar_counts() <> counts then
+        raise exception 'baridem: retries consumed the limit: % %', counts, again;
+    end if;
+    perform pg_temp.bar_expect('the 11th opening', 'BarrierRateLimitedError', format(
+        'select public.request_manual_barrier_open(%s, %L, %L)', barrier, 'Sin ticket', 'bar-lim-11'));
+end $$;
+
+-- Security: another user never replays the command nor learns the payload.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000f7';
+do $$
+begin
+    perform pg_temp.bar_expect('another user', 'IdempotencyKeyInUseError', format(
+        'select public.request_manual_barrier_open(%s, %L, %L)',
+        current_setting('app.bar_entry'), 'Otro motivo', 'bar-idem-1'));
+end $$;
+reset role;
+do $$
+begin
+    if (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname = 'request_manual_barrier_open') <> 1 then
+        raise exception 'baridem: request_manual_barrier_open has overloads';
+    end if;
+    if has_function_privilege('anon',
+           'public.request_manual_barrier_open(integer, text, text)', 'execute')
+       or has_function_privilege('authenticated',
+           'public.expire_device_barrier_commands(integer)', 'execute') then
+        raise exception 'baridem: a barrier function is exposed';
+    end if;
+    -- Expiring from the request alerts like the job does, once per command.
+    if (select count(distinct n.data ->> 'command_id') from public.notifications n
+          join public.barrier_commands c on c.id::text = n.data ->> 'command_id'
+         where n.type = 'barrier_command_failed' and c.status = 'expired'
+           and c.device_id = current_setting('app.bar_entry')::integer) <> 2 then
+        raise exception 'baridem: an expired command did not alert';
+    end if;
+end $$;
+set local request.jwt.claim.sub = '';
 rollback;
