@@ -9,6 +9,15 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Fixed
+- **Check-out races**: a list search, page or refresh that overlaps a
+  check-out no longer leaves it "in progress", re-announces the previous
+  receipt, releases the double-charge guard, mixes pages of two queries or
+  shows the closed car again; the "inside" total follows the refreshed list.
+- **Receipt after payment**: exit photos over the limits, or any unexpected
+  upload/fiscal error, no longer hide the receipt of a paid check-out, and the
+  photo upload reference is never reused by another session.
+
 ### Changed
 - **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
   `slot_cell`, `session_sheet` and `slot_board_view` now render through small

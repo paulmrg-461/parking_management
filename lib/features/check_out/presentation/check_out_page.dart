@@ -11,6 +11,7 @@ import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/realtime/local_activity.dart';
 import '../../../core/state/submission.dart';
+import '../../../core/sync/attempt_key.dart';
 import '../../../core/qr/qr_decoder.dart';
 import '../../../core/qr/qr_scan_page.dart';
 import '../../../core/theme/tokens.dart';
@@ -125,7 +126,10 @@ class _CheckOutPageState extends State<CheckOutPage> {
   FiscalConfig? _fiscalConfig;
   FiscalCustomer? _pendingFiscalCustomer;
   List<XFile> _pendingExitPhotos = const [];
-  String? _exitClientRef;
+
+  /// Upload reference of the exit photos: stable while the same session is
+  /// retried, never lent to another one.
+  final _exitRef = AttemptKey();
   final _searchController = TextEditingController();
   PaymentMethod? _rememberedMethod;
   PaymentMethod? _pendingMethod;
@@ -422,7 +426,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     _pendingFiscalCustomer = choice.fiscalCustomer;
     _pendingExitPhotos = choice.exitPhotos;
     if (_pendingExitPhotos.isNotEmpty) {
-      _exitClientRef ??= DateTime.now().microsecondsSinceEpoch.toString();
+      _exitRef.keyFor('${session.id}');
     }
     _chooseMethod(choice.method);
     _setOpening(session.id);
@@ -521,9 +525,9 @@ class _CheckOutPageState extends State<CheckOutPage> {
     CheckOutReceipt receipt,
   ) async {
     final photos = _pendingExitPhotos;
-    final clientRef = _exitClientRef;
+    final clientRef = _exitRef.keyFor('${receipt.id}');
     _pendingExitPhotos = const [];
-    _exitClientRef = null;
+    _exitRef.clear();
     if (photos.isEmpty) {
       return;
     }
@@ -540,7 +544,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     final count = await attach(
       sessionId: receipt.id,
       photos: photos,
-      clientRef: clientRef ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      clientRef: clientRef,
     );
     if (!context.mounted) {
       return;

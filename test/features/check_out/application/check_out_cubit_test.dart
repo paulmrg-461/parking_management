@@ -21,7 +21,7 @@ import 'package:parking_management/features/check_out/domain/repositories/check_
 class _FakeCheckOutRepository implements CheckOutRepository {
   List<OpenSession> sessions = [];
   int? total;
-  Failure? listError;
+  Object? listError;
   Failure? checkOutError;
   Failure? previewError;
   Object? unexpected;
@@ -30,6 +30,10 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   String? lastPlate;
   String? checkedOutPlate;
   int checkOutCalls = 0;
+
+  /// Holds the list requests started while it is set; each one answers with
+  /// the rows (or error) that existed when it was sent.
+  Completer<void>? listGate;
   Completer<void>? checkOutGate;
   DateTime? checkedOutEntry;
 
@@ -65,13 +69,14 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   }) async {
     offsets.add(offset);
     lastPlate = plate;
-    if (listError != null) {
-      throw listError!;
+    final error = listError;
+    final rows = sessions.skip(offset).take(limit).toList();
+    final rowTotal = total;
+    await listGate?.future;
+    if (error != null) {
+      throw error;
     }
-    return PagedResult(
-      sessions.skip(offset).take(limit).toList(),
-      total: total,
-    );
+    return PagedResult(rows, total: rowTotal);
   }
 
   @override
@@ -354,5 +359,188 @@ void main() {
 
     expect(preview, isNull);
     expect(cubit.state, isA<CheckOutLoaded>());
+  });
+
+  group('overlapping requests', () {
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+    /// Leaves one list request (a search) waiting on the returned gate.
+    Future<Completer<void>> searchInFlight(String query) async {
+      final gate = repository.listGate = Completer<void>();
+      cubit.search(query);
+      await settle();
+      repository.listGate = null;
+      return gate;
+    }
+
+    test('Success: a search that outlives the check-out keeps its outcome '
+        'and does not bring the closed session back', () async {
+      await cubit.loadOpenSessions();
+      final payment = repository.checkOutGate = Completer<void>();
+      final closing = cubit.checkOut(1);
+      final search = await searchInFlight('');
+
+      payment.complete();
+      await closing;
+      search.complete();
+      await settle();
+
+      expect(
+        loaded().submission,
+        SubmissionSucceeded<CheckOutReceipt>(_receipt),
+      );
+      expect(loaded().sessions.map((s) => s.id), [2]);
+      expect(loaded().loadingMore, isFalse);
+      await cubit.checkOut(2);
+      expect(repository.checkOutCalls, 2);
+    });
+
+    test('Security: a search sent before a check-out does not re-announce '
+        'the previous one nor release the double-charge guard', () async {
+      await cubit.loadOpenSessions();
+      await cubit.checkOut(1);
+      final search = await searchInFlight('');
+      final payment = repository.checkOutGate = Completer<void>();
+      final closing = cubit.checkOut(2);
+      final seen = <CheckOutState>[];
+      final subscription = cubit.stream.listen(seen.add);
+
+      search.complete();
+      await settle();
+
+      expect(loaded().submission, const SubmissionInProgress());
+      expect(
+        seen.whereType<CheckOutLoaded>().map((s) => s.submission),
+        everyElement(const SubmissionInProgress()),
+      );
+      await cubit.checkOut(2);
+      expect(repository.checkOutCalls, 2);
+      payment.complete();
+      await closing;
+      await subscription.cancel();
+    });
+
+    test('Failure: a search that fails during a check-out keeps it in '
+        'progress', () async {
+      await cubit.loadOpenSessions();
+      final payment = repository.checkOutGate = Completer<void>();
+      final closing = cubit.checkOut(1);
+      repository.listError = const NetworkFailure('offline');
+      final search = await searchInFlight('xyz');
+      repository.listError = null;
+
+      search.complete();
+      await settle();
+
+      expect(loaded().submission, const SubmissionInProgress());
+      expect(loaded().loadingMore, isFalse);
+      payment.complete();
+      await closing;
+    });
+
+    test('Success: a query typed while the list refreshes after a check-out '
+        'is not reverted', () async {
+      await cubit.loadOpenSessions();
+      final refresh = repository.listGate = Completer<void>();
+      final closing = cubit.checkOut(1);
+      await settle();
+      repository.listGate = null;
+      cubit.search('xyz');
+      await settle();
+
+      refresh.complete();
+      await closing;
+
+      expect(loaded().query, 'xyz');
+      expect(loaded().sessions.map((s) => s.id), [2]);
+      expect(loaded().submission, isA<SubmissionSucceeded<CheckOutReceipt>>());
+    });
+
+    test('Failure: a page of the previous query is not appended', () async {
+      repository
+        ..sessions = [for (var i = 1; i <= 60; i++) _session(i, 10)]
+        ..total = 60;
+      await cubit.loadOpenSessions();
+      final gate = repository.listGate = Completer<void>();
+      final more = cubit.loadMore();
+      repository
+        ..listGate = null
+        ..sessions = [_session(70, 20)]
+        ..total = 1;
+      cubit.search('xyz');
+      await settle();
+
+      gate.complete();
+      await more;
+
+      expect(loaded().sessions.map((s) => s.id), [70]);
+      expect(loaded().total, 1);
+      expect(loaded().loadingMore, isFalse);
+    });
+
+    test('Failure: an old page that fails does not report an error', () async {
+      repository
+        ..sessions = [for (var i = 1; i <= 60; i++) _session(i, 10)]
+        ..total = 60;
+      await cubit.loadOpenSessions();
+      final gate = repository.listGate = Completer<void>();
+      repository.listError = const NetworkFailure('offline');
+      final more = cubit.loadMore();
+      repository
+        ..listGate = null
+        ..listError = null;
+      cubit.search('xyz');
+      await settle();
+
+      gate.complete();
+      await more;
+
+      expect(loaded().submission, const SubmissionIdle());
+    });
+
+    test('Security: a page requested before a check-out does not bring the '
+        'closed session back', () async {
+      repository
+        ..sessions = [for (var i = 1; i <= 60; i++) _session(i, 10)]
+        ..total = 60;
+      await cubit.loadOpenSessions();
+      final gate = repository.listGate = Completer<void>();
+      final more = cubit.loadMore();
+      repository.listGate = null;
+
+      await cubit.checkOut(1);
+      gate.complete();
+      await more;
+
+      expect(loaded().sessions.map((s) => s.id), isNot(contains(1)));
+      expect(loaded().loadingMore, isFalse);
+      repository.offsets.clear();
+      await cubit.loadMore();
+      expect(repository.offsets, [50]);
+    });
+
+    test('Security: an unexpected refresh error is not reported as a failed '
+        'payment', () async {
+      await cubit.loadOpenSessions();
+      repository.listError = StateError('malformed row');
+
+      await cubit.checkOut(1);
+
+      expect(loaded().submission, isA<SubmissionSucceeded<CheckOutReceipt>>());
+      expect(loaded().sessions.map((s) => s.id), [2]);
+    });
+
+    test('Success: the total follows the refreshed list', () async {
+      repository.total = 2;
+      await cubit.loadOpenSessions();
+      final payment = repository.checkOutGate = Completer<void>();
+      final closing = cubit.checkOut(1);
+      repository.total = 1;
+      payment.complete();
+      await closing;
+
+      expect(loaded().total, 1);
+      expect(loaded().hasMore, isFalse);
+    });
   });
 }

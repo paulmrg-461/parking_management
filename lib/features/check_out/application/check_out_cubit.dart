@@ -136,13 +136,16 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
   /// Server offset already fetched. Never derive it from `sessions.length`:
   /// removing a closed row would shift it and duplicate/skip the next page.
   int _loadedCount = 0;
-  int _searchToken = 0;
+
+  /// Version of the list on screen: a load, a search or the refresh after a
+  /// check-out starts a new one, and answers of older versions are dropped.
+  int _listToken = 0;
 
   Future<void> loadOpenSessions() async {
-    _searchToken++;
+    _listToken++;
     emit(const CheckOutLoading());
     try {
-      final page = await _firstPage();
+      final page = await _page(offset: 0);
       _loadedCount = page.items.length;
       emit(CheckOutLoaded(sessions: page.items, total: page.total));
     } on Failure catch (failure) {
@@ -155,28 +158,17 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     if (current is! CheckOutLoaded || !current.hasMore || current.loadingMore) {
       return;
     }
+    final token = _listToken;
     emit(current.copyWith(loadingMore: true));
     try {
-      final page = await _repository.listOpenSessions(
-        offset: _loadedCount,
-        limit: pageSize,
-        plate: current.query.trim().isEmpty ? null : current.query.trim(),
-      );
-      _loadedCount += page.items.length;
-      emit(
-        _latest(current).copyWith(
-          sessions: [...current.sessions, ...page.items],
-          total: page.total,
-          loadingMore: false,
-        ),
-      );
+      final page = await _page(offset: _loadedCount, query: current.query);
+      if (token == _listToken) {
+        _appendPage(page, current);
+      }
     } on Failure catch (failure) {
-      emit(
-        _latest(current).copyWith(
-          loadingMore: false,
-          submission: SubmissionFailed.of(failure),
-        ),
-      );
+      if (token == _listToken) {
+        _reportListFailure(failure, current);
+      }
     }
   }
 
@@ -245,11 +237,10 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
         plate: session?.plate,
         entryTime: session?.entryTime,
       );
-      emit(
-        _latest(current).copyWith(
-          sessions: await _sessionsAfterCheckOut(sessionId),
-          submission: SubmissionSucceeded<CheckOutReceipt>(receipt),
-        ),
+      await _refreshAfterCheckOut(
+        current,
+        receipt: receipt,
+        sessionId: sessionId,
       );
     } on Failure catch (failure) {
       emit(_latest(current).copyWith(submission: SubmissionFailed.of(failure)));
@@ -275,47 +266,75 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     if (isClosed || current is! CheckOutLoaded) {
       return;
     }
-    final token = ++_searchToken;
-    final trimmed = query.trim();
+    final token = ++_listToken;
     emit(current.copyWith(query: query, loadingMore: true));
     try {
-      final page = await _repository.listOpenSessions(
-        offset: 0,
-        limit: pageSize,
-        plate: trimmed.isEmpty ? null : trimmed,
-      );
-      if (isClosed || token != _searchToken) {
-        return;
+      final page = await _page(offset: 0, query: query);
+      if (token == _listToken) {
+        _showFirstPage(page, _latest(current));
       }
-      _loadedCount = page.items.length;
-      emit(
-        current.copyWith(
-          sessions: page.items,
-          query: query,
-          total: page.total,
-          loadingMore: false,
-        ),
-      );
     } on Failure catch (failure) {
-      if (isClosed || token != _searchToken) {
-        return;
+      if (token == _listToken) {
+        _reportListFailure(failure, current);
       }
-      emit(
-        current.copyWith(
-          loadingMore: false,
-          submission: SubmissionFailed.of(failure),
-        ),
-      );
     }
   }
 
+  void _showFirstPage(PagedResult<OpenSession> page, CheckOutLoaded base) {
+    _loadedCount = page.items.length;
+    emit(
+      base.copyWith(
+        sessions: page.items,
+        total: page.total,
+        loadingMore: false,
+      ),
+    );
+  }
+
+  void _appendPage(PagedResult<OpenSession> page, CheckOutLoaded fallback) {
+    final latest = _latest(fallback);
+    _loadedCount += page.items.length;
+    emit(
+      latest.copyWith(
+        sessions: [...latest.sessions, ...page.items],
+        total: page.total,
+        loadingMore: false,
+      ),
+    );
+  }
+
+  /// A list error never overwrites a check-out in progress: that would
+  /// release the double-charge guard while the payment is still running.
+  void _reportListFailure(Failure failure, CheckOutLoaded fallback) {
+    final latest = _latest(fallback);
+    emit(
+      latest.copyWith(
+        loadingMore: false,
+        submission: latest.submission.isInProgress
+            ? latest.submission
+            : SubmissionFailed.of(failure),
+      ),
+    );
+  }
+
+  /// The state as it is NOW: what happened during an `await` (the outcome of
+  /// a check-out, a newer query) must not be undone by an older snapshot.
   CheckOutLoaded _latest(CheckOutLoaded fallback) {
     final current = state;
     return current is CheckOutLoaded ? current : fallback;
   }
 
-  Future<PagedResult<OpenSession>> _firstPage({String? plate}) =>
-      _repository.listOpenSessions(offset: 0, limit: pageSize, plate: plate);
+  Future<PagedResult<OpenSession>> _page({
+    required int offset,
+    String query = '',
+  }) {
+    final plate = query.trim();
+    return _repository.listOpenSessions(
+      offset: offset,
+      limit: pageSize,
+      plate: plate.isEmpty ? null : plate,
+    );
+  }
 
   OpenSession? _sessionById(CheckOutLoaded state, int sessionId) {
     for (final session in state.sessions) {
@@ -326,24 +345,45 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     return null;
   }
 
-  /// Refetches the first page; offline (queued check-out) the closed session
-  /// is simply removed from what is on screen.
-  Future<List<OpenSession>> _sessionsAfterCheckOut(int sessionId) async {
-    final current = state;
-    final query = current is CheckOutLoaded ? current.query.trim() : '';
-    try {
-      final items = (await _firstPage(plate: query.isEmpty ? null : query))
-          .items;
-      _loadedCount = items.length;
-      return items;
-    } on Failure {
-      final sessions = current is CheckOutLoaded
-          ? current.sessions
-          : const <OpenSession>[];
-      return [
-        for (final s in sessions)
-          if (s.id != sessionId) s,
-      ];
+  /// Refetches the first page and reports the [receipt]. Offline (queued
+  /// check-out), or when a newer search is already fetching the list, the
+  /// closed session is simply removed from what is on screen.
+  Future<void> _refreshAfterCheckOut(
+    CheckOutLoaded fallback, {
+    required CheckOutReceipt receipt,
+    required int sessionId,
+  }) async {
+    final token = ++_listToken;
+    final page = await _pageOrNull(_latest(fallback).query);
+    final latest = _latest(fallback);
+    final closed = latest.copyWith(
+      sessions: _without(latest.sessions, sessionId),
+      submission: SubmissionSucceeded<CheckOutReceipt>(receipt),
+    );
+    if (token != _listToken) {
+      emit(closed);
+      return;
+    }
+    // Drops a page requested during the refresh: it extends the old list.
+    _listToken++;
+    if (page == null) {
+      emit(closed.copyWith(loadingMore: false));
+    } else {
+      _showFirstPage(page, closed);
     }
   }
+
+  Future<PagedResult<OpenSession>?> _pageOrNull(String query) async {
+    try {
+      return await _page(offset: 0, query: query);
+    } catch (_) {
+      // The payment is already recorded: no list error may report it failed.
+      return null;
+    }
+  }
+
+  List<OpenSession> _without(List<OpenSession> sessions, int sessionId) => [
+    for (final session in sessions)
+      if (session.id != sessionId) session,
+  ];
 }
