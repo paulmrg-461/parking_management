@@ -19,11 +19,23 @@ The system SHALL offer online payment only for a lot whose `parking_settings.onl
 - **THEN** the update is rejected by the check constraint and the setting stays false
 
 ### Requirement: Payment intents are priced by the server
-WHEN a customer requests an online payment for an open session with the session id and the vehicle plate, THE SYSTEM SHALL compute the amount due on the server from the fare of the stay (`fare_breakdown`) minus what was already paid online, store it as an integer in minor units in `payment_intents.amount`, and return a pending intent. The system SHALL NOT accept an amount from the client. IF the session id or the plate is wrong, THEN the system SHALL answer `SessionNotFoundError` for both cases. IF the session is closed, THEN the system SHALL raise `SessionAlreadyClosedError`. IF nothing is due, THEN the system SHALL raise `NothingToPayError`. IF the amount is below `online_payment_min_amount`, THEN the system SHALL raise `AmountTooLowError`. IF the session has had five intents in the last hour, THEN the system SHALL raise `PaymentThrottledError`.
+WHEN a customer requests an online payment for an open session with the session id and the vehicle plate, THE SYSTEM SHALL compute the amount due on the server from the amount the stay owes at the desk (`fare_quote`: fare, price rule, merchant benefits and loyalty reward) minus what was already paid online, store it as an integer in minor units in `payment_intents.amount`, and return a pending intent. The system SHALL NOT accept an amount from the client. IF the session id or the plate is wrong, THEN the system SHALL answer `SessionNotFoundError` for both cases. IF the session is closed, THEN the system SHALL raise `SessionAlreadyClosedError`. IF nothing is due, THEN the system SHALL raise `NothingToPayError`. IF the amount is below `online_payment_min_amount`, THEN the system SHALL raise `AmountTooLowError`. IF the session has had five intents in the last hour, THEN the system SHALL raise `PaymentThrottledError`.
 
 #### Scenario: Intent for an open session
 - **WHEN** a customer with the right plate requests an intent for a stay whose fare is 6000
 - **THEN** a `pending` intent with amount 6000, currency COP, a unique reference and an expiry is returned
+
+#### Scenario: Same amount as the desk
+- **WHEN** a stay of base 10000 has a 12000 bps price rule, a 50% merchant validation and a 2000 reward
+- **THEN** the intent, the check-out preview and the public page all show 4000
+
+#### Scenario: Fully validated stay
+- **WHEN** a merchant validated 100% of the stay
+- **THEN** the system raises `NothingToPayError` and only the merchant is billed
+
+#### Scenario: Intent created at an earlier price
+- **WHEN** an approved event arrives for an intent whose amount no longer matches the current quote
+- **THEN** the intent settles for its own stored amount
 
 #### Scenario: Pending intent is reused
 - **WHEN** the same customer requests again while a pending intent with the same amount exists

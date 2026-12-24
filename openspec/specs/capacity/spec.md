@@ -5,11 +5,16 @@ TBD - created by archiving change add-shifts-capacity-discounts-renewal. Update 
 ## Requirements
 ### Requirement: Category capacity is enforced
 The system SHALL reject a check-in that would exceed a category's configured
-capacity (0 = unlimited), even under concurrent check-ins.
+capacity (0 = unlimited), even under concurrent check-ins. A reservation SHALL
+hold its place until the end of its grace window.
 
 #### Scenario: Category full
 - **WHEN** a category at capacity receives another check-in
 - **THEN** the check-in is rejected with a localized "category full" error
+
+#### Scenario: Hold in its grace window
+- **WHEN** a reservation ended 5 minutes ago in a lot with 15 minutes of grace, it holds the last place and a walk-in arrives
+- **THEN** the walk-in is rejected as full and the reserved plate can still enter
 
 #### Scenario: Capacity shown to the operator
 - **WHEN** the dashboard loads
