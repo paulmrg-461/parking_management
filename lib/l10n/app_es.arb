@@ -248,6 +248,7 @@
   "errorDuplicateCategory": "Ya existe una categoría con ese nombre",
   "errorDuplicateUsername": "Ese nombre de usuario ya existe",
   "errorLostTicketPassMethod": "Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago",
+  "errorInvalidEntryTime": "La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo",
   "errorStaleExitTime": "Esta salida se registró sin conexión hace más de 12 horas y no se puede sincronizar; regístrala de nuevo",
   "errorEvidenceNotFound": "No se encontraron las fotos de evidencia; tómalas de nuevo",
   "errorEvidenceAlreadyUsed": "Estas fotos de evidencia ya se usaron en otra entrada; tómalas de nuevo",

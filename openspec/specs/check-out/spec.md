@@ -158,6 +158,13 @@ The in-app evidence sheet SHALL group a session's photos under "Entry photos" an
 - **WHEN** a session has only entry photos
 - **THEN** the sheet shows the existing single gallery without a Compare action
 
+### Requirement: Retries of a running check-out
+WHEN a check-out arrives with the idempotency key of a check-out that is still running, THE SYSTEM SHALL wait for it and return its stored receipt.
+
+#### Scenario: Same key in flight
+- **WHEN** the app retries a check-out before the first call has finished
+- **THEN** both calls return the same receipt and none raises `SessionAlreadyClosedError`
+
 ### Requirement: Check-out of a session paid online
 WHEN an operator closes a session whose `online_paid_amount` is greater than zero, THE SYSTEM SHALL apply the exit grace window to the exit instant that the check-out uses, charge `online_paid_amount` inside the window or the recomputed fare outside it, and compute the cash or card due at the desk as the charge minus `online_paid_amount`. WHEN the amount due at the desk is zero, THE SYSTEM SHALL store the method `online` regardless of the method the caller sent and SHALL ignore any cash received. IF cash received is lower than the amount due at the desk, THEN the system SHALL raise `InvalidCashReceivedError`. IF a discount exceeds the amount due at the desk, THEN the system SHALL raise `InvalidDiscountError`.
 
@@ -168,6 +175,10 @@ WHEN an operator closes a session whose `online_paid_amount` is greater than zer
 #### Scenario: Collect only the difference
 - **WHEN** the grace window is over and the fare rose by 3000 after a 6000 online payment
 - **THEN** the operator selects cash, the change is computed against 3000 and the session stores `amount_charged = 9000`
+
+#### Scenario: Discount above the desk due
+- **WHEN** an admin discounts 5000 on a 10000 stay with 6000 paid online after the window
+- **THEN** the system raises `InvalidDiscountError`; a 4000 discount closes it with `amount_charged = 6000`
 
 #### Scenario: Offline replay uses the captured exit time
 - **WHEN** a queued check-out is replayed with a `client_exit_time` inside the window

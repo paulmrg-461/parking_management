@@ -68,6 +68,26 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   an empty value. They are now reported; what the user sees does not change.
   Expected failures are not reported, and a message that could carry a plate, a
   path or a row is replaced by the type of the error.
+- **A stay keeps its own category** (`0178`): a session stores the category it
+  entered with, so an edit or a check-in at another lot no longer changes the
+  price, the capacity or the past reports of this one. An admin correction in
+  the session's own lot still applies to the open session, never to closed
+  ones. Existing sessions are filled in on upgrade; the migration locks
+  `parking_sessions` while it runs (about 7 s with 200k sessions).
+- **Late reservations keep their place** (`0178`): walk-ins and price rules now
+  count a hold until the end of its grace window, like the booking page.
+- **Online payment charges the desk amount** (`0179`): price rules, merchant
+  benefits and rewards are included, so a fully validated stay is no longer
+  charged online. A merchant that validates after an online payment is billed
+  only for what was left to pay. Payments already started settle as before.
+- **Price rules on long stays** (`0179`): a base of 180,000 with a 20 % rule
+  overflowed and the car could not be checked out.
+- **Check-in and check-out guards** (`0180`): entries more than 7 days old are
+  rejected with a clear message (a device clock at 1970 opened a stay that
+  could not be closed), a discount cannot exceed what the desk still collects on
+  a session paid online, a retry sent while the first call is running gets the
+  same answer, and revoking an agreement during a check-out no longer undoes the
+  benefit just applied.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

@@ -478,6 +478,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A lost ticket cannot be paid with a monthly pass; choose another payment method';
 
   @override
+  String get errorInvalidEntryTime =>
+      'The entry time is too old or in the future; check the date and time of the device and register the entry again';
+
+  @override
   String get errorStaleExitTime =>
       'This exit was recorded offline more than 12 hours ago and cannot be synced; record it again';
 

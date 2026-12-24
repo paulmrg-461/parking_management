@@ -905,6 +905,12 @@ abstract class AppLocalizations {
   /// **'Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago'**
   String get errorLostTicketPassMethod;
 
+  /// No description provided for @errorInvalidEntryTime.
+  ///
+  /// In es, this message translates to:
+  /// **'La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo'**
+  String get errorInvalidEntryTime;
+
   /// No description provided for @errorStaleExitTime.
   ///
   /// In es, this message translates to:

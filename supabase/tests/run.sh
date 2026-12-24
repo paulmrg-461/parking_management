@@ -17,5 +17,9 @@ done
 
 echo "running SQL regression tests..."
 $PSQL -f tests/rpc_test.sql
+$PSQL -f tests/billing_test.sql
+
+echo "running concurrency tests..."
+sh tests/billing_races.sh
 
 echo "SQL tests passed"

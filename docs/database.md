@@ -24,6 +24,7 @@ erDiagram
   categories ||--o{ tariffs : "priced by"
   categories ||--o{ vehicles : "classifies"
   categories ||--o{ category_reservations : "reserved in"
+  categories ||--o{ parking_sessions : "prices the stay"
 
   vehicles ||--o{ parking_sessions : "parks"
   vehicles ||--o{ monthly_passes : "subscribes"
@@ -86,8 +87,8 @@ erDiagram
 | `users` | Profile mirror of `auth.users` (username, display name, platform role, active). | no |
 | `categories` | Vehicle category per site (`unique (lot_id, name)`) with optional capacity (0 = unlimited). | yes |
 | `tariffs` | Hourly/daily/nightly/monthly amounts per category, with the night window; `(category_id, lot_id)` must match the category's lot (composite FK). | yes |
-| `vehicles` | Global plate registry (category, color, brand, notes, blacklist, customer phone). A plate can park anywhere. | no |
-| `parking_sessions` | A stay: entry/exit, amount, payment method, discount audit, lost ticket, shift, lot, ticket number; `closed_recorded_at` is the server time of the check-out (the exit time may be an offline client time); `loyalty_choice` records the operator's reward choice (`redeem`/`skip`, NULL = automatic). | yes |
+| `vehicles` | Global plate registry (category = default for the next check-in, color, brand, notes, blacklist, customer phone). A plate can park anywhere. | no |
+| `parking_sessions` | A stay: entry/exit, `category_id` (the category it entered with, `0178`), amount, payment method, discount audit, lost ticket, shift, lot, ticket number; `closed_recorded_at` is the server time of the check-out (the exit time may be an offline client time); `loyalty_choice` records the operator's reward choice (`redeem`/`skip`, NULL = automatic). | yes |
 | `evidence_photos` | Check-in photos/videos (storage path per session, unique `file_path`). | via session |
 | `session_feedback` | Customer survey: one row per closed session (`unique (session_id)`), rating 1..5 and an optional comment up to 500 characters. Written only by the public RPCs, read by the lot. | yes |
 | `shifts` | Operator cash shift per site: opening float, counted cash, expected, difference. | yes |
@@ -159,6 +160,7 @@ tariff | 0)`),
 `open_shift` (with the same `p_idempotency_key` as the other shift writers),
 `vehicle_history`, `update_vehicle_flags` (notes, blacklist, owner name + phone)
 and `update_vehicle_details` (category, color, brand, owner name + phone; a
+category also corrects the open session of the lot that owns the category; a
 lot admin edits only a vehicle their lot served — a session, pass or
 reservation — and the direct UPDATE on `vehicles` is revoked; the RPC keeps
 the `version` check).
@@ -322,7 +324,9 @@ its exports.
 
 **Capacity and reservations**
 `create_reservation`, `cancel_reservation`, `expire_reservations`,
-`enforce_category_capacity` (trigger).
+`enforce_category_capacity` (trigger), `set_session_category` (trigger) and
+`category_in_lot(category, lot)` (internal; the category, or the one with the
+same name in that lot, or the category itself).
 
 **Sites and users**
 `my_lots`, `list_lots`, `create_lot`, `update_lot`, `set_lot_member`,
@@ -380,11 +384,15 @@ Check-in/out leave out what an outbox replay or the LPR gate may legitimately
 change: client entry/exit time, `p_lot_id`, photos/videos and the check-in
 category. A parameter added to one of these RPCs goes in the hash only if the
 first attempt and every replay send the same value: a false mismatch
-dead-letters an offline entry.
+dead-letters an offline entry. Since `0180` both claim the key under its lock
+(`claim_idempotent`): a retry sent while the first call runs waits and gets the
+stored answer.
 
 **Online payments (`0112`–`0114`)**
 `session_settlement(session, at)` (internal) → `gross`, `paid`, `due`,
-`grace_active`, `grace_until`, `enabled`, `min_amount`;
+`grace_active`, `grace_until`, `enabled`, `min_amount`; since `0179` `gross` is
+`amount_due` of `fare_quote` (price rule, merchants and reward included), so
+the intent, the desk preview and the public page show one amount;
 `create_session_payment_intent(session, plate)` (service role; plate-keyed,
 5/hour);
 `apply_payment_event(gateway, event)` (service role; idempotent);
@@ -418,7 +426,7 @@ internal `create_merchant_validation`, `merchant_hash_token`, `merchant_summary`
 `rotate_merchant_credentials`.
 
 **Dynamic pricing (`0120`–`0121`)**
-`pricing_apply_detail` / `pricing_apply` (pure), `pricing_group_capacity`,
+`pricing_apply_detail` / `pricing_apply` (pure; computed in `bigint`), `pricing_group_capacity`,
 `pricing_group_occupancy`, `pricing_rule_matches`, `pricing_identity_lock`,
 `pricing_lock_for` (internal); triggers `trg_parking_sessions_pricing_lock`
 (BEFORE INSERT: writes the lock; never blocks the entry),
@@ -537,7 +545,8 @@ Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
    `security definer` RPCs; plain table writes stay admin-only.
 4. Grant `execute` explicitly; PostgREST does not expose functions otherwise.
 5. Add a regression to `supabase/tests/rpc_test.sql` (Success / Failure /
-   Security) and run `supabase/tests/run.sh`.
+   Security; billing in `billing_test.sql`, two-connection races in
+   `billing_races.sh`) and run `supabase/tests/run.sh`.
 
 ## 6. Useful queries
 
@@ -577,6 +586,15 @@ earliest bucket). Each day is charged `day_hours × hourly + night_hours ×
 nightly`, capped by the daily tariff. Only tariffs with `t.lot_id` equal to the
 category's lot are read. Output keys are unchanged.
 
+**Category of a stay.** `parking_sessions.category_id` decides the tariff, the
+capacity count and the report line of a stay. `vehicles` is shared by every
+lot, so its category must never be read for a session: `check_in` (default for
+the entry), `set_session_category` and `vehicle_history` (the vehicle's own
+header) are the only readers left. An insert without a category gets the
+vehicle's through `category_in_lot`. `update_vehicle_details` moves an open
+session only when the new category belongs to the session's lot; closed
+sessions are never rewritten. A category used by a session cannot be deleted.
+
 **Monthly pass.** A stay is free only with an active pass of the **session's
 lot** covering the lot's business date (`check_out`, `check_out_preview`,
 `slot_board`, `open_sessions_view`).
@@ -597,6 +615,12 @@ operator pick cash/card/transfer and retries). `check_out_preview` returns:
 }
 ```
 
+**Entry time.** `p_client_entry_time` must not be later than now + 5 min nor
+older than `max_client_entry_age()` (7 days, `0180`), else
+`InvalidEntryTimeError`. The limit only stops broken clocks (1970) and is
+generous on purpose: an offline check-in that waited days in the outbox is a
+real stay. Change it only in that function.
+
 **Exit time.** `p_client_exit_time` must be within 12 h of the server clock
 (`StaleExitTimeError`) and not later than now + 5 min nor before entry
 (`InvalidExitTimeError`). `closed_recorded_at` stores the server time.
@@ -607,8 +631,9 @@ grace)`: inside the window (`exit <= paid_at + grace`) the charge is exactly
 and the desk collects `charge - paid`. `check_out` stores
 `amount_charged = online_paid_amount + desk_due` and sets `payment_method =
 'online'` when nothing is left to collect (the caller can never send
-`online`). `shift_totals` nets the online part out of the desk methods and adds
-`online_sales`; `expected_cash` never includes it. `report_online_payments`
+`online`). A manual discount above the desk due raises `InvalidDiscountError`,
+so inside the window a prepaid session takes none. `shift_totals` nets the
+online part out of the desk methods and adds `online_sales`; `expected_cash` never includes it. `report_online_payments`
 (lot admin) lists approved/voided intents of a business-date window.
 
 **Pass renewal.** An offer freezes the next period (`end + 1` through the
@@ -654,13 +679,16 @@ kept (no clawback of a benefit already given), and the progress returns to
 is open. `fare_quote` walks the `pending` validations ordered by
 `(created_at, id)`: `percentage` rounds half up, `fixed_amount` is fixed,
 `free_minutes` shortens the stay and re-bills it (lumpy because billing rounds
-up hours), each line capped by the running amount and `max_amount`. The terms
+up hours), each line capped by the running amount, `max_amount` and what the
+customer has not paid online yet (`0179`). The terms
 are snapshotted at validation time. `check_out` stores `gross_amount` (after
 pricing, before benefits) and `fare_adjustments`, marks the lines it used
 `applied` and the rest `forfeited`. A pass holder, a lost ticket and a zero
 benefit forfeit instead of charging. The token is 192 bits and hashed with
 SHA-256 (tokens are high entropy); the PIN is server-generated and bcrypt
 hashed; a wrong PIN is a JSON answer so the attempt counter commits.
+`revoke_merchant_validation` takes the session lock (`for share`) before
+reading the status, so it waits for a check-out and refuses what it applied.
 
 **Shifts.** Sales, cash movements and cash pass payments attach only to the
 actor's open shift (`closed_at is null`), locked `FOR SHARE`; `close_shift`
@@ -671,7 +699,8 @@ shift's lot (`is_lot_admin`).
 
 **Capacity locks.** `check_in`, `enforce_category_capacity` and
 `create_reservation` take `group:<lot>:<category_group(name)>` before
-`category:<id>`.
+`category:<id>`. Holds count until `reserved_until + reservation_grace(lot)`
+for walk-ins, new holds and the occupancy that price rules read.
 
 **Pass renewal.** `renew_monthly_passes` renews active auto-renew passes whose
 `end_date` is before the lot's local today and deactivates only those. A

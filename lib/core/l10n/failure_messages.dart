@@ -62,6 +62,7 @@ extension FailureMessages on AppLocalizations {
     'InvalidCountedCashError' => errorInvalidCountedCash,
     'LostTicketReasonRequired' => lostTicketReasonRequired,
     'LostTicketPassMethodError' => errorLostTicketPassMethod,
+    'InvalidEntryTimeError' => errorInvalidEntryTime,
     'StaleExitTimeError' => errorStaleExitTime,
     'EvidenceNotFoundError' => errorEvidenceNotFound,
     'EvidenceAlreadyUsedError' => errorEvidenceAlreadyUsed,

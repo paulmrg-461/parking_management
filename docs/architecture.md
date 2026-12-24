@@ -232,7 +232,7 @@ sequenceDiagram
 
   C->>FN: session + plate
   FN->>DB: create_session_payment_intent
-  DB->>DB: session_settlement → fare_breakdown + grace rule
+  DB->>DB: session_settlement → fare_quote + grace rule
   DB-->>FN: reference, frozen amount
   FN-->>C: checkout_url (signed)
   C->>W: pay (card/PSE/Nequi)

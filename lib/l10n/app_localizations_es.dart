@@ -481,6 +481,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago';
 
   @override
+  String get errorInvalidEntryTime =>
+      'La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo';
+
+  @override
   String get errorStaleExitTime =>
       'Esta salida se registró sin conexión hace más de 12 horas y no se puede sincronizar; regístrala de nuevo';
 
