@@ -24,6 +24,7 @@ void registerTariffsModule(GetIt sl) {
         sl<TariffRemoteDataSource>(),
         sl<TariffLocalDataSource>(),
         sl<SyncOutbox>(),
+        sl<LotSession>(),
       ),
     )
     ..registerFactory<TariffsCubit>(

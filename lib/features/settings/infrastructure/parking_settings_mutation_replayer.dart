@@ -21,7 +21,8 @@ class ParkingSettingsMutationReplayer extends MutationReplayer {
   @override
   Future<int?> replay(PendingMutation mutation) async {
     final fields = mutation.decodePayload();
-    final lotId = fields.remove('lot_id') as int?;
+    fields.remove('lot_id');
+    final lotId = mutation.lot;
     final saved = await _remote.patch(
       fields,
       lotId: lotId,
@@ -32,11 +33,14 @@ class ParkingSettingsMutationReplayer extends MutationReplayer {
   }
 
   @override
-  Future<void> adoptServer(Map<String, dynamic>? row) async {
+  Future<void> adoptServer(
+    PendingMutation mutation,
+    Map<String, dynamic>? row,
+  ) async {
     if (row == null) {
       return;
     }
     final settings = ParkingSettingsDto.fromJson(row).toDomain();
-    await _local.upsert(settings, lotId: row['lot_id'] as int?);
+    await _local.upsert(settings, lotId: row['lot_id'] as int? ?? mutation.lot);
   }
 }

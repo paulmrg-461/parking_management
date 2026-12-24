@@ -94,13 +94,15 @@ void main() {
           endDate: DateTime(2026, 2),
           amount: 10,
         );
-        await HiveVehicleLocalDataSource().cacheAll([vehicle]);
+        await HiveVehicleLocalDataSource(LotSession()).cacheAll([vehicle]);
         await HiveCategoryLocalDataSource(LotSession()).cacheAll([category]);
         await HiveTariffLocalDataSource(LotSession()).cacheAll([tariff]);
         await HiveMonthlyPassLocalDataSource(LotSession()).cacheAll([pass]);
         await _coldStart();
 
-        expect(await HiveVehicleLocalDataSource().readAll(), [vehicle]);
+        expect(await HiveVehicleLocalDataSource(LotSession()).readAll(), [
+          vehicle,
+        ]);
         expect(await HiveCategoryLocalDataSource(LotSession()).readAll(), [
           category,
         ]);
@@ -114,7 +116,7 @@ void main() {
     );
 
     test('Failure: empty caches read as empty lists, not errors', () async {
-      expect(await HiveVehicleLocalDataSource().readAll(), isEmpty);
+      expect(await HiveVehicleLocalDataSource(LotSession()).readAll(), isEmpty);
       expect(
         await HiveCategoryLocalDataSource(LotSession()).readAll(),
         isEmpty,

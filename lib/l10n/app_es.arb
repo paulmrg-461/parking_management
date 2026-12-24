@@ -246,6 +246,7 @@
   "errorDuplicateOpenSession": "Este vehículo ya está dentro del parqueadero",
   "errorDuplicatePlate": "Ya existe un vehículo con esa placa",
   "errorVehicleNotInLot": "Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.",
+  "errorVehicleDelete": "Los vehículos se comparten entre parqueaderos y conservan su historial, por eso no se eliminan. Descarta este cambio.",
   "errorDuplicateCategory": "Ya existe una categoría con ese nombre",
   "errorDuplicateUsername": "Ese nombre de usuario ya existe",
   "errorLostTicketPassMethod": "Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago",
@@ -687,6 +688,8 @@
   },
   "syncRetry": "Reintentar cambio",
   "syncLegacyOwnerUnknown": "Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.",
+  "syncDeleteUnconfirmed": "No se encontró el registro en el parqueadero actual. Si lo eliminaste en otro parqueadero, cámbiate a ese y reintenta. Si ya no existe, descarta este cambio.",
+  "syncLotUnavailable": "Ya no tienes acceso al parqueadero donde se hizo este cambio. Pide acceso y reintenta, o descártalo.",
   "syncDiscard": "Descartar cambio",
   "syncUnknownError": "Error desconocido",
   "entityVehicle": "Vehículo",
@@ -1974,23 +1977,6 @@
   "vehiclesEmpty": "Aún no hay vehículos registrados",
   "vehicleNew": "Nuevo vehículo",
   "vehicleAddTooltip": "Agregar vehículo",
-  "vehicleDeleteTooltip": "Eliminar vehículo {plate}",
-  "@vehicleDeleteTooltip": {
-    "placeholders": {
-      "plate": {
-        "type": "String"
-      }
-    }
-  },
-  "vehicleDeleteTitle": "¿Eliminar vehículo?",
-  "vehicleDeleteBody": "Se eliminará el vehículo {plate}. Esta acción no se puede deshacer.",
-  "@vehicleDeleteBody": {
-    "placeholders": {
-      "plate": {
-        "type": "String"
-      }
-    }
-  },
   "tariffsTitle": "Tarifas",
   "tariffsEmpty": "Aún no hay tarifas",
   "tariffNew": "Nueva tarifa",

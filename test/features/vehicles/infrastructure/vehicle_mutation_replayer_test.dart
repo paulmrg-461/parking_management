@@ -26,6 +26,7 @@ class _FakeRemote implements VehicleRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     if (error != null) {
       throw error!;
@@ -35,7 +36,8 @@ class _FakeRemote implements VehicleRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async => deletedId = id;
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async =>
+      deletedId = id;
 
   @override
   Future<Vehicle> create(Map<String, dynamic> payload) async =>
@@ -49,7 +51,8 @@ class _FakeLocal implements VehicleLocalDataSource {
   final List<Vehicle> upserted = [];
 
   @override
-  Future<void> upsert(Vehicle vehicle) async => upserted.add(vehicle);
+  Future<void> upsert(Vehicle vehicle, {int? lotId}) async =>
+      upserted.add(vehicle);
 
   @override
   Future<void> cacheAll(List<Vehicle> vehicles) async {}
@@ -58,7 +61,7 @@ class _FakeLocal implements VehicleLocalDataSource {
   Future<List<Vehicle>> readAll() async => const [];
 
   @override
-  Future<void> remove(int id) async {}
+  Future<void> remove(int id, {int? lotId}) async {}
 }
 
 PendingMutation _mutation(MutationOperation op, String? payload) =>
@@ -84,15 +87,24 @@ void main() {
     expect(local.upserted.single.color, 'red');
   });
 
-  test('Success: delete replays the delete', () async {
+  test('Failure: a delete of an older build is refused, not sent', () async {
     final remote = _FakeRemote();
 
-    await VehicleMutationReplayer(
-      remote,
-      _FakeLocal(),
-    ).replay(_mutation(MutationOperation.delete, null));
+    await expectLater(
+      VehicleMutationReplayer(
+        remote,
+        _FakeLocal(),
+      ).replay(_mutation(MutationOperation.delete, null)),
+      throwsA(
+        isA<ValidationFailure>().having(
+          (failure) => failure.code,
+          'code',
+          ClientFailureCodes.vehicleDeleteUnsupported,
+        ),
+      ),
+    );
 
-    expect(remote.deletedId, 1);
+    expect(remote.deletedId, isNull);
   });
 
   test(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/lot/lot_session.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/network/connectivity_service.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
@@ -46,14 +47,14 @@ class _MemoryVehicles implements VehicleLocalDataSource {
   Future<List<Vehicle>> readAll() async => rows.values.toList();
 
   @override
-  Future<void> upsert(Vehicle vehicle) async {
+  Future<void> upsert(Vehicle vehicle, {int? lotId}) async {
     if (vehicle.id != null) {
       rows[vehicle.id!] = vehicle;
     }
   }
 
   @override
-  Future<void> remove(int id) async => rows.remove(id);
+  Future<void> remove(int id, {int? lotId}) async => rows.remove(id);
 }
 
 /// A one-row PostgREST stand-in: it enforces the version filter and reports
@@ -75,6 +76,7 @@ class _Server implements VehicleRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     _ensureOnline();
     if (baseVersion != null && baseVersion != row.version) {
@@ -96,7 +98,7 @@ class _Server implements VehicleRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
     _ensureOnline();
     if (baseVersion != null && baseVersion != row.version) {
       throw VersionConflictFailure(_json(row));
@@ -150,7 +152,7 @@ class _Harness {
     service = SyncService(outbox, connectivity, [
       VehicleMutationReplayer(server, local),
     ]);
-    repository = VehicleRepositoryImpl(server, local, outbox);
+    repository = VehicleRepositoryImpl(server, local, outbox, LotSession());
     status = SyncStatusCubit(
       outbox,
       service.discard,

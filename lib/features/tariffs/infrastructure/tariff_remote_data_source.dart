@@ -14,9 +14,10 @@ abstract class TariffRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   });
 
-  Future<void> delete(int id, {int? baseVersion});
+  Future<void> delete(int id, {int? baseVersion, int? lotId});
 }
 
 class SupabaseTariffRemoteDataSource implements TariffRemoteDataSource {
@@ -51,6 +52,7 @@ class SupabaseTariffRemoteDataSource implements TariffRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     try {
       final row = await updateVersioned(
@@ -59,6 +61,7 @@ class SupabaseTariffRemoteDataSource implements TariffRemoteDataSource {
         payload: payload,
         match: {'id': id},
         baseVersion: baseVersion,
+        lotHeader: lotId,
       );
       return TariffDto.fromJson(row).toDomain();
     } catch (error) {
@@ -67,13 +70,14 @@ class SupabaseTariffRemoteDataSource implements TariffRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
     try {
       await deleteVersioned(
         _client,
         _table,
         match: {'id': id},
         baseVersion: baseVersion,
+        lotHeader: lotId,
       );
     } catch (error) {
       throw mapSupabaseError(error);

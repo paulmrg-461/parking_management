@@ -893,6 +893,12 @@ abstract class AppLocalizations {
   /// **'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.'**
   String get errorVehicleNotInLot;
 
+  /// No description provided for @errorVehicleDelete.
+  ///
+  /// In es, this message translates to:
+  /// **'Los vehículos se comparten entre parqueaderos y conservan su historial, por eso no se eliminan. Descarta este cambio.'**
+  String get errorVehicleDelete;
+
   /// No description provided for @errorDuplicateCategory.
   ///
   /// In es, this message translates to:
@@ -2086,6 +2092,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.'**
   String get syncLegacyOwnerUnknown;
+
+  /// No description provided for @syncDeleteUnconfirmed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se encontró el registro en el parqueadero actual. Si lo eliminaste en otro parqueadero, cámbiate a ese y reintenta. Si ya no existe, descarta este cambio.'**
+  String get syncDeleteUnconfirmed;
+
+  /// No description provided for @syncLotUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya no tienes acceso al parqueadero donde se hizo este cambio. Pide acceso y reintenta, o descártalo.'**
+  String get syncLotUnavailable;
 
   /// No description provided for @syncDiscard.
   ///
@@ -5758,24 +5776,6 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Agregar vehículo'**
   String get vehicleAddTooltip;
-
-  /// No description provided for @vehicleDeleteTooltip.
-  ///
-  /// In es, this message translates to:
-  /// **'Eliminar vehículo {plate}'**
-  String vehicleDeleteTooltip(String plate);
-
-  /// No description provided for @vehicleDeleteTitle.
-  ///
-  /// In es, this message translates to:
-  /// **'¿Eliminar vehículo?'**
-  String get vehicleDeleteTitle;
-
-  /// No description provided for @vehicleDeleteBody.
-  ///
-  /// In es, this message translates to:
-  /// **'Se eliminará el vehículo {plate}. Esta acción no se puede deshacer.'**
-  String vehicleDeleteBody(String plate);
 
   /// No description provided for @tariffsTitle.
   ///

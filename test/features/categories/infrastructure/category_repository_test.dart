@@ -46,6 +46,7 @@ class _FakeRemote implements CategoryRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     sentBaseVersion = baseVersion;
     sentPayload = payload;
@@ -64,7 +65,7 @@ class _FakeRemote implements CategoryRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
     sentBaseVersion = baseVersion;
     if (failWithNetwork) {
       throw const NetworkFailure('offline');
@@ -96,6 +97,7 @@ void main() {
         remote,
         HiveCategoryLocalDataSource(LotSession()),
         outbox,
+        LotSession(),
       );
 
   test('list returns remote categories and caches them', () async {
@@ -108,12 +110,18 @@ void main() {
 
   test('list falls back to the local cache on network failure', () async {
     final local = HiveCategoryLocalDataSource(LotSession());
-    await CategoryRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await CategoryRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = CategoryRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     expect((await offline.list()).single.name, 'carro');
@@ -130,12 +138,18 @@ void main() {
 
   test('update queues the mutation and returns an optimistic result on network failure', () async {
     final local = HiveCategoryLocalDataSource(LotSession());
-    await CategoryRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await CategoryRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = CategoryRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     final result = await offline.update(1, 'camioneta');
@@ -150,12 +164,18 @@ void main() {
 
   test('delete removes the local cache entry and queues the mutation on network failure', () async {
     final local = HiveCategoryLocalDataSource(LotSession());
-    await CategoryRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await CategoryRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = CategoryRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     await offline.delete(1);
@@ -238,11 +258,17 @@ void main() {
 
   test('Success: an offline edit queues the base and the whole row', () async {
     final local = HiveCategoryLocalDataSource(LotSession());
-    await CategoryRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await CategoryRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
     final offline = CategoryRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     await offline.setCapacity(1, 12);
