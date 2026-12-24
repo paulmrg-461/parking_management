@@ -24,6 +24,21 @@ void main() {
     expect(es.failure(failure), 'Ingresa la placa');
   });
 
+  test('Success: a plate outside the lot says how to bring it in', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const failure = ValidationFailure('x', ClientFailureCodes.vehicleNotInLot);
+    expect(
+      es.failure(failure),
+      'Esa placa ya está registrada, pero no en este parqueadero. '
+      'Aparecerá aquí con su primer ingreso o reserva.',
+    );
+    expect(
+      en.failure(failure),
+      'That plate is already registered, but not in this lot. '
+      'It will show here after its first check-in or reservation.',
+    );
+  });
+
   test(
     'Success: the conflict codes are localized in Spanish and English',
     () async {

@@ -152,6 +152,78 @@ void main() {
     });
   });
 
+  group('create', () {
+    const duplicate = {
+      'code': '23505',
+      'message':
+          'duplicate key value violates unique constraint "vehicles_plate_key"',
+    };
+    const payload = {'plate': 'ABC123', 'category_id': 2};
+
+    Matcher failsWith(String code) =>
+        throwsA(isA<ValidationFailure>().having((f) => f.code, 'code', code));
+
+    test('Success: a new plate returns the vehicle', () async {
+      final harness = _harness(status: 201);
+
+      final vehicle = await harness.remote.create(payload);
+
+      expect(vehicle.id, 7);
+      expect(harness.sent.single.method, 'POST');
+      expect(jsonDecode(harness.sent.single.body), payload);
+    });
+
+    test('Failure: a plate the lot can read is a duplicate', () async {
+      final harness = _scripted([
+        (409, duplicate, const {}),
+        (200, [_row], const {}),
+      ]);
+
+      await expectLater(
+        harness.remote.create(payload),
+        failsWith('DuplicatePlateError'),
+      );
+      expect(harness.sent.last.url.queryParameters['plate'], 'eq.ABC123');
+    });
+
+    test('Security: a plate the lot cannot read is not in this lot', () async {
+      final harness = _scripted([
+        (409, duplicate, const {}),
+        (200, const <Object>[], const {}),
+      ]);
+
+      await expectLater(
+        harness.remote.create(payload),
+        failsWith(ClientFailureCodes.vehicleNotInLot),
+      );
+    });
+
+    test('Failure: a failed lookup keeps the first answer', () async {
+      final harness = _scripted([
+        (409, duplicate, const {}),
+        (400, {'code': 'P0001', 'message': 'LotRequiredError'}, const {}),
+      ]);
+
+      await expectLater(
+        harness.remote.create(payload),
+        failsWith('DuplicatePlateError'),
+      );
+    });
+
+    test('Failure: another refusal is not looked up', () async {
+      final harness = _harness(
+        status: 403,
+        body: {'code': '42501', 'message': 'row-level security'},
+      );
+
+      await expectLater(
+        harness.remote.create(payload),
+        failsWith('PermissionDeniedError'),
+      );
+      expect(harness.sent, hasLength(1));
+    });
+  });
+
   test('Success: update goes through the lot-scoped RPC', () async {
     final harness = _harness();
     final vehicle = await harness.remote.update(7, {

@@ -887,6 +887,12 @@ abstract class AppLocalizations {
   /// **'Ya existe un vehículo con esa placa'**
   String get errorDuplicatePlate;
 
+  /// No description provided for @errorVehicleNotInLot.
+  ///
+  /// In es, this message translates to:
+  /// **'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.'**
+  String get errorVehicleNotInLot;
+
   /// No description provided for @errorDuplicateCategory.
   ///
   /// In es, this message translates to:

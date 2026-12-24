@@ -471,6 +471,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorDuplicatePlate => 'Ya existe un vehículo con esa placa';
 
   @override
+  String get errorVehicleNotInLot =>
+      'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.';
+
+  @override
   String get errorDuplicateCategory => 'Ya existe una categoría con ese nombre';
 
   @override

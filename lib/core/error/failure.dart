@@ -88,5 +88,8 @@ abstract final class ClientFailureCodes {
   static const pendingSyncCheckOut = 'PendingSyncCheckOut';
   static const missingPendingPhoto = 'MissingPendingPhoto';
   static const conflictPending = 'ConflictPendingError';
+
+  /// The plate exists, but this lot has never served it.
+  static const vehicleNotInLot = 'VehicleNotInLotError';
   static const unexpected = 'UnexpectedError';
 }

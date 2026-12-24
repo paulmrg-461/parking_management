@@ -245,6 +245,7 @@
   "errorMissingHourlyTariff": "La categoría no tiene tarifa por hora configurada",
   "errorDuplicateOpenSession": "Este vehículo ya está dentro del parqueadero",
   "errorDuplicatePlate": "Ya existe un vehículo con esa placa",
+  "errorVehicleNotInLot": "Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.",
   "errorDuplicateCategory": "Ya existe una categoría con ese nombre",
   "errorDuplicateUsername": "Ese nombre de usuario ya existe",
   "errorLostTicketPassMethod": "Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago",

@@ -241,6 +241,7 @@ extension FailureMessages on AppLocalizations {
     ClientFailureCodes.tooManyPhotos => errorTooManyPhotos,
     ClientFailureCodes.pendingSyncCheckOut => errorPendingSyncCheckOut,
     ClientFailureCodes.missingPendingPhoto => errorMissingPendingPhoto,
+    ClientFailureCodes.vehicleNotInLot => errorVehicleNotInLot,
     ClientFailureCodes.unexpected => errorUnknown,
     _ => null,
   };

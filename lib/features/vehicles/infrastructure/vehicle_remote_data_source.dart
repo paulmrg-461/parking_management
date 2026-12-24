@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/error/failure.dart';
 import '../../../core/network/supabase_error_mapper.dart';
 import '../../../core/network/versioned_write.dart';
 import '../../../core/pagination/paged_result.dart';
@@ -133,7 +134,27 @@ class SupabaseVehicleRemoteDataSource implements VehicleRemoteDataSource {
       final row = await _client.from(_table).insert(payload).select().single();
       return VehicleDto.fromJson(row).toDomain();
     } catch (error) {
-      throw mapSupabaseError(error);
+      final failure = mapSupabaseError(error);
+      throw failure.code == 'DuplicatePlateError'
+          ? await _explainDuplicate(failure, payload['plate'] as String)
+          : failure;
+    }
+  }
+
+  /// Plates are global: the duplicate may be a vehicle this lot cannot read.
+  /// "Already exists" would send the admin to look for it in a list that does
+  /// not show it, so say how the plate gets there instead.
+  Future<Failure> _explainDuplicate(Failure duplicate, String plate) async {
+    try {
+      final readable = await list(plate: plate);
+      return readable.isEmpty
+          ? ValidationFailure(
+              duplicate.message,
+              ClientFailureCodes.vehicleNotInLot,
+            )
+          : duplicate;
+    } on Failure {
+      return duplicate;
     }
   }
 
