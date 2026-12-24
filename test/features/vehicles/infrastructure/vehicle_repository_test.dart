@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/lot/lot_session.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/core/sync/pending_mutation.dart';
 import 'package:hive_ce/hive_ce.dart';
@@ -61,6 +62,7 @@ class _FakeRemote implements VehicleRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     sentBaseVersion = baseVersion;
     final error = conflict;
@@ -82,7 +84,7 @@ class _FakeRemote implements VehicleRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
     sentBaseVersion = baseVersion;
     final error = conflict;
     if (error != null) {
@@ -113,8 +115,12 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  VehicleRepositoryImpl repository(_FakeRemote remote) =>
-      VehicleRepositoryImpl(remote, HiveVehicleLocalDataSource(), outbox);
+  VehicleRepositoryImpl repository(_FakeRemote remote) => VehicleRepositoryImpl(
+    remote,
+    HiveVehicleLocalDataSource(LotSession()),
+    outbox,
+    LotSession(),
+  );
 
   test('list returns remote vehicles and caches them', () async {
     final result = await repository(_FakeRemote()).list();
@@ -123,39 +129,57 @@ void main() {
   });
 
   test('list falls back to the local cache on network failure', () async {
-    final local = HiveVehicleLocalDataSource();
-    await VehicleRepositoryImpl(_FakeRemote(), local, outbox).list();
+    final local = HiveVehicleLocalDataSource(LotSession());
+    await VehicleRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     expect((await offline.list()).single.plate, 'ABC123');
   });
 
   test('findByPlate falls back to cache on network failure', () async {
-    final local = HiveVehicleLocalDataSource();
-    await VehicleRepositoryImpl(_FakeRemote(), local, outbox).list();
+    final local = HiveVehicleLocalDataSource(LotSession());
+    await VehicleRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     expect((await offline.findByPlate('ABC123'))?.plate, 'ABC123');
   });
 
   test('update queues the mutation and returns an optimistic result on network failure', () async {
-    final local = HiveVehicleLocalDataSource();
-    await VehicleRepositoryImpl(_FakeRemote(), local, outbox).list();
+    final local = HiveVehicleLocalDataSource(LotSession());
+    await VehicleRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     final result = await offline.update(
@@ -172,13 +196,19 @@ void main() {
   });
 
   test('Success: owner details update optimistically while offline', () async {
-    final local = HiveVehicleLocalDataSource();
-    await VehicleRepositoryImpl(_FakeRemote(), local, outbox).list();
+    final local = HiveVehicleLocalDataSource(LotSession());
+    await VehicleRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     final result = await offline.update(
@@ -195,7 +225,7 @@ void main() {
   });
 
   test('Security: an empty owner value clears it while offline', () async {
-    final local = HiveVehicleLocalDataSource();
+    final local = HiveVehicleLocalDataSource(LotSession());
     final remote = _FakeRemote(
       vehicles: const [
         Vehicle(
@@ -207,12 +237,13 @@ void main() {
         ),
       ],
     );
-    await VehicleRepositoryImpl(remote, local, outbox).list();
+    await VehicleRepositoryImpl(remote, local, outbox, LotSession()).list();
 
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     final result = await offline.update(
@@ -225,13 +256,19 @@ void main() {
   });
 
   test('delete removes the local cache entry and queues the mutation on network failure', () async {
-    final local = HiveVehicleLocalDataSource();
-    await VehicleRepositoryImpl(_FakeRemote(), local, outbox).list();
+    final local = HiveVehicleLocalDataSource(LotSession());
+    await VehicleRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     await offline.delete(1);
@@ -246,18 +283,20 @@ void main() {
   test(
     'Success: offline findByPlate normalizes cached plates (spaces/lowercase)',
     () async {
-      final local = HiveVehicleLocalDataSource();
+      final local = HiveVehicleLocalDataSource(LotSession());
       await VehicleRepositoryImpl(
         _FakeRemote(
           vehicles: const [Vehicle(id: 7, plate: 'abc 123', categoryId: 1)],
         ),
         local,
         outbox,
+        LotSession(),
       ).list();
       final offline = VehicleRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         local,
         outbox,
+        LotSession(),
       );
 
       expect((await offline.findByPlate(' Abc123 '))?.id, 7);
@@ -265,11 +304,12 @@ void main() {
   );
 
   test('Failure: offline update of an uncached vehicle rethrows and queues nothing', () async {
-    final local = HiveVehicleLocalDataSource();
+    final local = HiveVehicleLocalDataSource(LotSession());
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     await expectLater(
@@ -280,11 +320,12 @@ void main() {
   });
 
   test('Security: offline update never invents a blank plate/category in the cache', () async {
-    final local = HiveVehicleLocalDataSource();
+    final local = HiveVehicleLocalDataSource(LotSession());
     final offline = VehicleRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     await expectLater(
@@ -304,11 +345,12 @@ void main() {
     test(
       'Success: returns the remote page and keeps earlier pages cached',
       () async {
-        final local = HiveVehicleLocalDataSource();
+        final local = HiveVehicleLocalDataSource(LotSession());
         final repo = VehicleRepositoryImpl(
           _FakeRemote(vehicles: three),
           local,
           outbox,
+          LotSession(),
         );
 
         final first = await repo.listPage(offset: 0, limit: 2);
@@ -321,12 +363,13 @@ void main() {
     );
 
     test('Failure: offline pages are sliced from the cache', () async {
-      final local = HiveVehicleLocalDataSource();
+      final local = HiveVehicleLocalDataSource(LotSession());
       await local.cacheAll(three);
       final repo = VehicleRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         local,
         outbox,
+        LotSession(),
       );
 
       final page = await repo.listPage(offset: 2, limit: 2);
@@ -338,12 +381,13 @@ void main() {
     test(
       'Security: offline total is the cache size, so paging terminates',
       () async {
-        final local = HiveVehicleLocalDataSource();
+        final local = HiveVehicleLocalDataSource(LotSession());
         await local.cacheAll(three);
         final repo = VehicleRepositoryImpl(
           _FakeRemote(failWithNetwork: true),
           local,
           outbox,
+          LotSession(),
         );
 
         final page = await repo.listPage(offset: 0, limit: 50);
@@ -356,13 +400,13 @@ void main() {
   test(
     'Success: an online update sends the cached version as its base',
     () async {
-      final local = HiveVehicleLocalDataSource();
+      final local = HiveVehicleLocalDataSource(LotSession());
       final remote = _FakeRemote(
         vehicles: const [
           Vehicle(id: 1, plate: 'ABC123', categoryId: 1, version: 7),
         ],
       );
-      final repo = VehicleRepositoryImpl(remote, local, outbox);
+      final repo = VehicleRepositoryImpl(remote, local, outbox, LotSession());
       await repo.list();
 
       await repo.update(const UpdateVehicleCommand(id: 1, color: 'blue'));
@@ -372,7 +416,7 @@ void main() {
   );
 
   test('Failure: a conflict is parked and rethrown', () async {
-    final local = HiveVehicleLocalDataSource();
+    final local = HiveVehicleLocalDataSource(LotSession());
     final remote =
         _FakeRemote(
             vehicles: const [
@@ -386,7 +430,7 @@ void main() {
             'color': 'green',
             'version': 9,
           });
-    final repo = VehicleRepositoryImpl(remote, local, outbox);
+    final repo = VehicleRepositoryImpl(remote, local, outbox, LotSession());
     await repo.list();
 
     await expectLater(
@@ -402,13 +446,13 @@ void main() {
   test(
     'Security: an edit is refused while its conflict is unresolved',
     () async {
-      final local = HiveVehicleLocalDataSource();
+      final local = HiveVehicleLocalDataSource(LotSession());
       final remote = _FakeRemote(
         vehicles: const [
           Vehicle(id: 1, plate: 'ABC123', categoryId: 1, version: 7),
         ],
       )..conflict = VersionConflictFailure({'id': 1, 'version': 9});
-      final repo = VehicleRepositoryImpl(remote, local, outbox);
+      final repo = VehicleRepositoryImpl(remote, local, outbox, LotSession());
       await repo.list();
       await expectLater(
         repo.update(const UpdateVehicleCommand(id: 1, color: 'blue')),
@@ -431,7 +475,7 @@ void main() {
   test(
     'Success: an offline edit stores the base version and the snapshot',
     () async {
-      final local = HiveVehicleLocalDataSource();
+      final local = HiveVehicleLocalDataSource(LotSession());
       await VehicleRepositoryImpl(
         _FakeRemote(
           vehicles: const [
@@ -440,12 +484,14 @@ void main() {
         ),
         local,
         outbox,
+        LotSession(),
       ).list();
 
       await VehicleRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         local,
         outbox,
+        LotSession(),
       ).update(const UpdateVehicleCommand(id: 1, color: 'blue'));
 
       final entry = outbox.enqueued.single;

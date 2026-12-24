@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/error/failure.dart';
+import '../../../core/lot/lot_session.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../domain/commands/create_tariff_command.dart';
@@ -11,11 +12,12 @@ import 'tariff_local_data_source.dart';
 import 'tariff_remote_data_source.dart';
 
 class TariffRepositoryImpl implements TariffRepository {
-  TariffRepositoryImpl(this._remote, this._local, this._outbox);
+  TariffRepositoryImpl(this._remote, this._local, this._outbox, this._lots);
 
   final TariffRemoteDataSource _remote;
   final TariffLocalDataSource _local;
   final SyncOutbox _outbox;
+  final LotSession _lots;
 
   @override
   Future<List<Tariff>> list() async {
@@ -36,6 +38,7 @@ class TariffRepositoryImpl implements TariffRepository {
   @override
   Future<Tariff> update(UpdateTariffCommand command) async {
     final payload = _toUpdatePayload(command);
+    final lotId = _lots.activeLotId;
     final cached = await _cachedById(command.id);
     await _guardPendingConflict(command.id);
     final base = command.baseVersion ?? cached?.version;
@@ -44,14 +47,15 @@ class TariffRepositoryImpl implements TariffRepository {
         command.id,
         payload,
         baseVersion: (base ?? 0) > 0 ? base : null,
+        lotId: lotId,
       );
-      await _local.upsert(updated);
+      await _local.upsert(updated, lotId: lotId);
       return updated;
     } on VersionConflictFailure catch (failure) {
-      await _parkConflict(command.id, payload, cached, failure);
+      await _parkConflict(command.id, payload, cached, failure, lotId);
       rethrow;
     } on NetworkFailure {
-      final optimistic = await _applyUpdate(command);
+      final optimistic = await _applyUpdate(command, lotId);
       if (optimistic == null) {
         rethrow;
       }
@@ -62,6 +66,7 @@ class TariffRepositoryImpl implements TariffRepository {
           entityId: command.id,
           payloadJson: jsonEncode(payload),
           enqueuedAt: DateTime.now(),
+          lotId: lotId,
           baseVersion: (base ?? 0) > 0 ? base : null,
           baseSnapshotJson: cached == null ? null : jsonEncode(_toRow(cached)),
         ),
@@ -72,17 +77,22 @@ class TariffRepositoryImpl implements TariffRepository {
 
   @override
   Future<void> delete(int id) async {
+    final lotId = _lots.activeLotId;
     final cached = await _cachedById(id);
     await _guardPendingConflict(id);
     final base = cached?.version;
     try {
-      await _remote.delete(id, baseVersion: (base ?? 0) > 0 ? base : null);
-      await _local.remove(id);
+      await _remote.delete(
+        id,
+        baseVersion: (base ?? 0) > 0 ? base : null,
+        lotId: lotId,
+      );
+      await _local.remove(id, lotId: lotId);
     } on VersionConflictFailure catch (failure) {
-      await _parkConflict(id, null, cached, failure);
+      await _parkConflict(id, null, cached, failure, lotId);
       rethrow;
     } on NetworkFailure {
-      await _local.remove(id);
+      await _local.remove(id, lotId: lotId);
       await _outbox.enqueue(
         PendingMutation(
           entityType: MutationEntity.tariff,
@@ -90,6 +100,7 @@ class TariffRepositoryImpl implements TariffRepository {
           entityId: id,
           payloadJson: null,
           enqueuedAt: DateTime.now(),
+          lotId: lotId,
           baseVersion: (base ?? 0) > 0 ? base : null,
           baseSnapshotJson: cached == null ? null : jsonEncode(_toRow(cached)),
         ),
@@ -116,6 +127,7 @@ class TariffRepositoryImpl implements TariffRepository {
     Map<String, dynamic>? payload,
     Tariff? cached,
     VersionConflictFailure failure,
+    int? lotId,
   ) async {
     final entry = PendingMutation(
       entityType: MutationEntity.tariff,
@@ -125,6 +137,7 @@ class TariffRepositoryImpl implements TariffRepository {
       entityId: id,
       payloadJson: payload == null ? null : jsonEncode(payload),
       enqueuedAt: DateTime.now(),
+      lotId: lotId,
       baseVersion: cached?.version,
       baseSnapshotJson: cached == null ? null : jsonEncode(_toRow(cached)),
     );
@@ -151,7 +164,7 @@ class TariffRepositoryImpl implements TariffRepository {
   /// (mirroring the backend's patch-merge shape) so the caller can show an
   /// optimistic result while offline. Returns `null` when the tariff is not
   /// cached: category/type/amount are required and must never be invented.
-  Future<Tariff?> _applyUpdate(UpdateTariffCommand command) async {
+  Future<Tariff?> _applyUpdate(UpdateTariffCommand command, int? lotId) async {
     final existing = await _cachedById(command.id);
     if (existing == null) {
       return null;
@@ -166,7 +179,7 @@ class TariffRepositoryImpl implements TariffRepository {
       active: command.active ?? existing.active,
       version: existing.version,
     );
-    await _local.upsert(merged);
+    await _local.upsert(merged, lotId: lotId);
     return merged;
   }
 

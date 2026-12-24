@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+
 import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/lot/lot_session.dart';
@@ -9,9 +10,10 @@ abstract class TariffLocalDataSource {
 
   Future<List<Tariff>> readAll();
 
-  Future<void> upsert(Tariff tariff);
+  /// Caches [tariff] for [lotId] (the active lot when `null`).
+  Future<void> upsert(Tariff tariff, {int? lotId});
 
-  Future<void> remove(int id);
+  Future<void> remove(int id, {int? lotId});
 }
 
 class HiveTariffLocalDataSource implements TariffLocalDataSource {
@@ -23,7 +25,7 @@ class HiveTariffLocalDataSource implements TariffLocalDataSource {
 
   int get _lotId => _lots.activeLotId ?? 1;
 
-  String _key(int id) => '${_lotId}_$id';
+  String _key(int id, [int? lotId]) => '${lotId ?? _lotId}_$id';
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
@@ -57,18 +59,18 @@ class HiveTariffLocalDataSource implements TariffLocalDataSource {
   }
 
   @override
-  Future<void> upsert(Tariff tariff) async {
+  Future<void> upsert(Tariff tariff, {int? lotId}) async {
     final id = tariff.id;
     if (id == null) {
       return;
     }
     final box = await _box();
-    await box.put(_key(id), tariff);
+    await box.put(_key(id, lotId), tariff);
   }
 
   @override
-  Future<void> remove(int id) async {
+  Future<void> remove(int id, {int? lotId}) async {
     final box = await _box();
-    await box.delete(_key(id));
+    await box.delete(_key(id, lotId));
   }
 }

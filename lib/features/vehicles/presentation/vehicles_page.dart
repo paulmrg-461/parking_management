@@ -10,7 +10,6 @@ import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_view.dart';
-import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/filter_bar.dart';
 import '../../../core/widgets/list_page_scaffold.dart';
@@ -239,14 +238,16 @@ class _VehicleTile extends StatelessWidget {
     final categories = state is VehiclesLoaded
         ? state.categories
         : const <Category>[];
-    unawaited(showDialog<void>(
-      context: context,
-      builder: (_) => EditVehicleDialog(
-        existing: vehicle,
-        categories: categories,
-        onSave: cubit.update,
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => EditVehicleDialog(
+          existing: vehicle,
+          categories: categories,
+          onSave: cubit.update,
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -273,33 +274,9 @@ class _VehicleTile extends StatelessWidget {
               tooltip: l10n.vehicleEditTooltip(vehicle.plate),
               onPressed: vehicle.id == null ? null : () => _edit(context),
             ),
-            AppIconButton(
-              icon: Icons.delete_outline,
-              tooltip: l10n.vehicleDeleteTooltip(vehicle.plate),
-              onPressed: vehicle.id == null
-                  ? null
-                  : () => _confirmDelete(context),
-            ),
           ],
         ),
       ),
     );
-  }
-
-  Future<void> _confirmDelete(BuildContext context) async {
-    final cubit = context.read<VehiclesCubit>();
-    final l10n = context.l10n;
-    final confirmed = await ConfirmDialog.show(
-      context,
-      ConfirmDialog(
-        title: l10n.vehicleDeleteTitle,
-        body: l10n.vehicleDeleteBody(vehicle.plate),
-        confirmLabel: l10n.actionDelete,
-        destructive: true,
-      ),
-    );
-    if (confirmed) {
-      await cubit.delete(vehicle.id!);
-    }
   }
 }

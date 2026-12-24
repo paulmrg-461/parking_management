@@ -23,6 +23,7 @@ void registerCategoriesModule(GetIt sl) {
         sl<CategoryRemoteDataSource>(),
         sl<CategoryLocalDataSource>(),
         sl<SyncOutbox>(),
+        sl<LotSession>(),
       ),
     )
     ..registerFactory<CategoriesCubit>(
