@@ -18687,8 +18687,8 @@ begin
         'public.notify_expiring_monthly_passes()',
         'public.notify_overstays()',
         'public.purge_expired_idempotency()',
-        'public.replay_idempotent(text, integer, text)',
-        'public.remember_idempotent(text, integer, text, integer, jsonb)',
+        'public.replay_idempotent(text, integer, text, text)',
+        'public.remember_idempotent(text, integer, text, integer, jsonb, text)',
         'public.reservation_capacity_check(integer, integer, text)',
         'public.spot_target_capacity(integer, text)'
     ] loop
@@ -19736,8 +19736,8 @@ begin
             raise exception 'idm: wrong grants on %', fn;
         end if;
     end loop;
-    if has_function_privilege('authenticated', 'public.claim_idempotent(text,integer,text)', 'execute')
-       or has_function_privilege('anon', 'public.claim_idempotent(text,integer,text)', 'execute') then
+    if has_function_privilege('authenticated', 'public.claim_idempotent(text,integer,text,text)', 'execute')
+       or has_function_privilege('anon', 'public.claim_idempotent(text,integer,text,text)', 'execute') then
         raise exception 'idm: a browser can probe the idempotency store';
     end if;
     if (select count(*) from pg_proc p
@@ -21605,6 +21605,132 @@ begin
          where u.auth_user_id = uid and l.code = 'INIT2'
     ) then
         raise exception 'claimed: an existing membership was dropped';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- An idempotency key is bound to its payload (0174-0176).
+-- ===========================================================================
+reset role;
+set local request.headers = '{"x-lot-id":"1"}';
+set local request.jwt.claim.sub = '';
+
+-- Runs p_sql and expects the key to be refused because the payload changed.
+create function pg_temp.expect_reused(p_label text, p_sql text)
+returns void
+language plpgsql
+as $$
+begin
+    begin
+        execute p_sql;
+    exception when others then
+        if sqlerrm = 'IdempotencyKeyReusedError' then
+            return;
+        end if;
+        raise exception 'idhash: % raised % instead', p_label, sqlerrm;
+    end;
+    raise exception 'idhash: % replayed a changed payload', p_label;
+end;
+$$;
+
+-- Runs p_sql and expects the first response back.
+create function pg_temp.expect_replay(p_label text, p_first jsonb, p_sql text)
+returns void
+language plpgsql
+as $$
+declare
+    again jsonb;
+begin
+    execute p_sql into again;
+    if p_first is null or again is distinct from p_first then
+        raise exception 'idhash: % did not replay: % vs %', p_label, p_first, again;
+    end if;
+end;
+$$;
+grant execute on function pg_temp.expect_reused(text, text),
+    pg_temp.expect_replay(text, jsonb, text) to authenticated;
+
+do $$
+declare
+    actor integer;
+    category integer;
+    vehicle integer;
+    session integer;
+    merchant integer;
+    pass bigint;
+    payment bigint;
+begin
+    insert into public.users (auth_user_id, username, display_name, role)
+    values ('00000000-0000-0000-0000-0000000000f7', 'idhash', 'Id hash', 'operator')
+    returning id into actor;
+    insert into public.lot_members (user_id, lot_id, role)
+    values (actor, 1, 'admin')
+    on conflict (user_id, lot_id) do update set role = 'admin';
+    update public.parking_settings set merchant_max_per_session = 5 where lot_id = 1;
+
+    insert into public.categories (name, lot_id) values ('idhash', 1)
+    returning id into category;
+    insert into public.tariffs (category_id, type, amount, active, lot_id)
+    values (category, 'hourly', 3000, true, 1);
+    insert into public.vehicles (plate, category_id) values ('IDHMER', category)
+    returning id into vehicle;
+    insert into public.parking_sessions (vehicle_id, operator_id, lot_id, status, entry_time)
+    values (vehicle, actor, 1, 'open', now() - interval '1 hour')
+    returning id into session;
+    insert into public.merchants (lot_id, name, benefit_kind, benefit_value)
+    values (1, 'Idhash Cafe', 'free_minutes', 30)
+    returning id into merchant;
+    insert into public.vehicles (plate, category_id) values ('IDHPAS', category)
+    returning id into vehicle;
+    insert into public.monthly_passes (vehicle_id, start_date, end_date, amount, lot_id)
+    values (vehicle, current_date, current_date + 29, 90000, 1)
+    returning id into pass;
+    update public.monthly_pass_payments
+       set payment_method = 'card', status = 'pending'
+     where monthly_pass_id = pass
+    returning id into payment;
+
+    perform set_config('test.idh_category', category::text, true);
+    perform set_config('test.idh_session', session::text, true);
+    perform set_config('test.idh_merchant', merchant::text, true);
+    perform set_config('test.idh_payment', payment::text, true);
+end $$;
+
+-- Helpers: only two known, different hashes are a mismatch.
+do $$
+declare
+    actor integer := (select id from public.users where username = 'idhash');
+    stored jsonb := '{"ok": true}';
+begin
+    perform public.remember_idempotent('idh-help-0001', actor, 'rpc/x', 200, stored, 'aaa');
+    perform public.remember_idempotent('idh-help-0002', actor, 'rpc/x', 200, stored);
+    if public.claim_idempotent('idh-help-0001', actor, 'rpc/x', 'aaa') is distinct from stored
+       or public.claim_idempotent('idh-help-0001', actor, 'rpc/x') is distinct from stored
+       or public.claim_idempotent('idh-help-0002', actor, 'rpc/x', 'bbb') is distinct from stored
+       or public.claim_idempotent('idh-help-0002', actor, 'rpc/x') is distinct from stored
+       or public.replay_idempotent('idh-help-0001', actor, 'rpc/x') is distinct from stored then
+        raise exception 'idhash: a call that must replay did not';
+    end if;
+    if public.claim_idempotent('idh-help-none', actor, 'rpc/x', 'aaa') is not null then
+        raise exception 'idhash: an unknown key replayed something';
+    end if;
+    perform pg_temp.expect_reused('claim', format(
+        'select public.claim_idempotent(%L, %s, %L, %L)', 'idh-help-0001', actor, 'rpc/x', 'bbb'));
+    perform pg_temp.expect_reused('replay', format(
+        'select public.replay_idempotent(%L, %s, %L, %L)', 'idh-help-0001', actor, 'rpc/x', 'bbb'));
+    -- Security: the owner check answers first, so a stranger learns nothing
+    -- about the payload.
+    begin
+        perform public.claim_idempotent('idh-help-0001', actor + 1, 'rpc/x', 'bbb');
+        raise exception 'idhash: another user replayed a response';
+    exception when others then
+        if sqlerrm <> 'IdempotencyKeyInUseError' then raise; end if;
+    end;
+    if (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('claim_idempotent', 'replay_idempotent',
+                             'remember_idempotent')) <> 3 then
+        raise exception 'idhash: an idempotency helper has more than one overload';
     end if;
 end $$;
 rollback;
