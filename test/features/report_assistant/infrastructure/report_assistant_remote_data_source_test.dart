@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,11 @@ Stream<List<int>> _sse(List<String> blocks) async* {
 
 void main() {
   test('status maps configured and budget', () async {
-    final remote = SupabaseReportAssistantRemoteDataSource((name, body, {headers}) async {
+    final remote = SupabaseReportAssistantRemoteDataSource((
+      name,
+      body, {
+      headers,
+    }) async {
       expect(name, 'report-assistant');
       expect(body['mode'], 'status');
       return {
@@ -35,7 +40,11 @@ void main() {
 
   test('ask sends the question, locale and capped history', () async {
     Map<String, dynamic>? sent;
-    final remote = SupabaseReportAssistantRemoteDataSource((name, body, {headers}) async {
+    final remote = SupabaseReportAssistantRemoteDataSource((
+      name,
+      body, {
+      headers,
+    }) async {
       sent = body;
       expect(headers?['Accept'], 'text/event-stream');
       return _sse([
@@ -45,11 +54,7 @@ void main() {
     });
     final history = [
       for (var index = 0; index < 7; index++)
-        AssistantTurn(
-          id: index,
-          question: 'q$index',
-          answer: sampleAnswer(),
-        ),
+        AssistantTurn(id: index, question: 'q$index', answer: sampleAnswer()),
     ];
     final events = await remote
         .ask(const AssistantQuestion(text: '¿Cuánto?'), history)
@@ -61,14 +66,37 @@ void main() {
     expect(events.whereType<AssistantDone>(), hasLength(1));
   });
 
+  test('cancelling an ask stops the response bytes', () async {
+    var stopped = false;
+    final response = StreamController<List<int>>(
+      onCancel: () => stopped = true,
+    );
+    addTearDown(response.close);
+    final remote = SupabaseReportAssistantRemoteDataSource(
+      (name, body, {headers}) async => response.stream,
+    );
+    final subscription = remote
+        .ask(const AssistantQuestion(text: 'q'), const [])
+        .listen((_) {});
+    response.add(utf8.encode('event: started\ndata: {"request_id": 7}\n\n'));
+    await pumpEventQueue();
+
+    unawaited(subscription.cancel());
+    await pumpEventQueue();
+
+    expect(stopped, isTrue);
+  });
+
   test('ask supports the JSON fallback', () async {
-    final remote = SupabaseReportAssistantRemoteDataSource((name, body, {headers}) async => {
-      'answer': {
-        'status': 'answered',
-        'headline': 'x',
-        'figures': <Object>[],
+    final remote = SupabaseReportAssistantRemoteDataSource(
+      (name, body, {headers}) async => {
+        'answer': {
+          'status': 'answered',
+          'headline': 'x',
+          'figures': <Object>[],
+        },
       },
-    });
+    );
     final events = await remote
         .ask(const AssistantQuestion(text: 'q'), const [])
         .toList();
@@ -77,7 +105,11 @@ void main() {
   });
 
   test('a typed FunctionException becomes a ValidationFailure', () async {
-    final remote = SupabaseReportAssistantRemoteDataSource((name, body, {headers}) async {
+    final remote = SupabaseReportAssistantRemoteDataSource((
+      name,
+      body, {
+      headers,
+    }) async {
       throw const FunctionException(
         status: 429,
         details: {'message': 'AiBudgetExceededError'},
@@ -96,13 +128,14 @@ void main() {
   });
 
   test('a socket error becomes a NetworkFailure', () async {
-    final remote = SupabaseReportAssistantRemoteDataSource((name, body, {headers}) async {
+    final remote = SupabaseReportAssistantRemoteDataSource((
+      name,
+      body, {
+      headers,
+    }) async {
       throw Exception('offline');
     });
-    expect(
-      () => remote.status(),
-      throwsA(isA<NetworkFailure>()),
-    );
+    expect(() => remote.status(), throwsA(isA<NetworkFailure>()));
   });
 
   test('the repository delegates', () async {
@@ -122,6 +155,8 @@ class _Remote implements ReportAssistantRemoteDataSource {
   Future<AssistantStatus> status() => fake.status();
 
   @override
-  Stream<AssistantEvent> ask(AssistantQuestion question, List<AssistantTurn> history) =>
-      fake.ask(question, history);
+  Stream<AssistantEvent> ask(
+    AssistantQuestion question,
+    List<AssistantTurn> history,
+  ) => fake.ask(question, history);
 }

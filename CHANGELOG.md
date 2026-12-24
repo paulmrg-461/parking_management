@@ -45,6 +45,15 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   public waitlist and online payments).
 - **Active lot**: a lot picked while a creation or a reload ran stays active on
   screen, matching the `x-lot-id` that requests carry.
+- **Report assistant and pass list (`ARC-14`)**: cancelling, clearing the chat
+  or leaving the page during a question stops listening to its stream, so no
+  late answer lands and the next question works at once; the response is closed
+  right away instead of at its next event. A question whose stream ends or
+  breaks without an answer fails with a retry instead of loading forever, a
+  successful retry clears the old error, and accented characters split between
+  two network chunks are no longer garbled. After a write the
+  monthly passes keep their order and vehicle filter, and the plates and prices
+  are refreshed with them.
 - **Partial rollbacks**: a failed move of a bay or a failed "mark as read" only
   reverts itself. Barrier and gate polls no longer repeat the last error.
 

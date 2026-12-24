@@ -9,6 +9,7 @@ import 'package:parking_management/features/invoicing/domain/entities/fiscal_set
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/create_monthly_pass_command.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/update_monthly_pass_command.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass.dart';
 import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass_payment.dart';
 import 'package:parking_management/features/monthly_passes/domain/entities/pass_renewal_offer_summary.dart';
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
@@ -286,6 +287,86 @@ void main() {
       expect(loaded().offers[1]?.status, 'open');
     },
   );
+
+  group('refresh after a write', () {
+    MonthlyPass passOf(int id, {int vehicleId = 1, required int endsIn}) {
+      final now = DateTime.now();
+      return MonthlyPass(
+        id: id,
+        vehicleId: vehicleId,
+        startDate: DateTime(now.year, now.month, now.day - 90),
+        endDate: DateTime(now.year, now.month, now.day + endsIn),
+        amount: 1000,
+      );
+    }
+
+    List<int?> ids() => [for (final pass in loaded().monthlyPasses) pass.id];
+
+    Future<void> write() =>
+        cubit.update(const UpdateMonthlyPassCommand(id: 1, amount: 2000));
+
+    test('Success: keeps the order of the first load', () async {
+      repository.passes = [
+        passOf(1, endsIn: -10),
+        passOf(2, endsIn: 20),
+        passOf(3, endsIn: 5),
+      ];
+      await cubit.load();
+      expect(ids(), [3, 2, 1]);
+
+      await write();
+
+      expect(ids(), [3, 2, 1]);
+    });
+
+    test('Security: keeps the vehicle filter of the last load', () async {
+      repository.passes = [
+        passOf(1, endsIn: 20),
+        passOf(2, vehicleId: 2, endsIn: 5),
+      ];
+      await cubit.load(vehicleId: 1);
+      expect(ids(), [1]);
+
+      await write();
+      expect(ids(), [1]);
+
+      await cubit.load();
+      await write();
+      expect(ids(), [2, 1]);
+    });
+
+    test('Success: brings the plates of passes added elsewhere', () async {
+      await cubit.load();
+      final added = passOf(9, vehicleId: 9, endsIn: 5);
+      repository.passes = [added];
+      vehicles.vehicles = const [
+        Vehicle(id: 9, plate: 'NEW999', categoryId: 1),
+      ];
+
+      await write();
+
+      expect(loaded().plateOf(added), 'NEW999');
+    });
+
+    test('Failure: failed optional reads keep what is on screen', () async {
+      repository.offers = const [
+        PassRenewalOfferSummary(monthlyPassId: 1, status: 'pending'),
+      ];
+      await cubit.load();
+      final before = loaded();
+      repository
+        ..offersError = const ServerFailure('boom')
+        ..passes = [passOf(2, endsIn: 5)];
+      vehicles.listError = const NetworkFailure('offline');
+
+      await write();
+
+      expect(ids(), [2]);
+      expect(loaded().plates, before.plates);
+      expect(loaded().vehicles, before.vehicles);
+      expect(loaded().offers, before.offers);
+    });
+  });
 
   test('Failure: a refused renewal link keeps the list', () async {
     await cubit.load();

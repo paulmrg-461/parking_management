@@ -50,10 +50,20 @@ final class AssistantReady extends ReportAssistantState {
 class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   ReportAssistantCubit(this._repository) : super(const AssistantLoading());
 
+  /// The stream ended or broke before an answer.
+  static const _noAnswer = ValidationFailure(
+    'AiUpstreamError',
+    'AiUpstreamError',
+  );
+
   final ReportAssistantRepository _repository;
+
+  /// The open run: its stream and the future its caller awaits.
   StreamSubscription<AssistantEvent>? _subscription;
+  Completer<void>? _finished;
   int _nextId = 1;
-  bool _running = false;
+
+  bool get _running => _subscription != null;
 
   Future<void> load() async {
     emit(const AssistantLoading());
@@ -119,85 +129,118 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
     if (current is! AssistantReady) {
       return;
     }
-    _running = true;
     final history = current.turns
         .where((turn) => turn.answer != null && turn.id != turnId)
         .toList();
-    final locale = question.runes.length > 0 ? 'es' : 'es';
-    try {
-      await for (final event in _repository.ask(
-        AssistantQuestion(text: question, locale: locale),
-        history,
-      )) {
-        final latest = state;
-        if (latest is! AssistantReady) {
-          return;
-        }
-        final turns = List<AssistantTurn>.of(latest.turns);
-        final index = turns.indexWhere((turn) => turn.id == turnId);
-        if (index < 0) {
-          return;
-        }
-        final turn = turns[index];
-        switch (event) {
-          case AssistantStarted():
-            break;
-          case AssistantToolEvent(:final progress):
-            final tools = [...turn.tools];
-            final at = tools.indexWhere(
-              (item) => item.callId == progress.callId,
-            );
-            if (at >= 0) {
-              tools[at] = tools[at].copyWith(
-                state: progress.state,
-                ms: progress.ms,
-                code: progress.code,
-              );
-            } else {
-              tools.add(progress);
-            }
-            turns[index] = turn.copyWith(tools: tools);
-          case AssistantAnswered(:final answer):
-            turns[index] = turn.copyWith(
-              answer: answer,
-              isRunning: false,
-              failure: null,
-            );
-          case AssistantError(:final code):
-            turns[index] = turn.copyWith(
-              isRunning: false,
-              failure: ValidationFailure(code, code),
-            );
-            if (code == 'AiUnavailableError') {
-              emit(const AssistantNotConfigured());
-              return;
-            }
-          case AssistantDone(:final remainingRequests, :final remainingTokens):
-            final status = latest.status.copyWith(
-              remainingRequests: remainingRequests,
-              remainingTokens: remainingTokens,
-            );
-            emit(latest.copyWith(turns: turns, status: status));
-            continue;
-          case AssistantMalformed():
-            turns[index] = turn.copyWith(
-              isRunning: false,
-              failure: const ValidationFailure(
-                'AiAnswerInvalidError',
-                'AiAnswerInvalidError',
-              ),
-            );
-        }
-        emit(latest.copyWith(turns: turns));
-      }
-    } on Failure catch (failure) {
-      _failTurn(turnId, failure);
-    } finally {
-      _running = false;
-    }
+    final finished = _finished = Completer<void>();
+    _subscription = _repository
+        .ask(AssistantQuestion(text: question), history)
+        .listen(
+          (event) => _onEvent(turnId, event),
+          onError: (Object error, StackTrace stack) =>
+              _onError(turnId, error, stack),
+          onDone: () => _endRun(turnId, _noAnswer),
+        );
+    await finished.future;
   }
 
-  void _failTurn(int turnId, Failure failure) {
+  /// Stops listening and frees the cubit for the next question. The
+  /// cancellation is not awaited: a source waiting for bytes may only finish
+  /// it later, and a cancelled subscription delivers nothing more anyway.
+  void _stopRun() {
+    final finished = _finished;
+    _subscription?.cancel().ignore();
+    _subscription = null;
+    _finished = null;
+    finished?.complete();
+  }
+
+  void _onError(int turnId, Object error, StackTrace stack) {
+    if (error is! Failure) {
+      addError(error, stack);
+    }
+    _endRun(turnId, error is Failure ? error : _noAnswer);
+  }
+
+  /// The stream is over: a turn still waiting for its answer fails with
+  /// [failure], so it can be retried.
+  void _endRun(int turnId, Failure failure) {
+    _failRunningTurn(turnId, failure);
+    _stopRun();
+  }
+
+  void _onEvent(int turnId, AssistantEvent event) {
+    final latest = state;
+    if (latest is! AssistantReady ||
+        !latest.turns.any((turn) => turn.id == turnId)) {
+      _stopRun();
+      return;
+    }
+    if (event case AssistantError(code: 'AiUnavailableError')) {
+      emit(const AssistantNotConfigured());
+      _stopRun();
+      return;
+    }
+    emit(
+      latest.copyWith(
+        turns: [
+          for (final turn in latest.turns)
+            if (turn.id == turnId) _applyEvent(turn, event) else turn,
+        ],
+        status: event is AssistantDone
+            ? latest.status.copyWith(
+                remainingRequests: event.remainingRequests,
+                remainingTokens: event.remainingTokens,
+              )
+            : null,
+      ),
+    );
+  }
+
+  AssistantTurn _applyEvent(AssistantTurn turn, AssistantEvent event) =>
+      switch (event) {
+        AssistantStarted() || AssistantDone() => turn,
+        AssistantToolEvent(:final progress) => turn.copyWith(
+          tools: _mergeTool(turn.tools, progress),
+        ),
+        AssistantAnswered(:final answer) => turn.copyWith(
+          answer: answer,
+          isRunning: false,
+        ),
+        AssistantError(:final code) => turn.copyWith(
+          isRunning: false,
+          failure: ValidationFailure(code, code),
+        ),
+        AssistantMalformed() => turn.copyWith(
+          isRunning: false,
+          failure: const ValidationFailure(
+            'AiAnswerInvalidError',
+            'AiAnswerInvalidError',
+          ),
+        ),
+      };
+
+  List<ToolProgress> _mergeTool(
+    List<ToolProgress> tools,
+    ToolProgress progress,
+  ) {
+    if (!tools.any((tool) => tool.callId == progress.callId)) {
+      return [...tools, progress];
+    }
+    return [
+      for (final tool in tools)
+        if (tool.callId == progress.callId)
+          tool.copyWith(
+            state: progress.state,
+            ms: progress.ms,
+            code: progress.code,
+          )
+        else
+          tool,
+    ];
+  }
+
+  void _failRunningTurn(int turnId, Failure failure) {
     final current = state;
     if (current is! AssistantReady) {
       return;
@@ -206,7 +249,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
       current.copyWith(
         turns: [
           for (final turn in current.turns)
-            if (turn.id == turnId)
+            if (turn.id == turnId && turn.isRunning)
               turn.copyWith(isRunning: false, failure: failure)
             else
               turn,
@@ -215,10 +258,9 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
     );
   }
 
+  /// Stops the open run; its turn stays in the chat without an answer.
   void cancel() {
-    unawaited(_subscription?.cancel());
-    _subscription = null;
-    _running = false;
+    _stopRun();
     final current = state;
     if (current is AssistantReady) {
       emit(
@@ -233,6 +275,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   }
 
   void clear() {
+    _stopRun();
     final current = state;
     if (current is AssistantReady) {
       emit(current.copyWith(turns: const []));
@@ -241,7 +284,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
 
   @override
   Future<void> close() async {
-    await _subscription?.cancel();
+    _stopRun();
     await super.close();
   }
 }
