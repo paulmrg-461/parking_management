@@ -21733,4 +21733,81 @@ begin
         raise exception 'idhash: an idempotency helper has more than one overload';
     end if;
 end $$;
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000f7';
+set local role authenticated;
+
+-- Shift money: same payload replays (blank/trimmed text is the same payload),
+-- a changed one is refused and writes nothing.
+do $$
+declare
+    first jsonb;
+    sid bigint;
+begin
+    first := public.open_shift(5000, 'idh-open');
+    sid := (first ->> 'id')::bigint;
+    perform pg_temp.expect_replay('open_shift', first,
+        $q$select public.open_shift(5000, 'idh-open')$q$);
+    perform pg_temp.expect_reused('open_shift amount',
+        $q$select public.open_shift(6000, 'idh-open')$q$);
+
+    first := public.add_cash_movement('deposit', 700, 'cambio', 'idh-mov');
+    perform pg_temp.expect_replay('add_cash_movement', first,
+        $q$select public.add_cash_movement('deposit', 700, ' cambio ', 'idh-mov')$q$);
+    perform pg_temp.expect_reused('add_cash_movement amount',
+        $q$select public.add_cash_movement('deposit', 900, 'cambio', 'idh-mov')$q$);
+    perform pg_temp.expect_reused('add_cash_movement type',
+        $q$select public.add_cash_movement('withdrawal', 700, 'cambio', 'idh-mov')$q$);
+    perform pg_temp.expect_reused('add_cash_movement reason',
+        $q$select public.add_cash_movement('deposit', 700, 'otro', 'idh-mov')$q$);
+    if (select count(*) from public.cash_movements where shift_id = sid) <> 1 then
+        raise exception 'idhash: a refused movement was recorded';
+    end if;
+
+    first := public.close_shift(5700, null, 'idh-close');
+    perform pg_temp.expect_replay('close_shift', first,
+        $q$select public.close_shift(5700, '  ', 'idh-close')$q$);
+    perform pg_temp.expect_reused('close_shift counted',
+        $q$select public.close_shift(5600, null, 'idh-close')$q$);
+    perform pg_temp.expect_reused('close_shift notes',
+        $q$select public.close_shift(5700, 'nota', 'idh-close')$q$);
+
+    first := public.adjust_shift(sid, 5500, 'recuento', 'idh-adj');
+    perform pg_temp.expect_replay('adjust_shift', first, format(
+        'select public.adjust_shift(%s, 5500, %L, %L)', sid, 'recuento ', 'idh-adj'));
+    perform pg_temp.expect_reused('adjust_shift counted', format(
+        'select public.adjust_shift(%s, 5400, %L, %L)', sid, 'recuento', 'idh-adj'));
+    perform pg_temp.expect_reused('adjust_shift reason', format(
+        'select public.adjust_shift(%s, 5500, %L, %L)', sid, 'otro', 'idh-adj'));
+    perform pg_temp.expect_reused('adjust_shift shift', format(
+        'select public.adjust_shift(%s, 5500, %L, %L)', sid + 1, 'recuento', 'idh-adj'));
+end $$;
+
+-- Desk money.
+do $$
+declare
+    sid integer := current_setting('test.idh_session')::integer;
+    mid integer := current_setting('test.idh_merchant')::integer;
+    pid bigint := current_setting('test.idh_payment')::bigint;
+    first jsonb;
+begin
+    first := public.add_merchant_validation(mid, sid, 'idh-val');
+    perform pg_temp.expect_replay('add_merchant_validation', first, format(
+        'select public.add_merchant_validation(%s, %s, %L)', mid, sid, 'idh-val'));
+    perform pg_temp.expect_reused('add_merchant_validation merchant', format(
+        'select public.add_merchant_validation(%s, %s, %L)', mid + 1, sid, 'idh-val'));
+    perform pg_temp.expect_reused('add_merchant_validation session', format(
+        'select public.add_merchant_validation(%s, %s, %L)', mid, sid + 1, 'idh-val'));
+
+    first := public.register_pass_payment(pid, 'card', 'idh-pay');
+    perform pg_temp.expect_replay('register_pass_payment', first, format(
+        'select public.register_pass_payment(%s, %L, %L)', pid, ' card ', 'idh-pay'));
+    perform pg_temp.expect_reused('register_pass_payment method', format(
+        'select public.register_pass_payment(%s, %L, %L)', pid, 'cash', 'idh-pay'));
+    perform pg_temp.expect_reused('register_pass_payment payment', format(
+        'select public.register_pass_payment(%s, %L, %L)', pid + 1, 'card', 'idh-pay'));
+end $$;
+
+reset role;
+set local request.jwt.claim.sub = '';
 rollback;
