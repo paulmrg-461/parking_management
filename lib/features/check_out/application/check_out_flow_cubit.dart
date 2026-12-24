@@ -9,7 +9,6 @@ import '../../../core/state/resilient_cubit.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/sync/attempt_key.dart';
 import '../../../core/sync/client_ref.dart';
-import '../../../core/sync/write_attempt.dart';
 import '../../invoicing/application/fiscal_config_loader.dart';
 import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
@@ -19,14 +18,18 @@ import '../domain/entities/check_out_preview.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../domain/entities/open_session.dart';
 import 'best_effort.dart';
-import 'check_out_attempt.dart';
 import 'check_out_cubit.dart';
 import 'check_out_follow_up.dart';
 import 'check_out_preferences.dart';
 import 'checkout_choice.dart';
 import 'desk_options_service.dart';
+import 'unresolved_charges.dart';
 
 part 'check_out_flow_state.dart';
+
+/// How a charge ended and the choice it was paid with, which is an earlier one
+/// when that was the charge the server had stored.
+typedef _Settlement = ({Submission? outcome, CheckoutChoice choice});
 
 /// Orchestrates one charge: load the settlement, apply agreements and
 /// rewards, pay (through [CheckOutCubit], which owns the list and reports the
@@ -45,7 +48,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     String Function() newPaymentKey = newClientRef,
   }) : _photosKey = AttemptKey(newKey),
        _merchantKey = AttemptKey(newKey),
-       _paymentKeys = AttemptKeys(newKey: newPaymentKey),
+       _unresolved = UnresolvedCharges(newPaymentKey),
        super(const CheckOutFlowIdle());
 
   final CheckOutCubit _sessions;
@@ -65,12 +68,10 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   /// ends the attempt so a later one is not answered with a stale replay.
   final AttemptKey _merchantKey;
 
-  /// Idempotency keys of the charges without a known outcome. A key is only
-  /// released by a receipt: a session closes once, so the server can answer it
-  /// with nothing but the receipt of that same charge. A rejection keeps it,
-  /// because "already closed" may be the first call still being committed. Once
-  /// a charge is queued, the outbox entry holds its key.
-  final AttemptKeys _paymentKeys;
+  /// Charges without a known outcome. Only a receipt ends them: a rejection
+  /// does not, because "already closed" may be the first call still being
+  /// committed. Once a charge is queued, the outbox entry holds its key.
+  final UnresolvedCharges _unresolved;
 
   /// Receipts completed while the next car is being charged; they wait for
   /// that settlement instead of interrupting it.
@@ -117,13 +118,21 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     if (ready is! CheckOutFlowReady) {
       return;
     }
-    final session = ready.session;
-    emit(CheckOutFlowPaying(session.id));
-    final photos = _photosOf(choice, session.id);
-    switch (await _charge(ready, choice)) {
+    emit(CheckOutFlowPaying(ready.session.id));
+    if (choice.exitPhotos.isNotEmpty) {
+      // Reserved BEFORE the payment, so every retry shares the reference.
+      _photosKey.keyFor('${ready.session.id}');
+    }
+    await _deliver(await _charge(ready, choice), ready.fiscal);
+  }
+
+  Future<void> _deliver(_Settlement settlement, FiscalConfig? fiscal) async {
+    switch (settlement.outcome) {
       case SubmissionSucceeded<CheckOutReceipt>(:final result):
+        final choice = settlement.choice;
+        final photos = _photosOf(choice, result.id);
         _confirmPaid(result, choice.method);
-        await _finish(result, ready: ready, choice: choice, photos: photos);
+        await _finish(result, fiscal: fiscal, choice: choice, photos: photos);
       case SubmissionFailed(:final message, :final failure):
         emit(CheckOutFlowFailed(message, failure: failure));
         _deliverFinished();
@@ -170,6 +179,9 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     // The settlement belongs to the lot it was opened in.
     final lotId = _activeLot();
     emit(CheckOutFlowLoading(sessionId: session.id));
+    if (await _recoverClosed((sessionId: session.id, lotId: lotId))) {
+      return;
+    }
     final preview = await bestEffort(() => _sessions.preview(session.id));
     final merchants = await bestEffort(_desk.activeMerchants);
     final fiscal = await bestEffort(() async => _fiscalConfig?.load());
@@ -199,28 +211,22 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
         : last;
   }
 
-  /// The reference exists BEFORE the payment, so every retry shares it.
   ExitPhotos? _photosOf(CheckoutChoice choice, int sessionId) =>
       choice.exitPhotos.isEmpty
       ? null
       : (files: choice.exitPhotos, clientRef: _photosKey.keyFor('$sessionId'));
 
-  Future<Submission?> _charge(
+  Future<_Settlement> _charge(
     CheckOutFlowReady ready,
     CheckoutChoice choice,
   ) async {
     final session = ready.session;
-    final lotId = ready.lotId;
-    final attempt = checkOutAttemptOf((
-      sessionId: session.id,
-      lotId: lotId,
-    ), choice);
+    final target = (sessionId: session.id, lotId: ready.lotId);
+    final charge = _unresolved.hold(target, choice);
+    var paid = choice;
     final outcome = await _sessions.checkOut(
       session.id,
-      attempt: WriteAttempt(
-        clientRef: _paymentKeys.keyFor(attempt),
-        lotId: lotId,
-      ),
+      attempt: charge.attempt,
       session: session,
       paymentMethod: choice.method.wire,
       discountAmount: choice.discountAmount,
@@ -229,12 +235,88 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
       lostTicketReason: choice.lostTicketReason,
       cardType: choice.cardType?.wire,
       cashReceived: choice.cashReceived,
+      onAlreadyClosed: (refusal) async {
+        final others = [
+          for (final held in _unresolved.of(target))
+            if (held.attempt != charge.attempt) held,
+        ];
+        final (receipt, held) = await _storedReceipt(others, refusal);
+        paid = _withDeskExtras(held.choice, choice);
+        return receipt;
+      },
     );
-    if (outcome is SubmissionSucceeded) {
-      _paymentKeys.release(attempt);
+    if (outcome case SubmissionSucceeded<CheckOutReceipt>(:final result)) {
+      result.pendingSync
+          ? _unresolved.release(charge)
+          : _unresolved.resolve(target);
     }
-    return outcome;
+    return (outcome: outcome, choice: paid);
   }
+
+  /// A charge whose answer was lost may have closed the session: then there is
+  /// nothing to settle and its receipt is shown at once. Answers false to go
+  /// on with the settlement.
+  Future<bool> _recoverClosed(ChargeTarget target) async {
+    final held = _unresolved.of(target);
+    if (held.isEmpty || !await _sessions.isAlreadyClosed(target.sessionId)) {
+      return false;
+    }
+    emit(CheckOutFlowPaying(target.sessionId));
+    var paid = held.first.choice;
+    final outcome = await _sessions.settle(target.sessionId, () async {
+      final (receipt, charge) = await _storedReceipt(held, _alreadyClosed);
+      paid = charge.choice;
+      return receipt;
+    });
+    if (outcome is SubmissionSucceeded) {
+      _unresolved.resolve(target);
+    }
+    final fiscal = await bestEffort(() async => _fiscalConfig?.load());
+    await _deliver((outcome: outcome, choice: paid), fiscal);
+    return true;
+  }
+
+  static const _alreadyClosed = ValidationFailure(
+    'The session is already closed',
+    'SessionAlreadyClosedError',
+  );
+
+  /// Asks for the receipt of each of the [charges] of a CLOSED session, with
+  /// its own key and payload, so this can never charge. When the server typed
+  /// a refusal for all of them somebody else closed it: [refusal] stands. Any
+  /// other failure leaves the outcome unknown and is reported as it is.
+  Future<(CheckOutReceipt, UnresolvedCharge)> _storedReceipt(
+    List<UnresolvedCharge> charges,
+    Failure refusal,
+  ) async {
+    for (final charge in charges) {
+      try {
+        return (await _sessions.storedReceipt(charge.submitted), charge);
+      } on ValidationFailure catch (failure) {
+        if (failure.code == null) {
+          rethrow;
+        }
+      }
+    }
+    throw refusal;
+  }
+
+  /// The payment that was stored, with the photos and buyer data of the last
+  /// dialog: those are only sent after the payment, so they were not yet.
+  CheckoutChoice _withDeskExtras(CheckoutChoice stored, CheckoutChoice last) =>
+      CheckoutChoice(
+        method: stored.method,
+        discountAmount: stored.discountAmount,
+        discountReason: stored.discountReason,
+        lostTicket: stored.lostTicket,
+        lostTicketReason: stored.lostTicketReason,
+        cardType: stored.cardType,
+        cashReceived: stored.cashReceived,
+        fiscalCustomer: last.fiscalCustomer ?? stored.fiscalCustomer,
+        exitPhotos: last.exitPhotos.isEmpty
+            ? stored.exitPhotos
+            : last.exitPhotos,
+      );
 
   void _confirmPaid(CheckOutReceipt receipt, PaymentMethod method) {
     _photosKey.clear();
@@ -246,14 +328,14 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
 
   Future<void> _finish(
     CheckOutReceipt receipt, {
-    required CheckOutFlowReady ready,
+    required FiscalConfig? fiscal,
     required CheckoutChoice choice,
     required ExitPhotos? photos,
   }) async {
     final outcome = await _followUp(
       receipt,
       photos: photos,
-      fiscal: ready.fiscal,
+      fiscal: fiscal,
       customer: choice.fiscalCustomer,
       onUnexpected: reportUnexpected,
     );
