@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/records/application/records_cubit.dart';
 import 'package:parking_management/features/records/domain/entities/session_record.dart';
 
@@ -92,4 +93,50 @@ void main() {
       expect(rows!.every((row) => row.plate.startsWith('ABC')), isTrue);
     },
   );
+
+  test(
+    'Failure: an export and a page failing alike are two failures',
+    () async {
+      final announced = <Failure>[];
+      Failure? previous;
+      final states = cubit.stream.listen((state) {
+        final current = state.actionFailure;
+        if (current != null && current != previous) {
+          announced.add(current);
+        }
+        previous = current;
+      });
+      addTearDown(states.cancel);
+      repository.reads.hold();
+      final exporting = cubit.exportAll();
+      final paging = cubit.loadMore();
+      await pumpEventQueue();
+      repository.reads
+        ..fail(const NetworkFailure('offline'))
+        ..fail(const NetworkFailure('offline'));
+      await Future.wait([exporting, paging]);
+      await pumpEventQueue();
+
+      expect(announced, hasLength(2));
+      expect(cubit.state.loadingMore, isFalse);
+    },
+  );
+
+  test('Failure: an old failure does not survive a new filter', () async {
+    repository.error = const NetworkFailure('offline');
+    await cubit.load();
+    expect(cubit.state.failure, isNotNull);
+
+    repository
+      ..error = null
+      ..reads.hold();
+    final filtering = cubit.setRange(DateTime(2026), DateTime(2026, 12, 31));
+    expect(cubit.state.status, RecordsStatus.loading);
+    expect(cubit.state.failure, isNull);
+
+    await pumpEventQueue();
+    repository.reads.release();
+    await filtering;
+    expect(cubit.state.status, RecordsStatus.loaded);
+  });
 }
