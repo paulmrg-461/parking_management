@@ -16,9 +16,16 @@ import type {
 const DEFAULT_SANDBOX_API = 'https://sandbox.wompi.co/v1'
 const DEFAULT_PRODUCTION_API = 'https://production.wompi.co/v1'
 const DEFAULT_CHECKOUT_URL = 'https://checkout.wompi.co/p/'
-// ASSUMPTION: Wompi signs the checkout as SHA-256(reference + amount_in_cents +
-// currency + integrity secret).
-const CHECKOUT_SIGNATURE_ORDER = ['reference', 'amountInCents', 'currency'] as const
+// SHA-256(reference + amount_in_cents + currency + expiration-time + integrity
+// secret). The expiry is optional for Wompi, but once sent it must be signed, in
+// this place and with the same text:
+// https://docs.wompi.co/docs/colombia/widget-checkout-web/ (step 3).
+const CHECKOUT_SIGNATURE_ORDER = [
+  'reference',
+  'amountInCents',
+  'currency',
+  'expirationTime',
+] as const
 
 const env = (name: string): string => Deno.env.get(name) ?? ''
 
@@ -170,10 +177,14 @@ export class WompiGateway implements PaymentGateway {
     }
     // ASSUMPTION: `amount_in_cents` is the major unit x 100 (COP pesos).
     const amountInCents = Math.round(input.amount * 100)
+    // Wompi's example is `2023-06-09T20:28:50.000Z`; PostgreSQL sends an offset
+    // and microseconds. An unreadable date throws: no link without an expiry.
+    const expirationTime = new Date(input.expiresAt).toISOString()
     const values: Record<string, string | number> = {
       reference: input.reference,
       amountInCents,
       currency: input.currency,
+      expirationTime,
     }
     const signature = await sha256Hex(
       CHECKOUT_SIGNATURE_ORDER.map((key) => String(values[key])).join('') +
@@ -187,8 +198,9 @@ export class WompiGateway implements PaymentGateway {
     url.searchParams.set('reference', input.reference)
     url.searchParams.set('redirect-url', input.redirectUrl)
     url.searchParams.set('signature:integrity', signature)
-    // ASSUMPTION: the Web Checkout has no expiry parameter; `expiresAt` is the
-    // intent's own deadline and the page stops polling after it.
+    // The price is frozen in the intent, so the link ends with it. It limits
+    // when a payment can start; one that is confirmed later is still credited.
+    url.searchParams.set('expiration-time', expirationTime)
     return { checkoutUrl: url.toString() }
   }
 
