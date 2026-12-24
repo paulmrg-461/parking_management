@@ -23,6 +23,7 @@ function gateway(options: { configured?: boolean; events?: GatewayEvent[] } = {}
     isConfigured: () => options.configured ?? true,
     createCheckout: () => Promise.reject(new Error('not used')),
     verifyEvent: () => Promise.resolve(null),
+    findTransaction: () => Promise.resolve(null),
     findByReference: () => Promise.resolve(options.events ?? [approved]),
   }
 }

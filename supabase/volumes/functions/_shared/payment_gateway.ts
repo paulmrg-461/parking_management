@@ -21,6 +21,14 @@ export type GatewayEvent = {
   raw: unknown
 }
 
+export type VerifiedEvent = GatewayEvent & {
+  /**
+   * `true`: the signature proves the transaction by itself. `false`: the event
+   * is only a hint; apply what `findTransaction` answers, never the event.
+   */
+  trusted: boolean
+}
+
 export type CheckoutRequest = {
   reference: string
   amount: number
@@ -36,6 +44,9 @@ export interface PaymentGateway {
   isConfigured(): boolean
   createCheckout(input: CheckoutRequest): Promise<CheckoutSession>
   /** `null` means the signature did not verify (never trust the body). */
-  verifyEvent(rawBody: string, headers: Headers): Promise<GatewayEvent | null>
+  verifyEvent(rawBody: string, headers: Headers): Promise<VerifiedEvent | null>
+  /** `null` = the gateway does not know it. Throws when it cannot answer. */
+  findTransaction(transactionId: string): Promise<GatewayEvent | null>
+  /** Every attempt with that reference. Throws when the gateway cannot answer. */
   findByReference(reference: string): Promise<GatewayEvent[]>
 }

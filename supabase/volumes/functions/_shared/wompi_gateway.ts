@@ -9,6 +9,7 @@ import type {
   GatewayEvent,
   GatewayStatus,
   PaymentGateway,
+  VerifiedEvent,
 } from './payment_gateway.ts'
 
 // ASSUMPTION: confirm with the Wompi docs before go-live.
@@ -47,26 +48,70 @@ export function safeEqual(left: string, right: string): boolean {
   return diff === 0
 }
 
-// The signed property list comes from the (unauthenticated) request body, so
-// the server decides the minimum: an attacker must not be able to pick a list
-// that leaves the amount, status or reference out of the checksum.
-const REQUIRED_SIGNED_PROPERTIES = [
+// Wompi joins the signed values with no separator and names them in the
+// (unauthenticated) body, so whoever holds one signed event can re-split the
+// same characters into other values and keep the checksum. Two rules follow:
+//   * these three must always be signed, or the event is refused;
+//   * an event is proof by itself only when it is exactly the documented
+//     default list and `isUnambiguous`; any other one is a hint to look up.
+// https://docs.wompi.co/docs/colombia/eventos/ (section "Seguridad").
+const DEFAULT_SIGNED_PROPERTIES = [
   'transaction.id',
   'transaction.status',
   'transaction.amount_in_cents',
 ] as const
-const MAX_EVENT_AGE_SECONDS = 10 * 60
+
+// Clock difference allowed for an event that is trusted by its signature, and
+// for any event dated in the future.
+const DIRECT_EVENT_WINDOW_SECONDS = 10 * 60
+
+// Oldest event accepted as a hint. Wompi retries 30 minutes, 3 hours and 24
+// hours later (27.5 h if the delays add up) and does not document whether a
+// retry carries a new timestamp: https://docs.wompi.co/docs/colombia/eventos/
+const MAX_EVENT_AGE_SECONDS = 48 * 60 * 60
+
+const LOOKUP_TIMEOUT_MS = 8_000
+
+const KNOWN_STATUSES: readonly string[] = [
+  'APPROVED',
+  'DECLINED',
+  'VOIDED',
+  'ERROR',
+  'PENDING',
+]
 
 function hasRequiredProperties(properties: unknown[]): boolean {
   const names = new Set(properties.map(String))
-  return REQUIRED_SIGNED_PROPERTIES.every((name) => names.has(name))
+  return DEFAULT_SIGNED_PROPERTIES.every((name) => names.has(name))
 }
 
-// Wompi `timestamp` is epoch seconds. Bounds replay of captured events.
-function isFresh(timestamp: unknown, nowMs = Date.now()): boolean {
-  const seconds = Number(timestamp)
-  if (!Number.isFinite(seconds)) return false
-  return Math.abs(nowMs / 1000 - seconds) <= MAX_EVENT_AGE_SECONDS
+function isDefaultList(properties: unknown[]): boolean {
+  return properties.length === DEFAULT_SIGNED_PROPERTIES.length &&
+    DEFAULT_SIGNED_PROPERTIES.every((name, index) => properties[index] === name)
+}
+
+// `<id><status><amount><timestamp>` has a single reading under these rules:
+//   * amount and timestamp are JSON integers, so `String()` gives no leading
+//     zero, sign or exponent, and a timestamp inside the direct window always
+//     has the same number of digits: the border between the two is fixed;
+//   * the status is exactly a known word. The digits end where its last letter
+//     is and no known word is the ending of another one, so the border between
+//     the id and the status is fixed too.
+function isUnambiguous(
+  transaction: Record<string, unknown>,
+  timestamp: unknown,
+): boolean {
+  const amount = transaction.amount_in_cents
+  return typeof transaction.id === 'string' && transaction.id !== '' &&
+    KNOWN_STATUSES.includes(transaction.status as string) &&
+    Number.isSafeInteger(amount) && (amount as number) > 0 &&
+    Number.isSafeInteger(timestamp)
+}
+
+/** Seconds since the event was signed; negative in the future. */
+function ageSeconds(timestamp: unknown): number {
+  const isNumeric = typeof timestamp === 'number' || typeof timestamp === 'string'
+  return isNumeric ? Date.now() / 1000 - Number(timestamp) : NaN
 }
 
 // `properties` are dot paths relative to the payload's `data` object.
@@ -80,14 +125,8 @@ function propertyAt(source: unknown, path: string): string {
 }
 
 function statusOf(value: unknown): GatewayStatus {
-  const status = String(value ?? '').toUpperCase()
-  if (
-    status === 'APPROVED' || status === 'DECLINED' || status === 'VOIDED' ||
-    status === 'ERROR' || status === 'PENDING'
-  ) {
-    return status
-  }
-  return 'ERROR'
+  const status = String(value ?? '').toUpperCase() as GatewayStatus
+  return KNOWN_STATUSES.includes(status) ? status : 'ERROR'
 }
 
 function mapTransaction(transaction: Record<string, unknown>): GatewayEvent {
@@ -156,7 +195,7 @@ export class WompiGateway implements PaymentGateway {
   async verifyEvent(
     rawBody: string,
     headers: Headers,
-  ): Promise<GatewayEvent | null> {
+  ): Promise<VerifiedEvent | null> {
     const secret = env('WOMPI_EVENTS_SECRET')
     if (!secret) return null
 
@@ -176,12 +215,14 @@ export class WompiGateway implements PaymentGateway {
       return null
     }
     const timestamp = body?.timestamp
-    if (timestamp === null || timestamp === undefined) return null
-    if (!isFresh(timestamp)) return null
+    const age = ageSeconds(timestamp)
+    if (!(age <= MAX_EVENT_AGE_SECONDS && age >= -DIRECT_EVENT_WINDOW_SECONDS)) {
+      return null
+    }
     if (!hasRequiredProperties(signature.properties)) return null
 
-    // ASSUMPTION: checksum = SHA-256(concat(properties, in order) + timestamp +
-    // events secret), hex encoded.
+    // checksum = SHA-256(concat(properties, in order) + timestamp + events
+    // secret), hex encoded: https://docs.wompi.co/docs/colombia/eventos/
     const concatenated = signature.properties
       .map((path) => propertyAt(body?.data, String(path)))
       .join('')
@@ -197,27 +238,72 @@ export class WompiGateway implements PaymentGateway {
     const transaction = (body?.data as { transaction?: unknown } | undefined)
       ?.transaction
     if (!transaction || typeof transaction !== 'object') return null
-    return mapTransaction(transaction as Record<string, unknown>)
+    const source = transaction as Record<string, unknown>
+    return {
+      ...mapTransaction({
+        ...source,
+        // The documented event has no `finalized_at`: its own time is closest.
+        finalized_at: source.finalized_at ??
+          new Date(Number(timestamp) * 1000).toISOString(),
+      }),
+      raw: source,
+      trusted: age <= DIRECT_EVENT_WINDOW_SECONDS &&
+        isDefaultList(signature.properties) &&
+        isUnambiguous(source, timestamp),
+    }
   }
 
-  async findByReference(reference: string): Promise<GatewayEvent[]> {
-    const privateKey = env('WOMPI_PRIVATE_KEY')
-    if (!privateKey) throw new Error('PaymentsNotConfiguredError')
+  // GET /v1/transactions/{id}, private key only; an unknown id answers 404:
+  // https://docs.wompi.co/docs/colombia/seguimiento-de-transacciones/
+  // https://docs.wompi.co/docs/colombia/errores/
+  async findTransaction(transactionId: string): Promise<GatewayEvent | null> {
+    // The id comes from the event: keep it inside its path segment.
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(transactionId)) return null
+    const response = await this.#get(`/transactions/${transactionId}`)
+    if (response.status === 404) {
+      await response.body?.cancel()
+      return null
+    }
+    const data = (await this.#json(response))?.data
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('PaymentLookupError')
+    }
+    return mapTransaction(data as Record<string, unknown>)
+  }
 
-    // ASSUMPTION: GET {api}/transactions?reference=<reference> with the private
-    // key answers `{data: [transaction, ...]}`.
-    const url = new URL(`${apiUrl()}/transactions`)
-    url.searchParams.set('reference', reference)
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${privateKey}` },
-    })
-    if (!response.ok) return []
-    const body = await response.json() as { data?: unknown }
-    const rows = Array.isArray(body?.data) ? body.data : []
-    return rows
+  // GET /v1/transactions?reference=, private key only (Wompi OpenAPI 1.2.0,
+  // https://app.swaggerhub.com/apis-docs/waybox/wompi/1.2.0). Several rows can
+  // share a reference: the checkout lets the customer retry a failed payment,
+  // https://docs.wompi.co/docs/colombia/reintento-de-pago/
+  async findByReference(reference: string): Promise<GatewayEvent[]> {
+    const query = new URLSearchParams({ reference })
+    const response = await this.#get(`/transactions?${query}`)
+    const data = (await this.#json(response))?.data
+    if (!Array.isArray(data)) throw new Error('PaymentLookupError')
+    return data
       .filter((row): row is Record<string, unknown> =>
         row !== null && typeof row === 'object'
       )
       .map(mapTransaction)
+  }
+
+  #get(path: string): Promise<Response> {
+    const privateKey = env('WOMPI_PRIVATE_KEY')
+    // With a public key Wompi answers 404, which would read as "unknown".
+    if (!privateKey.startsWith('prv_')) {
+      return Promise.reject(new Error('PaymentsNotConfiguredError'))
+    }
+    return fetch(`${apiUrl()}${path}`, {
+      headers: { Authorization: `Bearer ${privateKey}` },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    })
+  }
+
+  async #json(response: Response): Promise<{ data?: unknown } | null> {
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Error('PaymentLookupError')
+    }
+    return await response.json() as { data?: unknown } | null
   }
 }
