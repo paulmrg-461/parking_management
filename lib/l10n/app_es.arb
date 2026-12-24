@@ -263,6 +263,7 @@
   "errorAdminRequired": "Solo un administrador puede hacer esto",
   "errorPlatformAdminRequired": "Solo un administrador de la plataforma puede hacer esto",
   "errorIdempotency": "Esta operación ya se había enviado",
+  "errorIdempotencyReused": "Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo",
   "errorEmptyPlate": "Ingresa la placa",
   "errorOcrNoText": "No se pudo leer la placa en la foto",
   "errorScanUnavailable": "El escaneo de placas no está disponible aquí",

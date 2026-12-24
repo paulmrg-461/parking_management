@@ -253,6 +253,7 @@
   "errorAdminRequired": "Admin required",
   "errorPlatformAdminRequired": "Only a platform administrator can do this",
   "errorIdempotency": "This operation was already sent",
+  "errorIdempotencyReused": "This operation was already recorded with different data. Check the record before trying again",
   "errorEmptyPlate": "Enter the plate",
   "errorOcrNoText": "Could not read the plate from the photo",
   "errorScanUnavailable": "Plate scanning is not available here",

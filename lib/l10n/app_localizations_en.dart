@@ -528,6 +528,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorIdempotency => 'This operation was already sent';
 
   @override
+  String get errorIdempotencyReused =>
+      'This operation was already recorded with different data. Check the record before trying again';
+
+  @override
   String get errorEmptyPlate => 'Enter the plate';
 
   @override

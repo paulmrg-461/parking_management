@@ -175,4 +175,24 @@ void main() {
       ),
     );
   });
+
+  test(
+    'Security: a key reused with another payload is final, not transient',
+    () {
+      const code = 'IdempotencyKeyReusedError';
+
+      expect(
+        mapSupabaseError(
+          const PostgrestException(message: code, code: 'P0001'),
+        ),
+        const ValidationFailure(code, code),
+      );
+      expect(
+        mapSupabaseError(
+          const FunctionException(status: 409, details: {'message': code}),
+        ),
+        const ValidationFailure(code, code),
+      );
+    },
+  );
 }

@@ -995,6 +995,12 @@ abstract class AppLocalizations {
   /// **'Esta operación ya se había enviado'**
   String get errorIdempotency;
 
+  /// No description provided for @errorIdempotencyReused.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo'**
+  String get errorIdempotencyReused;
+
   /// No description provided for @errorEmptyPlate.
   ///
   /// In es, this message translates to:

@@ -21,6 +21,7 @@ const _domainCodes = {
   'EvidenceAlreadyUsedError',
   'EvidenceNotFoundError',
   'FeedbackAlreadyError',
+  'IdempotencyKeyReusedError',
   'InvalidBillingPeriodError',
   'InvalidEntryTimeError',
   'InvalidExitTimeError',

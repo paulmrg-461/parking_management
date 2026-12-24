@@ -77,6 +77,7 @@ extension FailureMessages on AppLocalizations {
     'SessionAlreadyClosedError' => errorSessionAlreadyClosed,
     'IdempotencyKeyInUseError' ||
     'IdempotencyKeyMismatchError' => errorIdempotency,
+    'IdempotencyKeyReusedError' => errorIdempotencyReused,
     'ConflictError' => errorConflict,
     'VehicleNotRegisteredError' => errorVehicleNotRegistered,
     'InvalidPlateError' => errorInvalidPlate,

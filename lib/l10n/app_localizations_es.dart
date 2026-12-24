@@ -532,6 +532,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorIdempotency => 'Esta operación ya se había enviado';
 
   @override
+  String get errorIdempotencyReused =>
+      'Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo';
+
+  @override
   String get errorEmptyPlate => 'Ingresa la placa';
 
   @override
