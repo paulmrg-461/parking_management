@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../domain/commands/barrier_config_update.dart';
 import '../domain/commands/open_barrier_request.dart';
@@ -56,7 +57,8 @@ final class BarrierLoaded extends BarrierState {
 
 /// The barriers of the active lot: status, manual opening (with a reason and
 /// a 1 s tracking poll for up to 40 s) and the admin configuration.
-class BarrierCubit extends ResilientCubit<BarrierState> {
+class BarrierCubit extends ResilientCubit<BarrierState>
+    with SingleFlight<BarrierState> {
   BarrierCubit(this._repository) : super(const BarrierLoading());
 
   static const pollInterval = Duration(seconds: 1);
@@ -67,6 +69,9 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
   int _polls = 0;
   bool _polling = false;
 
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
+
   @visibleForTesting
   bool get isTracking => _timer != null;
 
@@ -75,39 +80,56 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
     await _fetch();
   }
 
-  Future<void> openManually(OpenBarrierRequest request) async {
-    final current = state;
-    if (current is! BarrierLoaded) return;
-    if (current.submission.isInProgress) return;
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final command = await _repository.openManually(request);
-      emit(current.copyWith(
-        submission: const SubmissionSucceeded<void>(null),
-        tracking: command,
-      ));
-      _startTracking(command.id);
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
-  }
+  /// Single flight: the server has no key to recognize a repeated opening.
+  Future<void> openManually(OpenBarrierRequest request) =>
+      _submit(() => _repository.openManually(request), (loaded, command) {
+        emit(
+          loaded.copyWith(
+            submission: const SubmissionSucceeded<void>(null),
+            tracking: command,
+          ),
+        );
+        if (!isClosed) _startTracking(command.id);
+      });
 
   Future<void> saveConfig(BarrierConfigUpdate update) async {
+    final committed = await _submit(
+      () => _repository.saveConfig(update),
+      (loaded, saved) => emit(
+        loaded.copyWith(
+          barriers: [
+            for (final barrier in loaded.barriers)
+              barrier.deviceId == saved.deviceId ? saved : barrier,
+          ],
+          submission: const SubmissionSucceeded<void>(null),
+        ),
+      ),
+    );
+    if (committed) await _fetch(silent: true);
+  }
+
+  /// Runs one write at a time and hands its answer to [onCommitted] with the
+  /// state that is on screen by then. Answers whether it was committed.
+  Future<bool> _submit<T>(
+    Future<T> Function() write,
+    void Function(BarrierLoaded loaded, T result) onCommitted,
+  ) async {
     final current = state;
-    if (current is! BarrierLoaded) return;
-    if (current.submission.isInProgress) return;
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      await _repository.saveConfig(update);
-      final barriers = await _repository.list();
-      emit(BarrierLoaded(
-        barriers,
-        submission: const SubmissionSucceeded<void>(null),
-        tracking: _trackingOf(state) ?? current.tracking,
-      ));
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
+    if (current is! BarrierLoaded) return false;
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final result = await write();
+        onCommitted(latestOr(current), result);
+        return true;
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+    });
+    return committed ?? false;
   }
 
   Future<List<BarrierCommand>> history(int deviceId) =>
@@ -157,9 +179,6 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
     }
   }
 
-  BarrierCommand? _trackingOf(BarrierState value) =>
-      value is BarrierLoaded ? value.tracking : null;
-
   void _stopTracking() {
     _timer?.cancel();
     _timer = null;
@@ -171,26 +190,25 @@ class BarrierCubit extends ResilientCubit<BarrierState> {
     return super.close();
   }
 
+  /// A [silent] refresh only replaces the barriers: the running submission
+  /// and the tracked command stay, and so does the list when it fails.
   Future<void> _fetch({bool silent = false}) async {
-    final current = state;
-    final submission = silent && current is BarrierLoaded
-        ? current.submission
-        : const SubmissionIdle();
-    final tracking = silent && current is BarrierLoaded
-        ? current.tracking
-        : null;
-    if (!silent) emit(const BarrierLoading());
+    final token = ++_listToken;
     try {
       final barriers = await _repository.list();
-      emit(barriers.isEmpty
-          ? BarrierEmpty(submission: submission)
-          : BarrierLoaded(
-              barriers,
-              submission: submission,
-              tracking: tracking,
-            ));
+      if (token == _listToken) emit(_withBarriers(barriers));
     } on Failure catch (failure) {
-      emit(BarrierFailure(failure));
+      if (token == _listToken && !(silent && state is BarrierLoaded)) {
+        emit(BarrierFailure(failure));
+      }
     }
+  }
+
+  BarrierState _withBarriers(List<Barrier> barriers) {
+    final latest = state;
+    final shown = latest is BarrierLoaded ? latest : const BarrierLoaded([]);
+    return barriers.isEmpty
+        ? BarrierEmpty(submission: shown.submission)
+        : shown.copyWith(barriers: barriers);
   }
 }
