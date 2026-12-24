@@ -49,6 +49,7 @@ final class CheckOutFlowNotFound extends CheckOutFlowState {
 final class CheckOutFlowReady extends CheckOutFlowState {
   const CheckOutFlowReady({
     required this.session,
+    required this.lotId,
     required this.initialMethod,
     required this.online,
     this.preview,
@@ -58,6 +59,9 @@ final class CheckOutFlowReady extends CheckOutFlowState {
   });
 
   final OpenSession session;
+
+  /// Lot that was active when the settlement was opened.
+  final int? lotId;
   final PaymentMethod initialMethod;
   final bool online;
 
@@ -71,6 +75,7 @@ final class CheckOutFlowReady extends CheckOutFlowState {
 
   CheckOutFlowReady withPreview(CheckOutPreview preview) => CheckOutFlowReady(
     session: session,
+    lotId: lotId,
     initialMethod: initialMethod,
     online: online,
     preview: preview,
@@ -85,6 +90,7 @@ final class CheckOutFlowReady extends CheckOutFlowState {
   @override
   List<Object?> get props => [
     session,
+    lotId,
     initialMethod,
     online,
     preview,

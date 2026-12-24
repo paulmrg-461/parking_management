@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cross_file/cross_file.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/lot/lot_param.dart';
 import '../../../core/network/supabase_error_mapper.dart';
 import '../../../core/sync/pending_photo_storage.dart';
 import '../domain/entities/new_vehicle_info.dart';
@@ -81,7 +82,7 @@ class SupabaseCheckInRemoteDataSource implements CheckInRemoteDataSource {
           'p_idempotency_key': ?idempotencyKey,
           if (clientEntryTime != null)
             'p_client_entry_time': clientEntryTime.toUtc().toIso8601String(),
-          'p_lot_id': ?lotId,
+          'p_lot_id': ?lotParamFor(_client, lotId),
         },
       );
       return ParkingSessionDto.fromJson(
