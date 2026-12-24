@@ -33,6 +33,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Assistant with an expired session** (`SEC-15`): `report-assistant` and
+  `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
+  caller's token, instead of 502 `AiUpstreamError`.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

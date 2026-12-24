@@ -172,7 +172,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-05](SEC-05-platform-admin-error-code.md) | Specific "platform admin required" error | sql/flutter | M | none | done |
 | [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | done |
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | done |
-| [SEC-15](SEC-15-assistant-expired-token.md) | Assistant reports an expired session as an AI error | edge fn | S | none | todo |
+| [SEC-15](SEC-15-assistant-expired-token.md) | Assistant reports an expired session as an AI error | edge fn | S | none | done |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | done |
 | [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | done |
 | [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | done |
