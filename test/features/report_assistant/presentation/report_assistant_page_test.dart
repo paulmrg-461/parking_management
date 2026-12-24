@@ -10,15 +10,19 @@ import 'package:parking_management/features/report_assistant/application/report_
 import 'package:parking_management/features/report_assistant/domain/entities/assistant_answer.dart';
 import 'package:parking_management/features/report_assistant/domain/entities/assistant_progress.dart';
 import 'package:parking_management/features/report_assistant/domain/entities/assistant_status.dart';
+import 'package:parking_management/features/report_assistant/domain/repositories/report_assistant_repository.dart';
 import 'package:parking_management/features/report_assistant/presentation/answer_export.dart';
 import 'package:parking_management/features/report_assistant/presentation/report_assistant_page.dart';
+import 'package:parking_management/features/report_assistant/infrastructure/report_assistant_remote_data_source.dart';
+import 'package:parking_management/features/report_assistant/infrastructure/report_assistant_repository_impl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../../../helpers/fake_report_assistant_repository.dart';
 import '../../../helpers/test_app.dart';
 
 Future<ReportAssistantCubit> _pump(
   WidgetTester tester,
-  FakeReportAssistantRepository repository, {
+  ReportAssistantRepository repository, {
   Size size = const Size(900, 1600),
 }) async {
   tester.view.physicalSize = size;
@@ -316,5 +320,24 @@ void main() {
       await meetsAll();
       semantics.dispose();
     });
+  });
+
+  testWidgets('Security: an expired session is named, not a wrong PIN', (
+    tester,
+  ) async {
+    final expired = SupabaseReportAssistantRemoteDataSource(
+      (name, body, {headers}) async => throw const FunctionException(
+        status: 401,
+        details: {'message': 'InvalidTokenError'},
+      ),
+    );
+
+    await _pump(tester, ReportAssistantRepositoryImpl(expired));
+
+    expect(
+      find.text('Tu sesión expiró. Vuelve a iniciar sesión'),
+      findsOneWidget,
+    );
+    expect(find.text('Usuario o PIN incorrectos'), findsNothing);
   });
 }

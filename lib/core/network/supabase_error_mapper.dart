@@ -256,7 +256,11 @@ Failure _postgrestCode(sb.PostgrestException error) {
 Failure? _status(Object? rawStatus, String message) {
   final status = rawStatus is int ? rawStatus : int.tryParse('$rawStatus');
   if (status == 401) {
-    return AuthenticationFailure(message);
+    // Only an expired session is named; without a code it reads as a wrong PIN.
+    return AuthenticationFailure(
+      message,
+      message == 'InvalidTokenError' ? message : null,
+    );
   }
   if (status == 403) {
     return ValidationFailure(

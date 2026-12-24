@@ -56,6 +56,35 @@ void main() {
     );
   });
 
+  test('Security: a function 401 for an expired session keeps its code', () {
+    final failure = mapSupabaseError(
+      const FunctionException(
+        status: 401,
+        details: {'message': 'InvalidTokenError'},
+      ),
+    );
+
+    expect(
+      failure,
+      const AuthenticationFailure('InvalidTokenError', 'InvalidTokenError'),
+    );
+  });
+
+  test('Security: any other function 401 stays without a code', () {
+    for (final details in <Object>[
+      {'message': 'AuthenticationError'},
+      {'message': 'Invalid JWT', 'code': 'UNAUTHORIZED_LEGACY_JWT'},
+      'Unauthorized',
+    ]) {
+      final failure = mapSupabaseError(
+        FunctionException(status: 401, details: details),
+      );
+
+      expect(failure, isA<AuthenticationFailure>(), reason: '$details');
+      expect(failure.code, isNull, reason: '$details');
+    }
+  });
+
   test('Failure: network errors are offline failures', () {
     expect(mapSupabaseError(ClientException('down')), isA<NetworkFailure>());
     expect(mapSupabaseError(TimeoutException('slow')), isA<NetworkFailure>());

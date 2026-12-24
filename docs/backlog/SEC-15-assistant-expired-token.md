@@ -23,10 +23,14 @@ Touch: `_shared/ai/errors.ts` and its Deno tests. Check the other callers of
 
 ## Acceptance criteria
 - [x] No upstream message or key reaches the client.
-- [ ] The app shows its session message. True for a question. Opening the page
-      (`mode: status`) goes through `mapSupabaseError`, which drops the code of
-      a function's 401 and shows "wrong username or PIN"; that is Flutter, out
-      of this scope, and still open.
+- [x] The app shows its session message (assistant page load and question,
+      damage comparison run). The scope was extended to `mapSupabaseError`, the
+      damage comparison data source and `report-assistant/agent.ts`.
+
+## Known limit
+A token that expires during an answer ends the turn, but `ai_usage_record` runs
+with the same caller token (`0126`), so PostgREST refuses it too: the row stays
+`reserved` and counts its worst case until the lot's business day ends.
 
 ## Tests to add
 Deno tests from step 1.
