@@ -282,7 +282,8 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
       return submission;
     } on Failure catch (failure) {
       return _reportRejected(failure);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return _reportRejected(_unexpected);
     }
   }
@@ -433,7 +434,8 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
       return (await _page(offset: 0, query: _query), null);
     } on Failure catch (failure) {
       return (null, failure);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return (null, _unexpected);
     }
   }

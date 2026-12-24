@@ -11,6 +11,8 @@ import 'package:parking_management/features/reports/domain/entities/revenue_repo
 import 'package:parking_management/features/reports/domain/entities/whatsapp_report.dart';
 import 'package:parking_management/features/reports/domain/repositories/report_repository.dart';
 
+import '../../../helpers/cubit_errors.dart';
+
 class _FakeReportRepository implements ReportRepository {
   ForecastBacktest backtestToReturn = ForecastBacktest.empty;
   bool failBacktest = false;
@@ -94,6 +96,7 @@ class _FakeReportRepository implements ReportRepository {
     }
     return hourlyToReturn ?? HourlyTraffic.empty;
   }
+
   @override
   Future<OnlinePaymentReport> getOnlinePayments({
     required DateTime startDate,
@@ -108,6 +111,39 @@ class _FakeReportRepository implements ReportRepository {
     }
     return occupancyToReturn!;
   }
+}
+
+/// Revenue, occupancy and WhatsApp answer; the other sections throw [error].
+class _BrokenSections extends _FakeReportRepository {
+  _BrokenSections(
+    this.sectionError, {
+    super.revenueToReturn,
+    super.occupancyToReturn,
+  });
+
+  final Object sectionError;
+
+  @override
+  Future<PeriodComparison> getPeriodComparison({int months = 6}) async =>
+      throw sectionError;
+
+  @override
+  Future<ReservationReport> getReservationReport({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async => throw sectionError;
+
+  @override
+  Future<HourlyTraffic> getHourlyTraffic({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async => throw sectionError;
+
+  @override
+  Future<OnlinePaymentReport> getOnlinePayments({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async => throw sectionError;
 }
 
 void main() {
@@ -371,4 +407,28 @@ void main() {
       expect(state.revenue.total, 100000);
     },
   );
+
+  for (final (name, error, reported) in [
+    ('Failure: a broken section is reported', StateError('broken'), 4),
+    ('Security: no network is not an app error', const NetworkFailure(), 0),
+  ]) {
+    test('$name and the report stays', () async {
+      final errors = recordCubitErrors();
+      final cubit = ReportsCubit(
+        _BrokenSections(
+          error,
+          revenueToReturn: revenue,
+          occupancyToReturn: occupancy,
+        ),
+      );
+
+      await cubit.loadReports(
+        startDate: DateTime(2026, 1, 1),
+        endDate: DateTime(2026, 1, 31),
+      );
+
+      expect(errors, hasLength(reported));
+      expect(cubit.state, isA<ReportsLoaded>());
+    });
+  }
 }

@@ -44,9 +44,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Switching sites during a check-in or check-out**: the movement stays in the
   site where it was confirmed, both when it is queued and when evidence is still
   uploading.
-- **Unexpected cubit errors reach `client_error_reports`**: errors handed to
-  `addError` were lost. Expected failures are not reported, and neither the
-  state nor the text that failed to parse is ever sent.
+- **Unexpected errors reach `client_error_reports`**: errors handed to
+  `addError` were lost, and a check-in, check-out, sign-in, dashboard or report
+  section that broke for an unexpected reason only showed a generic message or
+  an empty value. They are now reported; what the user sees does not change.
+  Expected failures are not reported, and a message that could carry a plate, a
+  path or a row is replaced by the type of the error.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

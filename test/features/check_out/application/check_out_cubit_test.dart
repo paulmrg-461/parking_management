@@ -19,6 +19,8 @@ import 'package:parking_management/features/check_out/domain/entities/lot_setup_
 import 'package:parking_management/features/check_out/domain/entities/occupancy_forecast.dart';
 import 'package:parking_management/features/check_out/domain/repositories/check_out_repository.dart';
 
+import '../../../helpers/cubit_errors.dart';
+
 class _FakeCheckOutRepository implements CheckOutRepository {
   List<OpenSession> sessions = [];
   int? total;
@@ -731,6 +733,51 @@ void main() {
       await cubit.checkOut(1, attempt: _attempt);
 
       expect(cubit.state.submission, const SubmissionFailed('rejected'));
+    });
+  });
+
+  group('unexpected errors', () {
+    late List<Object> errors;
+
+    setUp(() {
+      errors = recordCubitErrors();
+      cubit = CheckOutCubit(CheckOutVehicle(repository), repository);
+      addTearDown(cubit.close);
+    });
+
+    test('Failure: a broken charge is handed to addError', () async {
+      final broken = StateError('hive');
+      repository.unexpected = broken;
+
+      await cubit.checkOut(1, attempt: _attempt);
+
+      expect(errors, [broken]);
+      expect(cubit.state.submission, isA<SubmissionFailed>());
+    });
+
+    test('Failure: a broken refresh keeps the paid receipt', () async {
+      await cubit.loadOpenSessions();
+      final broken = StateError('list');
+      repository.listError = broken;
+
+      await cubit.checkOut(1, attempt: _attempt);
+
+      expect(errors, [broken]);
+      expect(
+        cubit.state.submission,
+        SubmissionSucceeded<CheckOutReceipt>(_receipt),
+      );
+    });
+
+    test('Security: expected failures are not app errors', () async {
+      repository.checkOutError = const ValidationFailure('closed');
+      await cubit.checkOut(1, attempt: _attempt);
+      repository
+        ..checkOutError = null
+        ..listError = const NetworkFailure('offline');
+      await cubit.checkOut(1, attempt: _attempt);
+
+      expect(errors, isEmpty);
     });
   });
 }

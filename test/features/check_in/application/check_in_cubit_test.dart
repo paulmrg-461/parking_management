@@ -11,6 +11,8 @@ import 'package:parking_management/features/check_in/domain/entities/new_vehicle
 import 'package:parking_management/features/check_in/domain/entities/parking_session.dart';
 import 'package:parking_management/features/check_in/domain/repositories/check_in_repository.dart';
 
+import '../../../helpers/cubit_errors.dart';
+
 class _FakeCheckInRepository implements CheckInRepository {
   _FakeCheckInRepository({this.sessionToReturn, this.error});
 
@@ -199,4 +201,25 @@ void main() {
       expect(repository.createCalls, 1);
     },
   );
+
+  test('Failure: an unexpected submit error is handed to addError', () async {
+    final errors = recordCubitErrors();
+    final broken = StateError('hive');
+    final cubit = _cubit(_FakeCheckInRepository()..unexpected = broken);
+
+    await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+
+    expect(errors, [broken]);
+  });
+
+  test('Security: an expected rejection is not an app error', () async {
+    final errors = recordCubitErrors();
+    final cubit = _cubit(
+      _FakeCheckInRepository(error: const ValidationFailure('inside')),
+    );
+
+    await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+
+    expect(errors, isEmpty);
+  });
 }

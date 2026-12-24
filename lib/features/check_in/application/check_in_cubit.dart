@@ -143,7 +143,8 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
         _keys.release(attempt);
       }
       emit(state.copyWith(submission: SubmissionFailed.of(failure)));
-    } catch (_) {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       // A non-Failure throw (unreadable photo, Hive write error) used to leave
       // the form spinning forever with no state change.
       emit(
