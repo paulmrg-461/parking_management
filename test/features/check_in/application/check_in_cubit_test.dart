@@ -19,7 +19,7 @@ class _FakeCheckInRepository implements CheckInRepository {
   final ParkingSession? sessionToReturn;
   final Failure? error;
   Object? unexpected;
-  Failure? listError;
+  Object? listError;
   List<ParkingSession> open = const [];
   bool createCheckInCalled = false;
   int createCalls = 0;
@@ -137,6 +137,43 @@ void main() {
       expect(cubit.state.sessions, [pending]);
     },
   );
+
+  for (final saved in [
+    session,
+    ParkingSession(
+      id: -5,
+      plate: 'ABC123',
+      status: ParkingSessionStatus.pendingSync,
+      entryTime: DateTime(2026),
+      photoCount: 0,
+    ),
+  ]) {
+    test('Failure: a broken refresh keeps a ${saved.status.name} check-in '
+        'as a success', () async {
+      final errors = recordCubitErrors();
+      final other = ParkingSession(
+        id: 9,
+        plate: 'XYZ999',
+        status: ParkingSessionStatus.open,
+        entryTime: DateTime(2026),
+        photoCount: 0,
+      );
+      final repository = _FakeCheckInRepository(sessionToReturn: saved)
+        ..open = [other];
+      final cubit = _cubit(repository);
+      await cubit.loadOpenSessions();
+      repository.listError = StateError('corrupt cache');
+
+      await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+
+      expect(
+        cubit.state.submission,
+        SubmissionSucceeded<ParkingSession>(saved),
+      );
+      expect(cubit.state.sessions, [saved, other]);
+      expect(errors, [isStateError]);
+    });
+  }
 
   test(
     'Failure: a failed submit keeps the sessions list and reports the error',

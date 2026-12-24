@@ -5722,6 +5722,69 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fiscalInvalidCustomer => 'Revisa los datos del cliente';
 
   @override
+  String get fiscalNotIssuedTitle =>
+      'El cobro está guardado. La factura electrónica no se emitió.';
+
+  @override
+  String get fiscalUnconfirmedTitle =>
+      'El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.';
+
+  @override
+  String get fiscalQueuedTitle =>
+      'El cobro está guardado en este dispositivo. La factura electrónica no se emitió.';
+
+  @override
+  String fiscalCustomerIgnoredTitle(String number) {
+    return 'El cobro está guardado. El documento $number salió sin los datos del cliente.';
+  }
+
+  @override
+  String get fiscalRetryAction => 'Reintentar factura';
+
+  @override
+  String get fiscalRetrying => 'Enviando de nuevo la factura electrónica…';
+
+  @override
+  String get fiscalRetrySafe =>
+      'Puedes reintentar aquí con los mismos datos: no se crean dos documentos.';
+
+  @override
+  String get fiscalLaterSession =>
+      'También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalLaterQueued =>
+      'Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalLaterPass =>
+      'Si cierras este aviso, la app ya no puede emitirla para este pago.';
+
+  @override
+  String get fiscalServerPos =>
+      'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.';
+
+  @override
+  String get fiscalServerPosOnly =>
+      'Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.';
+
+  @override
+  String get fiscalIgnoredSession =>
+      'Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalIgnoredPass =>
+      'Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.';
+
+  @override
+  String fiscalCustomerData(String data) {
+    return 'Datos del cliente: $data';
+  }
+
+  @override
+  String get fiscalPassNoticeTitle => 'Factura de la mensualidad';
+
+  @override
   String get receiptFiscalPending => 'Documento electrónico en proceso';
 
   @override

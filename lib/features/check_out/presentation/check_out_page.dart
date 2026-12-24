@@ -24,6 +24,8 @@ import '../../evidence/application/evidence_link_resolver.dart';
 import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../shifts/application/shift_cubit.dart';
+import '../../invoicing/presentation/fiscal_notice_controller.dart';
+import '../../invoicing/presentation/widgets/fiscal_notice.dart';
 import '../../receipt_printing/application/receipt_printing.dart';
 import '../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
@@ -385,22 +387,37 @@ class _CheckOutPageState extends State<CheckOutPage> {
     }
   }
 
-  Future<void> _showReceipt(BuildContext context, CheckOutOutcome outcome) {
-    final data = checkOutReceiptData(
-      outcome.receipt,
-      outcome.evidenceUrl,
-      feedbackUrl: outcome.feedbackUrl,
-      fiscal: outcome.fiscal,
-      loyalty: outcome.loyalty,
-    );
+  Future<void> _showReceipt(BuildContext context, CheckOutOutcome outcome) =>
+      _showSummary(
+        context,
+        outcome,
+        FiscalNoticeController(
+          outcome.fiscal,
+          send: context.read<CheckOutFlowCubit>().retryFiscal,
+        ),
+      );
+
+  Future<void> _showSummary(
+    BuildContext context,
+    CheckOutOutcome outcome,
+    FiscalNoticeController fiscal,
+  ) {
+    final live = _liveReceipt(outcome, fiscal);
     return showReceiptSummary(
       context,
-      data,
-      onPrint: () => showReceiptPrintSheet(
-        context,
-        data,
-        printing: widget.receiptPrinting,
-      ),
+      live.data(),
+      live: live,
+      onPrint: () async {
+        await showReceiptPrintSheet(
+          context,
+          live.data(),
+          printing: widget.receiptPrinting,
+        );
+        // Printing closed the receipt, and with it a notice still to solve.
+        if (context.mounted && fiscal.outcome.needsAttention) {
+          await _showSummary(context, outcome, fiscal);
+        }
+      },
       nextActionLabel: context.l10n.receiptNewCharge,
       onNextAction: () {
         // Back to a clean list with the cursor ready for the next plate.
@@ -410,4 +427,20 @@ class _CheckOutPageState extends State<CheckOutPage> {
       },
     );
   }
+
+  /// The receipt with the document of a retry as soon as it is issued.
+  LiveReceipt _liveReceipt(
+    CheckOutOutcome outcome,
+    FiscalNoticeController fiscal,
+  ) => LiveReceipt(
+    changes: fiscal,
+    data: () => checkOutReceiptData(
+      outcome.receipt,
+      outcome.evidenceUrl,
+      feedbackUrl: outcome.feedbackUrl,
+      fiscal: fiscal.outcome.document,
+      loyalty: outcome.loyalty,
+    ),
+    notice: () => fiscal.visible ? FiscalNotice(controller: fiscal) : null,
+  );
 }

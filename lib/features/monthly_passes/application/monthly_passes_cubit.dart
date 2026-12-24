@@ -8,6 +8,7 @@ import '../../../core/sync/client_ref.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
@@ -297,25 +298,27 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
     }
   }
 
-  /// Best effort: the payment is already registered; fiscal issuance never
-  /// throws into the money flow.
-  Future<void> issuePaymentFiscal(
+  /// The payment is already registered: it never throws, and the outcome says
+  /// what the operator has to know about the invoice.
+  Future<FiscalOutcome> issuePaymentFiscal(
     int paymentId, {
     FiscalConfig? config,
     FiscalCustomer? customer,
     required bool online,
-  }) async {
-    final issue = _issueFiscal;
-    if (issue == null || config == null) {
-      return;
-    }
-    await issue.forPassPayment(
-      paymentId,
-      config: config,
-      customer: customer,
-      online: online,
-    );
-  }
+  }) async =>
+      await _issueFiscal?.forPassPayment(
+        paymentId,
+        config: config,
+        customer: customer,
+        online: online,
+        onUnexpected: reportUnexpected,
+      ) ??
+      const FiscalNotApplicable();
+
+  /// Sends the document of a collected payment again, with the same data.
+  Future<FiscalOutcome> retryPaymentFiscal(FiscalRequest request) async =>
+      await _issueFiscal?.retry(request, onUnexpected: reportUnexpected) ??
+      const FiscalNotApplicable();
 
   Future<void> load({int? vehicleId}) async {
     final token = ++_listToken;
@@ -375,10 +378,10 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   /// Desk collection of a pending charge. A double tap is dropped while the
   /// first call is in flight, and a retry of the same charge + method after
   /// an error/timeout reuses its idempotency key, so a lost response never
-  /// registers the money twice.
-  Future<void> registerPayment(int id, String method) async {
+  /// registers the money twice. Answers whether the money was registered.
+  Future<bool> registerPayment(int id, String method) async {
     if (isWriting) {
-      return;
+      return false;
     }
     final attempt = 'payment|$id|$method';
     final key = _paymentKeyFor(attempt);
@@ -395,6 +398,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
     if (committed) {
       _pendingPayment = null;
     }
+    return committed;
   }
 
   /// The pending desk collection and its key (one per logical attempt).
@@ -450,6 +454,16 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
           latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
         );
         return false;
+      } catch (error, stackTrace) {
+        reportUnexpected(error, stackTrace);
+        emit(
+          latestOr(current).copyWith(
+            submission: SubmissionFailed.of(
+              const ValidationFailure('', ClientFailureCodes.unexpected),
+            ),
+          ),
+        );
+        return false;
       }
       final latest = latestOr(current);
       emit(
@@ -476,8 +490,9 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
       if (token == _listToken && latest is MonthlyPassesLoaded) {
         emit(lists.applyTo(latest));
       }
-    } on Failure {
+    } catch (error, stackTrace) {
       // Keep the previous lists; the next load refreshes them.
+      reportUnexpected(error, stackTrace);
     }
   }
 
@@ -505,7 +520,8 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   Future<List<T>?> _optional<T>(Future<List<T>> Function() read) async {
     try {
       return await read();
-    } on Failure {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return null;
     }
   }

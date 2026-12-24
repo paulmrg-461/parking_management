@@ -28,6 +28,13 @@ final sampleSummary = FiscalDocSummary(
   issuedAt: DateTime(2026, 11, 18),
 );
 
+final sampleInvoice = FiscalDocSummary(
+  documentId: 8,
+  docType: FiscalDocType.invoice,
+  fullNumber: 'FE8',
+  status: FiscalStatus.pending,
+);
+
 class FakeInvoicingRepository implements InvoicingRepository {
   FakeInvoicingRepository({
     this.configResult = const FiscalConfig(mode: FiscalMode.onRequest),
@@ -69,6 +76,12 @@ class FakeInvoicingRepository implements InvoicingRepository {
   int retryCalls = 0;
   int creditCalls = 0;
   int issueCalls = 0;
+
+  /// Answer of an issuance; the sample POS document by default.
+  FiscalDocSummary issued = sampleSummary;
+
+  /// Holds an issuance until completed.
+  Future<void>? issueGate;
   FiscalCustomer? lastCustomer;
   String? lastCreditReason;
   FiscalSettings? lastSavedSettings;
@@ -136,7 +149,10 @@ class FakeInvoicingRepository implements InvoicingRepository {
     }
     final rows = status == null
         ? documentRows
-        : [for (final row in documentRows) if (row.status == status) row];
+        : [
+            for (final row in documentRows)
+              if (row.status == status) row,
+          ];
     return PagedResult(rows, total: total ?? rows.length);
   }
 
@@ -168,8 +184,9 @@ class FakeInvoicingRepository implements InvoicingRepository {
   }) async {
     issueCalls++;
     lastCustomer = customer;
+    await issueGate;
     _throwIfWriteFails();
-    return sampleSummary;
+    return issued;
   }
 
   @override
@@ -179,8 +196,9 @@ class FakeInvoicingRepository implements InvoicingRepository {
   }) async {
     issueCalls++;
     lastCustomer = customer;
+    await issueGate;
     _throwIfWriteFails();
-    return sampleSummary;
+    return issued;
   }
 
   @override

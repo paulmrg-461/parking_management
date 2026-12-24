@@ -2989,6 +2989,36 @@
   "fiscalName": "Name or company",
   "fiscalEmail": "Email",
   "fiscalInvalidCustomer": "Check the customer details",
+  "fiscalNotIssuedTitle": "The payment is saved. The electronic invoice was not issued.",
+  "fiscalUnconfirmedTitle": "The payment is saved. We could not confirm whether the electronic invoice was issued.",
+  "fiscalQueuedTitle": "The payment is saved on this device. The electronic invoice was not issued.",
+  "fiscalCustomerIgnoredTitle": "The payment is saved. Document {number} was issued without the customer's data.",
+  "@fiscalCustomerIgnoredTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalRetryAction": "Retry invoice",
+  "fiscalRetrying": "Sending the electronic invoice again…",
+  "fiscalRetrySafe": "You can retry here with the same data: it never creates two documents.",
+  "fiscalLaterSession": "You can also issue it later: search the plate in History and tap \"Issue electronic invoice\".",
+  "fiscalLaterQueued": "Once the payment syncs, search the plate in History and tap \"Issue electronic invoice\".",
+  "fiscalLaterPass": "If you close this notice, the app can no longer issue it for this payment.",
+  "fiscalServerPos": "About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on it cannot be issued with the customer's data.",
+  "fiscalServerPosOnly": "If you do not issue it, the system creates the POS document about 10 minutes after the payment.",
+  "fiscalIgnoredSession": "This payment already had that document. Ask an administrator for a credit note in Invoicing; then search the plate in History and tap \"Issue electronic invoice\".",
+  "fiscalIgnoredPass": "This payment already had that document. Tell an administrator and give them the customer's data.",
+  "fiscalCustomerData": "Customer data: {data}",
+  "@fiscalCustomerData": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalPassNoticeTitle": "Monthly pass invoice",
   "receiptFiscalPending": "Electronic document in process",
   "notifTypeFiscalFailed": "Electronic document problem",
   "notifTypeFiscalResolutionLow": "Numbering resolution running out",

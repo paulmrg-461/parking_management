@@ -128,9 +128,7 @@ class FiscalCustomerFormState extends State<FiscalCustomerForm> {
                 padding: const EdgeInsets.only(top: Space.xs),
                 child: Text(
                   _error!,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
           ],
@@ -141,11 +139,12 @@ class FiscalCustomerFormState extends State<FiscalCustomerForm> {
 }
 
 /// Asks for the optional buyer data before issuing an invoice from the
-/// history reprint. Returns null when the operator cancels.
-Future<FiscalCustomer?> showFiscalCustomerDialog(
+/// vehicle history. Null means cancelled: nothing may be issued. Confirming
+/// without data answers a null `customer` (a final consumer).
+Future<({FiscalCustomer? customer})?> showFiscalCustomerDialog(
   BuildContext context, {
   required FiscalConfig config,
-}) => showDialog<FiscalCustomer>(
+}) => showDialog<({FiscalCustomer? customer})>(
   context: context,
   builder: (_) => _FiscalCustomerDialog(config: config),
 );
@@ -184,7 +183,7 @@ class _FiscalCustomerDialogState extends State<_FiscalCustomerDialog> {
             if (!(_key.currentState?.isValid ?? true)) {
               return;
             }
-            Navigator.of(context).pop(_key.currentState?.customer);
+            Navigator.of(context).pop((customer: _key.currentState?.customer));
           },
           child: Text(l10n.invoicingIssue),
         ),
