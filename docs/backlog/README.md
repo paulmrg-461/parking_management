@@ -207,7 +207,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-10](SEC-10-server-withdrawal-limit.md) | Server rule: withdrawal <= expected cash | sql | S | none | blocked: needs user decision |
 | [OPS-02](OPS-02-smoke-gotrue-lockout-hook.md) | Real smoke: GoTrue lockout hook | ops | S | stack | todo (manual) |
 | [OPS-03](OPS-03-smoke-lpr-rtsp-systemd.md) | Real smoke: LPR `--config` with RTSP camera + systemd | ops | M | hardware | todo (manual) |
-| [OPS-04](OPS-04-smoke-wompi-sandbox.md) | Real smoke: Wompi sandbox event signature | ops | S | Wompi sandbox keys | todo (manual) |
+| [OPS-04](OPS-04-smoke-wompi-sandbox.md) | Real smoke: Wompi sandbox events, lookups and retries | ops | S | Wompi sandbox keys | todo (manual) |
 | [OPS-05](OPS-05-smoke-envoy-xff-hops.md) | Real smoke: `ENVOY_XFF_TRUSTED_HOPS` behind a proxy | ops | S | proxy | todo (manual) |
 | [OPS-09](OPS-09-deno-fmt-decision.md) | Decide and apply Deno formatting style | edge fn | S | none | blocked: needs user decision |
 | [OPS-11](OPS-11-kotlin-agp-warnings.md) | Kotlin / AGP / firebase_core build warnings | build | M | none | todo |

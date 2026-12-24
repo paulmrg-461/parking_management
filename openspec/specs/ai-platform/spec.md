@@ -49,7 +49,7 @@ The database SHALL enforce, per lot, per feature and per business day (in the lo
 - **THEN** the limit applies from the next reservation and `audit_log` records an update of `ai_limits`
 
 ### Requirement: Usage accounting without content
-Every reserved request SHALL be finalised by `ai_usage_record(p_request_id, p_usage)` with status, model, token counts (input, output, cache read, cache write), tool-call count, duration and error code. A row MUST be recordable only by the user who reserved it and only once. The tables `ai_requests` and `ai_limits` MUST be readable only by admins of their own lot and writable only through the security-definer functions. The function logs and `ai_requests` MUST NOT contain question text, answers, tool results, images or personal data.
+Every reserved request SHALL be finalised by `ai_usage_record(p_request_id, p_usage)` with status, model, token counts (input, output, cache read, cache write), tool-call count, duration and error code. A row MUST be recordable only by the user who reserved it, or by the service role through `ai_usage_close(p_request_id, p_lot_id, p_feature, p_usage)` when lot and feature match the reservation, and only once. The Edge Functions SHALL close the reservation they opened with the service role, so an expired user token does not leave it open, and SHALL fall back to `ai_usage_record` when that RPC is not available. The tables `ai_requests` and `ai_limits` MUST be readable only by admins of their own lot and writable only through the security-definer functions. The function logs and `ai_requests` MUST NOT contain question text, answers, tool results, images or personal data.
 
 #### Scenario: Record closes the reservation
 - **WHEN** the function records `status: "ok"` with token counts
@@ -58,6 +58,14 @@ Every reserved request SHALL be finalised by `ai_usage_record(p_request_id, p_us
 #### Scenario: Double record is rejected
 - **WHEN** the same request id is recorded twice
 - **THEN** the second call raises `AiRequestNotFoundError`
+
+#### Scenario: The token expires during the answer
+- **WHEN** the caller's token expires before the usage is recorded
+- **THEN** the service role closes the reservation and the budget counts the real tokens
+
+#### Scenario: Service close never reopens
+- **WHEN** `ai_usage_close` is called for a closed request, another lot or another feature
+- **THEN** it returns false and no row changes
 
 #### Scenario: Another user cannot record
 - **WHEN** a different user calls `ai_usage_record` for the request

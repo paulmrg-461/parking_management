@@ -1,5 +1,6 @@
-// The only file that reads SUPABASE_SERVICE_ROLE_KEY. It calls exactly the two
-// service-role RPCs; the model and the caller-scoped reads never see this key.
+// The only file of this function that reads SUPABASE_SERVICE_ROLE_KEY; the
+// ledger is closed by `_shared/ai/usage.ts`. It calls exactly the two comparison
+// RPCs; the model and the caller-scoped reads never see this key.
 import { json } from '../_shared/ai/sse.ts'
 
 type StoreResult = { ok: boolean; status: number }

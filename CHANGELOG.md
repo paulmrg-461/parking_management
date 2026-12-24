@@ -24,6 +24,17 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   retried, and text typed during an answer is kept instead of being cleared.
 
 ### Security
+- **Wompi events cannot be re-split**: Wompi joins the signed values without a
+  separator and the event itself names them, so one captured event could be
+  presented as another transaction and credited to another payment. An event now
+  counts by itself only if it is recent (10 minutes) and signs exactly Wompi's
+  default list, with strict types. Any other signed event is looked up at Wompi
+  by transaction id, and only Wompi's answer is applied. This needs
+  `WOMPI_PRIVATE_KEY` in the `functions` service, which the reconcile job
+  already uses.
+- **Public booking no longer reveals parked vehicles** (`0182`): booking or
+  joining the waitlist answers the same whether or not the plate is inside a
+  lot. Staff reservations keep the precise error.
 - **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and
   `pass-renewal-intent` no longer answer `*`. Only the origin of
   `PAYMENT_REDIRECT_BASE_URL`, or the list in the new `PUBLIC_ALLOWED_ORIGINS`,
@@ -103,6 +114,25 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   a session paid online, a retry sent while the first call is running gets the
   same answer, and revoking an agreement during a check-out no longer undoes the
   benefit just applied.
+- **Online payments** (`0181`): a payment whose webhook was lost is recovered
+  even after its intent expired (24 h window, rotating so abandoned intents do
+  not block others); a void that arrives before its approval no longer credits
+  the payment; voiding one of two payments recomputes the grace window, so the
+  stay does not close underpaid; paying the same debt twice asks a lot admin to
+  review the excess. Wompi's late webhook retries (up to 48 h) are no longer
+  refused: they are confirmed at Wompi first. The grace window starts when the
+  customer paid, not when the payment was credited, so a payment recovered hours
+  later no longer lets the stay leave at the old price. A payment declined first
+  and approved on a second attempt with the same reference is recovered too.
+- **Invoicing** (`0182`): the scheduled issuance no longer creates a new
+  document after a credit note; reissuing stays a manual action.
+- **LPR gate** (`0182`): the monthly pass is checked on the lot's business day
+  instead of the Bogota day.
+- **Platform admin in any lot** (`0182`): offline replays and gate confirmations
+  no longer fail with `LotRequiredError` in a lot without membership.
+- **AI quota** (`0183`): a session that expires during an answer no longer keeps
+  60000 tokens reserved all day. Damage comparisons that cannot start give the
+  reservation back, and failed ones count the tokens they spent.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

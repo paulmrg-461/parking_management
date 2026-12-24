@@ -182,7 +182,9 @@ Deno.test('verifyEvent accepts the Wompi default signed properties', async () =>
 
 Deno.test('verifyEvent rejects stale and future timestamps', async () => {
   const now = Math.floor(Date.now() / 1000)
-  await assertRejectedEvent({ timestamp: now - 11 * 60 })
+  // 11 minutes was the old limit; since Wompi retries for 27.5 h such an event
+  // is a hint to look up (see "a late event is only a hint").
+  await assertRejectedEvent({ timestamp: now - 48 * 60 * 60 - 60 })
   await assertRejectedEvent({ timestamp: now + 11 * 60 })
   await assertRejectedEvent({ timestamp: 1763000000 })
 })
@@ -335,5 +337,235 @@ Deno.test('the events secret never appears in any output', async () => {
     assert(!JSON.stringify(good).includes(SECRET))
   } finally {
     clearEnv(['WOMPI_EVENTS_SECRET'])
+  }
+})
+
+// ---------------------------------------------------------------------------
+// Trust: which signed events prove a transaction by themselves.
+// ---------------------------------------------------------------------------
+const DEFAULT_LIST = [
+  'transaction.id',
+  'transaction.status',
+  'transaction.amount_in_cents',
+]
+const nowSeconds = () => Math.floor(Date.now() / 1000)
+
+// Genuine signed text, with whatever body an attacker wants around it.
+async function verifyBody(options: {
+  signed: string
+  timestamp: unknown
+  properties: unknown[]
+  transaction: Record<string, unknown>
+}) {
+  setEnv({ WOMPI_EVENTS_SECRET: SECRET })
+  try {
+    return await new WompiGateway().verifyEvent(
+      JSON.stringify({
+        event: 'transaction.updated',
+        data: { transaction: { currency: 'COP', reference: 'PM-1', ...options.transaction } },
+        signature: {
+          properties: options.properties,
+          checksum: await sha256Hex(`${options.signed}${SECRET}`),
+        },
+        timestamp: options.timestamp,
+      }),
+      new Headers(),
+    )
+  } finally {
+    clearEnv(['WOMPI_EVENTS_SECRET'])
+  }
+}
+
+const genuine = { id: '1234-1610641025-49201', status: 'APPROVED', amount_in_cents: 600000 }
+const signedText = (timestamp: number) => `1234-1610641025-49201APPROVED600000${timestamp}`
+
+Deno.test('a fresh event with the default list is trusted', async () => {
+  for (const age of [0, 9 * 60, -9 * 60]) {
+    const timestamp = nowSeconds() - age
+    const event = await verifyBody({
+      signed: signedText(timestamp),
+      timestamp,
+      properties: DEFAULT_LIST,
+      transaction: genuine,
+    })
+    assertEquals(event?.trusted, true)
+    assertEquals(event?.amount, 6000)
+    // No `finalized_at` in the documented event: its own time is used.
+    assertEquals(event?.occurredAt, new Date(timestamp * 1000).toISOString())
+  }
+})
+
+Deno.test('a late event is only a hint, up to 48 hours', async () => {
+  for (const age of [11 * 60, 27.5 * 3600, 48 * 3600 - 60]) {
+    const timestamp = nowSeconds() - age
+    const event = await verifyBody({
+      signed: signedText(timestamp),
+      timestamp,
+      properties: DEFAULT_LIST,
+      transaction: genuine,
+    })
+    assertEquals(event?.trusted, false)
+  }
+})
+
+Deno.test('an old event with a bad signature is rejected', async () => {
+  await assertRejectedEvent({
+    timestamp: nowSeconds() - 3 * 3600,
+    checksum: 'a'.repeat(64),
+  })
+})
+
+Deno.test('any other list of signed fields is only a hint', async () => {
+  const timestamp = nowSeconds()
+  const lists: Array<[string[], string]> = [
+    [[...DEFAULT_LIST, 'transaction.reference'], `${genuine.id}APPROVED600000PM-1`],
+    [['transaction.status', 'transaction.id', 'transaction.amount_in_cents'],
+      `APPROVED${genuine.id}600000`],
+    [[...DEFAULT_LIST, 'transaction.id'], `${genuine.id}APPROVED600000${genuine.id}`],
+  ]
+  for (const [properties, text] of lists) {
+    const event = await verifyBody({
+      signed: `${text}${timestamp}`,
+      timestamp,
+      properties,
+      transaction: genuine,
+    })
+    assertEquals(event?.trusted, false)
+  }
+})
+
+Deno.test('re-splitting the id over an invented field is never trusted', async () => {
+  for (const age of [60, 3 * 3600]) {
+    const timestamp = nowSeconds() - age
+    const event = await verifyBody({
+      signed: signedText(timestamp),
+      timestamp,
+      properties: ['transaction.x', ...DEFAULT_LIST],
+      transaction: {
+        ...genuine,
+        x: '1234-',
+        id: '1610641025-49201',
+        reference: 'PM-OTHER',
+      },
+    })
+    assertEquals(event?.trusted, false)
+  }
+})
+
+Deno.test('re-splitting inside the default list is never trusted', async () => {
+  const timestamp = nowSeconds()
+  const signed = signedText(timestamp)
+  const attempts: Array<[string, unknown, Record<string, unknown>]> = [
+    // Status border: an unknown status used to become ERROR with a new id.
+    ['id gives a character', timestamp, { id: '1234-1610641025-4920', status: '1APPROVED' }],
+    ['id takes a character', timestamp, { id: '1234-1610641025-49201A', status: 'PPROVED' }],
+    // Amount border: "600000" + "17..." read as "60000" + "017...".
+    ['timestamp takes a zero', `0${timestamp}`, { amount_in_cents: 60000 }],
+    ['text amount and timestamp', `0${timestamp}`, { amount_in_cents: '60000' }],
+    ['text timestamp', String(timestamp), {}],
+    ['text amount', timestamp, { amount_in_cents: '600000' }],
+  ]
+  for (const [name, stamp, change] of attempts) {
+    const event = await verifyBody({
+      signed,
+      timestamp: stamp,
+      properties: DEFAULT_LIST,
+      transaction: { ...genuine, ...change },
+    })
+    assert(event?.trusted !== true, name)
+  }
+  // The timestamp cannot give a digit away and stay inside the window.
+  assertEquals(
+    await verifyBody({
+      signed,
+      timestamp: Number(String(timestamp).slice(1)),
+      properties: DEFAULT_LIST,
+      transaction: {
+        ...genuine,
+        amount_in_cents: Number(`600000${String(timestamp)[0]}`),
+      },
+    }),
+    null,
+  )
+})
+
+// ---------------------------------------------------------------------------
+// Lookups at Wompi (stubbed fetch).
+// ---------------------------------------------------------------------------
+async function withFetch<T>(
+  answer: (url: URL, init?: RequestInit) => Response | Error,
+  run: (gateway: WompiGateway) => Promise<T>,
+  key = 'prv_test_123',
+): Promise<T> {
+  setEnv({ WOMPI_PRIVATE_KEY: key })
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const result = answer(new URL(String(input)), init)
+    return result instanceof Error ? Promise.reject(result) : Promise.resolve(result)
+  }) as typeof fetch
+  try {
+    return await run(new WompiGateway())
+  } finally {
+    globalThis.fetch = originalFetch
+    clearEnv(['WOMPI_PRIVATE_KEY'])
+  }
+}
+
+Deno.test('findTransaction asks by id with the private key and a timeout', async () => {
+  const event = await withFetch((url, init) => {
+    assertEquals(url.href, 'https://sandbox.wompi.co/v1/transactions/1234-16-49')
+    assertEquals(new Headers(init?.headers).get('Authorization'), 'Bearer prv_test_123')
+    assert(init?.signal instanceof AbortSignal)
+    return new Response(JSON.stringify({
+      data: {
+        id: '1234-16-49',
+        reference: 'PM-1',
+        status: 'APPROVED',
+        amount_in_cents: 600000,
+        currency: 'COP',
+        finalized_at: '2026-11-17T12:00:00.000Z',
+      },
+    }))
+  }, (gateway) => gateway.findTransaction('1234-16-49'))
+  assertEquals(event?.amount, 6000)
+  assertEquals(event?.occurredAt, '2026-11-17T12:00:00.000Z')
+})
+
+Deno.test('findTransaction: unknown is null, no answer throws', async () => {
+  const find = (gateway: WompiGateway) => gateway.findTransaction('tx-1')
+  assertEquals(await withFetch(() => new Response('{}', { status: 404 }), find), null)
+  for (const answer of [
+    () => new Response('{}', { status: 401 }),
+    () => new Response('{}', { status: 500 }),
+    () => new Response('{}', { status: 200 }),
+    () => new Response('<html>', { status: 200 }),
+    () => new DOMException('timed out', 'TimeoutError'),
+  ]) {
+    await assertRejects(() => withFetch(answer, find))
+  }
+  // A public key answers 404 at Wompi: it must not read as "unknown".
+  await assertRejects(() =>
+    withFetch(() => new Response('{}', { status: 404 }), find, 'pub_test_123')
+  )
+})
+
+Deno.test('findTransaction never leaves its path', async () => {
+  for (const id of ['..', '../merchants/x', 'a?reference=b', '', 'a'.repeat(65)]) {
+    const result = await withFetch(
+      () => new Error('no call expected'),
+      (gateway) => gateway.findTransaction(id),
+    )
+    assertEquals(result, null)
+  }
+})
+
+Deno.test('findByReference throws when Wompi cannot answer', async () => {
+  for (const status of [401, 500]) {
+    await assertRejects(() =>
+      withFetch(
+        () => new Response('{}', { status }),
+        (gateway) => gateway.findByReference('PM-1'),
+      )
+    )
   }
 })

@@ -5,6 +5,7 @@ import { AiError } from '../_shared/ai/errors.ts'
 import { logLine } from '../_shared/ai/log.ts'
 import { rpcPost } from '../_shared/ai/postgrest.ts'
 import { json } from '../_shared/ai/sse.ts'
+import { closeUsage } from '../_shared/ai/usage.ts'
 import { failComparison, storeResult } from './store.ts'
 
 export type DamageDeps = {
@@ -205,7 +206,13 @@ export function createHandler(deps: DamageDeps) {
     try {
       comparison = await deps.begin(caller, sessionId)
     } catch (error) {
-      return bad(error instanceof AiError ? error.code : 'AiUpstreamError',
+      // Nothing was sent to the model: give the reserved tokens back.
+      const code = error instanceof AiError ? error.code : 'AiUpstreamError'
+      await deps.record(caller, reservation.requestId, {
+        status: 'error',
+        error_code: code,
+      })
+      return bad(code,
         error instanceof AiError ? error.status : 502)
     }
 
@@ -268,6 +275,9 @@ export function createHandler(deps: DamageDeps) {
       await deps.record(caller, reservation.requestId, {
         status: 'error',
         error_code: code,
+        // Zero before the vision call; its real cost when a later step failed.
+        input_tokens: usage.input ?? 0,
+        output_tokens: usage.output ?? 0,
         duration_ms: Date.now() - started,
       })
       return bad(code, error instanceof AiError ? error.status : 502)
@@ -393,16 +403,8 @@ function realDeps(): DamageDeps {
       if (!result.ok) throw result.error
       return { requestId: Number((result.body as Record<string, unknown>).request_id) }
     },
-    record: async (caller, requestId, usage) => {
-      try {
-        await rpcPost(caller, 'ai_usage_record', {
-          p_request_id: requestId,
-          p_usage: usage,
-        })
-      } catch (_) {
-        // never break the answer
-      }
-    },
+    record: (caller, requestId, usage) =>
+      closeUsage(caller, 'damage_compare', requestId, usage),
     status: async (caller) => {
       const result = await rpcPost(caller, 'ai_budget_status', {
         p_feature: 'damage_compare',
