@@ -300,6 +300,14 @@ sequenceDiagram
   DB-->>APP: number, CUFE, QR (no customer PII)
 ```
 
+If the invoice is not issued, the app keeps the typed customer with
+`request_fiscal_invoice`; without an answer, or when the check-out itself is
+queued, the request waits in the encrypted outbox as its own entry
+(`fiscalRequest`). The server accepts it before or after the check-out. The
+sweeper then issues the invoice with it, never a POS document; a request that
+arrives after the POS document changes nothing and notifies an admin. A database
+without `0186` keeps nothing online, and queued requests wait for the upgrade.
+
 `mode = 'off'` (default) creates nothing; without `FISCAL_PROVIDER_*` the
 function answers `{configured:false}` and documents stay `pending`. Every DIAN
 rule (document type, IVA rate, codes, resolution fields, CUFE/CUDE, QR) is an

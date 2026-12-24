@@ -70,6 +70,7 @@ erDiagram
   parking_lots ||--o| fiscal_settings : "configures"
   parking_lots ||--o{ fiscal_resolutions : "authorizes"
   parking_lots ||--o{ fiscal_documents : "issues"
+  parking_lots ||--o{ fiscal_invoice_requests : "keeps"
   fiscal_resolutions ||--o{ fiscal_documents : "numbers"
   fiscal_documents ||--o| fiscal_documents : "credited by"
 
@@ -111,6 +112,7 @@ erDiagram
 | `fiscal_settings` | Per-site fiscal switch (`off`/`on_request`/`always`), issuer NIT/legal name/municipality, tax regime and one tax rate in basis points. Prices are tax-inclusive. | yes (PK) |
 | `fiscal_resolutions` | Authorized numbering range per document type (`pos`/`invoice`/`credit_note`), prefix, validity, `next_number`; one active per `(lot, type)`. | yes |
 | `fiscal_documents` | The outbox and the legal record: number, source, snapshot amounts/tax, optional customer PII, status/attempts/backoff, provider id, CUFE/QR, rejection/void. Immutable once numbered. | yes |
+| `fiscal_invoice_requests` | Customer typed for an invoice that is not issued yet, one row per source (`0186`). Personal data: deleted when the source gets a document, or 30 days after the last change. | yes |
 | `loyalty_accounts` | Counter per `(lot, plate)`: progress, earned/redeemed totals and the last counted day. Created lazily by the closed-session trigger. | yes |
 | `loyalty_rewards` | One reward: snapshot of kind/max/fixed at earn time, `available`/`redeemed`/`expired`/`reversed`, earning and redeeming session, redeemed amount and expiry. Audited. | yes |
 | `loyalty_visits` | Ledger of closed sessions: counted, skipped (with reason) or reversed, amount, progress before and the reward it earned. Unique per session. | yes |
@@ -462,10 +464,14 @@ closes (never raises); `loyalty_plate_status` (operators; counts only),
 `next_fiscal_number` (row-locked, gap-free), `fiscal_document_payload`
 (canonical provider-neutral JSON), `fiscal_create_document` (internal);
 `fiscal_config`, `get/save_fiscal_settings`, `save/list_fiscal_resolutions`,
-`issue_fiscal_document`, `fiscal_document_for_session`,
+`issue_fiscal_document`, `request_fiscal_invoice` (keeps the customer; answers
+`stored`, `documented`, `not_billable` or `not_enabled`, `0186`),
+`list_uninvoiced_pass_payments` (`0187`), `fiscal_document_for_session`,
 `list_fiscal_documents`, `retry_fiscal_document`, `request_credit_note`
 (authenticated); `enqueue_pending_fiscal_documents` (cron; skips a source that
-ever had a pos/invoice, so a credited one is reissued only by hand, `0182`);
+ever had a pos/invoice, so a credited one is reissued only by hand, `0182`;
+issues the kept customers first, in `on_request` too, and reports each failure
+through the internal `fiscal_issue_failed`, `0186`);
 `claim_fiscal_documents` / `record_fiscal_result` (service role). The
 immutability trigger `guard_fiscal_document` protects the number and money;
 there is no delete grant.
@@ -525,6 +531,7 @@ cannot leak into `audit_log`.
 | `pricing_rules` | lot admins of the active lot | RPCs (lot admins) |
 | `loyalty_accounts`, `loyalty_rewards`, `loyalty_visits`, `loyalty_adjustments` | lot admins of the active lot (operators get counts through `loyalty_plate_status`) | definer RPCs only |
 | `fiscal_settings`, `fiscal_resolutions`, `fiscal_documents` | lot admins of the active lot (no operator PII read) | definer RPCs only; no update/delete grant |
+| `fiscal_invoice_requests` | nobody (RLS, no policy, no grant) | definer RPCs only |
 | `ai_features` | nobody (RLS on, no policy, no grant) | seed only |
 | `ai_limits`, `ai_requests` | lot admins of the active lot | definer RPCs only |
 | `damage_comparisons`, `damage_findings` | active lot (RLS) | definer RPCs; the result writers are service-role only |
