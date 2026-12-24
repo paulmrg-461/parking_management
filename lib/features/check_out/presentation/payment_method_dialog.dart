@@ -199,7 +199,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     final due = _due;
     return {
       if (_discount < 0) _Field.discountAmount: l10n.invalidAmount,
-      if (_discountError(l10n) case final error?) _Field.discountAmount: error,
+      _Field.discountAmount: ?_discountError(l10n),
       if (_discount > 0 && _reasonController.text.trim().isEmpty)
         _Field.discountReason: l10n.discountReasonRequired,
       if (_lostTicket && _lostReasonController.text.trim().isEmpty)
