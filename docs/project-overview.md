@@ -185,9 +185,11 @@ Deployment: [`setup-cloud.md`](setup-cloud.md) (single VM + TLS proxy) and
   hold per plate, two per phone, capacity and a per-lot ceiling of public
   holds per hour (default 20). The Cloudflare Turnstile check only protects a
   lot when the operator provides the keys (`TURNSTILE_SECRET_KEY`,
-  `--dart-define=TURNSTILE_SITE_KEY`) **and** turns the requirement on for
-  that lot (`set_public_booking_protection(true, null)`; there is no toggle in
-  Ajustes yet). Without that, a caller who rotates plates and phones is
+  `--dart-define=TURNSTILE_SITE_KEY`) **and** a lot admin turns the
+  requirement on for that lot (Ajustes, "Protección de reservas web", which
+  also sets the hourly ceiling; online only). The app refuses to enable it in a
+  build without the site key, but it cannot see whether the server holds the
+  secret, so it asks for confirmation. Without the captcha, a caller who rotates plates and phones is
   stopped only by the hourly ceiling. There is no per-IP limit.
 - **Beta Flutter SDK pinned**; analyzer output is limited to SDK deprecation
   infos until the pin moves to stable.

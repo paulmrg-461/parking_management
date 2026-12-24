@@ -12280,6 +12280,90 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Zona horaria no válida.'**
   String get errorInvalidTimezone;
+
+  /// No description provided for @settingsBookingProtection.
+  ///
+  /// In es, this message translates to:
+  /// **'Protección de reservas web'**
+  String get settingsBookingProtection;
+
+  /// No description provided for @settingsBookingCaptcha.
+  ///
+  /// In es, this message translates to:
+  /// **'Exigir captcha al reservar'**
+  String get settingsBookingCaptcha;
+
+  /// No description provided for @settingsBookingCaptchaHint.
+  ///
+  /// In es, this message translates to:
+  /// **'El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.'**
+  String get settingsBookingCaptchaHint;
+
+  /// No description provided for @settingsBookingCaptchaMissingKey.
+  ///
+  /// In es, this message translates to:
+  /// **'No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.'**
+  String get settingsBookingCaptchaMissingKey;
+
+  /// No description provided for @settingsBookingCaptchaBlocked.
+  ///
+  /// In es, this message translates to:
+  /// **'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.'**
+  String get settingsBookingCaptchaBlocked;
+
+  /// No description provided for @settingsBookingLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Reservas web por hora'**
+  String get settingsBookingLimit;
+
+  /// No description provided for @settingsBookingLimitHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).'**
+  String get settingsBookingLimitHint;
+
+  /// No description provided for @settingsBookingLimitInvalid.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe un número entre 1 y 1000'**
+  String get settingsBookingLimitInvalid;
+
+  /// No description provided for @settingsBookingSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar protección'**
+  String get settingsBookingSave;
+
+  /// No description provided for @settingsBookingSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Protección de reservas guardada'**
+  String get settingsBookingSaved;
+
+  /// No description provided for @settingsBookingEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta sede todavía no tiene ajustes de reservas web.'**
+  String get settingsBookingEmpty;
+
+  /// No description provided for @settingsBookingConfirmTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Activar el captcha?'**
+  String get settingsBookingConfirmTitle;
+
+  /// No description provided for @settingsBookingConfirmBody.
+  ///
+  /// In es, this message translates to:
+  /// **'La app no puede comprobar si el servidor tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY). Si falta o es incorrecta, se bloquearán todas las reservas en línea de esta sede. Haz una reserva de prueba después de activarlo; puedes desactivarlo aquí en cualquier momento.'**
+  String get settingsBookingConfirmBody;
+
+  /// No description provided for @settingsBookingConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Activar captcha'**
+  String get settingsBookingConfirm;
 }
 
 class _AppLocalizationsDelegate

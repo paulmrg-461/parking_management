@@ -9,6 +9,15 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Added
+- **Web booking protection in Ajustes**: lot admins set the captcha requirement
+  and the hourly ceiling of the public booking page (`0103`) from the settings
+  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`
+  and asks for confirmation otherwise, because the server never reports whether
+  it holds the secret; turning it off is always possible. It saves online only
+  and keeps the settings form's row version in step, so the next save of that
+  form is not a false conflict.
+
 ### Changed
 - **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
   `slot_cell`, `session_sheet` and `slot_board_view` now render through small

@@ -4131,5 +4131,19 @@
   "settingsTimezone": "Zona horaria",
   "settingsTimezoneHint": "Define a qué día pertenece cada movimiento en reportes, tarifas nocturnas y mensualidades.",
   "settingsSensitiveTimezone": "Cambiar la zona horaria mueve la hora de corte del día: los reportes y las tarifas nocturnas se calcularán con la nueva zona.",
-  "errorInvalidTimezone": "Zona horaria no válida."
+  "errorInvalidTimezone": "Zona horaria no válida.",
+  "settingsBookingProtection": "Protección de reservas web",
+  "settingsBookingCaptcha": "Exigir captcha al reservar",
+  "settingsBookingCaptchaHint": "El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.",
+  "settingsBookingCaptchaMissingKey": "No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.",
+  "settingsBookingCaptchaBlocked": "El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.",
+  "settingsBookingLimit": "Reservas web por hora",
+  "settingsBookingLimitHint": "Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).",
+  "settingsBookingLimitInvalid": "Escribe un número entre 1 y 1000",
+  "settingsBookingSave": "Guardar protección",
+  "settingsBookingSaved": "Protección de reservas guardada",
+  "settingsBookingEmpty": "Esta sede todavía no tiene ajustes de reservas web.",
+  "settingsBookingConfirmTitle": "¿Activar el captcha?",
+  "settingsBookingConfirmBody": "La app no puede comprobar si el servidor tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY). Si falta o es incorrecta, se bloquearán todas las reservas en línea de esta sede. Haz una reserva de prueba después de activarlo; puedes desactivarlo aquí en cualquier momento.",
+  "settingsBookingConfirm": "Activar captcha"
 }

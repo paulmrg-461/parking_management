@@ -48,6 +48,7 @@ import 'package:parking_management/features/plate_scanning/domain/repositories/p
 import 'package:parking_management/features/plate_scanning/infrastructure/manual_entry_plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/mlkit_plate_scanner.dart';
 import 'package:parking_management/features/reports/application/reports_cubit.dart';
+import 'package:parking_management/features/settings/application/booking_protection_cubit.dart';
 import 'package:parking_management/features/tariffs/application/tariffs_cubit.dart';
 import 'package:parking_management/features/users/application/users_cubit.dart';
 import 'package:parking_management/features/vehicles/application/vehicles_cubit.dart';
@@ -110,6 +111,12 @@ void main() {
     expect(sl<PublicWaitlistRepository>(), isA<PublicWaitlistRepository>());
     expect(sl<WaitlistCubit>(), isA<WaitlistCubit>());
     expect(sl<PublicWaitlistCubit>(), isA<PublicWaitlistCubit>());
+  });
+
+  test('Security: the captcha is only configured with a site key', () {
+    _register(sl);
+
+    expect(sl<BookingProtectionCubit>().captchaConfigured, isFalse);
   });
 
   test('Success: registers the online payments module', () {

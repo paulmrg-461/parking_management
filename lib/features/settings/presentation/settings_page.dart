@@ -23,6 +23,7 @@ import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/utils/policy_template.dart';
 import '../../../core/widgets/submission_listener.dart';
+import '../application/booking_protection_cubit.dart';
 import '../application/branding_cubit.dart';
 import '../application/settings_cubit.dart';
 import '../../spots/application/load_spot_map_summary.dart';
@@ -30,6 +31,7 @@ import '../domain/entities/parking_settings.dart';
 import '../domain/entities/region_status.dart';
 import 'settings_validators.dart';
 import 'widgets/map_maintenance_note.dart';
+import 'widgets/settings_booking_protection.dart';
 import 'widgets/settings_branding_cards.dart';
 import 'widgets/settings_region_fields.dart';
 import 'widgets/settings_save_bar.dart';
@@ -86,6 +88,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _evidenceKey = GlobalKey();
   final _messagingKey = GlobalKey();
   final _onlineKey = GlobalKey();
+  final _bookingKey = GlobalKey();
   final _passRenewalKey = GlobalKey();
   final _preferencesKey = GlobalKey();
   final _legalKey = GlobalKey();
@@ -222,6 +225,8 @@ class _SettingsPageState extends State<SettingsPage> {
       (Icons.photo_camera_outlined, l10n.settingsSectionEvidence, _evidenceKey),
       (Icons.chat_outlined, l10n.settingsSectionMessaging, _messagingKey),
       (Icons.qr_code_2_outlined, l10n.settingsOnlinePayments, _onlineKey),
+      if (SettingsBookingProtection.isAvailable(context))
+        (bookingProtectionIcon, l10n.settingsBookingProtection, _bookingKey),
       (Icons.autorenew, l10n.settingsPassRenewal, _passRenewalKey),
       (Icons.tune, l10n.settingsSectionPreferences, _preferencesKey),
       (Icons.gavel_outlined, l10n.settingsSectionLegal, _legalKey),
@@ -291,7 +296,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// Settings are a form; leaving by accident should not drop the edits.
   Future<void> _confirmLeave(BuildContext context) async {
-    if (!_dirty) {
+    final booking = context.read<BookingProtectionCubit?>();
+    if (!_dirty && !(booking?.hasUnsavedEdits ?? false)) {
       Navigator.of(context).pop();
       return;
     }
@@ -630,6 +636,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _onlineFields(context, l10n),
             ],
           ),
+          SettingsBookingProtection(headerKey: _bookingKey),
           _sectionCard(
             headerKey: _passRenewalKey,
             icon: Icons.autorenew,
