@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/action_result.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/sync/client_ref.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
@@ -187,7 +188,8 @@ final class MonthlyPassesFailure extends MonthlyPassesState {
   List<Object?> get props => [message, failure?.code];
 }
 
-class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
+class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
+    with SingleFlight<MonthlyPassesState> {
   MonthlyPassesCubit(
     this._repository,
     this._vehicles, {
@@ -207,6 +209,9 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
   final CustomerMessageRepository? _customerMessages;
   final InvoicingRepository? _invoicing;
   final IssueFiscalDocument? _issueFiscal;
+
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
 
   /// Queues the pass expiry reminder for the WhatsApp dispatcher. Offline or
   /// without the messaging port it reports unavailable and changes nothing.
@@ -267,6 +272,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
   }
 
   Future<void> load({int? vehicleId}) async {
+    final token = ++_listToken;
     emit(const MonthlyPassesLoading());
     try {
       final results = await Future.wait<Object>([
@@ -276,6 +282,9 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
         _loadTariffs(),
         _loadOffers(),
       ]);
+      if (token != _listToken) {
+        return;
+      }
       final passes = results[0] as List<MonthlyPass>;
       final pending = results[1] as List<MonthlyPassPayment>;
       final loadedVehicles = results[2] as List<Vehicle>;
@@ -297,7 +306,9 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
         ),
       );
     } on Failure catch (failure) {
-      emit(MonthlyPassesFailure.of(failure));
+      if (token == _listToken) {
+        emit(MonthlyPassesFailure.of(failure));
+      }
     }
   }
 
@@ -329,16 +340,23 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     );
   }
 
-  Future<void> delete(int id) =>
-      _submit(() => _repository.delete(id), action: MonthlyPassAction.deleted);
+  Future<void> delete(int id) => _submit(
+    () => _repository.delete(id),
+    action: MonthlyPassAction.deleted,
+    apply: (loaded) => loaded.copyWith(
+      monthlyPasses: [
+        for (final pass in loaded.monthlyPasses)
+          if (pass.id != id) pass,
+      ],
+    ),
+  );
 
   /// Desk collection of a pending charge. A double tap is dropped while the
   /// first call is in flight, and a retry of the same charge + method after
   /// an error/timeout reuses its idempotency key, so a lost response never
   /// registers the money twice.
   Future<void> registerPayment(int id, String method) async {
-    final current = state;
-    if (current is MonthlyPassesLoaded && current.submission.isInProgress) {
+    if (isWriting) {
       return;
     }
     final attempt = 'payment|$id|$method';
@@ -346,6 +364,12 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     final committed = await _submit(
       () => _repository.registerPayment(id, method, idempotencyKey: key),
       action: MonthlyPassAction.payment,
+      apply: (loaded) => loaded.copyWith(
+        pendingPayments: [
+          for (final payment in loaded.pendingPayments)
+            if (payment.id != id) payment,
+        ],
+      ),
     );
     if (committed) {
       _pendingPayment = null;
@@ -379,50 +403,58 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     );
   }
 
-  /// Reports the outcome as soon as the mutation is committed; the list
-  /// refresh is separate so its failure can never turn a saved change into
-  /// an error (the previous lists stay on screen). Answers whether the
-  /// mutation was committed.
+  /// Reports the outcome as soon as the mutation is committed ([apply]
+  /// reflects it on the lists); the list refresh is separate so its failure
+  /// can never turn a saved change into an error (the previous lists stay on
+  /// screen). Answers whether the mutation was committed.
+  ///
+  /// Single flight: a double tap must not run the same mutation twice (a
+  /// second "renew" would extend the period again).
   Future<bool> _submit(
     Future<Object?> Function() perform, {
     MonthlyPassAction? action,
+    MonthlyPassesLoaded Function(MonthlyPassesLoaded loaded)? apply,
   }) async {
     final current = state;
     if (current is! MonthlyPassesLoaded) {
       return false;
     }
-    // Single flight: a double tap must not run the same mutation twice
-    // (a second "renew" would extend the period again).
-    if (current.submission.isInProgress) {
-      return false;
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      final Object? result;
+      try {
+        result = await perform();
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+      final latest = latestOr(current);
+      emit(
+        (apply?.call(latest) ?? latest).copyWith(
+          submission: action == null
+              ? const SubmissionIdle()
+              : SubmissionSucceeded<Object?>(result),
+          lastAction: action,
+        ),
+      );
+      return true;
+    });
+    if (committed ?? false) {
+      await _refreshLists();
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    final Object? result;
-    try {
-      result = await perform();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-      return false;
-    }
-    emit(
-      current.copyWith(
-        submission: action == null
-            ? const SubmissionIdle()
-            : SubmissionSucceeded<Object?>(result),
-        lastAction: action,
-      ),
-    );
-    await _refreshLists();
-    return true;
+    return committed ?? false;
   }
 
   Future<void> _refreshLists() async {
+    final token = ++_listToken;
     try {
       final passes = await _repository.list();
       final pending = await _repository.pendingPayments();
       final offers = await _repository.renewalOffers();
       final latest = state;
-      if (latest is MonthlyPassesLoaded) {
+      if (token == _listToken && latest is MonthlyPassesLoaded) {
         emit(
           latest.copyWith(
             monthlyPasses: passes,

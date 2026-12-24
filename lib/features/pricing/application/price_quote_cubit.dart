@@ -60,38 +60,48 @@ class PriceQuoteCubit extends ResilientCubit<PriceQuoteState> {
   Timer? _timer;
   int? _categoryId;
 
+  /// Bumped by every category change: older quotes are dropped.
+  int _token = 0;
+
   Future<void> load(int categoryId) async {
+    final token = ++_token;
     _categoryId = categoryId;
     _cancelTimer();
+    final next = await _quote(categoryId);
+    // A page closed meanwhile must not leave the refresh timer running.
+    if (token != _token || isClosed) {
+      return;
+    }
+    emit(next);
+    _timer = Timer.periodic(refreshInterval, (_) => _refresh());
+  }
+
+  Future<PriceQuoteState> _quote(int categoryId) async {
     try {
-      final quote = await _repository.quote(categoryId);
-      emit(
-        quote.enabled && quote.hourlyCurrent > 0
-            ? PriceQuoteReady(quote)
-            : const PriceQuoteHidden(),
-      );
-      _timer = Timer.periodic(refreshInterval, (_) => _refresh());
+      return _stateOf(await _repository.quote(categoryId));
     } on NetworkFailure {
-      emit(const PriceQuoteHidden(offline: true));
-      _timer = Timer.periodic(refreshInterval, (_) => _refresh());
+      return const PriceQuoteHidden(offline: true);
     } on Failure catch (failure) {
-      emit(PriceQuoteFailure(failure));
-      _timer = Timer.periodic(refreshInterval, (_) => _refresh());
+      return PriceQuoteFailure(failure);
     }
   }
+
+  PriceQuoteState _stateOf(PriceQuote quote) =>
+      quote.enabled && quote.hourlyCurrent > 0
+      ? PriceQuoteReady(quote)
+      : const PriceQuoteHidden();
 
   Future<void> _refresh() async {
     final category = _categoryId;
     if (category == null) {
       return;
     }
+    final token = _token;
     try {
       final quote = await _repository.quote(category);
-      emit(
-        quote.enabled && quote.hourlyCurrent > 0
-            ? PriceQuoteReady(quote)
-            : const PriceQuoteHidden(),
-      );
+      if (token == _token) {
+        emit(_stateOf(quote));
+      }
     } on Failure {
       // Keep the last state; the next tick retries.
     }

@@ -154,6 +154,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | done |
 | [ARC-06](ARC-06-extra-lints.md) | Enable `discarded_futures`, `cancel_subscriptions`, `close_sinks` | lint | M | none | done |
 | [ARC-07](ARC-07-layer-rules-test.md) | Layer-rule test (no infra imports / serviceLocator in UI) | test | M | ARC-01..03 | done |
+| [ARC-14](ARC-14-assistant-cancel-and-pass-refresh.md) | Assistant `cancel()` is a no-op; pass refresh loses order and filter | flutter | S | none | todo |
 | [ARC-10](ARC-10-settings-page-split.md) | Split `settings_page.dart` | flutter | L | none | todo |
 | [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | done |
 | [ARC-13](ARC-13-check-in-form-controller.md) | `CheckInFormController` | flutter | M | none | todo |
@@ -178,6 +179,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | done |
 | [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | done |
 | [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | done |
+| [EDG-06](EDG-06-barrier-open-idempotency.md) | Idempotency key for manual barrier openings | sql/flutter | M | none | todo |
 | [EDG-02](EDG-02-heartbeat-detector-latency.md) | Real `detector_ms_p95` in LPR heartbeat | edge | S | none | done |
 | [EDG-03](EDG-03-retry-after-http-date.md) | Parse `Retry-After` HTTP-date | edge | S | none | done |
 

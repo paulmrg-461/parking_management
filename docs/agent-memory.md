@@ -4,17 +4,18 @@ Durable context for any agent working on this repo. Read this first, then
 `AGENTS.md` (rules) and `PROGRESS.md` (product history). Full 2026 history is
 archived in `docs/archive/agent-memory-2026.md`.
 
-Last updated: 2026-12-23.
+Last updated: 2026-12-24.
 
 ## Stack and current state
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0173` (applied by
+- Schema owner: `supabase/migrations/0001..0176` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
-  `0172` GoTrue metadata second-write fix, `0173` platform-admin error code.
+  `0172` GoTrue metadata second-write fix, `0173` platform-admin error code,
+  `0174`-`0176` idempotency keys bound to a payload hash.
 - Flutter: ~2392 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
@@ -41,6 +42,9 @@ Last updated: 2026-12-23.
   and in Hive outbox; never generate inside catch. `client_entry_time` /
   `client_exit_time` captured at confirmation, validated against
   `MAX_CLIENT_CLOCK_SKEW`.
+- A key reused with another payload raises `IdempotencyKeyReusedError`. The
+  check-in/out hash leaves out what an outbox replay may change (client times,
+  lot, evidence, category): never add those to it.
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.
 - WhatsApp queue `to_phone` is international digits without `+` (trigger
@@ -82,6 +86,11 @@ flutter test -d linux integration_test/app_flow_test.dart
 
 ## Known gotchas
 
+- Cubit writes: use `SingleFlight` (`lib/core/state/single_flight.dart`), not a
+  guard read from the state (a refresh replaces it). After an `await` build on
+  `latestOr(captured)`, emit success before the refresh, and keep the refresh
+  best effort behind a request token. Reproduce races with
+  `test/helpers/gate.dart` in `*_race_test.dart`.
 - `edge/lpr` supports `onnx` detector when `models.detector.engine` ends with
   `.onnx` (optional `[onnx]` extra; SHA-256 pin checked before load).
 - `build_runner --build-filter` with one file can delete other tracked
@@ -91,6 +100,5 @@ flutter test -d linux integration_test/app_flow_test.dart
 - Documented operator flows needing real external smoke: GoTrue lockout hook,
   LPR RTSP + systemd, Wompi sandbox, Envoy XFF hops, backup drill. Leave to
   owner/hardware.
-- Remaining backlog items not yet done: ARC-04/05/10/11/13, SEC-13, OPS-11/12,
-  EDG-01 and firmware; blocked/owner decisions: SEC-06/07/10, OPS-09,
-  ARC-08/09/12, UI-19.
+- Remaining backlog: ARC-08/10/13/14, EDG-04a-d, EDG-06, OPS-11, UI-19;
+  blocked/owner decisions: SEC-06/07/10, OPS-09, ARC-09/12.

@@ -29,6 +29,15 @@ class LoyaltyAccount extends Equatable {
     ),
   );
 
+  LoyaltyAccount withProgress(int progress) => LoyaltyAccount(
+    plate: plate,
+    progress: progress,
+    earnedTotal: earnedTotal,
+    redeemedTotal: redeemedTotal,
+    rewardCount: rewardCount,
+    lastCountedDay: lastCountedDay,
+  );
+
   @override
   List<Object?> get props => [
     plate,

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../domain/entities/fiscal_customer.dart';
 import '../domain/entities/fiscal_document.dart';
@@ -82,19 +83,34 @@ final class InvoicingFailure extends InvoicingState {
 }
 
 /// Admin screen: issuer data, resolutions and the outbox list.
-class InvoicingCubit extends ResilientCubit<InvoicingState> {
+class InvoicingCubit extends ResilientCubit<InvoicingState>
+    with SingleFlight<InvoicingState> {
   InvoicingCubit(this._repository) : super(const InvoicingInitial());
 
   static const pageSize = 50;
 
   final InvoicingRepository _repository;
 
+  /// Filter last asked for; the state follows when its documents arrive.
+  FiscalStatus? _filter;
+
+  /// Latest first-page request: older answers are dropped.
+  int _documentsToken = 0;
+
+  /// The list a next page is being loaded for.
+  List<FiscalDocument>? _paging;
+
   Future<void> load() async {
+    final token = ++_documentsToken;
+    _filter = null;
     emit(const InvoicingLoading());
     try {
       final settings = await _repository.settings();
       final resolutions = await _repository.resolutions();
       final page = await _repository.documents(limit: pageSize);
+      if (token != _documentsToken) {
+        return;
+      }
       emit(
         InvoicingLoaded(
           settings: settings,
@@ -104,108 +120,83 @@ class InvoicingCubit extends ResilientCubit<InvoicingState> {
         ),
       );
     } on Failure catch (failure) {
-      emit(InvoicingFailure(failure.message, failure: failure));
+      if (token == _documentsToken) {
+        emit(InvoicingFailure(failure.message, failure: failure));
+      }
     }
   }
 
   Future<void> filterBy(FiscalStatus? status) async {
-    final current = state;
-    if (current is! InvoicingLoaded) {
+    if (state is! InvoicingLoaded) {
       return;
     }
-    try {
-      final page = await _repository.documents(status: status, limit: pageSize);
-      emit(
-        current.copyWith(
-          documents: page.items,
-          total: page.total ?? page.items.length,
-          statusFilter: status,
-          clearFilter: status == null,
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
+    _filter = status;
+    await _readDocuments(onFailure: _reportReadFailure);
   }
 
+  /// The page is only appended to the list it was asked for: a filter or a
+  /// refresh that landed meanwhile makes it useless.
   Future<void> loadMore() async {
     final current = state;
-    if (current is! InvoicingLoaded || !current.hasMore) {
+    if (current is! InvoicingLoaded ||
+        !current.hasMore ||
+        identical(_paging, current.documents)) {
       return;
     }
+    final documents = _paging = current.documents;
     try {
       final page = await _repository.documents(
         status: current.statusFilter,
         limit: pageSize,
-        offset: current.documents.length,
+        offset: documents.length,
       );
-      emit(
-        current.copyWith(
-          documents: [...current.documents, ...page.items],
-          total: page.total ?? current.total,
-        ),
-      );
+      final latest = state;
+      if (latest is InvoicingLoaded && identical(latest.documents, documents)) {
+        emit(
+          latest.copyWith(
+            documents: [...documents, ...page.items],
+            total: page.total ?? latest.total,
+          ),
+        );
+      }
     } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+      if (identical(_paging, documents)) {
+        _reportReadFailure(failure);
+      }
+    } finally {
+      if (identical(_paging, documents)) {
+        _paging = null;
+      }
     }
   }
 
-  Future<void> saveSettings(FiscalSettings settings) async {
-    final current = state;
-    if (current is! InvoicingLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final saved = await _repository.saveSettings(settings);
-      emit(
-        current.copyWith(
-          settings: saved,
-          submission: SubmissionSucceeded<FiscalSettings>(saved),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
-  }
+  Future<void> saveSettings(FiscalSettings settings) => _submit(
+    () => _repository.saveSettings(settings),
+    (loaded, saved) => loaded.copyWith(settings: saved),
+  );
 
   Future<void> saveResolution(FiscalResolution resolution) async {
-    final current = state;
-    if (current is! InvoicingLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final saved = await _repository.saveResolution(resolution);
-      final resolutions = await _repository.resolutions();
-      emit(
-        current.copyWith(
-          resolutions: resolutions,
-          submission: SubmissionSucceeded<FiscalResolution>(saved),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+    final committed = await _submit(
+      () => _repository.saveResolution(resolution),
+      (loaded, saved) => loaded.copyWith(
+        resolutions: [
+          for (final item in loaded.resolutions)
+            if (item.id != saved.id) item,
+          saved,
+        ],
+      ),
+    );
+    if (committed) {
+      await _refreshResolutions();
     }
   }
 
-  Future<void> retry(int id, {FiscalCustomer? customer}) async {
-    final current = state;
-    if (current is! InvoicingLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final summary = await _repository.retry(id, customer: customer);
-      await _refreshDocuments(current, SubmissionSucceeded<FiscalDocSummary>(summary));
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
-  }
+  Future<void> retry(int id, {FiscalCustomer? customer}) =>
+      _submitDocument(() => _repository.retry(id, customer: customer));
 
   Future<void> requestCreditNote(int id, String reason) async {
     final current = state;
-    if (current is! InvoicingLoaded) {
+    if (current is! InvoicingLoaded || isWriting) {
       return;
     }
     if (reason.trim().length < 3) {
@@ -216,29 +207,98 @@ class InvoicingCubit extends ResilientCubit<InvoicingState> {
       );
       return;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final summary = await _repository.requestCreditNote(id, reason.trim());
-      await _refreshDocuments(current, SubmissionSucceeded<FiscalDocSummary>(summary));
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+    await _submitDocument(
+      () => _repository.requestCreditNote(id, reason.trim()),
+    );
+  }
+
+  Future<void> _submitDocument(
+    Future<FiscalDocSummary> Function() write,
+  ) async {
+    if (await _submit(write, (loaded, _) => loaded)) {
+      await _readDocuments();
     }
   }
 
-  Future<void> _refreshDocuments(
-    InvoicingLoaded current,
-    Submission submission,
+  /// Reports the outcome as soon as [write] is committed (fiscal numbers are
+  /// spent: a failed refresh must not invite a second try). Answers whether
+  /// it was committed; [apply] reflects its answer.
+  Future<bool> _submit<T extends Object>(
+    Future<T> Function() write,
+    InvoicingLoaded Function(InvoicingLoaded loaded, T result) apply,
   ) async {
-    final page = await _repository.documents(
-      status: current.statusFilter,
-      limit: pageSize,
-    );
-    emit(
-      current.copyWith(
-        documents: page.items,
-        total: page.total ?? page.items.length,
-        submission: submission,
-      ),
-    );
+    final current = state;
+    if (current is! InvoicingLoaded) {
+      return false;
+    }
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final result = await write();
+        emit(
+          apply(
+            latestOr(current),
+            result,
+          ).copyWith(submission: SubmissionSucceeded<T>(result)),
+        );
+        return true;
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+    });
+    return committed ?? false;
+  }
+
+  /// First page of the asked filter. Without [onFailure] it is best effort
+  /// and keeps the documents on screen.
+  Future<void> _readDocuments({void Function(Failure)? onFailure}) async {
+    final token = ++_documentsToken;
+    final filter = _filter;
+    try {
+      final page = await _repository.documents(status: filter, limit: pageSize);
+      final latest = state;
+      if (token != _documentsToken || latest is! InvoicingLoaded) {
+        return;
+      }
+      emit(
+        latest.copyWith(
+          documents: page.items,
+          total: page.total ?? page.items.length,
+          statusFilter: filter,
+          clearFilter: filter == null,
+        ),
+      );
+    } on Failure catch (failure) {
+      final latest = state;
+      if (token == _documentsToken && latest is InvoicingLoaded) {
+        _filter = latest.statusFilter;
+        onFailure?.call(failure);
+      }
+    }
+  }
+
+  /// Best effort: the saved resolution is already on the list.
+  Future<void> _refreshResolutions() async {
+    try {
+      final resolutions = await _repository.resolutions();
+      final latest = state;
+      if (latest is InvoicingLoaded) {
+        emit(latest.copyWith(resolutions: resolutions));
+      }
+    } on Failure {
+      // Keep the list on screen; the next load refreshes it.
+    }
+  }
+
+  /// While a write runs the submission belongs to it: a failed read must not
+  /// look like its outcome.
+  void _reportReadFailure(Failure failure) {
+    final latest = state;
+    if (latest is InvoicingLoaded && !isWriting) {
+      emit(latest.copyWith(submission: SubmissionFailed.of(failure)));
+    }
   }
 }

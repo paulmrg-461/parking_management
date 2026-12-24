@@ -162,12 +162,18 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
 
   final ReportRepository _repository;
 
+  /// Latest report and comparison asked for: older answers are dropped.
+  int _reportToken = 0;
+  int _comparisonToken = 0;
+
   Future<void> loadReports({
     required DateTime startDate,
     required DateTime endDate,
     bool allLots = false,
     int comparisonMonths = 6,
   }) async {
+    final token = ++_reportToken;
+    _comparisonToken++;
     emit(const ReportsLoading());
     final days = endDate.difference(startDate).inDays + 1;
     final previousEnd = startDate.subtract(const Duration(days: 1));
@@ -216,6 +222,9 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
               onError: (Object _) => OnlinePaymentReport.empty,
             ),
       ]);
+      if (token != _reportToken) {
+        return;
+      }
       final previous = results[6] as RevenueReport?;
       emit(
         ReportsLoaded(
@@ -236,7 +245,9 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
         ),
       );
     } on Failure catch (failure) {
-      emit(ReportsFailure.of(failure));
+      if (token == _reportToken) {
+        emit(ReportsFailure.of(failure));
+      }
     }
   }
 
@@ -278,11 +289,12 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
     if (current is! ReportsLoaded) {
       return;
     }
+    final token = ++_comparisonToken;
     emit(current.copyWith(comparisonLoading: true, comparisonMonths: months));
     try {
       final report = await _repository.getPeriodComparison(months: months);
       final latest = state;
-      if (isClosed || latest is! ReportsLoaded) {
+      if (token != _comparisonToken || latest is! ReportsLoaded) {
         return;
       }
       emit(
@@ -295,7 +307,7 @@ class ReportsCubit extends ResilientCubit<ReportsState> {
       );
     } on Failure {
       final latest = state;
-      if (isClosed || latest is! ReportsLoaded) {
+      if (token != _comparisonToken || latest is! ReportsLoaded) {
         return;
       }
       emit(
