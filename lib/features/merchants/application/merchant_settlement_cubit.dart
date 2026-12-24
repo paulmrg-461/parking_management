@@ -46,16 +46,23 @@ class MerchantSettlementCubit extends ResilientCubit<MerchantSettlementState> {
   DateTime? _start;
   DateTime? _end;
 
+  /// Latest request: the answer for an older range is dropped.
+  int _token = 0;
+
   Future<void> load({required DateTime start, required DateTime end}) async {
     _start = start;
     _end = end;
+    final token = ++_token;
     emit(const MerchantSettlementLoading());
     try {
-      emit(MerchantSettlementLoaded(
-        await _repository.settlement(start: start, end: end),
-      ));
+      final settlement = await _repository.settlement(start: start, end: end);
+      if (token == _token) {
+        emit(MerchantSettlementLoaded(settlement));
+      }
     } on Failure catch (failure) {
-      emit(MerchantSettlementFailure(failure));
+      if (token == _token) {
+        emit(MerchantSettlementFailure(failure));
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../domain/entities/merchant.dart';
 import '../domain/repositories/merchant_repository.dart';
@@ -49,6 +50,14 @@ final class MerchantsLoaded extends MerchantsState {
     justCreated: clearCredentials ? null : (justCreated ?? this.justCreated),
   );
 
+  MerchantsLoaded withMerchant(Merchant saved) => copyWith(
+    merchants: [
+      for (final merchant in merchants)
+        merchant.id == saved.id ? saved : merchant,
+      if (merchants.every((merchant) => merchant.id != saved.id)) saved,
+    ],
+  );
+
   @override
   List<Object?> get props => [
     merchants,
@@ -68,108 +77,115 @@ final class MerchantsFailure extends MerchantsState {
 }
 
 /// Admin list: CRUD, credentials, the per-vehicle policy and the desk helpers.
-class MerchantsCubit extends ResilientCubit<MerchantsState> {
+class MerchantsCubit extends ResilientCubit<MerchantsState>
+    with SingleFlight<MerchantsState> {
   MerchantsCubit(this._repository) : super(const MerchantsInitial());
 
   final MerchantRepository _repository;
 
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
+
   Future<void> load() async {
+    final token = ++_listToken;
     emit(const MerchantsLoading());
     try {
       final results = await Future.wait<Object>([
         _repository.list(),
         _repository.loadPolicy(),
       ]);
-      emit(
-        MerchantsLoaded(
-          results[0] as List<Merchant>,
-          results[1] as int,
-        ),
-      );
+      if (token != _listToken) {
+        return;
+      }
+      emit(MerchantsLoaded(results[0] as List<Merchant>, results[1] as int));
     } on Failure catch (failure) {
-      emit(MerchantsFailure(failure));
+      if (token == _listToken) {
+        emit(MerchantsFailure(failure));
+      }
     }
   }
 
   Future<void> save(MerchantDraft draft) async {
-    final current = state;
-    if (current is! MerchantsLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
+    final committed = await _submit(() async {
       final result = await _repository.save(draft);
-      emit(
-        current.copyWith(
-          submission: SubmissionSucceeded<Merchant>(result.merchant),
-          justCreated: result.credentials,
-        ),
-      );
+      return (MerchantsLoaded loaded) => loaded
+          .withMerchant(result.merchant)
+          .copyWith(
+            submission: SubmissionSucceeded<Merchant>(result.merchant),
+            justCreated: result.credentials,
+          );
+    });
+    if (committed) {
       await _refresh();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
     }
   }
 
-  Future<void> resetCredentials(int merchantId, {bool rotateToken = false}) async {
-    final current = state;
-    if (current is! MerchantsLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
+  Future<void> resetCredentials(
+    int merchantId, {
+    bool rotateToken = false,
+  }) async {
+    final committed = await _submit(() async {
       final credentials = await _repository.resetCredentials(
         merchantId,
         rotateToken: rotateToken,
       );
-      emit(
-        current.copyWith(
-          submission: SubmissionSucceeded<MerchantCredentials>(credentials),
-          justCreated: credentials,
-        ),
+      return (MerchantsLoaded loaded) => loaded.copyWith(
+        submission: SubmissionSucceeded<MerchantCredentials>(credentials),
+        justCreated: credentials,
       );
+    });
+    if (committed) {
       await _refresh();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
     }
   }
 
   Future<void> delete(int merchantId) async {
-    final current = state;
-    if (current is! MerchantsLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
+    final committed = await _submit(() async {
       await _repository.delete(merchantId);
-      emit(
-        current.copyWith(
-          submission: const SubmissionSucceeded<Object?>(null),
-        ),
+      return (MerchantsLoaded loaded) => loaded.copyWith(
+        merchants: [
+          for (final merchant in loaded.merchants)
+            if (merchant.id != merchantId) merchant,
+        ],
+        submission: const SubmissionSucceeded<Object?>(null),
       );
+    });
+    if (committed) {
       await _refresh();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
     }
   }
 
-  Future<void> savePolicy(int maxPerSession) async {
+  Future<void> savePolicy(int maxPerSession) => _submit(() async {
+    final value = await _repository.savePolicy(maxPerSession);
+    return (MerchantsLoaded loaded) => loaded.copyWith(
+      maxPerSession: value,
+      submission: SubmissionSucceeded<int>(value),
+    );
+  });
+
+  /// Runs one write at a time; it answers how to reflect itself on the state
+  /// that is on screen by then. Answers whether it was committed.
+  Future<bool> _submit(
+    Future<MerchantsLoaded Function(MerchantsLoaded loaded)> Function() write,
+  ) async {
     final current = state;
     if (current is! MerchantsLoaded) {
-      return;
+      return false;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final value = await _repository.savePolicy(maxPerSession);
-      emit(
-        current.copyWith(
-          maxPerSession: value,
-          submission: SubmissionSucceeded<int>(value),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final apply = await write();
+        emit(apply(latestOr(current)));
+        return true;
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+    });
+    return committed ?? false;
   }
 
   void dismissCredentials() {
@@ -180,10 +196,11 @@ class MerchantsCubit extends ResilientCubit<MerchantsState> {
   }
 
   Future<void> _refresh() async {
+    final token = ++_listToken;
     try {
       final merchants = await _repository.list();
       final latest = state;
-      if (latest is MerchantsLoaded) {
+      if (token == _listToken && latest is MerchantsLoaded) {
         emit(latest.copyWith(merchants: merchants));
       }
     } on Failure {
