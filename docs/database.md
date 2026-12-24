@@ -88,7 +88,7 @@ erDiagram
 | `users` | Profile mirror of `auth.users` (username, display name, platform role, active). | no |
 | `categories` | Vehicle category per site (`unique (lot_id, name)`) with optional capacity (0 = unlimited). | yes |
 | `tariffs` | Hourly/daily/nightly/monthly amounts per category, with the night window; `(category_id, lot_id)` must match the category's lot (composite FK). | yes |
-| `vehicles` | Global plate registry (category = default for the next check-in, color, brand, notes, blacklist, customer phone). A plate can park anywhere; a member reads only the vehicles with a visit, pass or reservation in the active lot, and since `0184` a pass can only point at a vehicle its seller already reads. | no |
+| `vehicles` | Global plate registry (category = default for the next check-in, color, brand, notes, blacklist, customer phone). A plate can park anywhere; a member reads only the vehicles with a visit, pass or reservation in the active lot, or registered by its admin (`registered_lot_id`, `0189`), and since `0184` a pass can only point at a vehicle its seller already reads. | no |
 | `parking_sessions` | A stay: entry/exit, `category_id` (the category it entered with, `0178`), amount, payment method, discount audit, lost ticket, shift, lot, ticket number; `closed_recorded_at` is the server time of the check-out (the exit time may be an offline client time); `loyalty_choice` records the operator's reward choice (`redeem`/`skip`, NULL = automatic). | yes |
 | `evidence_photos` | Check-in photos/videos (storage path per session, unique `file_path`). | via session |
 | `session_feedback` | Customer survey: one row per closed session (`unique (session_id)`), rating 1..5 and an optional comment up to 500 characters. Written only by the public RPCs, read by the lot. | yes |
@@ -561,6 +561,21 @@ header validated against `lot_members`. A missing or forged value raises
 `LotRequiredError` (contract since `0032`). Queued offline writes pass the
 captured lot through `resolve_lot()`, which applies the same rule (`0182`): a
 member, or a platform admin on an existing lot.
+A direct insert that names no lot (`categories`, `tariffs`, `monthly_passes`,
+`parking_settings`) takes it from the header through the column default
+`client_lot_id()` (`0188`); the write policy then checks it. For any other writer
+(seed, cron, service role, `security definer`) the default is still lot 1, so
+those must always name the lot.
+
+A lot admin registers a new vehicle with a direct insert: `registered_lot_id`
+records the lot, which then reads the row (`0189`). A plate that already exists
+is refused and never enters the scope of the lot that typed it. Three places
+hold the scope rule and must change together: `vehicle_in_current_lot`,
+`search_vehicles` and `update_vehicle_details`.
+
+`monthly_passes.renewed_from_id` must be a pass of the same lot (`0190`,
+trigger); another lot's pass and an unknown id both raise `PassNotFoundError`.
+
 Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
 `current_lot_id()` and act per row/site instead.
 
