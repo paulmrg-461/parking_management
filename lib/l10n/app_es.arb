@@ -3790,6 +3790,14 @@
   "barrierOpenConfirm": "Se registrará quién la abrió y por qué, y los administradores serán avisados.",
   "barrierOpening": "Abriendo…",
   "barrierOpened": "Barrera abierta",
+  "barrierAlreadyOpened": "Esta apertura ya se hizo a las {time}. Para abrir de nuevo, pulsa otra vez Abrir barrera.",
+  "@barrierAlreadyOpened": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "barrierOpenFailed": "No se pudo abrir: {reason}",
   "@barrierOpenFailed": {
     "placeholders": {

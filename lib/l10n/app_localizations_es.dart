@@ -6450,6 +6450,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get barrierOpened => 'Barrera abierta';
 
   @override
+  String barrierAlreadyOpened(String time) {
+    return 'Esta apertura ya se hizo a las $time. Para abrir de nuevo, pulsa otra vez Abrir barrera.';
+  }
+
+  @override
   String barrierOpenFailed(String reason) {
     return 'No se pudo abrir: $reason';
   }

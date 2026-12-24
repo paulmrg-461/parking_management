@@ -47,7 +47,11 @@ class _BarrierPageState extends State<BarrierPage> {
       showErrorSnack(context, context.l10n.barrierNeedsConnection);
       return;
     }
-    final reason = await showOpenBarrierDialog(context, barrier);
+    final reason = await showOpenBarrierDialog(
+      context,
+      barrier,
+      initialReason: _cubit.unconfirmedReason(barrier.deviceId),
+    );
     if (reason == null || !mounted) return;
     await _cubit.openManually(
       OpenBarrierRequest(deviceId: barrier.deviceId, reason: reason),
@@ -138,6 +142,10 @@ class _TrackingBanner extends StatelessWidget {
     final (text, tone) = switch (command.status) {
       BarrierCommandStatus.queued ||
       BarrierCommandStatus.delivered => (l10n.barrierOpening, scheme.primary),
+      BarrierCommandStatus.executed when command.replayed => (
+        l10n.barrierAlreadyOpened(_time(context)),
+        scheme.primary,
+      ),
       BarrierCommandStatus.executed => (l10n.barrierOpened, scheme.primary),
       _ => (l10n.barrierOpenFailed(command.status.name), scheme.error),
     };
@@ -170,6 +178,12 @@ class _TrackingBanner extends StatelessWidget {
       ),
     );
   }
+
+  String _time(BuildContext context) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime((command.ackedAt ?? command.issuedAt).toLocal()),
+        alwaysUse24HourFormat: true,
+      );
 }
 
 class _BarrierSkeleton extends StatelessWidget {

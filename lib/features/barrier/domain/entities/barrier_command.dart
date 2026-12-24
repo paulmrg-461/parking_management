@@ -36,6 +36,7 @@ class BarrierCommand extends Equatable {
     this.requestedByName,
     this.ackedAt,
     this.result = const {},
+    this.replayed = false,
   });
 
   factory BarrierCommand.fromJson(Map<String, dynamic> json) {
@@ -61,6 +62,7 @@ class BarrierCommand extends Equatable {
       result: json['result'] is Map
           ? Map<String, dynamic>.from(json['result'] as Map)
           : const {},
+      replayed: json['replayed'] == true,
     );
   }
 
@@ -76,6 +78,10 @@ class BarrierCommand extends Equatable {
   final DateTime? ackedAt;
   final Map<String, dynamic> result;
 
+  /// This answers a retry: the command belongs to an earlier attempt, so
+  /// [status] tells what already happened, not a new opening.
+  final bool replayed;
+
   @override
   List<Object?> get props => [
     id,
@@ -89,6 +95,7 @@ class BarrierCommand extends Equatable {
     expiresAt,
     ackedAt,
     result,
+    replayed,
   ];
 }
 
