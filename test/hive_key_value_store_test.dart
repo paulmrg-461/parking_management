@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/lot/cached_lot_role.dart';
+import 'package:parking_management/core/lot/lot_context.dart';
+import 'package:parking_management/core/lot/lot_session.dart';
 import 'package:parking_management/core/storage/hive_key_value_store.dart';
 
 void main() {
@@ -41,6 +44,22 @@ void main() {
 
       expect(store.get('boxA', 'key'), 'valueA');
       expect(store.get('boxB', 'key'), 'valueB');
+    });
+
+    test('Success: the active lot survives a process restart', () async {
+      await store.init();
+      final context = LotContext(store, LotSession());
+      await context.select(7);
+      await context.rememberRole(
+        const CachedLotRole(userKey: 'ana', lotId: 7, role: 'admin'),
+      );
+      await store.close();
+
+      await store.init();
+      final restored = LotContext(store, LotSession());
+
+      expect(restored.restore(), 7);
+      expect(restored.restoreRole('ana'), 'admin');
     });
   });
 }

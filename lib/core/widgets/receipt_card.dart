@@ -248,7 +248,10 @@ class ReceiptSummaryDialog extends StatelessWidget {
                   value: '',
                 ),
               if (data.pendingSync)
-                _PendingNotice(message: l10n.receiptQueued, status: status)
+                _PendingNotice(
+                  message: _queuedMessage(l10n, data),
+                  status: status,
+                )
               else if (data.isCheckOut && data.amountCharged != null)
                 _AmountBlock(
                   amount: data.amountCharged!,
@@ -520,7 +523,7 @@ class ReceiptCard extends StatelessWidget {
             value: '',
           ),
         if (data.pendingSync)
-          _PendingNotice(message: l10n.receiptQueued, status: status)
+          _PendingNotice(message: _queuedMessage(l10n, data), status: status)
         else if (data.isCheckOut && data.amountCharged != null)
           _AmountBlock(amount: data.amountCharged!, label: l10n.receiptAmount),
         if (data.isCheckOut && !data.pendingSync && data.discountAmount > 0)
@@ -834,6 +837,9 @@ class _AmountBlock extends StatelessWidget {
     );
   }
 }
+
+String _queuedMessage(AppLocalizations l10n, ReceiptData data) =>
+    data.isCheckOut ? l10n.receiptQueued : l10n.checkInQueued(data.plate);
 
 class _PendingNotice extends StatelessWidget {
   const _PendingNotice({required this.message, required this.status});

@@ -416,10 +416,7 @@ void main() {
     addTearDown(cubit.close);
     await tester.pumpWidget(
       testApp(
-        BlocProvider.value(
-          value: cubit,
-          child: const ShiftPage(isAdmin: true),
-        ),
+        BlocProvider.value(value: cubit, child: const ShiftPage(isAdmin: true)),
       ),
     );
     await tester.pumpAndSettle();
@@ -428,10 +425,7 @@ void main() {
     await tester.ensureVisible(cta);
     await tester.pumpAndSettle();
     expect(cta, findsOneWidget);
-    expect(
-      tester.widget<FilledButton>(cta).onPressed,
-      isNotNull,
-    );
+    expect(tester.widget<FilledButton>(cta).onPressed, isNotNull);
     await tester.tap(cta);
     await tester.pumpAndSettle();
     // The form at the top is now in view.
@@ -454,10 +448,7 @@ void main() {
     );
     await tester.pumpWidget(
       testApp(
-        BlocProvider.value(
-          value: cubit,
-          child: const ShiftPage(isAdmin: true),
-        ),
+        BlocProvider.value(value: cubit, child: const ShiftPage(isAdmin: true)),
       ),
     );
     await tester.pumpAndSettle();
@@ -500,6 +491,28 @@ void main() {
     await tester.ensureVisible(cta);
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(cta).onPressed, isNull);
+  });
+
+  testWidgets('Success: opening the page shows cash collected elsewhere', (
+    tester,
+  ) async {
+    final repository = FakeShiftRepository(currentShift: sampleShift());
+    final cubit = ShiftCubit(repository);
+    addTearDown(cubit.close);
+    await cubit.load();
+    repository.currentShift = sampleShift(deposits: 120000);
+
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(
+          value: cubit,
+          child: const ShiftPage(isAdmin: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'$135.000'), findsOneWidget);
   });
 }
 

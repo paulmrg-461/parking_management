@@ -58,12 +58,24 @@ import 'modules/vehicles_module.dart';
 
 final GetIt serviceLocator = GetIt.instance;
 
+/// What a test harness swaps at the network edge so it can boot the real
+/// composition root; production passes nothing.
+class BootOverrides {
+  const BootOverrides({this.config, this.httpClient, this.realtimeTransport});
+
+  final AppConfig? config;
+  final http.Client? httpClient;
+  final WebSocketTransport? realtimeTransport;
+}
+
 /// Composition root: every registration is lazy, so module order only
 /// matters for readability. Platform-specific adapters (camera, OCR,
 /// pending-photo storage) come from [registerPlatformModule], resolved per
 /// platform through a conditional import.
-Future<void> configureDependencies() async {
-  final config = AppConfig.fromEnvironment();
+Future<void> configureDependencies([
+  BootOverrides overrides = const BootOverrides(),
+]) async {
+  final config = overrides.config ?? AppConfig.fromEnvironment();
   if (!config.supabaseAuthEnabled) {
     throw StateError(
       'Supabase is required: pass --dart-define=SUPABASE_URL=... '
@@ -81,17 +93,20 @@ Future<void> configureDependencies() async {
   // Hive must know its path before anything opens a box: the Supabase boot
   // below clears a stale cached session, which reads `auth` through Hive.
   await serviceLocator<KeyValueStore>().init();
-  await _initSupabase(config);
+  await _initSupabase(config, overrides);
 }
 
 /// Boots GoTrue and keeps the cached bearer token fresh: Supabase rotates
 /// access tokens in the background, so the Hive snapshot is rewritten; a
 /// GoTrue sign-out of a live session surfaces as an expired session.
-Future<void> _initSupabase(AppConfig config) async {
+Future<void> _initSupabase(AppConfig config, BootOverrides overrides) async {
   final supabase = await Supabase.initialize(
     url: config.supabaseUrl,
     anonKey: config.supabaseAnonKey,
-    httpClient: ResilientHttpClient(http.Client()),
+    httpClient: ResilientHttpClient(overrides.httpClient ?? http.Client()),
+    realtimeClientOptions: RealtimeClientOptions(
+      transport: overrides.realtimeTransport,
+    ),
     authOptions: FlutterAuthClientOptions(
       // Keychain/Keystore on mobile. On the web `flutter_secure_storage`
       // needs a secure context (HTTPS or localhost): over plain HTTP on the

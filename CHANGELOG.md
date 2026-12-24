@@ -18,6 +18,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   the customer is kept (on the server, or in the device's queue until it
   connects) and the scheduled job issues the invoice with it, instead of a POS
   document without it. It is deleted once used, or after 30 days.
+- **Operator workflows tested on the real app**: a headless Linux suite
+  (`integration_test/parking_workflow_test.dart`, CI job `linux-workflows`)
+  covers sign-in, the cash shift with its reconciliation, check-in, check-out,
+  pass payments, offline queueing with lost answers, and an operator kept out of
+  an admin page. Only the network edge is faked.
 - **Web booking protection in Ajustes**: lot admins set the captcha requirement
   and the hourly ceiling of the public booking page (`0103`) from the settings
   page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`,
@@ -90,6 +95,19 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Pass cache and the vehicle filter** (`ARC-15`): reading the passes of one
   vehicle no longer removes the rest of the lot from the offline list, and the
   same read offline returns only that vehicle's passes.
+- **Offline reads answer in about a second**: the Supabase SDK retried failed
+  reads on top of the app's own retries, so each offline read took about 12 s
+  to fall back to the local cache and held up the receipt of a queued check-out.
+- **The shift page shows cash collected elsewhere**: a pass paid in cash was
+  missing from the expected cash until a manual refresh, so the drawer looked
+  over at closing time.
+- **Simultaneous writes to local storage are no longer lost**: when two parts of
+  the app opened the same encrypted box at once, the second replaced the file
+  under the first, whose write (a cached answer or a queued movement) failed.
+- **The active site survives an offline restart**: it was saved but not read
+  back at boot, so an app started offline did not know its site and an admin
+  lost their role until the network returned.
+- **Offline entry receipts** say the entry is saved, not the exit.
 - **Retrying a check-in or check-out returns the original**: when the server
   saved it but the answer was lost and the device could not queue it, the
   operator's retry now sends the same idempotency key and gets the first

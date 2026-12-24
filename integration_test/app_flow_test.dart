@@ -1,7 +1,6 @@
-// AGENTS section 6 names this file as the Linux integration entry point. The
-// real flow lives in `test/integration/supabase_flow_test.dart` (it needs the
-// local stack); this wrapper keeps the documented command green until the
-// flow is migrated to this harness.
+// Flows against a live Supabase stack: they skip without its dart-defines (see
+// `test/integration/`). The operator workflows that need no stack, and always
+// run, are in `parking_workflow_test.dart`.
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test/integration/supabase_flow_test.dart' as flow;
