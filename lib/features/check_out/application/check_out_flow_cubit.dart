@@ -11,6 +11,7 @@ import '../../../core/sync/attempt_key.dart';
 import '../../../core/sync/client_ref.dart';
 import '../../../core/sync/write_attempt.dart';
 import '../../invoicing/application/fiscal_config_loader.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../loyalty/domain/entities/loyalty_choice.dart';
 import '../../merchants/domain/entities/merchant.dart';
@@ -132,6 +133,14 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     }
   }
 
+  /// Sends the document of a paid session again, with the same customer data.
+  Future<FiscalOutcome> retryFiscal(FiscalRequest request) async =>
+      await _followUp.issueFiscal?.retry(
+        request,
+        onUnexpected: reportUnexpected,
+      ) ??
+      const FiscalNotApplicable();
+
   /// Adds an agreement to the open settlement and returns its new preview.
   Future<CheckOutPreview> applyMerchant(int merchantId) =>
       _change((sessionId) async {
@@ -246,6 +255,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
       photos: photos,
       fiscal: ready.fiscal,
       customer: choice.fiscalCustomer,
+      onUnexpected: reportUnexpected,
     );
     _finished.add(outcome);
     _deliverFinished();

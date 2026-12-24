@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
+import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/presentation/monthly_passes_page.dart';
 import 'package:parking_management/features/settings/application/branding_cubit.dart';
@@ -13,6 +14,7 @@ import 'package:parking_management/features/tariffs/domain/entities/tariff.dart'
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
 
 import '../../../helpers/fake_customer_message_repository.dart';
+import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_monthly_pass_repository.dart';
 import '../../../helpers/fake_settings_repository.dart';
 import '../../../helpers/fake_tariff_repository.dart';
@@ -36,6 +38,7 @@ void main() {
     bool onlinePayments = false,
     List<PassRenewalOfferSummary> offers = const [],
     FakeCustomerMessageRepository? messages,
+    FakeInvoicingRepository? invoicing,
   }) async {
     repository = FakeMonthlyPassRepository()
       ..listError = listError
@@ -81,6 +84,10 @@ void main() {
                     ? null
                     : (FakeTariffRepository()..tariffs = tariffs),
                 customerMessages: messages,
+                invoicing: invoicing,
+                issueFiscalDocument: invoicing == null
+                    ? null
+                    : IssueFiscalDocument(invoicing),
               ),
             ),
             BlocProvider<BrandingCubit>.value(value: branding),
@@ -348,6 +355,65 @@ void main() {
     expect(repository.paid, [7]);
   });
 
+  group('the invoice of a collected payment', () {
+    late FakeInvoicingRepository invoicing;
+
+    Future<void> collect(WidgetTester tester, {Object? paymentError}) async {
+      await pumpPage(tester, pending: [samplePayment], invoicing: invoicing);
+      repository.writeError = paymentError;
+      await tester.tap(find.widgetWithText(FilledButton, 'Cobrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fiscal_customer_toggle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('fiscal_doc_number')),
+        '12345',
+      );
+      await tester.enterText(find.byKey(const Key('fiscal_name')), 'Ana');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() => invoicing = FakeInvoicingRepository()..issued = sampleInvoice);
+
+    testWidgets('Success: an issued one needs no notice', (tester) async {
+      await collect(tester);
+
+      expect(invoicing.issueCalls, 1);
+      expect(find.byKey(const Key('fiscal_notice_dialog')), findsNothing);
+    });
+
+    testWidgets('Failure: tells it and retries with the same data', (
+      tester,
+    ) async {
+      invoicing.writeError = const NetworkFailure('timeout');
+      await collect(tester);
+
+      expect(repository.paid, [7]);
+      expect(find.textContaining('El cobro está guardado'), findsOneWidget);
+      expect(find.textContaining('CC 12345 · Ana'), findsOneWidget);
+
+      invoicing.writeError = null;
+      await tester.tap(find.byKey(const Key('fiscal_retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Documento creado: FE8'), findsOneWidget);
+      expect(invoicing.lastCustomer?.documentNumber, '12345');
+      expect(repository.paid, [7]);
+    });
+
+    testWidgets('Security: a rejected payment is never invoiced', (
+      tester,
+    ) async {
+      await collect(tester, paymentError: const ValidationFailure('No shift'));
+
+      expect(repository.paid, isEmpty);
+      expect(invoicing.issueCalls, 0);
+      expect(find.byKey(const Key('fiscal_notice_dialog')), findsNothing);
+    });
+  });
+
   testWidgets('Success: an expiring pass can be renewed in place', (
     tester,
   ) async {
@@ -382,14 +448,14 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
   });
 
-  testWidgets('Success: an open offer shows the link-sent chip', (tester) async {
+  testWidgets('Success: an open offer shows the link-sent chip', (
+    tester,
+  ) async {
     await pumpPage(
       tester,
       ownerPhone: '3001112233',
       passRenewalLinks: true,
-      offers: const [
-        PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
-      ],
+      offers: const [PassRenewalOfferSummary(monthlyPassId: 1, status: 'open')],
     );
 
     expect(find.text('Enlace enviado'), findsOneWidget);
@@ -402,9 +468,7 @@ void main() {
       tester,
       ownerPhone: '3001112233',
       passRenewalLinks: true,
-      offers: const [
-        PassRenewalOfferSummary(monthlyPassId: 1, status: 'paid'),
-      ],
+      offers: const [PassRenewalOfferSummary(monthlyPassId: 1, status: 'paid')],
     );
 
     expect(find.text('Renovada en línea'), findsOneWidget);
@@ -426,12 +490,10 @@ void main() {
     expect(find.byIcon(Icons.link), findsNothing);
   });
 
-  testWidgets('Success: sending the link queues it on WhatsApp', (tester) async {
-    await pumpPage(
-      tester,
-      ownerPhone: '3001112233',
-      passRenewalLinks: true,
-    );
+  testWidgets('Success: sending the link queues it on WhatsApp', (
+    tester,
+  ) async {
+    await pumpPage(tester, ownerPhone: '3001112233', passRenewalLinks: true);
 
     await tester.tap(find.byIcon(Icons.link));
     await tester.pumpAndSettle();

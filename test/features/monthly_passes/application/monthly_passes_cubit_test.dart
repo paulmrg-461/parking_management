@@ -5,6 +5,7 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/state/action_result.dart';
 import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/create_monthly_pass_command.dart';
@@ -598,8 +599,13 @@ void main() {
 
         final config = await passCubit.paymentFiscalConfig();
         expect(config, isNotNull);
-        await passCubit.issuePaymentFiscal(7, config: config, online: true);
+        final outcome = await passCubit.issuePaymentFiscal(
+          7,
+          config: config,
+          online: true,
+        );
 
+        expect(outcome, isA<FiscalIssued>());
         expect(invoicing.issueCalls, 1);
       },
     );
@@ -619,15 +625,21 @@ void main() {
         addTearDown(passCubit.close);
 
         final config = await passCubit.paymentFiscalConfig();
-        await passCubit.issuePaymentFiscal(
+        final outcome = await passCubit.issuePaymentFiscal(
           7,
           config: const FiscalConfig(mode: FiscalMode.onRequest),
           online: true,
         );
 
         expect(config, isNull);
-        // The attempt was swallowed by the fiscal use case.
+        final failed = outcome as FiscalNotIssued;
+        expect(failed.failure.code, 'FiscalError');
         expect(invoicing.issueCalls, 1);
+
+        invoicing.writeError = null;
+        final retried = await passCubit.retryPaymentFiscal(failed.request);
+        expect(retried, isA<FiscalIssued>());
+        expect(invoicing.issueCalls, 2);
       },
     );
 
@@ -641,12 +653,13 @@ void main() {
       );
       addTearDown(passCubit.close);
 
-      await passCubit.issuePaymentFiscal(
+      final outcome = await passCubit.issuePaymentFiscal(
         7,
         config: const FiscalConfig(mode: FiscalMode.onRequest),
         online: false,
       );
 
+      expect(outcome, const FiscalNotApplicable());
       expect(invoicing.issueCalls, 0);
     });
   });

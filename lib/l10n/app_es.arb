@@ -3464,6 +3464,36 @@
   "fiscalName": "Nombre o razón social",
   "fiscalEmail": "Correo electrónico",
   "fiscalInvalidCustomer": "Revisa los datos del cliente",
+  "fiscalNotIssuedTitle": "El cobro está guardado. La factura electrónica no se emitió.",
+  "fiscalUnconfirmedTitle": "El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.",
+  "fiscalQueuedTitle": "El cobro está guardado en este dispositivo. La factura electrónica no se emitió.",
+  "fiscalCustomerIgnoredTitle": "El cobro está guardado. El documento {number} salió sin los datos del cliente.",
+  "@fiscalCustomerIgnoredTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalRetryAction": "Reintentar factura",
+  "fiscalRetrying": "Enviando de nuevo la factura electrónica…",
+  "fiscalRetrySafe": "Puedes reintentar aquí con los mismos datos: no se crean dos documentos.",
+  "fiscalLaterSession": "También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalLaterQueued": "Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalLaterPass": "Si cierras este aviso, la app ya no puede emitirla para este pago.",
+  "fiscalServerPos": "Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.",
+  "fiscalServerPosOnly": "Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.",
+  "fiscalIgnoredSession": "Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalIgnoredPass": "Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.",
+  "fiscalCustomerData": "Datos del cliente: {data}",
+  "@fiscalCustomerData": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalPassNoticeTitle": "Factura de la mensualidad",
   "receiptFiscalPending": "Documento electrónico en proceso",
   "notifTypeFiscalFailed": "Documento electrónico con problema",
   "notifTypeFiscalResolutionLow": "Resolución de numeración por agotarse",

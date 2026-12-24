@@ -8,6 +8,7 @@ import '../../../core/sync/client_ref.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
@@ -297,25 +298,27 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
     }
   }
 
-  /// Best effort: the payment is already registered; fiscal issuance never
-  /// throws into the money flow.
-  Future<void> issuePaymentFiscal(
+  /// The payment is already registered: it never throws, and the outcome says
+  /// what the operator has to know about the invoice.
+  Future<FiscalOutcome> issuePaymentFiscal(
     int paymentId, {
     FiscalConfig? config,
     FiscalCustomer? customer,
     required bool online,
-  }) async {
-    final issue = _issueFiscal;
-    if (issue == null || config == null) {
-      return;
-    }
-    await issue.forPassPayment(
-      paymentId,
-      config: config,
-      customer: customer,
-      online: online,
-    );
-  }
+  }) async =>
+      await _issueFiscal?.forPassPayment(
+        paymentId,
+        config: config,
+        customer: customer,
+        online: online,
+        onUnexpected: reportUnexpected,
+      ) ??
+      const FiscalNotApplicable();
+
+  /// Sends the document of a collected payment again, with the same data.
+  Future<FiscalOutcome> retryPaymentFiscal(FiscalRequest request) async =>
+      await _issueFiscal?.retry(request, onUnexpected: reportUnexpected) ??
+      const FiscalNotApplicable();
 
   Future<void> load({int? vehicleId}) async {
     final token = ++_listToken;

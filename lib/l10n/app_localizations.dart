@@ -9965,6 +9965,102 @@ abstract class AppLocalizations {
   /// **'Revisa los datos del cliente'**
   String get fiscalInvalidCustomer;
 
+  /// No description provided for @fiscalNotIssuedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. La factura electrónica no se emitió.'**
+  String get fiscalNotIssuedTitle;
+
+  /// No description provided for @fiscalUnconfirmedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.'**
+  String get fiscalUnconfirmedTitle;
+
+  /// No description provided for @fiscalQueuedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado en este dispositivo. La factura electrónica no se emitió.'**
+  String get fiscalQueuedTitle;
+
+  /// No description provided for @fiscalCustomerIgnoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. El documento {number} salió sin los datos del cliente.'**
+  String fiscalCustomerIgnoredTitle(String number);
+
+  /// No description provided for @fiscalRetryAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar factura'**
+  String get fiscalRetryAction;
+
+  /// No description provided for @fiscalRetrying.
+  ///
+  /// In es, this message translates to:
+  /// **'Enviando de nuevo la factura electrónica…'**
+  String get fiscalRetrying;
+
+  /// No description provided for @fiscalRetrySafe.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes reintentar aquí con los mismos datos: no se crean dos documentos.'**
+  String get fiscalRetrySafe;
+
+  /// No description provided for @fiscalLaterSession.
+  ///
+  /// In es, this message translates to:
+  /// **'También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalLaterSession;
+
+  /// No description provided for @fiscalLaterQueued.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalLaterQueued;
+
+  /// No description provided for @fiscalLaterPass.
+  ///
+  /// In es, this message translates to:
+  /// **'Si cierras este aviso, la app ya no puede emitirla para este pago.'**
+  String get fiscalLaterPass;
+
+  /// No description provided for @fiscalServerPos.
+  ///
+  /// In es, this message translates to:
+  /// **'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.'**
+  String get fiscalServerPos;
+
+  /// No description provided for @fiscalServerPosOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.'**
+  String get fiscalServerPosOnly;
+
+  /// No description provided for @fiscalIgnoredSession.
+  ///
+  /// In es, this message translates to:
+  /// **'Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalIgnoredSession;
+
+  /// No description provided for @fiscalIgnoredPass.
+  ///
+  /// In es, this message translates to:
+  /// **'Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.'**
+  String get fiscalIgnoredPass;
+
+  /// No description provided for @fiscalCustomerData.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos del cliente: {data}'**
+  String fiscalCustomerData(String data);
+
+  /// No description provided for @fiscalPassNoticeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Factura de la mensualidad'**
+  String get fiscalPassNoticeTitle;
+
   /// No description provided for @receiptFiscalPending.
   ///
   /// In es, this message translates to:
