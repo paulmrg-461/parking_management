@@ -110,10 +110,22 @@ class HiveVault {
   final void Function(String message) _log;
   bool _warnedPlain = false;
 
+  /// Opens in progress. A second caller must join the first: Hive would answer
+  /// its probe for a plain box with the encrypted one still opening, and the
+  /// migration would then close and delete it under the first caller.
+  final _opening = <String, Future<Object>>{};
+
   Future<Box<T>> open<T>(String name) async {
-    if (Hive.isBoxOpen(name)) {
+    if (!_opening.containsKey(name) && Hive.isBoxOpen(name)) {
       return Hive.box<T>(name);
     }
+    final opening = _opening[name] ??= _open<T>(name).whenComplete(() {
+      _opening.remove(name);
+    });
+    return await opening as Box<T>;
+  }
+
+  Future<Box<T>> _open<T>(String name) async {
     final List<int>? key;
     try {
       key = await _keys.key();

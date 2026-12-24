@@ -153,6 +153,29 @@ void main() {
     expect(box.get('k'), 'v');
     await box.close();
   });
+
+  test('Security: overlapping opens of a box never lose a write', () async {
+    final vault = HiveVault(FakeKeyProvider(Hive.generateSecureKey()));
+
+    for (var round = 0; round < 20; round++) {
+      final name = 'overlap_$round';
+      Future<void> write(int key) async =>
+          (await vault.open<String>(name)).put(key, 'queued');
+
+      // A new caller on every turn until the first open is over, so that some
+      // arrive at each of its steps.
+      var isOpen = false;
+      final writes = [write(0).whenComplete(() => isOpen = true)];
+      while (!isOpen) {
+        await Future<void>.delayed(Duration.zero);
+        writes.add(write(writes.length));
+      }
+      await Future.wait(writes);
+
+      final box = await vault.open<String>(name);
+      expect(box, hasLength(writes.length), reason: name);
+    }
+  });
 }
 
 /// Stands in for `flutter_secure_storage` so the test never touches a plugin.
