@@ -73,7 +73,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # AGENTS section 6 runs `flutter test -d linux integration_test/app_flow_test.dart`.
+  # Operator workflows: `flutter test -d linux integration_test/parking_workflow_test.dart`.
   integration_test:
     sdk: flutter
 
