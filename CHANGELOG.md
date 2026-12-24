@@ -54,6 +54,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   two network chunks are no longer garbled. After a write the
   monthly passes keep their order and vehicle filter, and the plates and prices
   are refreshed with them.
+- **Activity log errors**: a page or an export that fails again with the same
+  error, during a reload or while the list itself failed is announced once per
+  attempt instead of silently, and an old error does not survive a new filter.
 - **Partial rollbacks**: a failed move of a bay or a failed "mark as read" only
   reverts itself. Barrier and gate polls no longer repeat the last error.
 
