@@ -80,10 +80,35 @@ class LotDevice extends Equatable {
     apiKey: json['api_key'] as String?,
   );
 
+  /// The same device without the one-time [apiKey].
+  LotDevice withoutKey() => LotDevice(
+    id: id,
+    kind: kind,
+    name: name,
+    keyPrefix: keyPrefix,
+    enabled: enabled,
+    status: status,
+    lastSeenAt: lastSeenAt,
+    firmwareVersion: firmwareVersion,
+    lastStatus: lastStatus,
+    ratePerMinute: ratePerMinute,
+    keyRotatedAt: keyRotatedAt,
+  );
+
   @override
   List<Object?> get props => [
-    id, kind, name, keyPrefix, enabled, status, lastSeenAt, firmwareVersion,
-    lastStatus, ratePerMinute, keyRotatedAt, apiKey,
+    id,
+    kind,
+    name,
+    keyPrefix,
+    enabled,
+    status,
+    lastSeenAt,
+    firmwareVersion,
+    lastStatus,
+    ratePerMinute,
+    keyRotatedAt,
+    apiKey,
   ];
 }
 
@@ -120,6 +145,12 @@ class DeviceEvent extends Equatable {
 
   @override
   List<Object?> get props => [
-    id, deviceId, deviceName, event, actorName, detail, createdAt,
+    id,
+    deviceId,
+    deviceName,
+    event,
+    actorName,
+    detail,
+    createdAt,
   ];
 }
