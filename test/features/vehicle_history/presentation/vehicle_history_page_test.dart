@@ -14,11 +14,81 @@ import 'package:parking_management/features/vehicle_history/presentation/vehicle
 
 import '../../../helpers/app_harness.dart';
 import '../../../helpers/fake_auth_repository.dart';
+import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_session_evidence_repository.dart';
 import '../../../helpers/fake_vehicle_history_repository.dart';
 import '../../../helpers/test_app.dart';
 
 void main() {
+  group('issuing the invoice of a past session', () {
+    late FakeInvoicingRepository invoicing;
+
+    Future<void> openForm(WidgetTester tester) async {
+      invoicing = FakeInvoicingRepository();
+      final cubit = VehicleHistoryCubit(
+        FakeVehicleHistoryRepository(history: sampleHistory()),
+        invoicing: invoicing,
+      );
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        testApp(
+          BlocProvider.value(value: cubit, child: const VehicleHistoryPage()),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'ABC123');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      final issue = find.byTooltip('Emitir factura electrónica').first;
+      await tester.ensureVisible(issue);
+      await tester.pumpAndSettle();
+      await tester.tap(issue);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Security: cancelling the form issues nothing', (tester) async {
+      await openForm(tester);
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(invoicing.issueCalls, 0);
+    });
+
+    testWidgets('Success: confirming without data issues the POS document', (
+      tester,
+    ) async {
+      await openForm(tester);
+
+      await tester.tap(find.byKey(const Key('fiscal_issue_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(invoicing.issueCalls, 1);
+      expect(find.text('Documento creado: SETP7'), findsOneWidget);
+    });
+
+    testWidgets('Failure: an earlier POS document is not taken for the '
+        'invoice', (tester) async {
+      await openForm(tester);
+      await tester.tap(find.byKey(const Key('fiscal_customer_toggle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('fiscal_doc_number')),
+        '12345',
+      );
+      await tester.enterText(find.byKey(const Key('fiscal_name')), 'Ana');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('fiscal_issue_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Documento creado: SETP7'), findsNothing);
+      expect(
+        find.textContaining('SETP7 salió sin los datos del cliente'),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('Success: searches a plate and renders its timeline', (
     tester,
   ) async {
@@ -104,7 +174,9 @@ void main() {
       testApp(
         BlocProvider.value(
           value: cubit,
-          child: VehicleHistoryPage(evidenceLoader: SessionEvidenceLoader(evidence)),
+          child: VehicleHistoryPage(
+            evidenceLoader: SessionEvidenceLoader(evidence),
+          ),
         ),
       ),
     );
