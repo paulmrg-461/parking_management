@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../fare/fare_adjustment.dart';
@@ -209,7 +210,10 @@ class ReceiptSummaryDialog extends StatelessWidget {
                   value: '',
                 ),
               if (data.pendingSync)
-                _PendingNotice(message: l10n.receiptQueued, status: status)
+                _PendingNotice(
+                  message: _queuedMessage(l10n, data),
+                  status: status,
+                )
               else if (data.isCheckOut && data.amountCharged != null)
                 _AmountBlock(
                   amount: data.amountCharged!,
@@ -446,7 +450,9 @@ class ReceiptCard extends StatelessWidget {
                 : '${data.pricingDelta > 0 ? '+' : '-'}'
                       '${Formatters.money(data.pricingDelta.abs())}',
           ),
-        if (data.isCheckOut && !data.pendingSync && data.grossAmount != null) ...[
+        if (data.isCheckOut &&
+            !data.pendingSync &&
+            data.grossAmount != null) ...[
           ReceiptRow(
             label: l10n.fareGross,
             value: Formatters.money(data.grossAmount!),
@@ -454,8 +460,8 @@ class ReceiptCard extends StatelessWidget {
           for (final line in data.adjustments)
             ReceiptRow(
               label: line.type == FareAdjustmentType.reward
-                          ? l10n.loyaltyRewardLine
-                          : l10n.fareAdjustmentMerchant(line.label),
+                  ? l10n.loyaltyRewardLine
+                  : l10n.fareAdjustmentMerchant(line.label),
               value: '-${Formatters.money(line.amount)}',
             ),
         ],
@@ -470,7 +476,7 @@ class ReceiptCard extends StatelessWidget {
             value: '',
           ),
         if (data.pendingSync)
-          _PendingNotice(message: l10n.receiptQueued, status: status)
+          _PendingNotice(message: _queuedMessage(l10n, data), status: status)
         else if (data.isCheckOut && data.amountCharged != null)
           _AmountBlock(amount: data.amountCharged!, label: l10n.receiptAmount),
         if (data.isCheckOut && !data.pendingSync && data.discountAmount > 0)
@@ -784,6 +790,9 @@ class _AmountBlock extends StatelessWidget {
     );
   }
 }
+
+String _queuedMessage(AppLocalizations l10n, ReceiptData data) =>
+    data.isCheckOut ? l10n.receiptQueued : l10n.checkInQueued(data.plate);
 
 class _PendingNotice extends StatelessWidget {
   const _PendingNotice({required this.message, required this.status});
