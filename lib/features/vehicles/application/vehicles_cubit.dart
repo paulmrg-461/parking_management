@@ -82,20 +82,6 @@ final class VehiclesLoaded extends VehiclesState {
     lastAction: lastAction ?? this.lastAction,
   );
 
-  /// The list after vehicle [id] was deleted.
-  VehiclesLoaded without(int id) {
-    final rows = [
-      for (final vehicle in vehicles)
-        if (vehicle.id != id) vehicle,
-    ];
-    final removed = vehicles.length - rows.length;
-    return copyWith(
-      vehicles: rows,
-      total: total == null ? null : total! - removed,
-      loadingMore: false,
-    );
-  }
-
   @override
   List<Object?> get props => [
     vehicles,
@@ -225,18 +211,13 @@ class VehiclesCubit extends ResilientCubit<VehiclesState>
     ),
   );
 
-  Future<void> delete(int id) => _submit(() async {
-    await _repository.delete(id);
-    return id;
-  }, apply: (loaded, id) => loaded.without(id));
-
   /// Keeps the list on screen while [write] runs and reports the outcome as
   /// soon as it is committed ([apply] reflects its answer). The refresh is
   /// best effort: its failure never turns a saved change into an error.
   Future<void> _submit<T extends Object>(
     Future<T> Function() write, {
     required VehiclesLoaded Function(VehiclesLoaded loaded, T result) apply,
-    VehiclesAction? action,
+    required VehiclesAction action,
   }) async {
     final current = state;
     if (current is! VehiclesLoaded) {
@@ -248,9 +229,7 @@ class VehiclesCubit extends ResilientCubit<VehiclesState>
         final result = await write();
         emit(
           apply(latestOr(current), result).copyWith(
-            submission: action == null
-                ? const SubmissionIdle()
-                : SubmissionSucceeded<Object?>(result),
+            submission: SubmissionSucceeded<Object?>(result),
             lastAction: action,
           ),
         );

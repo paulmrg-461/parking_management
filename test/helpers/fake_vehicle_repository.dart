@@ -16,7 +16,6 @@ class FakeVehicleRepository implements VehicleRepository {
   Failure? listError;
   Failure? writeError;
   final List<(int, int)> pageRequests = [];
-  final List<int> deleted = [];
   CreateVehicleCommand? created;
   UpdateVehicleCommand? updated;
 
@@ -100,13 +99,6 @@ class FakeVehicleRepository implements VehicleRepository {
     );
     vehicles[index] = merged;
     return merged;
-  }
-
-  @override
-  Future<void> delete(int id) async {
-    _throwIfWriteFails();
-    deleted.add(id);
-    vehicles.removeWhere((v) => v.id == id);
   }
 
   void _throwIfWriteFails() {

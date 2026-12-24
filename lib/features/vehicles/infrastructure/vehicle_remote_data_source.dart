@@ -36,8 +36,6 @@ abstract class VehicleRemoteDataSource {
     int? baseVersion,
     int? lotId,
   });
-
-  Future<void> delete(int id, {int? baseVersion, int? lotId});
 }
 
 class SupabaseVehicleRemoteDataSource implements VehicleRemoteDataSource {
@@ -196,21 +194,6 @@ class SupabaseVehicleRemoteDataSource implements VehicleRemoteDataSource {
       );
     } catch (error) {
       return mapSupabaseError(error);
-    }
-  }
-
-  @override
-  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
-    try {
-      await deleteVersioned(
-        _client,
-        _table,
-        match: {'id': id},
-        baseVersion: baseVersion,
-        lotHeader: lotId,
-      );
-    } catch (error) {
-      throw mapSupabaseError(error);
     }
   }
 }

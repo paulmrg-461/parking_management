@@ -82,18 +82,6 @@ class _FakeRemote implements VehicleRemoteDataSource {
       ownerPhone: payload['owner_phone'] as String?,
     );
   }
-
-  @override
-  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
-    sentBaseVersion = baseVersion;
-    final error = conflict;
-    if (error != null) {
-      throw error;
-    }
-    if (failWithNetwork) {
-      throw const NetworkFailure('offline');
-    }
-  }
 }
 
 void main() {
@@ -253,31 +241,6 @@ void main() {
     expect(result.ownerName, isNull);
     expect(result.ownerPhone, isNull);
     expect((await local.readAll()).single.ownerName, isNull);
-  });
-
-  test('delete removes the local cache entry and queues the mutation on network failure', () async {
-    final local = HiveVehicleLocalDataSource(LotSession());
-    await VehicleRepositoryImpl(
-      _FakeRemote(),
-      local,
-      outbox,
-      LotSession(),
-    ).list();
-
-    final offline = VehicleRepositoryImpl(
-      _FakeRemote(failWithNetwork: true),
-      local,
-      outbox,
-      LotSession(),
-    );
-
-    await offline.delete(1);
-
-    expect(await local.readAll(), isEmpty);
-    expect(outbox.enqueued, hasLength(1));
-    expect(outbox.enqueued.single.entityType, MutationEntity.vehicle);
-    expect(outbox.enqueued.single.operation, MutationOperation.delete);
-    expect(outbox.enqueued.single.entityId, 1);
   });
 
   test(

@@ -98,15 +98,6 @@ class _Server implements VehicleRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
-    _ensureOnline();
-    if (baseVersion != null && baseVersion != row.version) {
-      throw VersionConflictFailure(_json(row));
-    }
-    throw const ValidationFailure('gone', 'VehicleNotFoundError');
-  }
-
-  @override
   Future<Vehicle> create(Map<String, dynamic> payload) async =>
       throw UnimplementedError();
 

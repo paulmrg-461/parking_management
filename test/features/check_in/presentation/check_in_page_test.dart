@@ -167,9 +167,6 @@ class _FakeVehicleRepository implements VehicleRepository {
   @override
   Future<Vehicle> update(UpdateVehicleCommand command) =>
       throw UnimplementedError();
-
-  @override
-  Future<void> delete(int id, {int? baseVersion}) => throw UnimplementedError();
 }
 
 class _FakeCategoryRepository implements CategoryRepository {
