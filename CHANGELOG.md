@@ -18,6 +18,15 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
 
+### Security
+- **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and
+  `pass-renewal-intent` no longer answer `*`. Only the origin of
+  `PAYMENT_REDIRECT_BASE_URL`, or the list in the new `PUBLIC_ALLOWED_ORIGINS`,
+  may start a payment from a browser; another origin gets 403 before any RPC or
+  gateway call. The native app is not affected. Envoy no longer adds its own
+  CORS headers to these two routes. When upgrading, run
+  `docker compose up -d && docker compose restart api-gw functions`.
+
 ### Fixed
 - **Check-out races**: a list search, page or refresh that overlaps a
   check-out no longer leaves it "in progress", re-announces the previous

@@ -253,6 +253,21 @@ Automated customer messages go through Meta, not the phone:
 Without credentials the dispatcher returns `{configured:false}` and the app
 keeps opening `wa.me` on the device.
 
+## 9c. Online payments (optional)
+
+Set the `WOMPI_*` keys and the address where customers open the web app:
+
+```ini
+PAYMENT_REDIRECT_BASE_URL=https://parking.example.com
+PUBLIC_ALLOWED_ORIGINS=              # empty = only the origin above
+```
+
+Only that origin may start a payment from a browser. Fill
+`PUBLIC_ALLOWED_ORIGINS` only when customers also use another address (for
+example `www.`), and then list every origin, including the first one. Use the
+address of the **web app**, with its port if it has one, not the API's. Details
+in [`infrastructure.md`](infrastructure.md#checkout-origins).
+
 ## 10. Android release
 
 ```bash

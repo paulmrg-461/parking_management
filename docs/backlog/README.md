@@ -199,7 +199,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-18](UI-18-slot-group-header-libres.md) | Slot group header "N libres" | ui | S | none | done |
 | [UI-19](UI-19-portuguese-translation.md) | Portuguese (pt-BR) translation | l10n | L | none | todo (future) |
 | [UI-20](UI-20-sidebar-footer-scroll.md) | Sidebar footer scrolls on short windows | ui | S | none | done |
-| [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | blocked: needs user decision |
+| [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | done |
 | [SEC-07](SEC-07-remove-legacy-evidence-path.md) | Remove legacy evidence/feedback id+plate path | sql/edge/flutter | M | retention window | blocked: wait for retention window to expire |
 | [SEC-09](SEC-09-public-tariff-estimate.md) | Booking price estimate from a public tariff RPC | sql/flutter | M | none | done |
 | [SEC-10](SEC-10-server-withdrawal-limit.md) | Server rule: withdrawal <= expected cash | sql | S | none | blocked: needs user decision |

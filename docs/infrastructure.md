@@ -75,10 +75,38 @@ it; `docker compose down -v` deletes it.
 | Functions | `FUNCTIONS_VERIFY_JWT` | Keep the default; functions verify the caller themselves. |
 | Push | `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*` | Optional; in-app works without them. |
 | Staff CORS | `ALLOWED_ORIGINS` | Comma-separated origins allowed to call `admin-users` and `report-assistant`. Empty keeps `*` (logged once). |
+| Checkout CORS | `PUBLIC_ALLOWED_ORIGINS`, `PAYMENT_REDIRECT_BASE_URL` | Comma-separated origins whose pages may start a payment (`payment-intent`, `pass-renewal-intent`). Empty = the origin of `PAYMENT_REDIRECT_BASE_URL`; when set it replaces that origin. See below. |
 | Storage | `GLOBAL_S3_BUCKET`, keys, `FILE_SIZE_LIMIT` | Local filesystem driver by default. |
 
 Flutter build-time configuration is **not** read from `.env`; pass
 `--dart-define=SUPABASE_URL` / `SUPABASE_ANON_KEY` (plus optional push keys).
+
+### Checkout origins
+
+The browser pages that start a payment are `/evidence` (`payment-intent`) and
+`/renew` (`pass-renewal-intent`), both in the Flutter web build. A page on any
+other origin gets no `Access-Control-Allow-Origin` and its POST is refused with
+403 `OriginNotAllowedError` before any RPC or gateway call. The browser hides
+that body, so the customer sees a connection error: look for the outcome in
+`docker compose logs functions`.
+
+- The value must match the address bar: scheme, host and port
+  (`https://parking.example.com` and `https://www.parking.example.com` differ).
+  Paths and trailing slashes are ignored.
+- `*` and other invalid entries are ignored and logged. If no valid origin is
+  left, every browser is refused.
+- Requests without an `Origin` header (native app, `curl`) keep working. CORS is
+  not authentication: the link token, the throttle and the Wompi signatures are
+  what protect these endpoints.
+- With both variables empty, payments are off: the functions always answer a 503
+  that any page can read.
+- Envoy's virtual host echoes every origin and answers preflights itself. The
+  `functions-v1-checkout` route in `lds.template.yaml` turns that off for these
+  two functions; keep it when refreshing the template. The unused `kong.yml` has
+  no equivalent: its `cors` plugin would answer `*`.
+- After changing the template or these functions, run
+  `docker compose restart api-gw functions`. A changed variable needs
+  `docker compose up -d functions`.
 
 ## 5. Operations
 
