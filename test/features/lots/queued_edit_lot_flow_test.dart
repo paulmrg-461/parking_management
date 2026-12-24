@@ -174,7 +174,7 @@ class _Device {
     );
     lots.onChanged = (lot) =>
         client.headers = {...client.headers, 'x-lot-id': '$lot'};
-    final categoryRemote = SupabaseCategoryRemoteDataSource(client);
+    final categoryRemote = SupabaseCategoryRemoteDataSource(client, lots);
     final tariffRemote = SupabaseTariffRemoteDataSource(client);
     final vehicleRemote = SupabaseVehicleRemoteDataSource(client);
     categoryCache = HiveCategoryLocalDataSource(lots);

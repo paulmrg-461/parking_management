@@ -12,7 +12,6 @@ class _FakeRemote implements VehicleRemoteDataSource {
 
   final Failure? error;
   Map<String, dynamic>? updatePayload;
-  int? deletedId;
 
   @override
   Future<PagedResult<Vehicle>> listPage({
@@ -34,10 +33,6 @@ class _FakeRemote implements VehicleRemoteDataSource {
     updatePayload = payload;
     return Vehicle(id: id, plate: 'ABC123', categoryId: 1, color: 'red');
   }
-
-  @override
-  Future<void> delete(int id, {int? baseVersion, int? lotId}) async =>
-      deletedId = id;
 
   @override
   Future<Vehicle> create(Map<String, dynamic> payload) async =>
@@ -103,8 +98,6 @@ void main() {
         ),
       ),
     );
-
-    expect(remote.deletedId, isNull);
   });
 
   test(

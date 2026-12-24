@@ -9,6 +9,7 @@ import '../../../core/sync/write_attempt.dart';
 import '../domain/entities/check_out_preview.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../domain/entities/open_session.dart';
+import '../domain/entities/submitted_charge.dart';
 import '../domain/repositories/check_out_repository.dart';
 import 'check_out_vehicle.dart';
 import '../../../core/state/resilient_cubit.dart';
@@ -243,9 +244,25 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     }
   }
 
+  /// True only when the server says so, never because it could not answer.
+  Future<bool> isAlreadyClosed(int sessionId) async {
+    try {
+      await _repository.preview(sessionId);
+      return false;
+    } on Failure catch (failure) {
+      return failure.code == _alreadyClosed;
+    }
+  }
+
+  /// See [CheckOutRepository.storedReceipt].
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge) =>
+      _repository.storedReceipt(charge);
+
   /// Closes a session and returns its outcome, or `null` when it was ignored
   /// because another check-out is in progress. It does not need the list;
-  /// [session] gives the plate and entry time of a row that is not on it.
+  /// [session] gives the plate and entry time of a row that is not on it, and
+  /// [onAlreadyClosed] may still find the receipt of a session that turns out
+  /// to be closed (it rethrows the refusal otherwise).
   Future<Submission?> checkOut(
     int sessionId, {
     required WriteAttempt attempt,
@@ -257,26 +274,45 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     String? cardType,
     int? cashReceived,
     OpenSession? session,
-  }) async {
+    Future<CheckOutReceipt> Function(Failure refusal)? onAlreadyClosed,
+  }) {
+    final row = session ?? _sessionById(sessionId);
+    return settle(sessionId, () async {
+      try {
+        return await _checkOutVehicle(
+          sessionId,
+          attempt: attempt,
+          paymentMethod: paymentMethod,
+          discountAmount: discountAmount,
+          discountReason: discountReason,
+          lostTicket: lostTicket,
+          lostTicketReason: lostTicketReason,
+          cardType: cardType,
+          cashReceived: cashReceived,
+          plate: row?.plate,
+          entryTime: row?.entryTime,
+        );
+      } on Failure catch (refusal) {
+        if (onAlreadyClosed == null || refusal.code != _alreadyClosed) {
+          rethrow;
+        }
+        return await onAlreadyClosed(refusal);
+      }
+    });
+  }
+
+  /// Runs [obtainReceipt] as the check-out in progress and reports it like
+  /// [checkOut].
+  Future<Submission?> settle(
+    int sessionId,
+    Future<CheckOutReceipt> Function() obtainReceipt,
+  ) async {
     if (state.submission.isInProgress) {
       return null;
     }
-    session ??= _sessionById(sessionId);
     emit(state.withSubmission(const SubmissionInProgress()));
     try {
-      final receipt = await _checkOutVehicle(
-        sessionId,
-        attempt: attempt,
-        paymentMethod: paymentMethod,
-        discountAmount: discountAmount,
-        discountReason: discountReason,
-        lostTicket: lostTicket,
-        lostTicketReason: lostTicketReason,
-        cardType: cardType,
-        cashReceived: cashReceived,
-        plate: session?.plate,
-        entryTime: session?.entryTime,
-      );
+      final receipt = await obtainReceipt();
       final submission = SubmissionSucceeded<CheckOutReceipt>(receipt);
       await _refreshAfterCheckOut(sessionId, submission);
       return submission;
@@ -287,6 +323,8 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
       return _reportRejected(_unexpected);
     }
   }
+
+  static const _alreadyClosed = 'SessionAlreadyClosedError';
 
   static const _unexpected = ValidationFailure(
     '',

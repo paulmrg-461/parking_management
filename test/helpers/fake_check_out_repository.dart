@@ -8,6 +8,7 @@ import 'package:parking_management/features/check_out/domain/entities/check_out_
 import 'package:parking_management/features/check_out/domain/entities/dashboard_trend.dart';
 import 'package:parking_management/features/check_out/domain/entities/lot_setup_status.dart';
 import 'package:parking_management/features/check_out/domain/entities/open_session.dart';
+import 'package:parking_management/features/check_out/domain/entities/submitted_charge.dart';
 import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/occupancy_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
@@ -17,6 +18,10 @@ import 'package:parking_management/features/check_out/domain/repositories/check_
 
 /// Open sessions held in memory; [listError] makes the list fail.
 class FakeCheckOutRepository implements CheckOutRepository {
+  @override
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge) =>
+      throw UnimplementedError();
+
   OccupancyForecast forecastToReturn = OccupancyForecast.unavailable;
   Failure? forecastError;
   Completer<void>? forecastGate;

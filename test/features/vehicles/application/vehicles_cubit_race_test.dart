@@ -96,19 +96,6 @@ void main() {
     },
   );
 
-  test(
-    'Failure: a deleted vehicle leaves the list without the refresh',
-    () async {
-      repository.listError = const NetworkFailure('offline');
-
-      await cubit.delete(1);
-
-      expect(loaded().submission, const SubmissionIdle());
-      expect(plates(), ['ABC002']);
-      expect(loaded().total, 4);
-    },
-  );
-
   test('Failure: an updated vehicle is shown without the refresh', () async {
     repository.listError = const NetworkFailure('offline');
 
@@ -178,19 +165,21 @@ void main() {
     repository.reads.hold();
     final more = cubit.loadMore();
     await pumpEventQueue();
-    final deleting = cubit.delete(1);
+    final updating = cubit.update(
+      const UpdateVehicleCommand(id: 1, brand: 'Mazda'),
+    );
     await pumpEventQueue();
     repository.reads.release(1);
-    await deleting;
+    await updating;
     repository.reads.release();
     await more;
 
-    expect(plates(), ['ABC002', 'ABC003']);
+    expect(plates(), ['ABC001', 'ABC002']);
     expect(loaded().loadingMore, isFalse);
 
     repository.reads.open();
     await cubit.loadMore();
-    expect(plates(), ['ABC002', 'ABC003', 'XYZ001', 'XYZ002']);
+    expect(plates(), ['ABC001', 'ABC002', 'ABC003', 'XYZ001']);
   });
 
   test('Failure: a search typed during a write survives it', () async {

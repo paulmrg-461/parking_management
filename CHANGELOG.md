@@ -68,6 +68,20 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **A lost charge gives its receipt back**: when the server had charged but the
+  answer was lost, retrying with other choices (another method, or without the
+  cash that was typed) only said that the exit was already registered. The desk
+  now gets the stored receipt, with the amounts really paid, and shows it as
+  soon as the car is opened again. An exit charged at another booth is still
+  refused, and nothing is ever charged twice.
+- **New plates can be registered offline from the first minute**: the
+  categories of the site are cached after sign-in and after switching sites,
+  in the background. Switching sites during a check-in replaces the categories
+  on screen, and an answer that arrives late is never kept for the other site.
+- **The change is always in sight**: typing the cash received scrolls the
+  settlement to the change, which was below the fold on a 1280x900 screen.
+- **Retrying a pass payment after collecting another one** no longer answers
+  that the first one was already processed.
 - **Offline edits stay in their lot**: a queued change of a category, tariff or
   vehicle replays in the lot where it was made, also after switching lots or
   signing in again, and never fills the cache of another lot. Before, an edit

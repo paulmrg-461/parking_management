@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +7,7 @@ import '../../../core/storage/session_cache_cleaner.dart';
 import '../../../core/storage/token_store.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../../features/categories/application/warm_categories.dart';
 import '../../../features/lots/application/lots_cubit.dart';
 import '../../../features/settings/application/branding_cubit.dart';
 import '../../../features/notifications/infrastructure/push_service.dart';
@@ -55,6 +58,8 @@ void registerAuthModule(GetIt sl) {
           // After login AND cold-start restore; each step runs even if an
           // earlier one fails.
           signedIn: {
+            // Not awaited: a slow network must not hold back the sync.
+            'offline categories': () async => unawaited(sl<WarmCategories>()()),
             'sync flush': () => sl<SyncService>().flush(),
             'push start': () => sl<PushService>().start(),
             'branding': () => sl<BrandingCubit>().load(),

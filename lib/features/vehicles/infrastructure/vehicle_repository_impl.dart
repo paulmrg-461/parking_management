@@ -121,39 +121,6 @@ class VehicleRepositoryImpl implements VehicleRepository {
     }
   }
 
-  @override
-  Future<void> delete(int id) async {
-    final lotId = _lots.activeLotId;
-    final cached = await _cachedById(id);
-    await _guardPendingConflict(id);
-    final base = cached?.version;
-    try {
-      await _remote.delete(
-        id,
-        baseVersion: (base ?? 0) > 0 ? base : null,
-        lotId: lotId,
-      );
-      await _local.remove(id, lotId: lotId);
-    } on VersionConflictFailure catch (failure) {
-      await _parkConflict(id, null, cached, failure, lotId);
-      rethrow;
-    } on NetworkFailure {
-      await _local.remove(id, lotId: lotId);
-      await _outbox.enqueue(
-        PendingMutation(
-          entityType: MutationEntity.vehicle,
-          operation: MutationOperation.delete,
-          entityId: id,
-          payloadJson: null,
-          enqueuedAt: DateTime.now(),
-          lotId: lotId,
-          baseVersion: (base ?? 0) > 0 ? base : null,
-          baseSnapshotJson: cached == null ? null : jsonEncode(_toRow(cached)),
-        ),
-      );
-    }
-  }
-
   /// A row with an unresolved conflict refuses new edits: they would pile up
   /// behind the same stale base.
   Future<void> _guardPendingConflict(int id) async {
@@ -174,18 +141,16 @@ class VehicleRepositoryImpl implements VehicleRepository {
   /// from the same dialog as an offline one.
   Future<void> _parkConflict(
     int id,
-    Map<String, dynamic>? payload,
+    Map<String, dynamic> payload,
     Vehicle? cached,
     VersionConflictFailure failure,
     int? lotId,
   ) async {
     final entry = PendingMutation(
       entityType: MutationEntity.vehicle,
-      operation: payload == null
-          ? MutationOperation.delete
-          : MutationOperation.update,
+      operation: MutationOperation.update,
       entityId: id,
-      payloadJson: payload == null ? null : jsonEncode(payload),
+      payloadJson: jsonEncode(payload),
       enqueuedAt: DateTime.now(),
       lotId: lotId,
       baseVersion: cached?.version,

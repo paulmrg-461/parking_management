@@ -25,9 +25,13 @@ class _Server extends Fake implements CheckOutRemoteDataSource {
   final receipts = <String, CheckOutReceipt>{};
   final closed = <int>{};
   final keys = <String>[];
+  final payloads = <String, Object>{};
   final gate = Gate();
   Failure? lostAnswer;
   Failure? rejection;
+
+  /// Answers of the next calls, before the server sees them (null = goes on).
+  final refusals = <Failure?>[];
 
   @override
   Future<PagedResult<OpenSession>> listOpenSessions({
@@ -37,8 +41,15 @@ class _Server extends Fake implements CheckOutRemoteDataSource {
   }) async => PagedResult([_session(1), _session(2)], total: 2);
 
   @override
-  Future<CheckOutPreview> preview(int sessionId) async =>
-      CheckOutPreview(sessionId: sessionId, amount: 5000);
+  Future<CheckOutPreview> preview(int sessionId) async {
+    if (previewKnowsClosed && closed.contains(sessionId)) {
+      throw const ValidationFailure('closed', 'SessionAlreadyClosedError');
+    }
+    return CheckOutPreview(sessionId: sessionId, amount: 5000);
+  }
+
+  /// False: the settlement was opened before the session was closed.
+  bool previewKnowsClosed = false;
 
   @override
   Future<CheckOutReceipt> checkOut(
@@ -58,13 +69,23 @@ class _Server extends Fake implements CheckOutRemoteDataSource {
     await gate.pass();
     final rejected = rejection;
     if (rejected != null) throw rejected;
-    final receipt = _commit(sessionId, idempotencyKey);
+    final refusal = refusals.isEmpty ? null : refusals.removeAt(0);
+    if (refusal != null) throw refusal;
+    final payload = (paymentMethod, cashReceived, cardType, discountAmount);
+    if (payloads.putIfAbsent(idempotencyKey, () => payload) != payload) {
+      throw const ValidationFailure('reused', 'IdempotencyKeyReusedError');
+    }
+    final receipt = _commit(sessionId, idempotencyKey, payload);
     final lost = lostAnswer;
     if (lost != null) throw lost;
     return receipt;
   }
 
-  CheckOutReceipt _commit(int sessionId, String key) {
+  CheckOutReceipt _commit(
+    int sessionId,
+    String key,
+    (String, int?, String?, int) payload,
+  ) {
     final replay = receipts[key];
     if (replay != null) return replay;
     if (!closed.add(sessionId)) {
@@ -77,6 +98,8 @@ class _Server extends Fake implements CheckOutRemoteDataSource {
       exitTime: DateTime.utc(2026, 1, 1, 2),
       amountCharged: 5000,
       ticketNumber: 'TCK-$sessionId',
+      paymentMethod: payload.$1,
+      cashReceived: payload.$2,
     );
   }
 }
@@ -95,6 +118,10 @@ OpenSession _session(int id) =>
     OpenSession(id: id, vehicleId: id, entryTime: DateTime.utc(2026));
 
 const _cash = CheckoutChoice(method: PaymentMethod.cash);
+const _typedCash = CheckoutChoice(
+  method: PaymentMethod.cash,
+  cashReceived: 10000,
+);
 const _transfer = CheckoutChoice(method: PaymentMethod.transfer);
 
 void main() {
@@ -204,9 +231,114 @@ void main() {
 
       await charge(1, _transfer);
 
-      expect(server.keys.toSet(), hasLength(2));
+      expect(server.keys[1], isNot(server.keys.first));
+      expect(server.receipts, hasLength(1));
+    });
+  });
+
+  group('a retry with other choices', () {
+    String? refusal() => (flow.state as CheckOutFlowFailed).failure?.code;
+
+    test('Success: it shows the receipt that was really stored', () async {
+      await loseAnswer(1, _typedCash);
+
       await charge(1);
+
       expect(receipt().ticketNumber, 'TCK-1');
+      expect(receipt().cashReceived, 10000);
+      expect(server.receipts, hasLength(1));
+      expect(server.keys, hasLength(3));
+      expect(server.keys.last, server.keys.first);
+    });
+
+    test('Success: the stored method wins over the one of the retry', () async {
+      await loseAnswer(1, _typedCash);
+
+      await charge(1, _transfer);
+
+      expect(receipt().paymentMethod, 'cash');
+    });
+
+    test(
+      'Success: of several unknown attempts, it finds the paid one',
+      () async {
+        await loseAnswer(1, _typedCash);
+        server.refusals.add(const ServerFailure('gateway'));
+        outbox.full = true;
+        await charge(1, _transfer);
+        outbox.full = false;
+
+        await charge(1);
+
+        expect(receipt().cashReceived, 10000);
+      },
+    );
+
+    test('Success: a closed session gives its receipt when opened', () async {
+      await loseAnswer(1, _typedCash);
+      server.previewKnowsClosed = true;
+
+      await flow.open(_session(1));
+
+      expect(receipt().cashReceived, 10000);
+      expect(server.keys.toSet(), hasLength(1));
+    });
+
+    test('Failure: another booth closed it, so it stays refused', () async {
+      server.refusals.add(const ServerFailure('gateway'));
+      outbox.full = true;
+      await charge(1, _typedCash);
+      outbox.full = false;
+      server.closed.add(1);
+
+      await charge(1);
+
+      expect(refusal(), 'SessionAlreadyClosedError');
+      expect(server.receipts, isEmpty);
+      server.previewKnowsClosed = true;
+      await flow.open(_session(1));
+      expect(refusal(), 'SessionAlreadyClosedError');
+    });
+
+    test('Failure: without another attempt nothing is asked again', () async {
+      server.closed.add(1);
+
+      await charge(1);
+
+      expect(refusal(), 'SessionAlreadyClosedError');
+      expect(server.keys, hasLength(1));
+    });
+
+    test('Failure: a lost recovery is not queued and can be retried', () async {
+      await loseAnswer(1, _typedCash);
+      server.refusals.addAll([null, const NetworkFailure('offline')]);
+
+      await charge(1);
+
+      expect((flow.state as CheckOutFlowFailed).failure, isA<NetworkFailure>());
+      expect(outbox.enqueued, isEmpty);
+      await charge(1);
+      expect(receipt().cashReceived, 10000);
+    });
+
+    test('Security: any other refusal never sends the first one', () async {
+      await loseAnswer(1, _typedCash);
+      server.refusals.add(const ValidationFailure('', 'NoOpenShiftError'));
+
+      await charge(1);
+
+      expect(refusal(), 'NoOpenShiftError');
+      expect(server.keys, hasLength(2));
+    });
+
+    test('Security: the attempt of another car is never sent', () async {
+      await loseAnswer(1, _typedCash);
+      server.closed.add(2);
+
+      await charge(2);
+
+      expect(refusal(), 'SessionAlreadyClosedError');
+      expect(server.keys, hasLength(2));
     });
   });
 

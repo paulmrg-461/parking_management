@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
@@ -81,7 +83,8 @@ class CashPaymentBox extends StatelessWidget {
             onChanged: (_) => onChanged(),
             onSubmitted: (_) => onSubmitted(),
           ),
-          if (received case final received?) _change(context, received),
+          if (received case final received?)
+            _InSight(amount: received, child: _change(context, received)),
         ],
       ),
     );
@@ -118,4 +121,46 @@ class CashPaymentBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Scrolls the change into view as soon as the amount is typed: on a short
+/// window it is below the fold of the settlement, under the field.
+class _InSight extends StatefulWidget {
+  const _InSight({required this.amount, required this.child});
+
+  final int amount;
+  final Widget child;
+
+  @override
+  State<_InSight> createState() => _InSightState();
+}
+
+class _InSightState extends State<_InSight> {
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(_InSight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.amount != widget.amount) {
+      _show();
+    }
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) {
+      unawaited(
+        Scrollable.ensureVisible(
+          context,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ),
+      );
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
