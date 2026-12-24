@@ -3056,6 +3056,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discountAmount => 'Descuento';
 
   @override
+  String discountAboveDue(String amount) {
+    return 'El descuento supera lo que falta cobrar en caja ($amount)';
+  }
+
+  @override
   String get discountReason => 'Motivo del descuento';
 
   @override

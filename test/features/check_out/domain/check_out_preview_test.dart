@@ -149,4 +149,43 @@ void main() {
     expect(preview.quote!.adjustments.single.amount, 4500);
     expect(preview.deskDue, 4500);
   });
+
+  group('desk balance of a lost ticket', () {
+    test('Success: the server value wins', () {
+      final preview = CheckOutPreview.fromJson(const {
+        'session_id': 1,
+        'amount': 10000,
+        'online_paid_amount': 6000,
+        'lost_ticket_amount': 20000,
+        'lost_ticket_due': 13000,
+      });
+
+      expect(preview.lostTicketDeskDue, 13000);
+    });
+
+    test('Edge: a server without the key gets the same rule', () {
+      CheckOutPreview parse({required int paid, required bool grace}) =>
+          CheckOutPreview.fromJson({
+            'session_id': 1,
+            'amount': 10000,
+            'online_paid_amount': paid,
+            'grace_active': grace,
+            'lost_ticket_amount': 20000,
+          });
+
+      expect(parse(paid: 0, grace: false).lostTicketDeskDue, 20000);
+      expect(parse(paid: 6000, grace: false).lostTicketDeskDue, 14000);
+      expect(parse(paid: 25000, grace: false).lostTicketDeskDue, 0);
+      expect(parse(paid: 6000, grace: true).lostTicketDeskDue, 0);
+    });
+
+    test('Failure: without a lost-ticket amount the regular fare applies', () {
+      final preview = CheckOutPreview.fromJson(const {
+        'session_id': 1,
+        'amount': 10000,
+      });
+
+      expect(preview.lostTicketDeskDue, 10000);
+    });
+  });
 }

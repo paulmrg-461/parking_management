@@ -1653,6 +1653,7 @@
   "lostTicketReason": "Reason (lost ticket)",
   "lostTicketReasonRequired": "Enter the lost ticket reason",
   "discountAmount": "Discount",
+  "discountAboveDue": "The discount is above what is left to collect at the desk ({amount})",
   "discountReason": "Discount reason",
   "discountReasonRequired": "Enter the discount reason",
   "paymentUnknown": "Other",

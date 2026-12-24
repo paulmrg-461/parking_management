@@ -3033,6 +3033,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discountAmount => 'Discount';
 
   @override
+  String discountAboveDue(String amount) {
+    return 'The discount is above what is left to collect at the desk ($amount)';
+  }
+
+  @override
   String get discountReason => 'Discount reason';
 
   @override
