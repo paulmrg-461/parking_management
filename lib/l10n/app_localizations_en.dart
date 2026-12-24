@@ -467,6 +467,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorDuplicatePlate => 'A vehicle with that plate already exists';
 
   @override
+  String get errorVehicleNotInLot =>
+      'That plate is already registered, but not in this lot. It will show here after its first check-in or reservation.';
+
+  @override
   String get errorDuplicateCategory =>
       'A category with that name already exists';
 

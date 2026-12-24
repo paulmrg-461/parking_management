@@ -172,6 +172,7 @@ class FakeSupabaseClient extends http.BaseClient {
         ),
         'occupancy_snapshot' => _Reply(_occupancy()),
         'dashboard_today' => _Reply(_today()),
+        'search_vehicles' => _Reply(_searchVehicles(call.json)),
         'slot_board' ||
         'capacity_snapshot' => const _Reply({'car_capacity': 20}),
         'lot_setup_status' => const _Reply(_completeSetup),
@@ -184,10 +185,30 @@ class FakeSupabaseClient extends http.BaseClient {
         'loyalty_plate_status' => const _Reply({'enabled': false}),
         'pricing_quote' => const _Reply({'enabled': false}),
         'pricing_session_lock' => const _Reply(null),
+        'list_uninvoiced_pass_payments' ||
         'list_active_reservations' ||
         'list_active_merchants' => const _Reply(<Object?>[]),
         _ => _missing(call),
       };
+
+  /// `search_vehicles` (0185): literal text on plate, owner name and phone.
+  Map<String, dynamic> _searchVehicles(Map<String, dynamic> params) {
+    final term = '${params['p_query'] ?? ''}'.trim().toUpperCase();
+    final matching = [
+      for (final vehicle in backend.vehicles)
+        if (['plate', 'owner_name', 'owner_phone'].any(
+          (field) => '${vehicle[field] ?? ''}'.toUpperCase().contains(term),
+        ))
+          vehicle,
+    ];
+    return {
+      'total': matching.length,
+      'items': matching
+          .skip(params['p_offset'] as int)
+          .take(params['p_limit'] as int)
+          .toList(),
+    };
+  }
 
   Map<String, dynamic> _today() => {
     'entries': backend.sessions.length,

@@ -68,6 +68,16 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **A second lot can be configured from the app** (`0188`): categories, tariffs
+  and monthly passes created with a lot other than lot 1 active were refused,
+  also for the platform admin, because the row was built for lot 1. The fix is in
+  the database, so installed apps get it too.
+- **Lot admins register vehicles from the registry** (`0189`): a new plate is
+  saved, returned and ready for a pass before its first visit. A plate known only
+  to other lots is still refused, without its owner or notes, and the app now
+  says that it will show after a check-in or a reservation.
+- **A pass cannot renew a pass of another lot** (`0190`): it silently blocked the
+  automatic renewal of that lot.
 - **Scheduled invoicing no longer fails in silence** (`0186`): a document that
   could not be issued notifies the lot admins once a day, without customer data
   or the database message. Numbering errors are grouped per lot and document

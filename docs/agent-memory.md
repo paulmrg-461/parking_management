@@ -41,6 +41,11 @@ Last updated: 2026-12-24.
   because headers are stripped on those channels.
 - `0149`: every new/recreated function needs an explicit grant; functions stay
   `postgres, service_role` only unless explicitly public (allowlist test).
+- Direct inserts: `client_lot_id()` (`0188`) fills the lot from `x-lot-id` only
+  for the `authenticated` role; definer, cron and seed writers must name it.
+  Creates of categories, tariffs, vehicles and passes are never queued offline.
+- Vehicle scope = visit, pass, reservation or `registered_lot_id` (`0189`); the
+  rule is repeated in `search_vehicles` and `update_vehicle_details`.
 - Money: integers in minor units; format only through `Money`/`MoneyText`
   (`core/money`), never divide by 100 or hardcode `$`.
 - Idempotency: generate `client_ref` BEFORE the first attempt, reuse on retry
