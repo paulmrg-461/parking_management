@@ -178,6 +178,39 @@ void main() {
       expect(ready().turns.single.answer, isNotNull);
     });
 
+    test('Failure: a stream without an answer fails the turn', () async {
+      final asking = cubit.ask('Revenue?');
+      repository.runs.single.add(const AssistantDone(remainingRequests: 9));
+      await repository.runs.single.close();
+      await asking;
+
+      expect(ready().turns.single.isRunning, isFalse);
+      expect(ready().turns.single.failure?.code, 'AiUpstreamError');
+      expect(ready().status.remainingRequests, 9);
+    });
+
+    test('Failure: an unexpected error fails the turn', () async {
+      final asking = cubit.ask('Revenue?');
+      repository.runs.single.addError(StateError('connection reset'));
+      await asking;
+
+      expect(ready().turns.single.isRunning, isFalse);
+      expect(ready().turns.single.failure?.code, 'AiUpstreamError');
+      unawaited(cubit.retry(ready().turns.single.id));
+      expect(repository.askCalls, 2);
+    });
+
+    test('Failure: an error after the answer keeps the answer', () async {
+      final asking = cubit.ask('Revenue?');
+      repository.runs.single
+        ..add(AssistantAnswered(sampleAnswer()))
+        ..addError(StateError('connection reset'));
+      await asking;
+
+      expect(ready().turns.single.answer, isNotNull);
+      expect(ready().turns.single.failure, isNull);
+    });
+
     test('Failure: closing during a run stops the stream', () async {
       final asking = cubit.ask('Revenue?');
       await pumpEventQueue();

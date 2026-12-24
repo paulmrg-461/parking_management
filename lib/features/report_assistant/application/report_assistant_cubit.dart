@@ -50,6 +50,12 @@ final class AssistantReady extends ReportAssistantState {
 class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   ReportAssistantCubit(this._repository) : super(const AssistantLoading());
 
+  /// The stream ended or broke before an answer.
+  static const _noAnswer = ValidationFailure(
+    'AiUpstreamError',
+    'AiUpstreamError',
+  );
+
   final ReportAssistantRepository _repository;
 
   /// The open run: its stream and the future its caller awaits.
@@ -133,7 +139,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
           (event) => _onEvent(turnId, event),
           onError: (Object error, StackTrace stack) =>
               _onError(turnId, error, stack),
-          onDone: _stopRun,
+          onDone: () => _endRun(turnId, _noAnswer),
         );
     await finished.future;
   }
@@ -150,12 +156,16 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   }
 
   void _onError(int turnId, Object error, StackTrace stack) {
-    if (error is Failure) {
-      _failTurn(turnId, error);
-    } else {
-      _finished?.completeError(error, stack);
-      _finished = null;
+    if (error is! Failure) {
+      addError(error, stack);
     }
+    _endRun(turnId, error is Failure ? error : _noAnswer);
+  }
+
+  /// The stream is over: a turn still waiting for its answer fails with
+  /// [failure], so it can be retried.
+  void _endRun(int turnId, Failure failure) {
+    _failRunningTurn(turnId, failure);
     _stopRun();
   }
 
@@ -230,7 +240,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
     ];
   }
 
-  void _failTurn(int turnId, Failure failure) {
+  void _failRunningTurn(int turnId, Failure failure) {
     final current = state;
     if (current is! AssistantReady) {
       return;
@@ -239,7 +249,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
       current.copyWith(
         turns: [
           for (final turn in current.turns)
-            if (turn.id == turnId)
+            if (turn.id == turnId && turn.isRunning)
               turn.copyWith(isRunning: false, failure: failure)
             else
               turn,
