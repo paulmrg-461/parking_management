@@ -286,7 +286,9 @@ hourly tariff, no plates), `public_create_reservation(lot, plate, category, unti
 phone)` (anon: name required, phone must be a Colombian mobile — 10 digits
 starting with 3, optional +57 —, 10-min..24-h window, one active hold per
 plate, two per phone, shared capacity check) and
-`reservation_capacity_check(lot, category, plate)`,
+`reservation_capacity_check(lot, category, plate)` (staff; raises
+`VehicleAlreadyInsideError`), `public_capacity_check(lot, category)` (public
+booking and waitlist, `0182`: answers about space only, never about the plate),
 `public_cancel_reservation(lot, reservation_id, plate, phone)` (anon: only
 public holds, all three values must match, sets `status = 'cancelled'`) and
 `public_reservation_lookup(lot, reservation_id, phone)` (anon: the active
@@ -387,11 +389,15 @@ dead-letters an offline entry.
 `grace_active`, `grace_until`, `enabled`, `min_amount`;
 `create_session_payment_intent(session, plate)` (service role; plate-keyed,
 5/hour);
-`apply_payment_event(gateway, event)` (service role; idempotent);
+`apply_payment_event(gateway, event)` (service role; idempotent; an approval
+whose void arrived first is recorded as `voided_first` and never settles, `0181`);
+`session_online_paid_at(session)` (internal; grace start after a void: the last
+remaining payment that still leaves the stay fully paid, else null);
 `settle_payment_intent(intent)` (internal; the only `kind` switch);
 `payment_intent_status(reference, plate)` (anon; `null` on a mismatch);
 `expire_payment_intents()`; `list_reconcilable_payment_intents(minutes)`
-(service role); `report_online_payments(start, end)` (lot admin);
+(service role; `pending` and `expired` of the last 24 h, 50 per call, stamps
+`payment_intents.reconciled_at` so the calls rotate, `0181`); `report_online_payments(start, end)` (lot admin);
 `online_settlement_amounts(gross, paid, paid_at, exit, grace)` is the pure
 grace-window rule (internal, immutable).
 
@@ -447,7 +453,8 @@ closes (never raises); `loyalty_plate_status` (operators; counts only),
 `fiscal_config`, `get/save_fiscal_settings`, `save/list_fiscal_resolutions`,
 `issue_fiscal_document`, `fiscal_document_for_session`,
 `list_fiscal_documents`, `retry_fiscal_document`, `request_credit_note`
-(authenticated); `enqueue_pending_fiscal_documents` (cron);
+(authenticated); `enqueue_pending_fiscal_documents` (cron; skips a source that
+ever had a pos/invoice, so a credited one is reissued only by hand, `0182`);
 `claim_fiscal_documents` / `record_fiscal_result` (service role). The
 immutability trigger `guard_fiscal_document` protects the number and money;
 there is no delete grant.
@@ -455,10 +462,13 @@ there is no delete grant.
 **Shared AI platform (`0126`)**
 `ai_default_limit` (internal), `ai_budget_reserve` (authenticates the caller,
 enforces the lot budget under an advisory lock and inserts the reserved row),
-`ai_usage_record` (closes the caller's own reservation with actual tokens),
+`ai_usage_close` (service role; closes a reservation of that lot and feature,
+false when it is already closed, `0183`), `ai_usage_record` (the same with the
+caller's token; kept for older functions),
 `ai_budget_status`, `set_ai_limit` (lot admin, audited) and
 `purge_ai_requests` (internal, 30-day floor). The report assistant never writes
-through these tables directly; the Edge Function uses the caller's JWT.
+through these tables directly; the Edge Function uses the caller's JWT and only
+closes its reservation with the service role.
 
 **Damage comparison (`0127`)**
 `evidence_photos.phase` (`entry`/`exit`); `add_exit_evidence` (idempotent, max
@@ -523,7 +533,8 @@ the photo belongs to a session of a lot the user is a member of.
 The active lot comes from `current_lot_id()`: the **mandatory** `x-lot-id`
 header validated against `lot_members`. A missing or forged value raises
 `LotRequiredError` (contract since `0032`). Queued offline writes pass the
-captured lot through `resolve_lot()`, which validates membership the same way.
+captured lot through `resolve_lot()`, which applies the same rule (`0182`): a
+member, or a platform admin on an existing lot.
 Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
 `current_lot_id()` and act per row/site instead.
 
@@ -536,8 +547,9 @@ Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
 3. Writes that need trust (money, capacity, users) go through
    `security definer` RPCs; plain table writes stay admin-only.
 4. Grant `execute` explicitly; PostgREST does not expose functions otherwise.
-5. Add a regression to `supabase/tests/rpc_test.sql` (Success / Failure /
-   Security) and run `supabase/tests/run.sh`.
+5. Add a regression to `supabase/tests/rpc_test.sql`, or to a new
+   `supabase/tests/*_test.sql` with its own transaction and fixtures (Success /
+   Failure / Security), and run `supabase/tests/run.sh`, which runs them all.
 
 ## 6. Useful queries
 

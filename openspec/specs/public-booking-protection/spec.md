@@ -129,3 +129,17 @@ WHEN a customer books, looks up, cancels, prices or joins the waitlist of a lot,
 - **WHEN** a renewal reminder is queued for a US lot whose pass owner phone is `2125551234`
 - **THEN** the recipient is `12125551234`, and a `3001112233` owner in that lot is not prefixed with `57`
 
+### Requirement: Public answers do not reveal parked vehicles
+WHEN an anonymous or public-verified caller books or joins the waitlist, THE SYSTEM SHALL answer according to space only and SHALL NOT raise `VehicleAlreadyInsideError` or answer differently because the plate has an open session in any lot. Staff reservations SHALL keep raising `VehicleAlreadyInsideError`.
+
+#### Scenario: Plate parked in some lot
+- **WHEN** a public booking names a plate with an open session and there is space
+- **THEN** the hold is created, exactly as for any other plate
+
+#### Scenario: Full category
+- **WHEN** the category is full
+- **THEN** a parked plate gets `CategoryFullError` and may join the waitlist, like any other plate
+
+#### Scenario: Staff
+- **WHEN** an operator reserves for a plate with an open session
+- **THEN** the system raises `VehicleAlreadyInsideError`

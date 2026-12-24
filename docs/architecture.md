@@ -308,10 +308,11 @@ sequenceDiagram
   FN->>FN: resolve figures (call id + path) with integer math
   FN-->>APP: SSE started/tool/answer/done
   APP->>APP: re-verify each figure from its raw sources
-  FN->>DB: ai_usage_record (caller JWT, no content)
+  FN->>DB: ai_usage_close (service role, no content)
 ```
 
-The function never reads the service key; tools execute under the caller's
+The service key is used for one call, closing the function's own reservation
+(`_shared/ai/usage.ts`), so an expired session does not leave it open; tools execute under the caller's
 identity, so a prompt injection cannot reach another lot or a write. Without
 `DEEPSEEK_API_KEY` the function answers `{configured:false}` and reserves
 nothing. Every DIAN-style provider decision is out of scope here; the AI

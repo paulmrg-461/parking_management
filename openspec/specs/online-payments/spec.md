@@ -82,6 +82,8 @@ The system SHALL store each gateway event once per `(gateway, gateway_transactio
 ### Requirement: Late and voided payments are surfaced
 WHEN an approved event arrives for a session that is already closed, THE SYSTEM SHALL record outcome `late_closed`, leave the session untouched and notify lot admins with `online_payment_review`. WHEN a `VOIDED` event arrives, THE SYSTEM SHALL mark the intent `voided`, reduce the open session's `online_paid_amount` (never below zero) and notify lot admins. WHEN an approved event arrives for an `expired` intent, THE SYSTEM SHALL still apply it.
 
+WHEN a payment is voided and others remain, THE SYSTEM SHALL recompute `online_paid_at` as the approval of the latest remaining payment that still leaves the stay fully paid, or null. IF a `VOIDED` event for the same gateway transaction was received before its `APPROVED` event, THEN THE SYSTEM SHALL NOT settle the payment, SHALL record outcome `voided_first` and SHALL notify lot admins with `online_payment_review`. WHEN a further approved intent takes the payments of an open session above its fare, THE SYSTEM SHALL credit it and notify lot admins with `online_payment_review`.
+
 #### Scenario: Approved after check-out
 - **WHEN** the webhook approves a payment after the operator closed the session
 - **THEN** the intent is `approved`, the session is unchanged and an `online_payment_review` notification exists
@@ -94,12 +96,32 @@ WHEN an approved event arrives for a session that is already closed, THE SYSTEM 
 - **WHEN** an intent expired and its approval then arrives
 - **THEN** the payment is applied to the open session
 
+#### Scenario: Void received before the approval
+- **WHEN** the `VOIDED` event of a transaction arrives, and then its `APPROVED` event
+- **THEN** the session's `online_paid_amount` does not change and admins are asked to review it
+
+#### Scenario: One of two payments is voided
+- **WHEN** a stay was paid with two intents and either one is voided
+- **THEN** the remaining payment opens no grace window it did not cover, and the desk collects the difference
+
+#### Scenario: Same debt paid twice
+- **WHEN** two intents for the same amount due are both approved
+- **THEN** both are credited and admins get an `online_payment_review` notification with the excess
+
 ### Requirement: Lost webhooks are reconciled
-WHEN the scheduled job calls `payments-reconcile` with the service role key, THE SYSTEM SHALL look up pending intents older than ten minutes at the gateway and apply every non-pending result through the same idempotent path. The function SHALL answer 403 to any other caller and `configured: false` when credentials are absent.
+WHEN the scheduled job calls `payments-reconcile` with the service role key, THE SYSTEM SHALL look up `pending` and `expired` intents created between ten minutes and 24 hours ago at the gateway, at most 50 per run and the least recently looked up first, and apply every non-pending result through the same idempotent path. The function SHALL answer 403 to any other caller and `configured: false` when credentials are absent.
 
 #### Scenario: Approved at the gateway but webhook lost
 - **WHEN** a pending intent is older than ten minutes and the gateway reports it approved
 - **THEN** the reconcile call applies it and the session shows the online payment
+
+#### Scenario: Webhook lost and intent expired
+- **WHEN** the intent expired before the reconcile job ran and the gateway reports it approved
+- **THEN** the reconcile call still applies it
+
+#### Scenario: Many abandoned intents
+- **WHEN** more than 50 abandoned intents are eligible
+- **THEN** successive runs take different intents until every one was looked up
 
 #### Scenario: Wrong caller
 - **WHEN** a request to `payments-reconcile` carries the anon key
