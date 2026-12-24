@@ -17,6 +17,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   it holds the secret; turning it off is always possible. It saves online only
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
+- **Stop an assistant answer**: a "Detener respuesta" button shows while the
+  report assistant is answering. A stopped question reads as stopped and can be
+  retried, and text typed during an answer is kept instead of being cleared.
 
 ### Security
 - **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and

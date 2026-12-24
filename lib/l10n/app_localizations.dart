@@ -10187,6 +10187,18 @@ abstract class AppLocalizations {
   /// **'Consultando tus reportes…'**
   String get assistantThinking;
 
+  /// No description provided for @assistantStop.
+  ///
+  /// In es, this message translates to:
+  /// **'Detener respuesta'**
+  String get assistantStop;
+
+  /// No description provided for @assistantStopped.
+  ///
+  /// In es, this message translates to:
+  /// **'Detuviste esta respuesta.'**
+  String get assistantStopped;
+
   /// No description provided for @assistantToolRunning.
   ///
   /// In es, this message translates to:

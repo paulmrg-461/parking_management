@@ -3032,6 +3032,8 @@
     }
   },
   "assistantThinking": "Checking your reports…",
+  "assistantStop": "Stop answer",
+  "assistantStopped": "You stopped this answer.",
   "assistantToolRunning": "Checking {report}…",
   "@assistantToolRunning": {
     "placeholders": {

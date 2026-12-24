@@ -63,7 +63,8 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
   Completer<void>? _finished;
   int _nextId = 1;
 
-  bool get _running => _subscription != null;
+  /// A question asked meanwhile is ignored.
+  bool get isRunning => _subscription != null;
 
   Future<void> load() async {
     emit(const AssistantLoading());
@@ -81,7 +82,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
 
   Future<void> ask(String text) async {
     final current = state;
-    if (current is! AssistantReady || _running) {
+    if (current is! AssistantReady || isRunning) {
       return;
     }
     final question = text.trim();
@@ -100,7 +101,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
 
   Future<void> retry(int turnId) async {
     final current = state;
-    if (current is! AssistantReady || _running) {
+    if (current is! AssistantReady || isRunning) {
       return;
     }
     final turn = current.turns.firstWhere(
@@ -258,7 +259,7 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
     );
   }
 
-  /// Stops the open run; its turn stays in the chat without an answer.
+  /// Stops the open run; its turn stays in the chat, marked as stopped.
   void cancel() {
     _stopRun();
     final current = state;
@@ -267,7 +268,10 @@ class ReportAssistantCubit extends ResilientCubit<ReportAssistantState> {
         current.copyWith(
           turns: [
             for (final turn in current.turns)
-              if (turn.isRunning) turn.copyWith(isRunning: false) else turn,
+              if (turn.isRunning)
+                turn.copyWith(isRunning: false, isStopped: true)
+              else
+                turn,
           ],
         ),
       );

@@ -3508,6 +3508,8 @@
     }
   },
   "assistantThinking": "Consultando tus reportes…",
+  "assistantStop": "Detener respuesta",
+  "assistantStopped": "Detuviste esta respuesta.",
   "assistantToolRunning": "Consultando {report}…",
   "@assistantToolRunning": {
     "placeholders": {

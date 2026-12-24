@@ -5850,6 +5850,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get assistantThinking => 'Consultando tus reportes…';
 
   @override
+  String get assistantStop => 'Detener respuesta';
+
+  @override
+  String get assistantStopped => 'Detuviste esta respuesta.';
+
+  @override
   String assistantToolRunning(String report) {
     return 'Consultando $report…';
   }
