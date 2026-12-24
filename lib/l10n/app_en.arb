@@ -238,6 +238,7 @@
   "errorDuplicateCategory": "A category with that name already exists",
   "errorDuplicateUsername": "That username already exists",
   "errorLostTicketPassMethod": "A lost ticket cannot be paid with a monthly pass; choose another payment method",
+  "errorInvalidEntryTime": "The entry time is too old or in the future; check the date and time of the device and register the entry again",
   "errorStaleExitTime": "This exit was recorded offline more than 12 hours ago and cannot be synced; record it again",
   "errorEvidenceNotFound": "The evidence photos were not found; take them again",
   "errorEvidenceAlreadyUsed": "These evidence photos were already used by another entry; take them again",

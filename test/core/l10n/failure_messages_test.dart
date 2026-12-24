@@ -150,6 +150,7 @@ void main() {
 
     const codes = [
       'LostTicketPassMethodError',
+      'InvalidEntryTimeError',
       'StaleExitTimeError',
       'EvidenceNotFoundError',
       'EvidenceAlreadyUsedError',
@@ -163,7 +164,7 @@ void main() {
       }
       expect(
         codes.map((c) => es.failure(ValidationFailure(c, c))).toSet(),
-        hasLength(4),
+        hasLength(codes.length),
       );
     });
 
