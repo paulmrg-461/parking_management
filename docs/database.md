@@ -126,7 +126,7 @@ erDiagram
 | `whatsapp_messages` | Queue of customer WhatsApp templates (`pending`/`sent`/`failed`, attempts, error, lot). | yes |
 | `audit_log` | Admin audit trail: actor, action, table, entity, lot, changed columns (before/after). | via row |
 | `client_error_reports` | Uncaught app errors (platform, message, stack, context) for support; admin-readable. | no |
-| `idempotency_keys` | Replay cache for write RPCs keyed by `Idempotency-Key`. | — |
+| `idempotency_keys` | Replay cache for write RPCs keyed by `Idempotency-Key`. `request_hash` binds the key to the payload of its first call (null = written before `0174`, not checked). | — |
 | `schema_migrations` | Applied migration files. | — |
 
 Conventions: money is `integer` minor units of the lot currency (COP pesos, USD/BRL cents); timestamps are
@@ -354,9 +354,32 @@ days).
 `is_lot_member`, `can_read_evidence`,
 `require_admin`, `current_lot_id`, `lot_from_header`, `is_lot_admin`,
 `require_lot_admin`, `resolve_lot`, `replay_idempotent`, `remember_idempotent`,
-`purge_expired_idempotency`, `purge_stale_notifications`,
+`claim_idempotent`, `purge_expired_idempotency`, `purge_stale_notifications`,
 `purge_client_error_reports`, `report_client_error`,
 `handle_auth_user` (trigger), `add_default_lot_member` (trigger).
+
+**Idempotency payload hash (`0174`–`0176`).** The three idempotency helpers take
+a trailing `p_hash` (default null). A key that comes back with another known
+hash raises `IdempotencyKeyReusedError`; a null hash on either side replays as
+before. Each RPC hashes `md5(jsonb_build_object(...)::text)` of its own
+parameters, normalised as its body does (trimmed text, null = default):
+
+| RPC | In the hash |
+|---|---|
+| `open_shift` | opening float |
+| `add_cash_movement` | type, amount, reason |
+| `close_shift` | counted cash, notes |
+| `adjust_shift` | shift, counted cash, reason |
+| `add_merchant_validation` | merchant, session |
+| `register_pass_payment` | payment, payment method |
+| `check_in` | plate, color, brand, left keys, spot |
+| `check_out` | session, method, card type (card only), cash received (cash only), discount and its reason, lost ticket and its reason |
+
+Check-in/out leave out what an outbox replay or the LPR gate may legitimately
+change: client entry/exit time, `p_lot_id`, photos/videos and the check-in
+category. A parameter added to one of these RPCs goes in the hash only if the
+first attempt and every replay send the same value: a false mismatch
+dead-letters an offline entry.
 
 **Online payments (`0112`–`0114`)**
 `session_settlement(session, at)` (internal) → `gross`, `paid`, `due`,

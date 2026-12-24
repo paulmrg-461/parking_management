@@ -21,6 +21,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   `[onnx]` extra and docs updated.
 
 ### Fixed
+- **Idempotency keys bound to their payload (`SEC-13`)**: reusing a key with
+  other data raises `IdempotencyKeyReusedError` instead of silently returning
+  the first response (`0174`–`0176`: shift money, desk money, check-in and
+  check-out). Rows stored before the change still replay, and what an offline
+  replay may change (client times, lot, evidence) is not compared.
 - **Barrier same-second commands (`EDG-05`)**: the device gateway bumps a
   command's signed `issued_at` when it would collide with the device's
   high-water mark, drops commands whose bumped timestamp passes `expires_at`,
