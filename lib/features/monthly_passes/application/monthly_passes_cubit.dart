@@ -375,10 +375,10 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   /// Desk collection of a pending charge. A double tap is dropped while the
   /// first call is in flight, and a retry of the same charge + method after
   /// an error/timeout reuses its idempotency key, so a lost response never
-  /// registers the money twice.
-  Future<void> registerPayment(int id, String method) async {
+  /// registers the money twice. Answers whether the money was registered.
+  Future<bool> registerPayment(int id, String method) async {
     if (isWriting) {
-      return;
+      return false;
     }
     final attempt = 'payment|$id|$method';
     final key = _paymentKeyFor(attempt);
@@ -395,6 +395,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
     if (committed) {
       _pendingPayment = null;
     }
+    return committed;
   }
 
   /// The pending desk collection and its key (one per logical attempt).
@@ -450,6 +451,16 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
           latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
         );
         return false;
+      } catch (error, stackTrace) {
+        reportUnexpected(error, stackTrace);
+        emit(
+          latestOr(current).copyWith(
+            submission: SubmissionFailed.of(
+              const ValidationFailure('', ClientFailureCodes.unexpected),
+            ),
+          ),
+        );
+        return false;
       }
       final latest = latestOr(current);
       emit(
@@ -476,8 +487,9 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
       if (token == _listToken && latest is MonthlyPassesLoaded) {
         emit(lists.applyTo(latest));
       }
-    } on Failure {
+    } catch (error, stackTrace) {
       // Keep the previous lists; the next load refreshes them.
+      reportUnexpected(error, stackTrace);
     }
   }
 
@@ -505,7 +517,8 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   Future<List<T>?> _optional<T>(Future<List<T>> Function() read) async {
     try {
       return await read();
-    } on Failure {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return null;
     }
   }

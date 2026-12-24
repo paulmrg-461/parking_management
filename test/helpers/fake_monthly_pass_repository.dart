@@ -29,8 +29,8 @@ final samplePayment = MonthlyPassPayment(
 
 class FakeMonthlyPassRepository implements MonthlyPassRepository {
   List<MonthlyPass> passes = [samplePass];
-  Failure? listError;
-  Failure? writeError;
+  Object? listError;
+  Object? writeError;
   final List<int> deleted = [];
   final List<UpdateMonthlyPassCommand> updates = [];
   CreateMonthlyPassCommand? created;
@@ -55,7 +55,7 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
   int listCalls = 0;
   int pendingCalls = 0;
   List<PassRenewalOfferSummary> offers = const [];
-  Failure? offersError;
+  Object? offersError;
   Failure? linkError;
   final List<int> renewalLinks = [];
   bool linkQueued = true;

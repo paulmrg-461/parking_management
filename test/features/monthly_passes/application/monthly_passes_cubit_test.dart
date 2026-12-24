@@ -17,6 +17,7 @@ import 'package:parking_management/features/vehicles/domain/entities/vehicle.dar
 import '../../../helpers/fake_customer_message_repository.dart';
 import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_monthly_pass_repository.dart';
+import '../../../helpers/cubit_errors.dart';
 import '../../../helpers/fake_vehicle_repository.dart';
 
 final _pass = samplePass;
@@ -106,6 +107,73 @@ void main() {
 
     expect(repository.paid, [samplePayment.id]);
     expect(loaded().pendingPayments, isEmpty);
+  });
+
+  group('after the server saved it', () {
+    late List<Object> errors;
+    late MonthlyPassesCubit cubit;
+
+    setUp(() async {
+      errors = recordCubitErrors();
+      cubit = MonthlyPassesCubit(repository, vehicles);
+      addTearDown(cubit.close);
+      repository.pending = [samplePayment];
+      await cubit.load();
+    });
+
+    MonthlyPassesLoaded loaded() => cubit.state as MonthlyPassesLoaded;
+
+    test('Failure: a broken refresh keeps a sale and a renewal', () async {
+      repository.listError = StateError('corrupt cache');
+
+      await cubit.create(
+        CreateMonthlyPassCommand(
+          vehicleId: 1,
+          startDate: DateTime(2026, 2),
+          endDate: DateTime(2026, 2, 28),
+          amount: 90000,
+        ),
+      );
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().lastAction, MonthlyPassAction.created);
+
+      await cubit.renew(_pass);
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().lastAction, MonthlyPassAction.renewed);
+      expect(loaded().monthlyPasses, isNotEmpty);
+      expect(errors, [isStateError, isStateError]);
+    });
+
+    test('Failure: a broken optional read does not hide the lists', () async {
+      repository.offersError = StateError('corrupt row');
+
+      expect(await cubit.registerPayment(samplePayment.id, 'cash'), isTrue);
+
+      expect(loaded().pendingPayments, isEmpty);
+      expect(errors, [isStateError]);
+    });
+
+    test('Failure: a broken refresh keeps a collected payment', () async {
+      repository.listError = StateError('corrupt cache');
+
+      expect(await cubit.registerPayment(samplePayment.id, 'cash'), isTrue);
+
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().pendingPayments, isEmpty);
+      expect(errors, [isStateError]);
+    });
+
+    test('Failure: an unexpected write error is not left spinning', () async {
+      repository.writeError = StateError('bad answer');
+
+      expect(await cubit.registerPayment(samplePayment.id, 'cash'), isFalse);
+
+      expect(
+        (loaded().submission as SubmissionFailed).failure?.code,
+        ClientFailureCodes.unexpected,
+      );
+      expect(errors, [isStateError]);
+    });
   });
 
   test('Success: a retried pass payment reuses its idempotency key', () async {

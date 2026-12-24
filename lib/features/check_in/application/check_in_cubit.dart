@@ -163,12 +163,14 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
   static bool _isRejection(Failure failure) =>
       failure is ValidationFailure && failure.code != null;
 
-  /// Fresh list from the server; offline, the new (pending) session is
-  /// prepended to what is already on screen.
+  /// Fresh list from the server. The car is already registered (or queued), so
+  /// a refresh that fails for any reason only prepends the new session to what
+  /// is on screen.
   Future<List<ParkingSession>> _sessionsAfter(ParkingSession created) async {
     try {
       return await _repository.listOpenSessions();
-    } on Failure {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return [created, ...state.sessions.where((s) => s.id != created.id)];
     }
   }
