@@ -26,14 +26,17 @@ void registerCheckInModule(GetIt sl) {
         sl<CheckInRemoteDataSource>(),
         sl<SyncOutbox>(),
         sl<PendingPhotoStorage>(),
-        sl<LotSession>(),
       ),
     )
     ..registerLazySingleton<CreateCheckIn>(
       () => CreateCheckIn(sl<CheckInRepository>()),
     )
     ..registerFactory<CheckInCubit>(
-      () => CheckInCubit(sl<CreateCheckIn>(), sl<CheckInRepository>()),
+      () => CheckInCubit(
+        sl<CreateCheckIn>(),
+        sl<CheckInRepository>(),
+        activeLot: () => sl<LotSession>().activeLotId,
+      ),
     )
     ..registerLazySingleton<PlateMemoryService>(
       () => PlateMemoryService(sl<KeyValueStore>()),

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/check_in/application/create_check_in.dart';
 import 'package:parking_management/features/check_in/domain/entities/new_vehicle_info.dart';
@@ -16,6 +17,7 @@ class _FakeRepository implements CheckInRepository {
 
   @override
   Future<ParkingSession> createCheckIn({
+    required WriteAttempt attempt,
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
@@ -41,6 +43,8 @@ class _FakeRepository implements CheckInRepository {
 
 XFile _photo(int bytes) => XFile.fromData(Uint8List(bytes), path: 'p.jpg');
 
+const _attempt = WriteAttempt(clientRef: 'ref-1', lotId: 1);
+
 void main() {
   late _FakeRepository repository;
   late CreateCheckIn createCheckIn;
@@ -57,6 +61,7 @@ void main() {
       final photos = [_photo(10), _photo(20)];
 
       final session = await createCheckIn(
+        attempt: _attempt,
         plate: ' abc 123 ',
         photos: photos,
         newVehicle: info,
@@ -77,7 +82,7 @@ void main() {
       );
 
       await expectLater(
-        createCheckIn(plate: 'ABC123', photos: photos),
+        createCheckIn(attempt: _attempt, plate: 'ABC123', photos: photos),
         throwsA(isA<ValidationFailure>()),
       );
       expect(repository.plate, isNull);
@@ -89,13 +94,14 @@ void main() {
     () async {
       await expectLater(
         createCheckIn(
+          attempt: _attempt,
           plate: 'ABC123',
           photos: [_photo(EvidencePolicy.maxPhotoBytes + 1)],
         ),
         throwsA(isA<ValidationFailure>()),
       );
       await expectLater(
-        createCheckIn(plate: '   ', photos: const []),
+        createCheckIn(attempt: _attempt, plate: '   ', photos: const []),
         throwsA(isA<ValidationFailure>()),
       );
       expect(repository.plate, isNull);

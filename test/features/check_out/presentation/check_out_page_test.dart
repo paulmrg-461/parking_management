@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/app/di/injection.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
@@ -205,6 +206,7 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   @override
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -245,6 +247,7 @@ CheckOutFlowCubit _flowFor(
   return CheckOutFlowCubit(
     sessions: sessions,
     desk: desk,
+    activeLot: () => 1,
     followUp: CheckOutFollowUp(
       desk: desk,
       attachEvidence: _registered<AttachExitEvidence>(),

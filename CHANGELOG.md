@@ -51,6 +51,23 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Pass cache and the vehicle filter** (`ARC-15`): reading the passes of one
   vehicle no longer removes the rest of the lot from the offline list, and the
   same read offline returns only that vehicle's passes.
+- **Retrying a check-in or check-out returns the original**: when the server
+  saved it but the answer was lost and the device could not queue it, the
+  operator's retry now sends the same idempotency key and gets the first
+  receipt or session instead of "already closed" or "already inside". A
+  movement that is already queued keeps its key when it is sent again, also
+  from a reopened page, and is not queued twice. Any changed field (method,
+  discount, plate, spot, photos...) is a new attempt. A check-in retry counts
+  as such for ten minutes, so a car that returns is never taken for one.
+- **Switching sites during a check-in or check-out**: the movement stays in the
+  site where it was confirmed, both when it is queued and when evidence is still
+  uploading.
+- **Unexpected errors reach `client_error_reports`**: errors handed to
+  `addError` were lost, and a check-in, check-out, sign-in, dashboard or report
+  section that broke for an unexpected reason only showed a generic message or
+  an empty value. They are now reported; what the user sees does not change.
+  Expected failures are not reported, and a message that could carry a plate, a
+  path or a row is replaced by the type of the error.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/check_out/application/check_out_vehicle.dart';
@@ -55,6 +56,7 @@ class _FakeRepository implements CheckOutRepository {
   @override
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -77,11 +79,13 @@ class _FakeRepository implements CheckOutRepository {
   }
 }
 
+const _attempt = WriteAttempt(clientRef: 'ref-1', lotId: 1);
+
 void main() {
   test('Success: closes a server-known session', () async {
     final repository = _FakeRepository();
 
-    final receipt = await CheckOutVehicle(repository)(5);
+    final receipt = await CheckOutVehicle(repository)(5, attempt: _attempt);
 
     expect(receipt.id, 5);
     expect(repository.checkedOut, [5]);
@@ -93,7 +97,7 @@ void main() {
       final repository = _FakeRepository();
 
       await expectLater(
-        CheckOutVehicle(repository)(-123),
+        CheckOutVehicle(repository)(-123, attempt: _attempt),
         throwsA(isA<ValidationFailure>()),
       );
       expect(repository.checkedOut, isEmpty);
@@ -104,7 +108,7 @@ void main() {
     final repository = _FakeRepository();
 
     await expectLater(
-      CheckOutVehicle(repository)(0),
+      CheckOutVehicle(repository)(0, attempt: _attempt),
       throwsA(isA<ValidationFailure>()),
     );
     expect(repository.checkedOut, isEmpty);

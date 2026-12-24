@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
+import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/check_out/domain/entities/open_session.dart';
 import 'package:parking_management/features/check_out/domain/entities/today_summary.dart';
 import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
@@ -11,6 +12,7 @@ import 'package:parking_management/features/check_out/domain/entities/occupancy_
 import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
 import 'package:parking_management/features/home/application/dashboard_cubit.dart';
 
+import '../../../helpers/cubit_errors.dart';
 import '../../../helpers/dashboard_fixtures.dart';
 import '../../../helpers/fake_check_out_repository.dart';
 import '../../../helpers/fake_dashboard_cache.dart';
@@ -19,6 +21,39 @@ List<OpenSession> _sessions(int count) => [
   for (var i = 1; i <= count; i++)
     OpenSession(id: i, vehicleId: i, entryTime: DateTime(2026), plate: 'PLT$i'),
 ];
+
+/// The occupancy answers; every other section throws [error].
+class _BrokenSections extends FakeCheckOutRepository {
+  _BrokenSections(this.error);
+
+  final Object error;
+
+  @override
+  Future<TodaySummary> todaySummary() async => throw error;
+
+  @override
+  Future<DashboardTrend> dashboardTrend({int days = 7}) async => throw error;
+
+  @override
+  Future<CapacitySnapshot> capacitySnapshot() async => throw error;
+
+  @override
+  Future<SlotBoard> slotBoard() async => throw error;
+
+  @override
+  Future<LotSetupStatus> lotSetup() async => throw error;
+
+  @override
+  Future<OccupancyForecast> occupancyForecast({int horizon = 12}) async =>
+      throw error;
+
+  @override
+  Future<PagedResult<OpenSession>> listOpenSessions({
+    int offset = 0,
+    int limit = defaultPageSize,
+    String? plate,
+  }) async => throw error;
+}
 
 void main() {
   test('Success: occupancy is the server total of open sessions', () async {
@@ -407,5 +442,31 @@ void main() {
     expect(cache.writes, 1);
     // The cached snapshot has no forecast: an offline load shows none.
     expect(cache.snapshot?.occupancy.totalOpen, 2);
+  });
+
+  group('unexpected errors', () {
+    test('Failure: a broken section is reported and stays empty', () async {
+      final errors = recordCubitErrors();
+      final cubit = DashboardCubit(_BrokenSections(StateError('broken')));
+
+      await cubit.load();
+
+      expect(errors, hasLength(7));
+      final state = cubit.state as DashboardLoaded;
+      expect(state.today, TodaySummary.empty);
+      expect(state.sessions, isEmpty);
+    });
+
+    test('Security: a section without network is not an app error', () async {
+      final errors = recordCubitErrors();
+      final cubit = DashboardCubit(
+        _BrokenSections(const NetworkFailure('offline')),
+      );
+
+      await cubit.load();
+
+      expect(errors, isEmpty);
+      expect(cubit.state, isA<DashboardLoaded>());
+    });
   });
 }

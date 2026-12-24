@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/lot/lot_param.dart';
 import '../../../core/network/supabase_error_mapper.dart';
 import '../../../core/pagination/paged_result.dart';
 import '../domain/entities/capacity_snapshot.dart';
@@ -217,7 +218,7 @@ class SupabaseCheckOutRemoteDataSource implements CheckOutRemoteDataSource {
           if (clientExitTime != null)
             'p_client_exit_time': clientExitTime.toUtc().toIso8601String(),
           'p_idempotency_key': ?idempotencyKey,
-          'p_lot_id': ?lotId,
+          'p_lot_id': ?lotParamFor(_client, lotId),
         },
       );
       return CheckOutReceiptDto.fromJson(

@@ -5,7 +5,18 @@ import 'package:parking_management/features/auth/domain/entities/auth_session.da
 import 'package:parking_management/features/auth/domain/entities/pin_check.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
 
+import '../../../helpers/cubit_errors.dart';
 import '../../../helpers/fake_auth_repository.dart';
+
+/// Local storage is broken: nothing it answers is a [Failure].
+class _BrokenAuthRepository extends FakeAuthRepository {
+  @override
+  Future<AuthSession> login(String username, String pin) async =>
+      throw Exception('storage');
+
+  @override
+  Future<AuthSession?> restoreSession() async => throw StateError('storage');
+}
 
 void main() {
   group('AuthCubit', () {
@@ -366,6 +377,43 @@ void _pinTests() {
 
       expect(await cubit.verifyPin('123456'), PinCheck.invalid);
       expect(repository.verifiedPins, isEmpty);
+    });
+  });
+
+  group('unexpected errors', () {
+    test('Failure: a broken login or restore is reported', () async {
+      final errors = recordCubitErrors();
+      final cubit = AuthCubit(_BrokenAuthRepository());
+
+      await cubit.restore();
+      expect(cubit.state, isA<AuthUnauthenticated>());
+      await cubit.login('juan', '123456');
+      expect(cubit.state, isA<AuthFailure>());
+
+      expect(errors, hasLength(2));
+    });
+
+    test('Failure: an unreadable queue is reported before logout', () async {
+      final errors = recordCubitErrors();
+      final broken = StateError('hive');
+      final cubit = AuthCubit(
+        FakeAuthRepository(),
+        AuthHooks(pendingWork: () async => throw broken),
+      );
+
+      expect(await cubit.pendingSyncCount(), 0);
+      expect(errors, [broken]);
+    });
+
+    test('Security: a wrong PIN is not an app error', () async {
+      final errors = recordCubitErrors();
+      final cubit = AuthCubit(
+        FakeAuthRepository(loginError: const AuthenticationFailure('Invalid')),
+      );
+
+      await cubit.login('juan', '000000');
+
+      expect(errors, isEmpty);
     });
   });
 }

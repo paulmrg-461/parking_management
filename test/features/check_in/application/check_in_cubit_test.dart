@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/check_in/application/check_in_cubit.dart';
@@ -9,6 +10,8 @@ import 'package:parking_management/features/check_in/application/create_check_in
 import 'package:parking_management/features/check_in/domain/entities/new_vehicle_info.dart';
 import 'package:parking_management/features/check_in/domain/entities/parking_session.dart';
 import 'package:parking_management/features/check_in/domain/repositories/check_in_repository.dart';
+
+import '../../../helpers/cubit_errors.dart';
 
 class _FakeCheckInRepository implements CheckInRepository {
   _FakeCheckInRepository({this.sessionToReturn, this.error});
@@ -25,6 +28,7 @@ class _FakeCheckInRepository implements CheckInRepository {
 
   @override
   Future<ParkingSession> createCheckIn({
+    required WriteAttempt attempt,
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
@@ -53,7 +57,7 @@ class _FakeCheckInRepository implements CheckInRepository {
 }
 
 CheckInCubit _cubit(_FakeCheckInRepository repository) =>
-    CheckInCubit(CreateCheckIn(repository), repository);
+    CheckInCubit(CreateCheckIn(repository), repository, activeLot: () => 1);
 
 void main() {
   final session = ParkingSession(
@@ -181,18 +185,41 @@ void main() {
     },
   );
 
-  test('Security: a second submit while one is in progress is ignored',
-      () async {
-    final repository = _FakeCheckInRepository(sessionToReturn: session)
-      ..gate = Completer<void>();
-    final cubit = _cubit(repository);
+  test(
+    'Security: a second submit while one is in progress is ignored',
+    () async {
+      final repository = _FakeCheckInRepository(sessionToReturn: session)
+        ..gate = Completer<void>();
+      final cubit = _cubit(repository);
 
-    final first = cubit.submitCheckIn(plate: 'ABC123', photos: const []);
-    await Future<void>.delayed(Duration.zero);
+      final first = cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+      await Future<void>.delayed(Duration.zero);
+      await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+      repository.gate!.complete();
+      await first;
+
+      expect(repository.createCalls, 1);
+    },
+  );
+
+  test('Failure: an unexpected submit error is handed to addError', () async {
+    final errors = recordCubitErrors();
+    final broken = StateError('hive');
+    final cubit = _cubit(_FakeCheckInRepository()..unexpected = broken);
+
     await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
-    repository.gate!.complete();
-    await first;
 
-    expect(repository.createCalls, 1);
+    expect(errors, [broken]);
+  });
+
+  test('Security: an expected rejection is not an app error', () async {
+    final errors = recordCubitErrors();
+    final cubit = _cubit(
+      _FakeCheckInRepository(error: const ValidationFailure('inside')),
+    );
+
+    await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+
+    expect(errors, isEmpty);
   });
 }
