@@ -1,6 +1,6 @@
 # EDG-06: Idempotency key for manual barrier openings
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 Retrying a manual opening after a lost response never opens the barrier twice.
@@ -22,8 +22,8 @@ cubit, tests. Out of scope: firmware, gateway delivery, automatic openings.
 3. Hold the key in the cubit with `AttemptKey` (`lib/core/sync/attempt_key.dart`).
 
 ## Acceptance criteria
-- [ ] A retry of the same request creates one command.
-- [ ] A new request after a success creates a new command.
+- [x] A retry of the same request creates one command.
+- [x] A new request after a success creates a new command.
 
 ## Tests to add
 SQL as in step 1; cubit test for key reuse and renewal.

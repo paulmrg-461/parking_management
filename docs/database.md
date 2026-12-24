@@ -372,6 +372,7 @@ parameters, normalised as its body does (trimmed text, null = default):
 | `adjust_shift` | shift, counted cash, reason |
 | `add_merchant_validation` | merchant, session |
 | `register_pass_payment` | payment, payment method |
+| `request_manual_barrier_open` (`0177`) | barrier, reason |
 | `check_in` | plate, color, brand, left keys, spot |
 | `check_out` | session, method, card type (card only), cash received (cash only), discount and its reason, lost ticket and its reason |
 
@@ -736,7 +737,13 @@ pass, manual, online-payment hook); it de-duplicates an open command and
 records an `expired` one (with a notification) when the device is offline. The
 three triggers are wrapped so they never roll back check-in/check-out.
 `request_manual_barrier_open` requires a reason, an online and idle barrier and
-allows ten opens per user per hour; `list_barriers` exposes the config and the
+allows ten opens per user per hour. Its optional `p_idempotency_key` (`0177`)
+makes a retry answer with the first command and its **current** status
+(`{command_id, expires_at, status, replayed}`) without a new command,
+notification or use of the hourly limit; refused calls store nothing. It first
+calls `expire_device_barrier_commands` (internal), so an overdue command the job
+has not swept yet reads `expired` and does not block the next opening.
+`list_barriers` exposes the config and the
 in-flight command; `release_device_firmware` is platform-admin only.
 
 **Branding writes without the lot header (`0164`).** Storage does not forward

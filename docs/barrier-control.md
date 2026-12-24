@@ -76,6 +76,25 @@ their source, status and operator. Admins additionally get the configuration
 sheet: direction, check-in and paid-exit rules (`never`/`camera only`/
 `always`), the pass opt-in (with the spoofing warning) and the timings.
 
+### Retrying a manual opening (`0177`)
+
+`BarrierCubit` sends an idempotency key per barrier and reason, created before
+the first attempt and held until the operator learns the outcome:
+
+| Situation | Same request again |
+|---|---|
+| The answer was lost, or tracking failed | replays the first command: no second opening, notification or use of the hourly limit |
+| The replay is still pending | the app tracks that command |
+| The replay is already executed | the banner says when it opened and that pressing again opens anew |
+| The replay is expired or rejected | the banner says it did not open |
+| The outcome was shown | a new key, so a new command |
+
+After an unconfirmed opening the dialog offers the same reason; another reason
+is another opening. The key lives in memory while `/barrier` is open: leaving
+the page forgets it, and then only the in-progress check and the history protect
+against a repeat. Openings are never queued offline or resent automatically. A
+client that sends no key works as before.
+
 ## Retention and operations
 
 `expire_barrier_commands` runs in `jobs.sh` and the host cron; with barriers

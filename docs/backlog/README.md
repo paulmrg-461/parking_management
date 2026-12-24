@@ -179,7 +179,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | done |
 | [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | done |
 | [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | done |
-| [EDG-06](EDG-06-barrier-open-idempotency.md) | Idempotency key for manual barrier openings | sql/flutter | M | none | todo |
+| [EDG-06](EDG-06-barrier-open-idempotency.md) | Idempotency key for manual barrier openings | sql/flutter | M | none | done |
 | [EDG-02](EDG-02-heartbeat-detector-latency.md) | Real `detector_ms_p95` in LPR heartbeat | edge | S | none | done |
 | [EDG-03](EDG-03-retry-after-http-date.md) | Parse `Retry-After` HTTP-date | edge | S | none | done |
 
