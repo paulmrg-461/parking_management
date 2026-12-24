@@ -25,8 +25,11 @@ for file in tests/*_test.sql; do
   $PSQL -f "$file"
 done
 
+echo "running the upgrade test..."
+sh tests/billing_upgrade.sh
+
+# Last: the races commit their fixtures.
 echo "running concurrency tests..."
-# Last: these commit their fixtures.
 sh tests/billing_races.sh
 
 echo "SQL tests passed"

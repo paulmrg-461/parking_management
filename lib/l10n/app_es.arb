@@ -1809,6 +1809,14 @@
   "lostTicketReason": "Motivo (ticket perdido)",
   "lostTicketReasonRequired": "Indica el motivo del ticket perdido",
   "discountAmount": "Descuento",
+  "discountAboveDue": "El descuento supera lo que falta cobrar en caja ({amount})",
+  "@discountAboveDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "discountReason": "Motivo del descuento",
   "discountReasonRequired": "Indica el motivo del descuento",
   "paymentUnknown": "Otro",

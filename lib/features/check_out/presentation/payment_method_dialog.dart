@@ -131,27 +131,39 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       ? Money.parse(_discountController.text.trim()) ?? 0
       : 0;
 
-  /// Total still due after the admin discount. A lost ticket charges the
-  /// server's `lost_ticket_amount` (older servers: the regular fare).
+  /// What the desk collects before the discount: the server's balance, which
+  /// already takes off the online payment (`null` = no preview).
+  int? get _balance =>
+      _lostTicket ? _preview?.lostTicketDeskDue : _preview?.deskDue;
+
+  /// Balance after the admin discount; one above the balance is not applied.
   int? get _due {
-    final preview = _preview;
-    // A lost ticket ignores the online payment (there is no ticket to prove
-    // the stay), so its fee is charged in full at the desk.
-    final amount = _lostTicket
-        ? preview?.lostTicketAmount ?? preview?.amount
-        : preview?.deskDue ?? preview?.amount;
-    if (amount == null) {
-      return null;
+    final balance = _balance;
+    if (balance == null || _discountTooHigh) {
+      return balance;
     }
-    return (amount - _discount).clamp(0, amount);
+    return (balance - _discount).clamp(0, balance);
   }
+
+  /// The server refuses a discount above the balance (`InvalidDiscountError`)
+  /// and ignores any discount of a stay covered by a pass.
+  bool get _discountTooHigh {
+    final balance = _balance;
+    return balance != null && _discount > balance && !_coveredByPass;
+  }
+
+  bool get _coveredByPass => !_lostTicket && (_preview?.hasPass ?? false);
+
+  String? _discountError(AppLocalizations l10n) => _discountTooHigh
+      ? l10n.discountAboveDue(Money.format(_balance ?? 0))
+      : null;
 
   /// The customer paid online for this session.
   bool get _paidOnline => (_preview?.onlinePaidAmount ?? 0) > 0;
 
-  /// Paid in full inside the exit window: nothing to collect, no payment
-  /// choice to make (the server stores it as `online`).
-  bool get _nothingDue => _paidOnline && !_lostTicket && (_due ?? 1) == 0;
+  /// Nothing left to collect after an online payment, no payment choice to
+  /// make (the server stores it as `online`).
+  bool get _nothingDue => _paidOnline && _due == 0;
 
   /// A lost ticket is always charged: a monthly pass cannot cover it
   /// (`LostTicketPassMethodError`), so the method falls back to cash.
@@ -187,6 +199,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     final due = _due;
     return {
       if (_discount < 0) _Field.discountAmount: l10n.invalidAmount,
+      _Field.discountAmount: ?_discountError(l10n),
       if (_discount > 0 && _reasonController.text.trim().isEmpty)
         _Field.discountReason: l10n.discountReasonRequired,
       if (_lostTicket && _lostReasonController.text.trim().isEmpty)
@@ -246,7 +259,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       lostTicket: _lostTicket,
       lostTicketReason: _lostTicket ? _lostReasonController.text.trim() : null,
       cardType: _selected == PaymentMethod.card ? _cardType : null,
-      cashReceived: _selected == PaymentMethod.cash ? _cashReceived : null,
+      cashReceived: _selected == PaymentMethod.cash && !_nothingDue
+          ? _cashReceived
+          : null,
       fiscalCustomer: _fiscalKey.currentState?.customer,
       exitPhotos: [for (final photo in _exitPhotos) photo.file],
     );
@@ -307,9 +322,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                 children: [
                   Expanded(child: _header(context)),
                   IconButton(
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
                   ),
@@ -397,9 +411,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     return [
       Text(
         l10n.checkOutConfirm(widget.plate),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       if (!widget.online) _buildOfflineHint(context),
       const SizedBox(height: Space.sm),
@@ -410,13 +423,27 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           l10n.slotEstimateUnavailable,
           style: Theme.of(context).textTheme.bodySmall,
         ),
+      if (_preview?.lostTicketAmount case final fee?
+          when _lostTicket && _paidOnline)
+        _buildAmountRow(
+          context,
+          key: const Key('checkout_lost_ticket_fee'),
+          label: l10n.lostTicket,
+          amount: fee,
+        ),
       if (_paidOnline)
         OnlinePaidBox(
           preview: _preview!,
           due: _due ?? 0,
           nothingDue: _nothingDue,
         ),
-      if (due != null && _discount > 0) _buildDueRow(context, due),
+      if (due != null && _discount > 0)
+        _buildAmountRow(
+          context,
+          key: const Key('checkout_due_after_discount'),
+          label: l10n.fareTotal,
+          amount: due,
+        ),
       if (widget.loyalty case final loyalty?
           when !_lostTicket && !(_preview?.hasPass ?? false))
         DeskLoyaltySection(
@@ -424,8 +451,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           preview: _preview,
           onChanged: (preview) => setState(() => _preview = preview),
         ),
-      if (widget.fiscal case final fiscal?
-          when widget.online && fiscal.enabled)
+      if (widget.fiscal case final fiscal? when widget.online && fiscal.enabled)
         FiscalCustomerForm(key: _fiscalKey, config: fiscal),
       if (_errors[_Field.fiscal] case final error?)
         Padding(
@@ -479,7 +505,10 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         controlAffinity: ListTileControlAffinity.leading,
         onChanged: (value) => setState(() {
           _setLostTicket(value);
-          _errors.remove(_Field.lostReason);
+          _errors
+            ..remove(_Field.lostReason)
+            ..remove(_Field.discountAmount)
+            ..remove(_Field.cash);
         }),
         title: Text(l10n.lostTicket),
         subtitle: Text(l10n.lostTicketHint),
@@ -520,22 +549,23 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     );
   }
 
-  /// The discounted total, so the operator charges what is really owed.
-  Widget _buildDueRow(BuildContext context, int due) {
+  /// An amount that differs from the fare above, so the operator charges what
+  /// is really owed.
+  Widget _buildAmountRow(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required int amount,
+  }) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: Space.xs),
       child: Row(
-        key: const Key('checkout_due_after_discount'),
+        key: key,
         children: [
-          Expanded(
-            child: Text(
-              context.l10n.fareTotal,
-              style: theme.textTheme.titleSmall,
-            ),
-          ),
+          Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
           Text(
-            Money.format(due),
+            Money.format(amount),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
               color: theme.colorScheme.primary,
@@ -569,7 +599,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         inputFormatters: moneyInputFormatters(),
         decoration: InputDecoration(
           labelText: l10n.discountAmount,
-          errorText: _errors[_Field.discountAmount],
+          errorText: _discountError(l10n) ?? _errors[_Field.discountAmount],
+          errorMaxLines: 2,
         ),
         // The total due and the change follow the discount as it is typed.
         onChanged: (_) => setState(() {

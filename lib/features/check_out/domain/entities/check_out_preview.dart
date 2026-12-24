@@ -20,6 +20,7 @@ class CheckOutPreview extends Equatable {
     this.dailyRate,
     this.dailyCapApplied = false,
     this.lostTicketAmount,
+    this.lostTicketDue,
     this.onlinePaidAmount = 0,
     this.amountDue,
     this.graceActive = false,
@@ -53,6 +54,10 @@ class CheckOutPreview extends Equatable {
   /// on servers that predate `lost_ticket_amount`.
   final int? lostTicketAmount;
 
+  /// What the desk would collect right now for a lost ticket, after the online
+  /// payment. `null` on servers that predate `lost_ticket_due`.
+  final int? lostTicketDue;
+
   /// Already paid online (minor units); `amount` includes it.
   final int onlinePaidAmount;
 
@@ -73,6 +78,19 @@ class CheckOutPreview extends Equatable {
   /// Desk balance, falling back to the full fare on old servers.
   int get deskDue => amountDue ?? amount;
 
+  /// Desk balance of a lost ticket. Older servers do not send it, so it is
+  /// derived with their rule: nothing inside the grace window, else the
+  /// lost-ticket amount less what was paid online.
+  int get lostTicketDeskDue => lostTicketDue ?? _derivedLostTicketDue;
+
+  int get _derivedLostTicketDue {
+    if (onlinePaidAmount > 0 && graceActive) {
+      return 0;
+    }
+    final charge = lostTicketAmount ?? amount;
+    return charge > onlinePaidAmount ? charge - onlinePaidAmount : 0;
+  }
+
   Duration get elapsed => Duration(seconds: elapsedSeconds);
 
   factory CheckOutPreview.fromJson(Map<String, dynamic> json) =>
@@ -89,6 +107,7 @@ class CheckOutPreview extends Equatable {
         dailyRate: (json['daily_rate'] as num?)?.toInt(),
         dailyCapApplied: json['daily_cap_applied'] == true,
         lostTicketAmount: (json['lost_ticket_amount'] as num?)?.toInt(),
+        lostTicketDue: (json['lost_ticket_due'] as num?)?.toInt(),
         onlinePaidAmount: (json['online_paid_amount'] as num?)?.toInt() ?? 0,
         amountDue: (json['amount_due'] as num?)?.toInt(),
         graceActive: json['grace_active'] as bool? ?? false,
@@ -114,6 +133,7 @@ class CheckOutPreview extends Equatable {
     dailyRate,
     dailyCapApplied,
     lostTicketAmount,
+    lostTicketDue,
     onlinePaidAmount,
     amountDue,
     graceActive,
