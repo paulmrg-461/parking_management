@@ -242,6 +242,7 @@ extension FailureMessages on AppLocalizations {
     ClientFailureCodes.pendingSyncCheckOut => errorPendingSyncCheckOut,
     ClientFailureCodes.missingPendingPhoto => errorMissingPendingPhoto,
     ClientFailureCodes.vehicleNotInLot => errorVehicleNotInLot,
+    ClientFailureCodes.vehicleDeleteUnsupported => errorVehicleDelete,
     ClientFailureCodes.unexpected => errorUnknown,
     _ => null,
   };

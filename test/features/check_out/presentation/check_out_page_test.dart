@@ -27,6 +27,7 @@ import 'package:parking_management/features/check_out/application/check_out_vehi
 import 'package:parking_management/features/check_out/domain/entities/check_out_preview.dart';
 import 'package:parking_management/features/check_out/domain/entities/check_out_receipt.dart';
 import 'package:parking_management/features/check_out/domain/entities/open_session.dart';
+import 'package:parking_management/features/check_out/domain/entities/submitted_charge.dart';
 import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/occupancy_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
@@ -103,6 +104,10 @@ class _FakeExitEvidence implements ExitEvidenceRepository {
 }
 
 class _FakeCheckOutRepository implements CheckOutRepository {
+  @override
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge) =>
+      throw UnimplementedError();
+
   bool receiptPending = false;
 
   /// Holds the preview open so the page stays in its busy state.

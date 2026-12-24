@@ -85,6 +85,36 @@ void main() {
     expect(find.text('Session already closed'), findsNothing);
   });
 
+  testWidgets('Failure: a parked change says what to do next', (tester) async {
+    PendingMutation parked(String error, {int? lotId}) => PendingMutation(
+      entityType: MutationEntity.category,
+      operation: MutationOperation.delete,
+      entityId: 2,
+      payloadJson: null,
+      enqueuedAt: DateTime.utc(2026, 1, 1),
+      lastError: error,
+      deadLettered: true,
+      lotId: lotId,
+    );
+    final outbox = FakeSyncOutbox();
+    await outbox.enqueue(parked(PendingMutation.deleteUnconfirmed));
+    await outbox.enqueue(parked('LotRequiredError', lotId: 2));
+    await outbox.enqueue(parked('VehicleDeleteUnsupportedError'));
+    await _pump(tester, outbox);
+
+    await tester.tap(find.byType(SyncBadge));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('cámbiate a ese y reintenta'), findsOneWidget);
+    expect(find.textContaining('Ya no tienes acceso'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('por eso no se eliminan'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('por eso no se eliminan'), findsOneWidget);
+  });
+
   testWidgets('Security: renders nothing when the queue is empty', (
     tester,
   ) async {

@@ -142,4 +142,50 @@ void _userKeyTests() {
       expect(owned.ownedBy('beto').userKey, 'ana');
     });
   });
+
+  group('lot', () {
+    PendingMutation entry({int? lotId, String? payload}) => PendingMutation(
+      entityType: MutationEntity.category,
+      operation: MutationOperation.update,
+      entityId: 2,
+      payloadJson: payload,
+      enqueuedAt: DateTime.utc(2026, 1, 1),
+      lotId: lotId,
+    );
+
+    test('Success: every copy of the entry keeps it', () {
+      final mutation = entry(lotId: 2);
+      final parked = mutation.asConflict(kind: 'edited');
+
+      for (final copy in [
+        PendingMutation.fromJson(mutation.toJson()),
+        mutation.ownedBy('ana'),
+        mutation.recordFailure('x', deadLettered: true).retried(),
+        parked,
+        parked.rebased(
+          baseVersion: 3,
+          payloadJson: '{}',
+          baseSnapshotJson: '{}',
+        ),
+      ]) {
+        expect(copy.lotId, 2);
+      }
+    });
+
+    test('Failure: an entry of an older build has none', () {
+      final json = entry(lotId: 2).toJson()..remove('lotId');
+
+      expect(PendingMutation.fromJson(json).lot, isNull);
+    });
+
+    test('Security: a merged settings edit keeps the lot of its payload', () {
+      final merged = entry(payload: '{"name":"x","lot_id":2}').rebased(
+        baseVersion: 3,
+        payloadJson: '{"name":"x"}',
+        baseSnapshotJson: '{}',
+      );
+
+      expect(merged.lot, 2);
+    });
+  });
 }

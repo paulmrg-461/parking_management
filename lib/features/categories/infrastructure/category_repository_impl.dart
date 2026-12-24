@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/error/failure.dart';
+import '../../../core/lot/lot_session.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../domain/entities/category.dart';
@@ -9,11 +10,12 @@ import 'category_local_data_source.dart';
 import 'category_remote_data_source.dart';
 
 class CategoryRepositoryImpl implements CategoryRepository {
-  CategoryRepositoryImpl(this._remote, this._local, this._outbox);
+  CategoryRepositoryImpl(this._remote, this._local, this._outbox, this._lots);
 
   final CategoryRemoteDataSource _remote;
   final CategoryLocalDataSource _local;
   final SyncOutbox _outbox;
+  final LotSession _lots;
 
   @override
   Future<List<Category>> list() async {
@@ -44,6 +46,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
     Map<String, dynamic> payload, {
     int? baseVersion,
   }) async {
+    final lotId = _lots.activeLotId;
     final cached = await _cachedById(id);
     await _guardPendingConflict(id);
     final base = baseVersion ?? cached?.version;
@@ -52,11 +55,12 @@ class CategoryRepositoryImpl implements CategoryRepository {
         id,
         payload,
         baseVersion: (base ?? 0) > 0 ? base : null,
+        lotId: lotId,
       );
-      await _local.upsert(updated);
+      await _local.upsert(updated, lotId: lotId);
       return updated;
     } on VersionConflictFailure catch (failure) {
-      await _parkConflict(id, payload, cached, failure);
+      await _parkConflict(id, payload, cached, failure, lotId);
       rethrow;
     } on NetworkFailure {
       final optimistic = Category(
@@ -65,7 +69,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
         capacity: payload['capacity'] as int? ?? cached?.capacity ?? 0,
         version: cached?.version ?? 0,
       );
-      await _local.upsert(optimistic);
+      await _local.upsert(optimistic, lotId: lotId);
       // Send the whole row so a name edit does not drop the capacity change
       // that was queued before it (and vice versa).
       final full = {'name': optimistic.name, 'capacity': optimistic.capacity};
@@ -76,6 +80,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
           entityId: id,
           payloadJson: jsonEncode(full),
           enqueuedAt: DateTime.now(),
+          lotId: lotId,
           baseVersion: (base ?? 0) > 0 ? base : null,
           baseSnapshotJson: cached == null ? null : jsonEncode(_toRow(cached)),
         ),
@@ -103,6 +108,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
     Map<String, dynamic>? payload,
     Category? cached,
     VersionConflictFailure failure,
+    int? lotId,
   ) async {
     final entry = PendingMutation(
       entityType: MutationEntity.category,
@@ -112,6 +118,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
       entityId: id,
       payloadJson: payload == null ? null : jsonEncode(payload),
       enqueuedAt: DateTime.now(),
+      lotId: lotId,
       baseVersion: cached?.version,
       baseSnapshotJson: cached == null ? null : jsonEncode(_toRow(cached)),
     );
@@ -141,17 +148,22 @@ class CategoryRepositoryImpl implements CategoryRepository {
 
   @override
   Future<void> delete(int id, {int? baseVersion}) async {
+    final lotId = _lots.activeLotId;
     final cached = await _cachedById(id);
     await _guardPendingConflict(id);
     final base = baseVersion ?? cached?.version;
     try {
-      await _remote.delete(id, baseVersion: (base ?? 0) > 0 ? base : null);
-      await _local.remove(id);
+      await _remote.delete(
+        id,
+        baseVersion: (base ?? 0) > 0 ? base : null,
+        lotId: lotId,
+      );
+      await _local.remove(id, lotId: lotId);
     } on VersionConflictFailure catch (failure) {
-      await _parkConflict(id, null, cached, failure);
+      await _parkConflict(id, null, cached, failure, lotId);
       rethrow;
     } on NetworkFailure {
-      await _local.remove(id);
+      await _local.remove(id, lotId: lotId);
       await _outbox.enqueue(
         PendingMutation(
           entityType: MutationEntity.category,
@@ -159,6 +171,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
           entityId: id,
           payloadJson: null,
           enqueuedAt: DateTime.now(),
+          lotId: lotId,
         ),
       );
     }

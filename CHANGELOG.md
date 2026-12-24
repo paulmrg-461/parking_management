@@ -68,6 +68,33 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **A lost charge gives its receipt back**: when the server had charged but the
+  answer was lost, retrying with other choices (another method, or without the
+  cash that was typed) only said that the exit was already registered. The desk
+  now gets the stored receipt, with the amounts really paid, and shows it as
+  soon as the car is opened again. An exit charged at another booth is still
+  refused, and nothing is ever charged twice.
+- **New plates can be registered offline from the first minute**: the
+  categories of the site are cached after sign-in and after switching sites,
+  in the background. Switching sites during a check-in replaces the categories
+  on screen, and an answer that arrives late is never kept for the other site.
+- **The change is always in sight**: typing the cash received scrolls the
+  settlement to the change, which was below the fold on a 1280x900 screen.
+- **Retrying a pass payment after collecting another one** no longer answers
+  that the first one was already processed.
+- **Offline edits stay in their lot**: a queued change of a category, tariff or
+  vehicle replays in the lot where it was made, also after switching lots or
+  signing in again, and never fills the cache of another lot. Before, an edit
+  was shown as "deleted by someone else" and a delete was lost in silence. A
+  merged settings edit keeps its lot too.
+- **A queued delete is never dropped without a reason**: it counts as done only
+  when the row is gone from its lot. If the user lost access to that lot, or the
+  change comes from an older app that did not record it, it waits in the sync
+  list with what to do next.
+- **A vehicle edited by two people** shows the other person's values instead of
+  saying that the vehicle was deleted.
+- **The vehicle registry no longer offers "Delete"**, which always failed:
+  vehicles are shared between lots and keep their history.
 - **A second lot can be configured from the app** (`0188`): categories, tariffs
   and monthly passes created with a lot other than lot 1 active were refused,
   also for the platform admin, because the row was built for lot 1. The fix is in

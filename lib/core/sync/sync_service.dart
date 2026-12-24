@@ -318,7 +318,7 @@ class SyncService {
   ) async {
     final replayer = _replayers[mutation.entityType];
     try {
-      await replayer?.adoptServer(row);
+      await replayer?.adoptServer(mutation, row);
     } on Object {
       // The queue is already in a good state; a cache refresh is best effort.
     }

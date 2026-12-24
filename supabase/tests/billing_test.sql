@@ -517,4 +517,38 @@ begin
     end if;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- A charge whose answer was lost. The desk repeats it with the same key only
+-- after the server said "closed": it must get the stored receipt, or a refusal.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+    stay integer;
+    receipt jsonb;
+    movements integer;
+begin
+    perform pg_temp.as_admin('A');
+    stay := pg_temp.stay('BLOST1');
+    receipt := public.check_out(p_session_id => stay, p_payment_method => 'cash',
+        p_cash_received => 20000, p_idempotency_key => 'lost-charge-1');
+    select count(*) into movements from public.idempotency_keys;
+
+    perform pg_temp.expect_error('lost charge: preview', 'SessionAlreadyClosedError',
+        format('select public.check_out_preview(%s)', stay));
+    perform pg_temp.expect('lost charge: stored receipt',
+        public.check_out(p_session_id => stay, p_payment_method => 'cash',
+            p_cash_received => 20000, p_idempotency_key => 'lost-charge-1'),
+        receipt);
+    perform pg_temp.expect_error('lost charge: other choice, new key',
+        'SessionAlreadyClosedError',
+        format('select public.check_out(p_session_id => %s, p_payment_method => ''cash'','
+            || ' p_idempotency_key => ''lost-charge-2'')', stay));
+    perform pg_temp.expect_error('lost charge: other choice, same key',
+        'IdempotencyKeyReusedError',
+        format('select public.check_out(p_session_id => %s, p_payment_method => ''cash'','
+            || ' p_idempotency_key => ''lost-charge-1'')', stay));
+    perform pg_temp.expect('lost charge: nothing else stored',
+        (select count(*)::integer from public.idempotency_keys), movements);
+end $$;
+
 rollback;

@@ -72,10 +72,14 @@ final class LotsFailure extends LotsState {
 /// App-scoped: resolves the lots of the signed-in user, keeps the active lot
 /// (persisted) and creates lots for platform admins.
 class LotsCubit extends ResilientCubit<LotsState> with SingleFlight<LotsState> {
-  LotsCubit(this._repository, this._context) : super(const LotsInitial());
+  LotsCubit(this._repository, this._context, {this._onSwitched})
+    : super(const LotsInitial());
 
   final LotsRepository _repository;
   final LotContext _context;
+
+  /// Runs once the operator works in another lot.
+  final void Function()? _onSwitched;
 
   /// Bumped by every committed write: a list asked for before is outdated.
   int _writes = 0;
@@ -113,7 +117,11 @@ class LotsCubit extends ResilientCubit<LotsState> with SingleFlight<LotsState> {
     if (current is! LotsLoaded) {
       return;
     }
+    final previous = _context.activeLotId;
     await _context.select(lotId);
+    if (previous != lotId) {
+      _onSwitched?.call();
+    }
     // Storing the choice takes a while: what is on screen must match the lot
     // the requests are sent for, even after another switch or a write.
     emit(latestOr(current).copyWith(activeId: _context.activeLotId ?? lotId));

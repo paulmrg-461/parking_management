@@ -13,10 +13,14 @@ import 'package:parking_management/features/invoicing/domain/entities/fiscal_cus
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
 import 'package:parking_management/features/loyalty/presentation/desk_loyalty_section.dart';
 
+import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
+
 import '../../../helpers/test_app.dart';
 
 const _preview = CheckOutPreview(sessionId: 1, amount: 22000);
 final _confirm = find.byKey(const Key('checkout_confirm'));
+
+class _Camera extends Fake implements PlateImageCapture {}
 
 Future<CheckoutChoice? Function()> pumpDialog(
   WidgetTester tester, {
@@ -28,6 +32,7 @@ Future<CheckoutChoice? Function()> pumpDialog(
   FiscalConfig? fiscal,
   bool online = true,
   bool exitPhotosEnabled = false,
+  PlateImageCapture? capture,
 }) async {
   CheckoutChoice? result;
   tester.view.physicalSize = size;
@@ -49,6 +54,7 @@ Future<CheckoutChoice? Function()> pumpDialog(
                 fiscal: fiscal,
                 online: online,
                 exitPhotosEnabled: exitPhotosEnabled,
+                capture: capture,
               );
             },
             child: const Text('open'),
@@ -83,6 +89,32 @@ void main() {
     expect((result())?.cashReceived, 30000);
     expect((result())?.method, PaymentMethod.cash);
   });
+
+  for (final (name, size, textScale) in [
+    for (final height in [600.0, 700.0, 800.0, 900.0])
+      ('a 1280x${height.toInt()} desk', Size(1280, height), 1.0),
+    ('a phone', const Size(360, 640), 1.0),
+    ('a phone with large text', const Size(360, 640), 1.5),
+  ]) {
+    testWidgets('Success: the change is in sight on $name', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pumpDialog(
+        tester,
+        size: size,
+        canDiscount: true,
+        exitPhotosEnabled: true,
+        capture: _Camera(),
+      );
+      final cash = find.byKey(const Key('checkout_cash_received'));
+
+      await tester.enterText(cash, '50000');
+      await tester.pumpAndSettle();
+
+      expect(find.text(r'$28.000').hitTestable(), findsOneWidget);
+      expect(cash.hitTestable(), findsOneWidget);
+    });
+  }
 
   testWidgets('Security: a USD site prefixes and formats the cash change', (
     tester,

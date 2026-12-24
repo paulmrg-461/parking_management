@@ -15,6 +15,7 @@ import '../domain/entities/occupancy_forecast.dart';
 import '../domain/entities/occupancy_snapshot.dart';
 import '../domain/entities/slot_board.dart';
 import '../domain/entities/open_session.dart';
+import '../domain/entities/submitted_charge.dart';
 import '../domain/entities/today_summary.dart';
 import '../domain/repositories/check_out_repository.dart';
 import 'check_out_remote_data_source.dart';
@@ -140,6 +141,21 @@ class CheckOutRepositoryImpl implements CheckOutRepository {
       pendingSync: true,
     );
   }
+
+  @override
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge) =>
+      _remote.checkOut(
+        charge.sessionId,
+        idempotencyKey: charge.attempt.clientRef,
+        paymentMethod: charge.paymentMethod,
+        discountAmount: charge.discountAmount,
+        discountReason: charge.discountReason,
+        lostTicket: charge.lostTicket,
+        lostTicketReason: charge.lostTicketReason,
+        cardType: charge.cardType,
+        cashReceived: charge.cashReceived,
+        lotId: charge.attempt.lotId,
+      );
 
   /// Queues the attempt time captured BEFORE the first request (never at
   /// replay) plus the `client_ref` used by that attempt, which becomes the

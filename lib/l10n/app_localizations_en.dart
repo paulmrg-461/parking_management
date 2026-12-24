@@ -471,6 +471,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'That plate is already registered, but not in this lot. It will show here after its first check-in or reservation.';
 
   @override
+  String get errorVehicleDelete =>
+      'Vehicles are shared between lots and keep their history, so they cannot be deleted. Discard this change.';
+
+  @override
   String get errorDuplicateCategory =>
       'A category with that name already exists';
 
@@ -1190,6 +1194,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncLegacyOwnerUnknown =>
       'This change was queued before owners were tracked. Review it, then retry or discard it.';
+
+  @override
+  String get syncDeleteUnconfirmed =>
+      'The record was not found in the current lot. If you deleted it in another lot, switch to that lot and retry. If it no longer exists, discard this change.';
+
+  @override
+  String get syncLotUnavailable =>
+      'You no longer have access to the lot where this change was made. Ask for access and retry, or discard it.';
 
   @override
   String get syncDiscard => 'Discard change';
@@ -3244,19 +3256,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vehicleAddTooltip => 'Add vehicle';
-
-  @override
-  String vehicleDeleteTooltip(String plate) {
-    return 'Delete vehicle $plate';
-  }
-
-  @override
-  String get vehicleDeleteTitle => 'Delete vehicle?';
-
-  @override
-  String vehicleDeleteBody(String plate) {
-    return 'Vehicle $plate will be deleted. This cannot be undone.';
-  }
 
   @override
   String get tariffsTitle => 'Tariffs';

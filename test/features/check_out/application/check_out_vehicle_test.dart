@@ -6,6 +6,7 @@ import 'package:parking_management/features/check_out/application/check_out_vehi
 import 'package:parking_management/features/check_out/domain/entities/check_out_preview.dart';
 import 'package:parking_management/features/check_out/domain/entities/check_out_receipt.dart';
 import 'package:parking_management/features/check_out/domain/entities/open_session.dart';
+import 'package:parking_management/features/check_out/domain/entities/submitted_charge.dart';
 import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/occupancy_snapshot.dart';
 import 'package:parking_management/features/check_out/domain/entities/slot_board.dart';
@@ -16,6 +17,10 @@ import 'package:parking_management/features/check_out/domain/entities/occupancy_
 import 'package:parking_management/features/check_out/domain/repositories/check_out_repository.dart';
 
 class _FakeRepository implements CheckOutRepository {
+  @override
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge) =>
+      throw UnimplementedError();
+
   final List<int> checkedOut = [];
 
   @override

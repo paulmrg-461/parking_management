@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+
 import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/lot/lot_session.dart';
@@ -9,9 +10,10 @@ abstract class CategoryLocalDataSource {
 
   Future<List<Category>> readAll();
 
-  Future<void> upsert(Category category);
+  /// Caches [category] for [lotId] (the active lot when `null`).
+  Future<void> upsert(Category category, {int? lotId});
 
-  Future<void> remove(int id);
+  Future<void> remove(int id, {int? lotId});
 }
 
 class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
@@ -21,9 +23,8 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
 
   static const _boxName = 'categories';
 
-  int get _lotId => _lots.activeLotId ?? 1;
-
-  String _key(int id) => '${_lotId}_$id';
+  /// Read it before the first `await`: the lot can change while waiting.
+  String _prefix([int? lotId]) => '${lotId ?? _lots.activeLotId ?? 1}_';
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
@@ -31,8 +32,8 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
 
   @override
   Future<void> cacheAll(List<Category> categories) async {
+    final prefix = _prefix();
     final box = await _box();
-    final prefix = '${_lotId}_';
     for (final key in box.keys.toList()) {
       if ('$key'.startsWith(prefix)) {
         await box.delete(key);
@@ -41,15 +42,15 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
     for (final category in categories) {
       final id = category.id;
       if (id != null) {
-        await box.put(_key(id), category);
+        await box.put('$prefix$id', category);
       }
     }
   }
 
   @override
   Future<List<Category>> readAll() async {
+    final prefix = _prefix();
     final box = await _box();
-    final prefix = '${_lotId}_';
     return [
       for (final key in box.keys)
         if ('$key'.startsWith(prefix)) box.get(key)!,
@@ -57,18 +58,20 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
   }
 
   @override
-  Future<void> upsert(Category category) async {
+  Future<void> upsert(Category category, {int? lotId}) async {
     final id = category.id;
     if (id == null) {
       return;
     }
+    final key = '${_prefix(lotId)}$id';
     final box = await _box();
-    await box.put(_key(id), category);
+    await box.put(key, category);
   }
 
   @override
-  Future<void> remove(int id) async {
+  Future<void> remove(int id, {int? lotId}) async {
+    final key = '${_prefix(lotId)}$id';
     final box = await _box();
-    await box.delete(_key(id));
+    await box.delete(key);
   }
 }

@@ -34,9 +34,8 @@ abstract class VehicleRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   });
-
-  Future<void> delete(int id, {int? baseVersion});
 }
 
 class SupabaseVehicleRemoteDataSource implements VehicleRemoteDataSource {
@@ -163,32 +162,38 @@ class SupabaseVehicleRemoteDataSource implements VehicleRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     try {
       // Vehicles are global rows: the RPC checks the lot served this vehicle,
       // the admin role and the optimistic version, then returns the new row.
-      final row = await _client.rpc(
+      var request = _client.rpc(
         'update_vehicle_details',
         params: {'p_id': id, 'p_patch': payload, 'p_base_version': baseVersion},
       );
+      if (lotId != null) {
+        request = request.setHeader('x-lot-id', '$lotId');
+      }
+      final row = await request;
       return VehicleDto.fromJson(Map<String, dynamic>.from(row as Map))
           .toDomain();
     } catch (error) {
-      throw mapSupabaseError(error);
+      final failure = mapSupabaseError(error);
+      throw failure is VersionConflictFailure
+          ? await _conflictWithRow(id, lotId)
+          : failure;
     }
   }
 
-  @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  /// The RPC only says that the version is stale. Without the row the conflict
+  /// would read as a deletion, whose only way out is to drop the edit.
+  Future<Failure> _conflictWithRow(int id, int? lotId) async {
     try {
-      await deleteVersioned(
-        _client,
-        _table,
-        match: {'id': id},
-        baseVersion: baseVersion,
+      return VersionConflictFailure(
+        await readRow(_client, _table, match: {'id': id}, lotHeader: lotId),
       );
     } catch (error) {
-      throw mapSupabaseError(error);
+      return mapSupabaseError(error);
     }
   }
 }

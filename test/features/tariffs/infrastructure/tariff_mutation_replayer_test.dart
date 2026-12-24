@@ -18,6 +18,7 @@ class _FakeRemote implements TariffRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     if (error != null) {
       throw error!;
@@ -27,7 +28,8 @@ class _FakeRemote implements TariffRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async => deletedId = id;
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async =>
+      deletedId = id;
 
   @override
   Future<Tariff> create(Map<String, dynamic> payload) async =>
@@ -41,7 +43,8 @@ class _FakeLocal implements TariffLocalDataSource {
   final List<Tariff> upserted = [];
 
   @override
-  Future<void> upsert(Tariff tariff) async => upserted.add(tariff);
+  Future<void> upsert(Tariff tariff, {int? lotId}) async =>
+      upserted.add(tariff);
 
   @override
   Future<void> cacheAll(List<Tariff> tariffs) async {}
@@ -50,7 +53,7 @@ class _FakeLocal implements TariffLocalDataSource {
   Future<List<Tariff>> readAll() async => const [];
 
   @override
-  Future<void> remove(int id) async {}
+  Future<void> remove(int id, {int? lotId}) async {}
 }
 
 PendingMutation _mutation(MutationOperation op, String? payload) =>

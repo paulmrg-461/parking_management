@@ -6,7 +6,7 @@ import '../../../core/error/failure.dart';
 import '../../../core/state/action_result.dart';
 import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
-import '../../../core/sync/client_ref.dart';
+import '../../../core/sync/attempt_key.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
@@ -407,7 +407,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
       return false;
     }
     final attempt = 'payment|$id|$method';
-    final key = _paymentKeyFor(attempt);
+    final key = _paymentKeys.keyFor(attempt);
     final committed = await _submit(
       () => _repository.registerPayment(id, method, idempotencyKey: key),
       action: MonthlyPassAction.payment,
@@ -419,23 +419,15 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
       ),
     );
     if (committed) {
-      _pendingPayment = null;
+      _paymentKeys.release(attempt);
     }
     return committed;
   }
 
-  /// The pending desk collection and its key (one per logical attempt).
-  ({String attempt, String key})? _pendingPayment;
-
-  String _paymentKeyFor(String attempt) {
-    final pending = _pendingPayment;
-    if (pending != null && pending.attempt == attempt) {
-      return pending.key;
-    }
-    final key = newClientRef();
-    _pendingPayment = (attempt: attempt, key: key);
-    return key;
-  }
+  /// Keys of the collections without a known outcome: others can be collected
+  /// before one of them is retried. A payment is collected once, so a kept key
+  /// can only be answered with that same collection.
+  final _paymentKeys = AttemptKeys();
 
   /// Queues the token-keyed renewal link for [pass]. Online only: offline the
   /// submission fails with the localized `NetworkFailure` and nothing is

@@ -51,7 +51,7 @@ void main() {
     await operator.startCharging(1);
     await operator.receiveCash('10000');
     await operator.see(l10n.checkoutChargeAmount(r'$6.000'));
-    await operator.scrollTo(r'$4.000');
+    await operator.see(r'$4.000');
     final feedback = Stopwatch()..start();
     await operator.confirmCharge();
     await operator.see(l10n.receiptDoneTitle);
@@ -118,7 +118,6 @@ void main() {
     final (app, operator) = await start(tester);
     final l10n = operator.l10n;
     await operator.signIn(operatorAna);
-    // The categories reach the offline cache with the first new plate.
     await operator.checkInNewCar('OLD111');
     await operator.see(l10n.checkInReceiptTitle.toUpperCase());
     await operator.closeReceipt();
@@ -155,9 +154,8 @@ void main() {
     final (app, operator) = await start(tester);
     final l10n = operator.l10n;
     await operator.signIn(operatorAna);
-    await operator.checkInNewCar('OLD111');
-    await operator.see(l10n.checkInReceiptTitle.toUpperCase());
-    await operator.closeReceipt();
+    await app.settle();
+    // No new plate was looked up before: the form works from the cache.
     app.goOffline();
     await operator.checkInNewCar('NEW222');
     await operator.scrollTo(l10n.checkInQueued('NEW222'));
@@ -166,7 +164,7 @@ void main() {
     app.server.loseNextResponseOf('check_in');
     app.goOnline();
     await operator.waitUntil(
-      () => app.backend.committed.length == 2,
+      () => app.backend.committed.length == 1,
       'the server to commit the entry',
     );
     await operator.see(find.byTooltip(l10n.syncPendingTooltip(1)));
@@ -175,7 +173,7 @@ void main() {
       ..goOffline()
       ..goOnline();
     await operator.seeSynced();
-    expect(app.backend.sessions, hasLength(2));
+    expect(app.backend.sessions, hasLength(1));
     expect(app.backend.replayed, hasLength(1));
   });
 
@@ -213,15 +211,18 @@ void main() {
     await operator.signIn(operatorAna);
     await operator.openShift('0');
     await operator.startCharging(session);
+    await operator.receiveCash('10000');
     app.server.garbleNextResponseOf('check_out');
     await operator.confirmCharge();
     await operator.see(find.byType(SnackBar));
     expect(app.committedRpcs, ['open_shift', 'check_out']);
 
+    // Nothing left to settle: the receipt comes with what was really paid.
     await operator.tap(ValueKey('check_out_charge_$session'));
-    await operator.confirmCharge();
     await operator.see(operator.l10n.receiptDoneTitle);
     await operator.scrollTo('TCK-CENTRO-000001');
+    await operator.press(operator.l10n.receiptView);
+    await operator.scrollTo(r'$7.000');
     await operator.closeReceipt();
 
     await operator.goToShift();

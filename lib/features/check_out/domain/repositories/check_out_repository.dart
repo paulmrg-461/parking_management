@@ -9,6 +9,7 @@ import '../entities/occupancy_forecast.dart';
 import '../entities/occupancy_snapshot.dart';
 import '../entities/slot_board.dart';
 import '../entities/open_session.dart';
+import '../entities/submitted_charge.dart';
 import '../entities/today_summary.dart';
 
 abstract class CheckOutRepository {
@@ -63,4 +64,9 @@ abstract class CheckOutRepository {
 
   /// "Will it be full at 6 pm?" for the next [horizon] hours.
   Future<OccupancyForecast> occupancyForecast({int horizon = 12});
+
+  /// Sends [charge] again as it was. Only for a session the server already
+  /// reported closed: it answers with the receipt stored for that key or
+  /// refuses it, so nothing is charged, and it is never queued.
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge);
 }

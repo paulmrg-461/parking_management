@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0187` (applied by
+- Schema owner: `supabase/migrations/0001..0190` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -20,7 +20,8 @@ Last updated: 2026-12-24.
   session, `0179` bigint pricing, `0180` entry age and discount limits,
   `0181` payment reconciliation, `0182` fiscal sweeper and LPR time zone,
   `0183` AI usage ledger, `0184` pass vehicle scope, `0185` `search_vehicles`,
-  `0186` invoice requests, `0187` uninvoiced pass payments.
+  `0186` invoice requests, `0187` uninvoiced pass payments,
+  `0188`-`0190` direct writes, vehicle registration and renewals per lot.
 - Flutter: ~2392 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
@@ -44,6 +45,10 @@ Last updated: 2026-12-24.
 - Direct inserts: `client_lot_id()` (`0188`) fills the lot from `x-lot-id` only
   for the `authenticated` role; definer, cron and seed writers must name it.
   Creates of categories, tariffs, vehicles and passes are never queued offline.
+- Queued edits carry the lot in `PendingMutation.lotId` (not in the payload: a
+  merge rewrites it and `update_vehicle_details` refuses unknown keys). Capture
+  it before the first `await` of the write and pass it to the remote and to the
+  local cache. `null` = entry of an older app.
 - Vehicle scope = visit, pass, reservation or `registered_lot_id` (`0189`); the
   rule is repeated in `search_vehicles` and `update_vehicle_details`.
 - Money: integers in minor units; format only through `Money`/`MoneyText`

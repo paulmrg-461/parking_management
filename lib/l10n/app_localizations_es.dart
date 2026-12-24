@@ -475,6 +475,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.';
 
   @override
+  String get errorVehicleDelete =>
+      'Los vehículos se comparten entre parqueaderos y conservan su historial, por eso no se eliminan. Descarta este cambio.';
+
+  @override
   String get errorDuplicateCategory => 'Ya existe una categoría con ese nombre';
 
   @override
@@ -1202,6 +1206,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get syncLegacyOwnerUnknown =>
       'Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.';
+
+  @override
+  String get syncDeleteUnconfirmed =>
+      'No se encontró el registro en el parqueadero actual. Si lo eliminaste en otro parqueadero, cámbiate a ese y reintenta. Si ya no existe, descarta este cambio.';
+
+  @override
+  String get syncLotUnavailable =>
+      'Ya no tienes acceso al parqueadero donde se hizo este cambio. Pide acceso y reintenta, o descártalo.';
 
   @override
   String get syncDiscard => 'Descartar cambio';
@@ -3269,19 +3281,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get vehicleAddTooltip => 'Agregar vehículo';
-
-  @override
-  String vehicleDeleteTooltip(String plate) {
-    return 'Eliminar vehículo $plate';
-  }
-
-  @override
-  String get vehicleDeleteTitle => '¿Eliminar vehículo?';
-
-  @override
-  String vehicleDeleteBody(String plate) {
-    return 'Se eliminará el vehículo $plate. Esta acción no se puede deshacer.';
-  }
 
   @override
   String get tariffsTitle => 'Tarifas';
