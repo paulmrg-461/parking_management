@@ -8,10 +8,14 @@ export const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-export const json = (body: unknown, status = 200) =>
+export const json = (
+  body: unknown,
+  status = 200,
+  cors: Record<string, string> = CORS,
+) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
+    headers: { ...cors, 'Content-Type': 'application/json' },
   })
 
 export function logLine(

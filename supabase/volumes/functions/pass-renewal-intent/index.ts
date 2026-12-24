@@ -7,10 +7,12 @@
 // Required env: the same Wompi keys and PAYMENT_REDIRECT_BASE_URL as
 // `payment-intent`. Without them the function answers 503 and no DB call is
 // made.
+// Browsers may call it only from the public web: PUBLIC_ALLOWED_ORIGINS, or the
+// origin of PAYMENT_REDIRECT_BASE_URL when unset (`checkoutCors`).
 
 import type { PaymentGateway } from '../_shared/payment_gateway.ts'
+import { checkoutCors } from '../_shared/cors.ts'
 import {
-  CORS,
   errorName,
   json,
   logLine,
@@ -35,6 +37,7 @@ const STATUS_BY_ERROR: Record<string, number> = {
 export type PassRenewalIntentDeps = {
   gateway: PaymentGateway
   redirectBase: () => string
+  allowedOrigins: () => string
   rpc: (name: string, params: Record<string, unknown>) => Promise<RpcResult>
 }
 
@@ -44,6 +47,7 @@ function defaultDeps(): PassRenewalIntentDeps {
   return {
     gateway: new WompiGateway(),
     redirectBase: () => Deno.env.get('PAYMENT_REDIRECT_BASE_URL') ?? '',
+    allowedOrigins: () => Deno.env.get('PUBLIC_ALLOWED_ORIGINS') ?? '',
     rpc: (name, params) => serviceRpc(supabaseUrl, serviceKey, name, params),
   }
 }
@@ -55,6 +59,10 @@ export async function handle(
   deps: PassRenewalIntentDeps = defaultDeps(),
 ): Promise<Response> {
   const startedAt = Date.now()
+  const cors = checkoutCors(req, {
+    allowedOrigins: deps.allowedOrigins(),
+    redirectBase: deps.redirectBase(),
+  })
   const done = (
     body: Record<string, unknown>,
     status = 200,
@@ -62,13 +70,15 @@ export async function handle(
     logLine('pass-renewal-intent', startedAt, status, {
       outcome: status === 200 ? 'created' : body.message,
     })
-    return json(body, status)
+    return json(body, status, cors.headers)
   }
 
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors.headers })
   if (req.method !== 'POST') return done({ message: 'Method not allowed' }, 405)
+  // The browser hides this body from an unknown origin: the log line explains it.
+  if (cors.refused) return done({ message: 'OriginNotAllowedError' }, 403)
 
-  if (!deps.gateway.isConfigured() || deps.redirectBase() === '') {
+  if (!deps.gateway.isConfigured() || deps.redirectBase().trim() === '') {
     return done({ message: 'PaymentsNotConfiguredError' }, 503)
   }
 
@@ -95,7 +105,7 @@ export async function handle(
   }
 
   try {
-    const redirect = `${deps.redirectBase().replace(/\/+$/, '')}/renew` +
+    const redirect = `${deps.redirectBase().trim().replace(/\/+$/, '')}/renew` +
       `?t=${encodeURIComponent(token)}`
     const checkout = await deps.gateway.createCheckout({
       reference: intent.reference,
