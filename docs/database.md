@@ -99,7 +99,7 @@ erDiagram
 | `parking_spots` | Physical bay per site: code, group (`car`/`moto`/`heavy`), grid cell and `active`/`out_of_service`; unique code and cell per lot. | yes |
 | `parking_spot_events` | Maintenance history of a bay: status transition, optional reason, actor and timestamp; written by `save_parking_spot`, lot-scoped RLS. | yes |
 | `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | Per-site branding (name, address, schedule, contacts, police quadrant, logo version/path) + `country` (`CO`/`US`/`BR`), `currency` (`COP`/`USD`/`BRL`), `business_timezone`, `overstay_hours`, `lost_ticket_fee`, `evidence_retention_days`, online-payment switch/window/minimum. | yes |
-| `payment_intents` | Frozen amount for a gateway checkout: `reference` (random `PM-…`), `amount`, `currency` (COP only), `gateway` (`wompi`), `status` (`pending`/`approved`/`declined`/`voided`/`error`/`expired`), transaction id/method, `expires_at`. Written only by the service RPCs. | yes |
+| `payment_intents` | Frozen amount for a gateway checkout: `reference` (random `PM-…`), `amount`, `currency` (COP only), `gateway` (`wompi`), `status` (`pending`/`approved`/`declined`/`voided`/`error`/`expired`), transaction id/method, `expires_at`, `paid_at` (when the customer paid; starts the grace window) and `approved_at` (when it was credited; used by the reports). Written only by the service RPCs. | yes |
 | `lot_devices` | Per-lot hardware: kind, name, key prefix + SHA-256 hash, enabled, last seen/sequence/status, firmware, rate window, offline marker. No API grant (the hash never leaves the definer RPCs). | yes |
 | `device_events` | Device audit trail: registration, rotation, rename, enable/disable, delete, online/offline, auth failures and rejected requests. Admin-read only; no audit trigger on `lot_devices`. | yes |
 | `damage_comparisons` | One advisory comparison run per session (run number, status, overall verdict, summary, quality, model, counts, error). Written by the service role only. | yes |
@@ -392,11 +392,14 @@ dead-letters an offline entry.
 `apply_payment_event(gateway, event)` (service role; idempotent; an approval
 whose void arrived first is recorded as `voided_first` and never settles, `0181`);
 `session_online_paid_at(session)` (internal; grace start after a void: the last
-remaining payment that still leaves the stay fully paid, else null);
+remaining payment that still leaves the stay fully paid, else null; runs on
+`paid_at`);
+`payment_event_time(occurred_at, created_at)` (internal; the gateway's payment
+time, or `now()` when missing, unreadable, future or older than the intent, `0181`);
 `settle_payment_intent(intent)` (internal; the only `kind` switch);
 `payment_intent_status(reference, plate)` (anon; `null` on a mismatch);
 `expire_payment_intents()`; `list_reconcilable_payment_intents(minutes)`
-(service role; `pending` and `expired` of the last 24 h, 50 per call, stamps
+(service role; `pending`, `expired`, `declined` and `error` of the last 24 h, 50 per call, stamps
 `payment_intents.reconciled_at` so the calls rotate, `0181`); `report_online_payments(start, end)` (lot admin);
 `online_settlement_amounts(gross, paid, paid_at, exit, grace)` is the pure
 grace-window rule (internal, immutable).
