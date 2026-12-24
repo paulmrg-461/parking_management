@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/barrier/application/barrier_cubit.dart';
+import 'package:parking_management/features/barrier/domain/commands/open_barrier_request.dart';
 import 'package:parking_management/features/barrier/domain/entities/barrier_command.dart';
 import 'package:parking_management/features/barrier/presentation/barrier_page.dart';
 import 'package:parking_management/features/devices/domain/entities/lot_device.dart';
@@ -10,16 +11,30 @@ import 'package:parking_management/features/devices/domain/entities/lot_device.d
 import '../../../helpers/fake_barrier_repository.dart';
 import '../../../helpers/test_app.dart';
 
-Widget page(FakeBarrierRepository repository, {bool isAdmin = false}) => testApp(
-  BlocProvider(
-    create: (_) => BarrierCubit(repository),
-    child: BarrierPage(isAdmin: isAdmin),
-  ),
-);
+Widget page(FakeBarrierRepository repository, {bool isAdmin = false}) =>
+    testApp(
+      BlocProvider(
+        create: (_) => BarrierCubit(repository),
+        child: BarrierPage(isAdmin: isAdmin),
+      ),
+    );
+
+/// The first answer is lost; the retry finds the barrier already opened.
+class _LostAnswerRepository extends FakeBarrierRepository {
+  final keys = <String?>[];
+
+  @override
+  Future<BarrierCommand> openManually(OpenBarrierRequest request) async {
+    keys.add(request.idempotencyKey);
+    if (keys.length == 1) throw const NetworkFailure('timeout');
+    return fakeBarrierCommand(replayed: true);
+  }
+}
 
 void main() {
-  testWidgets('shows the barrier, its direction and an enabled open button',
-      (tester) async {
+  testWidgets('shows the barrier, its direction and an enabled open button', (
+    tester,
+  ) async {
     await tester.pumpWidget(page(FakeBarrierRepository()));
     await tester.pumpAndSettle();
     expect(find.text('Salida'), findsWidgets);
@@ -32,9 +47,10 @@ void main() {
 
   testWidgets('an offline barrier disables the open button', (tester) async {
     await tester.pumpWidget(
-      page(FakeBarrierRepository()..barriers = [
-        fakeBarrier(status: DeviceStatus.offline),
-      ]),
+      page(
+        FakeBarrierRepository()
+          ..barriers = [fakeBarrier(status: DeviceStatus.offline)],
+      ),
     );
     await tester.pumpAndSettle();
     final button = tester.widget<FilledButton>(
@@ -47,8 +63,9 @@ void main() {
     );
   });
 
-  testWidgets('opening asks for a reason, sends it and shows the result',
-      (tester) async {
+  testWidgets('opening asks for a reason, sends it and shows the result', (
+    tester,
+  ) async {
     final repository = FakeBarrierRepository()
       ..pollStatuses = const [BarrierCommandStatus.executed];
     await tester.pumpWidget(page(repository));
@@ -66,6 +83,37 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Barrera abierta'), findsOneWidget);
+  });
+
+  testWidgets('a retry offers the same reason and says it already opened', (
+    tester,
+  ) async {
+    final repository = _LostAnswerRepository();
+    await tester.pumpWidget(page(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barrier_open_1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('barrier_reason')),
+      'Sin ticket',
+    );
+    await tester.tap(find.byKey(const Key('barrier_open_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('barrier_tracking')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('barrier_open_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin ticket'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('barrier_open_confirm')));
+    await tester.pumpAndSettle();
+    expect(repository.keys.toSet(), hasLength(1));
+    expect(find.textContaining('Esta apertura ya se hizo'), findsOneWidget);
+    expect(find.text('Barrera abierta'), findsNothing);
+
+    // Settled: the next request starts from a blank reason.
+    await tester.tap(find.byKey(const Key('barrier_open_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin ticket'), findsNothing);
   });
 
   testWidgets('a short reason keeps the dialog open', (tester) async {

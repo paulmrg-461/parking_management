@@ -103,7 +103,8 @@ Future<void> _initSupabase(AppConfig config) async {
   serviceLocator.registerSingleton<SupabaseClient>(supabase.client);
   // This build sends row versions on table writes, so a lot that turns on
   // `row_version_required` keeps working. Set before the lot header so both
-  // survive the map rebuild below.
+  // survive the map rebuild below. A header added here must also be allowed by
+  // the functions' preflight (`supabase/volumes/functions/_shared/cors.ts`).
   supabase.client.headers = {
     ...supabase.client.headers,
     'x-versioned-write': '1',

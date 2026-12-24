@@ -21,6 +21,7 @@ class AssistantTurn extends Equatable {
   final List<ToolProgress> tools;
   final bool isRunning;
 
+  /// [failure] belongs to one attempt: it is dropped unless it is given.
   AssistantTurn copyWith({
     AssistantAnswer? answer,
     Failure? failure,
@@ -30,7 +31,7 @@ class AssistantTurn extends Equatable {
     id: id,
     question: question,
     answer: answer ?? this.answer,
-    failure: failure ?? this.failure,
+    failure: failure,
     tools: tools ?? this.tools,
     isRunning: isRunning ?? this.isRunning,
   );

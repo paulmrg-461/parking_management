@@ -11231,6 +11231,12 @@ abstract class AppLocalizations {
   /// **'Barrera abierta'**
   String get barrierOpened;
 
+  /// No description provided for @barrierAlreadyOpened.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta apertura ya se hizo a las {time}. Para abrir de nuevo, pulsa otra vez Abrir barrera.'**
+  String barrierAlreadyOpened(String time);
+
   /// No description provided for @barrierOpenFailed.
   ///
   /// In es, this message translates to:

@@ -18,7 +18,28 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
 
+### Security
+- **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and
+  `pass-renewal-intent` no longer answer `*`. Only the origin of
+  `PAYMENT_REDIRECT_BASE_URL`, or the list in the new `PUBLIC_ALLOWED_ORIGINS`,
+  may start a payment from a browser; another origin gets 403 before any RPC or
+  gateway call. The native app is not affected. When upgrading, run
+  `docker compose up -d && docker compose restart api-gw functions`.
+- **`ALLOWED_ORIGINS` now takes effect**: Envoy echoed any origin and overrode
+  the staff allowlist. `admin-users`, `report-assistant` and the two checkout
+  functions now answer their own CORS headers, and the functions router adds
+  them to its own errors, so an expired session still reads as a 401. Check the
+  value before upgrading if it is set: staff on an unlisted web address lose
+  user management and the assistant. Empty keeps working from any origin.
+
 ### Fixed
+- **Manual barrier openings are idempotent** (`0177`): retrying after a lost
+  answer no longer opens the barrier a second time once the first command ran.
+  The retry shows what happened to the first opening (already opened, expired,
+  rejected), without another admin alert or use of the hourly limit, and the
+  next request opens anew. An overdue command no longer blocks the next opening
+  until the expiry job runs, and two operators asking at the same moment no
+  longer create two commands.
 - **Check-out races**: a list search, page or refresh that overlaps a
   check-out no longer leaves it "in progress", re-announces the previous
   receipt, releases the double-charge guard, mixes pages of two queries or
@@ -45,6 +66,18 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   public waitlist and online payments).
 - **Active lot**: a lot picked while a creation or a reload ran stays active on
   screen, matching the `x-lot-id` that requests carry.
+- **Report assistant and pass list (`ARC-14`)**: cancelling, clearing the chat
+  or leaving the page during a question stops listening to its stream, so no
+  late answer lands and the next question works at once; the response is closed
+  right away instead of at its next event. A question whose stream ends or
+  breaks without an answer fails with a retry instead of loading forever, a
+  successful retry clears the old error, and accented characters split between
+  two network chunks are no longer garbled. After a write the
+  monthly passes keep their order and vehicle filter, and the plates and prices
+  are refreshed with them.
+- **Activity log errors**: a page or an export that fails again with the same
+  error, during a reload or while the list itself failed is announced once per
+  attempt instead of silently, and an old error does not survive a new filter.
 - **Partial rollbacks**: a failed move of a bay or a failed "mark as read" only
   reverts itself. Barrier and gate polls no longer repeat the last error.
 

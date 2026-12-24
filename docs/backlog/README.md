@@ -154,7 +154,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | done |
 | [ARC-06](ARC-06-extra-lints.md) | Enable `discarded_futures`, `cancel_subscriptions`, `close_sinks` | lint | M | none | done |
 | [ARC-07](ARC-07-layer-rules-test.md) | Layer-rule test (no infra imports / serviceLocator in UI) | test | M | ARC-01..03 | done |
-| [ARC-14](ARC-14-assistant-cancel-and-pass-refresh.md) | Assistant `cancel()` is a no-op; pass refresh loses order and filter | flutter | S | none | todo |
+| [ARC-14](ARC-14-assistant-cancel-and-pass-refresh.md) | Assistant `cancel()` is a no-op; pass refresh loses order and filter | flutter | S | none | done |
 | [ARC-10](ARC-10-settings-page-split.md) | Split `settings_page.dart` | flutter | L | none | todo |
 | [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | done |
 | [ARC-13](ARC-13-check-in-form-controller.md) | `CheckInFormController` | flutter | M | none | todo |
@@ -172,6 +172,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-05](SEC-05-platform-admin-error-code.md) | Specific "platform admin required" error | sql/flutter | M | none | done |
 | [SEC-08](SEC-08-public-evidence-phase.md) | `phase` in public evidence RPC + grouping | sql/edge/flutter | M | none | done |
 | [SEC-13](SEC-13-idempotency-payload-hash.md) | Reject idempotency-key reuse with a changed payload | sql | L | none | done |
+| [SEC-15](SEC-15-assistant-expired-token.md) | Assistant reports an expired session as an AI error | edge fn | S | none | todo |
 | [SEC-14](SEC-14-pbkdf2-web-inline.md) | PBKDF2 PIN hashing blocks the web UI thread | flutter | M | none | done |
 | [I18N-01](I18N-01-whatsapp-dial-code.md) | WhatsApp reservation/waitlist/reminder numbers lack the country dial code | sql | M | none | done |
 | [I18N-02](I18N-02-currency-dependent-thresholds.md) | Reset currency-dependent thresholds (`anomaly_settings.shortage_min_amount`) on currency change | sql | S | none | done |
@@ -179,7 +180,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [OPS-01](OPS-01-parametrize-compose-container-names.md) | Compose container names block a second stack | ops | M | none | done |
 | [OPS-07](OPS-07-pin-platformio.md) | Pin PlatformIO in CI | ci | S | none | done |
 | [OPS-12](OPS-12-compact-agent-memory-changelog.md) | Compact `agent-memory.md` and `CHANGELOG.md` | docs | M | none | done |
-| [EDG-06](EDG-06-barrier-open-idempotency.md) | Idempotency key for manual barrier openings | sql/flutter | M | none | todo |
+| [EDG-06](EDG-06-barrier-open-idempotency.md) | Idempotency key for manual barrier openings | sql/flutter | M | none | done |
 | [EDG-02](EDG-02-heartbeat-detector-latency.md) | Real `detector_ms_p95` in LPR heartbeat | edge | S | none | done |
 | [EDG-03](EDG-03-retry-after-http-date.md) | Parse `Retry-After` HTTP-date | edge | S | none | done |
 
@@ -190,6 +191,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-08](ARC-08-money-injection.md) | Remove the mutable `Money` singleton | flutter | L | none (country/currency merged: `0161`/`0162`, `lib/core/region/`) | todo (re-read `money.dart` first) |
 | [ARC-09](ARC-09-material-ui-migration.md) | Migrate `flutter/material.dart` to `material_ui` | flutter | L | SDK check | blocked: package not a dependency; needs spike |
 | [ARC-12](ARC-12-flutter-stable-channel.md) | Move from Flutter beta to stable | build | M | SDK constraint | blocked: waits for stable to reach the SDK constraint |
+| [ARC-15](ARC-15-pass-cache-vehicle-filter.md) | Pass cache ignores the vehicle filter | flutter | S | none | todo |
 | [UI-08](UI-08-shared-kpi-header.md) | `KpiHeader` to `core/widgets` | ui-kit | S | none | done |
 | [UI-10](UI-10-spot-cell-long-stay-flag.md) | `SpotCellView` long-stay flag | ui | S | none | done |
 | [UI-12](UI-12-payment-sheet-sticky-cta.md) | Payment dialog as bottom sheet with sticky "Cobrar" | ui | L | design | done |
@@ -199,7 +201,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [UI-18](UI-18-slot-group-header-libres.md) | Slot group header "N libres" | ui | S | none | done |
 | [UI-19](UI-19-portuguese-translation.md) | Portuguese (pt-BR) translation | l10n | L | none | todo (future) |
 | [UI-20](UI-20-sidebar-footer-scroll.md) | Sidebar footer scrolls on short windows | ui | S | none | done |
-| [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | blocked: needs user decision |
+| [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | done |
 | [SEC-07](SEC-07-remove-legacy-evidence-path.md) | Remove legacy evidence/feedback id+plate path | sql/edge/flutter | M | retention window | blocked: wait for retention window to expire |
 | [SEC-09](SEC-09-public-tariff-estimate.md) | Booking price estimate from a public tariff RPC | sql/flutter | M | none | done |
 | [SEC-10](SEC-10-server-withdrawal-limit.md) | Server rule: withdrawal <= expected cash | sql | S | none | blocked: needs user decision |

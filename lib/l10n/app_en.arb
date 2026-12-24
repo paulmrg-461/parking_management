@@ -3314,6 +3314,14 @@
   "barrierOpenConfirm": "Who opened it and why will be recorded, and admins will be notified.",
   "barrierOpening": "Opening…",
   "barrierOpened": "Barrier opened",
+  "barrierAlreadyOpened": "This opening was already done at {time}. To open again, press Open barrier once more.",
+  "@barrierAlreadyOpened": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "barrierOpenFailed": "Could not open: {reason}",
   "@barrierOpenFailed": {
     "placeholders": {

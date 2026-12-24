@@ -131,7 +131,9 @@ class _RecordsPageState extends State<RecordsPage> {
       open(context, plate);
       return;
     }
-    unawaited(context.push('/history?plate=${Uri.encodeQueryComponent(plate)}'));
+    unawaited(
+      context.push('/history?plate=${Uri.encodeQueryComponent(plate)}'),
+    );
   }
 
   @override
@@ -172,11 +174,10 @@ class _RecordsPageState extends State<RecordsPage> {
       ),
       body: BlocConsumer<RecordsCubit, RecordsState>(
         listenWhen: (previous, current) =>
-            previous.failure != current.failure &&
-            current.failure != null &&
-            current.status == RecordsStatus.loaded,
+            previous.actionFailure != current.actionFailure &&
+            current.actionFailure != null,
         listener: (context, state) {
-          showErrorSnack(context, context.l10n.failure(state.failure!));
+          showErrorSnack(context, context.l10n.failure(state.actionFailure!));
         },
         builder: (context, state) {
           final cubit = context.read<RecordsCubit>();

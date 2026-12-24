@@ -14,6 +14,7 @@ BarrierCommand fakeBarrierCommand({
   BarrierCommandStatus status = BarrierCommandStatus.executed,
   String? requestedByName = 'Ana',
   String? reason,
+  bool replayed = false,
 }) {
   return BarrierCommand(
     id: id,
@@ -26,6 +27,7 @@ BarrierCommand fakeBarrierCommand({
     issuedAt: DateTime(2026, 11, 20, 10),
     expiresAt: DateTime(2026, 11, 20, 10, 0, 30),
     result: const {'result': 'opened'},
+    replayed: replayed,
   );
 }
 
@@ -61,7 +63,9 @@ class FakeBarrierRepository implements BarrierRepository {
   Failure? saveError;
 
   /// Statuses returned by [command] in order (the last one repeats).
-  List<BarrierCommandStatus> pollStatuses = const [BarrierCommandStatus.executed];
+  List<BarrierCommandStatus> pollStatuses = const [
+    BarrierCommandStatus.executed,
+  ];
   int commandCalls = 0;
   final List<String> calls = [];
   Completer<void>? commandGate;

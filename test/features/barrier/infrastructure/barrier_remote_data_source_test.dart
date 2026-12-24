@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/barrier/domain/commands/barrier_config_update.dart';
+import 'package:parking_management/features/barrier/domain/commands/open_barrier_request.dart';
 import 'package:parking_management/features/barrier/domain/entities/barrier.dart';
+import 'package:parking_management/features/barrier/domain/entities/barrier_command.dart';
 import 'package:parking_management/features/barrier/infrastructure/barrier_remote_data_source.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, dynamic> barrierJson() => {
   'device_id': 7,
@@ -40,6 +43,69 @@ void main() {
     final command = await remote.open(7, '  Cliente sin ticket  ');
     expect(command.id, 'c1');
     expect(calls, ['request_manual_barrier_open', 'get_barrier_command']);
+  });
+
+  test(
+    'open sends the key and marks a replay with its current status',
+    () async {
+      Map<String, dynamic>? sent;
+      final remote = SupabaseBarrierRemoteDataSource((name, params) async {
+        if (name == 'request_manual_barrier_open') {
+          sent = params;
+          return {'command_id': 'c1', 'status': 'executed', 'replayed': true};
+        }
+        return {'id': 'c1', 'source': 'manual', 'status': 'executed'};
+      });
+      final command = await remote.open(7, 'Sin ticket', idempotencyKey: 'k1');
+      expect(sent, {
+        'p_device_id': 7,
+        'p_reason': 'Sin ticket',
+        'p_idempotency_key': 'k1',
+      });
+      expect(command.replayed, isTrue);
+      expect(command.status, BarrierCommandStatus.executed);
+    },
+  );
+
+  test('Security: a key reused with another payload keeps its code', () {
+    final remote = SupabaseBarrierRemoteDataSource(
+      (name, params) async => throw const PostgrestException(
+        message: 'IdempotencyKeyReusedError',
+        code: 'P0001',
+      ),
+    );
+    expect(
+      () => remote.open(7, 'Otro', idempotencyKey: 'k1'),
+      throwsA(
+        isA<Failure>().having(
+          (failure) => failure.code,
+          'code',
+          'IdempotencyKeyReusedError',
+        ),
+      ),
+    );
+  });
+
+  test('the repository forwards the key of the request', () async {
+    Object? key;
+    final repository = BarrierRepositoryImpl(
+      SupabaseBarrierRemoteDataSource((name, params) async {
+        if (name == 'request_manual_barrier_open') {
+          key = params['p_idempotency_key'];
+          return {'command_id': 'c1'};
+        }
+        return {'id': 'c1', 'source': 'manual', 'status': 'queued'};
+      }),
+    );
+    final command = await repository.openManually(
+      const OpenBarrierRequest(
+        deviceId: 7,
+        reason: 'Sin ticket',
+        idempotencyKey: 'k1',
+      ),
+    );
+    expect(key, 'k1');
+    expect(command.replayed, isFalse);
   });
 
   test('history sends the device filter', () async {

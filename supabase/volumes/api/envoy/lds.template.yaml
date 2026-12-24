@@ -329,6 +329,51 @@ resources:
                                     principals:
                                       - any: true
 
+                      # These functions apply their own origin allowlist
+                      # (PUBLIC_ALLOWED_ORIGINS for checkout, ALLOWED_ORIGINS
+                      # for staff). The virtual host's CORS policy would echo
+                      # any origin and answer the preflight itself, so it is
+                      # off here. Keep this route above functions-v1-all and
+                      # its list equal to functions/_shared/function_cors.ts.
+                      - name: functions-v1-own-cors
+                        match:
+                          safe_regex:
+                            regex: "/functions/v1/(payment-intent|pass-renewal-intent|admin-users|report-assistant)(/.*)?"
+                        route:
+                          cluster: functions
+                          regex_rewrite:
+                            pattern:
+                              regex: "^/functions/v1/"
+                            substitution: "/"
+                          timeout: 410s
+                          idle_timeout: 160s
+                        request_headers_to_add:
+                          - header:
+                              key: X-Forwarded-Prefix
+                              value: /functions/v1/
+                            append_action: ADD_IF_ABSENT
+                        typed_per_filter_config:
+                          envoy.filters.http.cors:
+                            '@type': >-
+                              type.googleapis.com/envoy.config.route.v3.FilterConfig
+                            disabled: true
+                          envoy.filters.http.basic_auth:
+                            '@type': >-
+                              type.googleapis.com/envoy.config.route.v3.FilterConfig
+                            disabled: true
+                          envoy.filters.http.rbac:
+                            '@type': >-
+                              type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBACPerRoute
+                            rbac:
+                              rules:
+                                action: ALLOW
+                                policies:
+                                  allow_all:
+                                    permissions:
+                                      - any: true
+                                    principals:
+                                      - any: true
+
                       - name: functions-v1-all
                         match:
                           prefix: /functions/v1/

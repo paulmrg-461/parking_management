@@ -10,12 +10,13 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0176` (applied by
+- Schema owner: `supabase/migrations/0001..0177` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
   `0172` GoTrue metadata second-write fix, `0173` platform-admin error code,
-  `0174`-`0176` idempotency keys bound to a payload hash.
+  `0174`-`0176` idempotency keys bound to a payload hash,
+  `0177` idempotent manual barrier openings.
 - Flutter: ~2392 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
@@ -86,6 +87,13 @@ flutter test -d linux integration_test/app_flow_test.dart
 
 ## Known gotchas
 
+- CORS: `payment-intent`, `pass-renewal-intent`, `admin-users` and
+  `report-assistant` answer their own CORS (Envoy route
+  `functions-v1-own-cors`). A new global header on the Dart `SupabaseClient`
+  must be added to `_shared/cors.ts` or every browser call to them fails.
+  Checkout accepts only the origin of `PAYMENT_REDIRECT_BASE_URL` (or
+  `PUBLIC_ALLOWED_ORIGINS`). Envoy template changes need
+  `docker compose restart api-gw functions`.
 - Cubit writes: use `SingleFlight` (`lib/core/state/single_flight.dart`), not a
   guard read from the state (a refresh replaces it). After an `await` build on
   `latestOr(captured)`, emit success before the refresh, and keep the refresh
@@ -100,5 +108,5 @@ flutter test -d linux integration_test/app_flow_test.dart
 - Documented operator flows needing real external smoke: GoTrue lockout hook,
   LPR RTSP + systemd, Wompi sandbox, Envoy XFF hops, backup drill. Leave to
   owner/hardware.
-- Remaining backlog: ARC-08/10/13/14, EDG-04a-d, EDG-06, OPS-11, UI-19;
-  blocked/owner decisions: SEC-06/07/10, OPS-09, ARC-09/12.
+- Remaining backlog: ARC-08/10/13/15, SEC-15, EDG-04a-d, OPS-11, UI-19;
+  blocked/owner decisions: SEC-07/10, OPS-09, ARC-09/12.
