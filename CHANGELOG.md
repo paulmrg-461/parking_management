@@ -9,6 +9,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-22 (booking estimate, time zone, alerts)
 
+### Changed
+- **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
+  `slot_cell`, `session_sheet` and `slot_board_view` now render through small
+  private widgets with build methods under 20 lines; behavior unchanged.
+
 ### Added
 - **ONNX plate detector (`EDG-01`)**: optional `onnx_detector.py` adapter with
   SHA-256 pinning, RGB letterbox, score threshold, NMS and p95 latency ring

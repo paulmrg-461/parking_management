@@ -1,6 +1,6 @@
 # ARC-11: Shorten the long build methods in home widgets
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 `build` methods in the five widgets below are at most 20 lines, by extracting
@@ -25,10 +25,10 @@ behavior, styling, tokens (UI-09).
 4. Run the file's tests after each file; commit per file.
 
 ## Acceptance criteria
-- [ ] No method over 20 lines in the 5 files.
-- [ ] Existing semantics tests (`androidTapTargetGuideline`,
+- [x] No method over 20 lines in the 5 files.
+- [x] Existing semantics tests (`androidTapTargetGuideline`,
       `labeledTapTargetGuideline`) still pass.
-- [ ] Rendered output unchanged.
+- [x] Rendered output unchanged.
 
 ## Tests to add
 None unless a widget gains a new public constructor.
