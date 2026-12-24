@@ -72,10 +72,17 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   entered with, so an edit or a check-in at another lot no longer changes the
   price, the capacity or the past reports of this one. An admin correction in
   the session's own lot still applies to the open session, never to closed
-  ones. Existing sessions are filled in on upgrade; the migration locks
-  `parking_sessions` while it runs (about 7 s with 200k sessions).
+  ones. Existing sessions are filled in on upgrade, and a parked car never
+  moves to a category without a tariff; the migration locks
+  `parking_sessions` while it runs (about 8 s with 200k sessions).
 - **Late reservations keep their place** (`0178`): walk-ins and price rules now
-  count a hold until the end of its grace window, like the booking page.
+  count a hold until the end of its grace window, like the booking page. The
+  home capacity, the occupancy and the space board count it too, so no screen
+  offers a place that check-in rejects.
+- **Check-out dialog with an online payment**: a discount above what is left to
+  collect is explained before sending it, and a lost ticket shows what the desk
+  really collects (the fee less the online payment, nothing inside the exit
+  window) with the right change.
 - **Online payment charges the desk amount** (`0179`): price rules, merchant
   benefits and rewards are included, so a fully validated stay is no longer
   charged online. A merchant that validates after an online payment is billed

@@ -180,6 +180,14 @@ WHEN an operator closes a session whose `online_paid_amount` is greater than zer
 - **WHEN** an admin discounts 5000 on a 10000 stay with 6000 paid online after the window
 - **THEN** the system raises `InvalidDiscountError`; a 4000 discount closes it with `amount_charged = 6000`
 
+#### Scenario: The dialog explains the discount limit
+- **WHEN** the operator types a discount above the balance of the preview
+- **THEN** the dialog names the amount left to collect, keeps the balance unchanged and does not send the check-out
+
+#### Scenario: Lost ticket after an online payment
+- **WHEN** the lost-ticket amount is 20000 and 6000 were paid online outside the window
+- **THEN** the preview answers `lost_ticket_due = 14000`, the dialog collects 14000 and computes the change on it; inside the window both are 0
+
 #### Scenario: Offline replay uses the captured exit time
 - **WHEN** a queued check-out is replayed with a `client_exit_time` inside the window
 - **THEN** the grace rule is evaluated at that exit time, not at the replay time
