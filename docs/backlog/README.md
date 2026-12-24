@@ -154,7 +154,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-05](ARC-05-merchant-idempotency-to-cubit.md) | Move merchant idempotency slot into the cubit | flutter | M | ARC-04 | done |
 | [ARC-06](ARC-06-extra-lints.md) | Enable `discarded_futures`, `cancel_subscriptions`, `close_sinks` | lint | M | none | done |
 | [ARC-07](ARC-07-layer-rules-test.md) | Layer-rule test (no infra imports / serviceLocator in UI) | test | M | ARC-01..03 | done |
-| [ARC-14](ARC-14-assistant-cancel-and-pass-refresh.md) | Assistant `cancel()` is a no-op; pass refresh loses order and filter | flutter | S | none | todo |
+| [ARC-14](ARC-14-assistant-cancel-and-pass-refresh.md) | Assistant `cancel()` is a no-op; pass refresh loses order and filter | flutter | S | none | done |
 | [ARC-10](ARC-10-settings-page-split.md) | Split `settings_page.dart` | flutter | L | none | todo |
 | [ARC-11](ARC-11-long-build-methods.md) | Shorten the 5 long build methods in home | flutter | M | none | done |
 | [ARC-13](ARC-13-check-in-form-controller.md) | `CheckInFormController` | flutter | M | none | todo |
