@@ -130,6 +130,8 @@ operational assumption changes.
    `/auth/v1/health`, `/rest/v1/`, `/storage/v1/health`.
 6. Smoke: login → check-in → check-out → receipt → shift close → reports →
    `/policies` → `/about`; verify `/diagnostics` has no new alerts.
+   With online payments on, run `docs/backlog/OPS-04-smoke-wompi-sandbox.md`
+   in the Wompi sandbox first.
 7. Keep the previous image/APK for rollback; restore uses
    `RESTORE_CONFIRM=yes sh supabase/restore.sh <dir>`.
 8. Tag the build once the smoke passes.

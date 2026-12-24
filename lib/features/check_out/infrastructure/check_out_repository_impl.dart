@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import '../../../core/error/failure.dart';
 import '../../../core/pagination/paged_result.dart';
-import '../../../core/lot/lot_session.dart';
-import '../../../core/sync/client_ref.dart';
 import '../../../core/sync/pending_mutation.dart';
+import '../../../core/sync/queued_attempt.dart';
 import '../../../core/sync/sync_outbox.dart';
+import '../../../core/sync/write_attempt.dart';
 import '../domain/entities/capacity_snapshot.dart';
 import '../domain/entities/check_out_preview.dart';
 import '../domain/entities/check_out_receipt.dart';
@@ -25,11 +25,10 @@ import 'check_out_remote_data_source.dart';
 /// the operator actually acted, not whenever the device reconnects (see
 /// `design.md`). The immediate result is a pending receipt with no amount.
 class CheckOutRepositoryImpl implements CheckOutRepository {
-  CheckOutRepositoryImpl(this._remote, this._outbox, this._lots);
+  CheckOutRepositoryImpl(this._remote, this._outbox);
 
   final CheckOutRemoteDataSource _remote;
   final SyncOutbox _outbox;
-  final LotSession _lots;
 
   @override
   Future<PagedResult<OpenSession>> listOpenSessions({
@@ -67,6 +66,7 @@ class CheckOutRepositoryImpl implements CheckOutRepository {
   @override
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -77,10 +77,28 @@ class CheckOutRepositoryImpl implements CheckOutRepository {
     String? plate,
     DateTime? entryTime,
   }) async {
+    final exitTime = DateTime.now().toUtc();
+    final business = <String, Object?>{
+      'lot_id': attempt.lotId,
+      'payment_method': paymentMethod,
+      'discount_amount': discountAmount,
+      'discount_reason': discountReason,
+      'card_type': cardType,
+      'cash_received': cashReceived,
+      'lost_ticket': lostTicket ? true : null,
+      'lost_ticket_reason': lostTicket ? lostTicketReason : null,
+    };
+    // Already queued (maybe from a page that is gone): the entry owns the key.
+    final queuedRef = await _outbox.queuedRefOf(
+      QueuedAttemptQuery(
+        entity: MutationEntity.checkOut,
+        entityId: sessionId,
+        business: business,
+      ),
+    );
     // Same key for the online attempt and any queued replay: a response lost
     // after the server committed must not become a dead letter on retry.
-    final clientRef = newClientRef();
-    final exitTime = DateTime.now().toUtc();
+    final clientRef = queuedRef ?? attempt.clientRef;
     try {
       return await _remote.checkOut(
         sessionId,
@@ -92,64 +110,17 @@ class CheckOutRepositoryImpl implements CheckOutRepository {
         lostTicketReason: lostTicketReason,
         cardType: cardType,
         cashReceived: cashReceived,
+        lotId: attempt.lotId,
       );
     } on NetworkFailure {
-      return _queueCheckOut(
-        sessionId,
-        clientRef: clientRef,
-        exitTime: exitTime,
-        paymentMethod: paymentMethod,
-        discountAmount: discountAmount,
-        discountReason: discountReason,
-        lostTicket: lostTicket,
-        lostTicketReason: lostTicketReason,
-        cardType: cardType,
-        cashReceived: cashReceived,
-        plate: plate,
-        entryTime: entryTime,
-      );
+      if (queuedRef == null) {
+        await _enqueue(
+          sessionId,
+          exitTime: exitTime,
+          payload: {...business, 'client_ref': clientRef},
+        );
+      }
     }
-  }
-
-  /// Queues the attempt time captured BEFORE the first request (never at
-  /// replay) plus the `client_ref` used by that attempt, which becomes the
-  /// `Idempotency-Key` of every replay.
-  Future<CheckOutReceipt> _queueCheckOut(
-    int sessionId, {
-    required String clientRef,
-    required DateTime exitTime,
-    required String paymentMethod,
-    required int discountAmount,
-    required String? discountReason,
-    required bool lostTicket,
-    required String? lostTicketReason,
-    required String? cardType,
-    required int? cashReceived,
-    required String? plate,
-    required DateTime? entryTime,
-  }) async {
-    await _outbox.enqueue(
-      PendingMutation(
-        entityType: MutationEntity.checkOut,
-        operation: MutationOperation.close,
-        entityId: sessionId,
-        payloadJson: jsonEncode({
-          'client_exit_time': exitTime.toIso8601String(),
-          'client_ref': clientRef,
-          'lot_id': ?_lots.activeLotId,
-          'payment_method': paymentMethod,
-          'discount_amount': discountAmount,
-          'discount_reason': ?discountReason,
-          'card_type': ?cardType,
-          'cash_received': ?cashReceived,
-          if (lostTicket) ...{
-            'lost_ticket': true,
-            'lost_ticket_reason': ?lostTicketReason,
-          },
-        }),
-        enqueuedAt: exitTime,
-      ),
-    );
     // The amount stays unknown (billing is backend-only), but the plate and
     // entry time come from the open session so the summary/print is not
     // blank; legacy callers without them fall back to placeholders.
@@ -169,4 +140,24 @@ class CheckOutRepositoryImpl implements CheckOutRepository {
       pendingSync: true,
     );
   }
+
+  /// Queues the attempt time captured BEFORE the first request (never at
+  /// replay) plus the `client_ref` used by that attempt, which becomes the
+  /// `Idempotency-Key` of every replay. Absent fields are left out.
+  Future<void> _enqueue(
+    int sessionId, {
+    required DateTime exitTime,
+    required Map<String, Object?> payload,
+  }) => _outbox.enqueue(
+    PendingMutation(
+      entityType: MutationEntity.checkOut,
+      operation: MutationOperation.close,
+      entityId: sessionId,
+      payloadJson: jsonEncode({
+        'client_exit_time': exitTime.toIso8601String(),
+        for (final MapEntry(:key, :value) in payload.entries) key: ?value,
+      }),
+      enqueuedAt: exitTime,
+    ),
+  );
 }

@@ -91,6 +91,12 @@ class SupabaseReportAssistantRemoteDataSource
       if (message is String && RegExp(r'^[A-Za-z]+Error$').hasMatch(message)) {
         return ValidationFailure(message, message);
       }
+      if (status == 401) {
+        final mapped = mapSupabaseError(error);
+        if (mapped.code == 'InvalidTokenError') {
+          return mapped;
+        }
+      }
       return status == null
           ? const NetworkFailure('offline')
           : ServerFailure('AI request failed', 'AiUpstreamError');

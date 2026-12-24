@@ -9,7 +9,9 @@ import '../../../core/state/resilient_cubit.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/sync/attempt_key.dart';
 import '../../../core/sync/client_ref.dart';
+import '../../../core/sync/write_attempt.dart';
 import '../../invoicing/application/fiscal_config_loader.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../loyalty/domain/entities/loyalty_choice.dart';
 import '../../merchants/domain/entities/merchant.dart';
@@ -17,6 +19,7 @@ import '../domain/entities/check_out_preview.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../domain/entities/open_session.dart';
 import 'best_effort.dart';
+import 'check_out_attempt.dart';
 import 'check_out_cubit.dart';
 import 'check_out_follow_up.dart';
 import 'check_out_preferences.dart';
@@ -34,17 +37,21 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     required this._sessions,
     required this._desk,
     required this._followUp,
+    required this._activeLot,
     this._fiscalConfig,
     this._preferences,
     this._isOnline = _alwaysOnline,
     String Function() newKey = newClientRef,
+    String Function() newPaymentKey = newClientRef,
   }) : _photosKey = AttemptKey(newKey),
        _merchantKey = AttemptKey(newKey),
+       _paymentKeys = AttemptKeys(newKey: newPaymentKey),
        super(const CheckOutFlowIdle());
 
   final CheckOutCubit _sessions;
   final DeskOptionsService _desk;
   final CheckOutFollowUp _followUp;
+  final int? Function() _activeLot;
   final FiscalConfigLoader? _fiscalConfig;
   final CheckOutPreferences? _preferences;
   final bool Function() _isOnline;
@@ -57,6 +64,13 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   /// lost response never validates twice, and a success, a revoke or a cancel
   /// ends the attempt so a later one is not answered with a stale replay.
   final AttemptKey _merchantKey;
+
+  /// Idempotency keys of the charges without a known outcome. A key is only
+  /// released by a receipt: a session closes once, so the server can answer it
+  /// with nothing but the receipt of that same charge. A rejection keeps it,
+  /// because "already closed" may be the first call still being committed. Once
+  /// a charge is queued, the outbox entry holds its key.
+  final AttemptKeys _paymentKeys;
 
   /// Receipts completed while the next car is being charged; they wait for
   /// that settlement instead of interrupting it.
@@ -106,7 +120,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     final session = ready.session;
     emit(CheckOutFlowPaying(session.id));
     final photos = _photosOf(choice, session.id);
-    switch (await _charge(session, choice)) {
+    switch (await _charge(ready, choice)) {
       case SubmissionSucceeded<CheckOutReceipt>(:final result):
         _confirmPaid(result, choice.method);
         await _finish(result, ready: ready, choice: choice, photos: photos);
@@ -118,6 +132,14 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
         _deliverFinished();
     }
   }
+
+  /// Sends the document of a paid session again, with the same customer data.
+  Future<FiscalOutcome> retryFiscal(FiscalRequest request) async =>
+      await _followUp.issueFiscal?.retry(
+        request,
+        onUnexpected: reportUnexpected,
+      ) ??
+      const FiscalNotApplicable();
 
   /// Adds an agreement to the open settlement and returns its new preview.
   Future<CheckOutPreview> applyMerchant(int merchantId) =>
@@ -145,6 +167,8 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   );
 
   Future<void> _prepare(OpenSession session) async {
+    // The settlement belongs to the lot it was opened in.
+    final lotId = _activeLot();
     emit(CheckOutFlowLoading(sessionId: session.id));
     final preview = await bestEffort(() => _sessions.preview(session.id));
     final merchants = await bestEffort(_desk.activeMerchants);
@@ -152,6 +176,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     emit(
       CheckOutFlowReady(
         session: session,
+        lotId: lotId,
         initialMethod: _initialMethod(preview),
         online: _isOnline(),
         preview: preview,
@@ -180,18 +205,36 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
       ? null
       : (files: choice.exitPhotos, clientRef: _photosKey.keyFor('$sessionId'));
 
-  Future<Submission?> _charge(OpenSession session, CheckoutChoice choice) =>
-      _sessions.checkOut(
-        session.id,
-        session: session,
-        paymentMethod: choice.method.wire,
-        discountAmount: choice.discountAmount,
-        discountReason: choice.discountReason,
-        lostTicket: choice.lostTicket,
-        lostTicketReason: choice.lostTicketReason,
-        cardType: choice.cardType?.wire,
-        cashReceived: choice.cashReceived,
-      );
+  Future<Submission?> _charge(
+    CheckOutFlowReady ready,
+    CheckoutChoice choice,
+  ) async {
+    final session = ready.session;
+    final lotId = ready.lotId;
+    final attempt = checkOutAttemptOf((
+      sessionId: session.id,
+      lotId: lotId,
+    ), choice);
+    final outcome = await _sessions.checkOut(
+      session.id,
+      attempt: WriteAttempt(
+        clientRef: _paymentKeys.keyFor(attempt),
+        lotId: lotId,
+      ),
+      session: session,
+      paymentMethod: choice.method.wire,
+      discountAmount: choice.discountAmount,
+      discountReason: choice.discountReason,
+      lostTicket: choice.lostTicket,
+      lostTicketReason: choice.lostTicketReason,
+      cardType: choice.cardType?.wire,
+      cashReceived: choice.cashReceived,
+    );
+    if (outcome is SubmissionSucceeded) {
+      _paymentKeys.release(attempt);
+    }
+    return outcome;
+  }
 
   void _confirmPaid(CheckOutReceipt receipt, PaymentMethod method) {
     _photosKey.clear();
@@ -212,6 +255,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
       photos: photos,
       fiscal: ready.fiscal,
       customer: choice.fiscalCustomer,
+      onUnexpected: reportUnexpected,
     );
     _finished.add(outcome);
     _deliverFinished();

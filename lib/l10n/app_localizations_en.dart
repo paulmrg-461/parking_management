@@ -478,6 +478,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A lost ticket cannot be paid with a monthly pass; choose another payment method';
 
   @override
+  String get errorInvalidEntryTime =>
+      'The entry time is too old or in the future; check the date and time of the device and register the entry again';
+
+  @override
   String get errorStaleExitTime =>
       'This exit was recorded offline more than 12 hours ago and cannot be synced; record it again';
 
@@ -3027,6 +3031,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discountAmount => 'Discount';
+
+  @override
+  String discountAboveDue(String amount) {
+    return 'The discount is above what is left to collect at the desk ($amount)';
+  }
 
   @override
   String get discountReason => 'Discount reason';
@@ -5672,6 +5681,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fiscalInvalidCustomer => 'Check the customer details';
 
   @override
+  String get fiscalNotIssuedTitle =>
+      'The payment is saved. The electronic invoice was not issued.';
+
+  @override
+  String get fiscalUnconfirmedTitle =>
+      'The payment is saved. We could not confirm whether the electronic invoice was issued.';
+
+  @override
+  String get fiscalQueuedTitle =>
+      'The payment is saved on this device. The electronic invoice was not issued.';
+
+  @override
+  String fiscalCustomerIgnoredTitle(String number) {
+    return 'The payment is saved. Document $number was issued without the customer\'s data.';
+  }
+
+  @override
+  String get fiscalRetryAction => 'Retry invoice';
+
+  @override
+  String get fiscalRetrying => 'Sending the electronic invoice again…';
+
+  @override
+  String get fiscalRetrySafe =>
+      'You can retry here with the same data: it never creates two documents.';
+
+  @override
+  String get fiscalLaterSession =>
+      'You can also issue it later: search the plate in History and tap \"Issue electronic invoice\".';
+
+  @override
+  String get fiscalLaterQueued =>
+      'Once the payment syncs, search the plate in History and tap \"Issue electronic invoice\".';
+
+  @override
+  String get fiscalLaterPass =>
+      'If you close this notice, the app can no longer issue it for this payment.';
+
+  @override
+  String get fiscalServerPos =>
+      'About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on it cannot be issued with the customer\'s data.';
+
+  @override
+  String get fiscalServerPosOnly =>
+      'If you do not issue it, the system creates the POS document about 10 minutes after the payment.';
+
+  @override
+  String get fiscalIgnoredSession =>
+      'This payment already had that document. Ask an administrator for a credit note in Invoicing; then search the plate in History and tap \"Issue electronic invoice\".';
+
+  @override
+  String get fiscalIgnoredPass =>
+      'This payment already had that document. Tell an administrator and give them the customer\'s data.';
+
+  @override
+  String fiscalCustomerData(String data) {
+    return 'Customer data: $data';
+  }
+
+  @override
+  String get fiscalPassNoticeTitle => 'Monthly pass invoice';
+
+  @override
   String get receiptFiscalPending => 'Electronic document in process';
 
   @override
@@ -5798,6 +5870,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantThinking => 'Checking your reports…';
+
+  @override
+  String get assistantStop => 'Stop answer';
+
+  @override
+  String get assistantStopped => 'You stopped this answer.';
 
   @override
   String assistantToolRunning(String report) {
@@ -7011,6 +7089,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsBookingCaptchaBlocked =>
       'The captcha is on, but this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY). Customers may be unable to book online: turn it off or ask for the key to be configured.';
+
+  @override
+  String get settingsBookingSecretMissing =>
+      'It cannot be turned on: the server has no Turnstile secret key (TURNSTILE_SECRET_KEY), so it would refuse every web booking of this site. Ask for it to be configured and open Settings again.';
+
+  @override
+  String get settingsBookingSecretBlocked =>
+      'The captcha is on, but the server has no Turnstile secret key (TURNSTILE_SECRET_KEY) and refuses every web booking of this site. Turn it off or ask for the key to be configured.';
 
   @override
   String get settingsBookingLimit => 'Web bookings per hour';

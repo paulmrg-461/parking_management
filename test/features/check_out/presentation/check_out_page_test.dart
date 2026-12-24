@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/app/di/injection.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
@@ -40,6 +41,11 @@ import 'package:parking_management/features/damage_comparison/application/attach
 import 'package:parking_management/features/damage_comparison/domain/repositories/exit_evidence_repository.dart';
 import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
 import 'package:parking_management/features/evidence/presentation/session_evidence_sheet.dart';
+import 'package:parking_management/features/receipt_printing/domain/ports/receipt_printer.dart';
+import 'package:parking_management/features/receipt_printing/domain/entities/bluetooth_printer.dart';
+import 'package:parking_management/features/receipt_printing/application/receipt_printing.dart';
+import 'package:parking_management/core/receipt/receipt_labels.dart';
+import 'package:parking_management/core/receipt/receipt_data.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
 import 'package:parking_management/features/invoicing/application/fiscal_config_loader.dart';
 import 'package:parking_management/features/invoicing/domain/repositories/invoicing_repository.dart';
@@ -205,6 +211,7 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   @override
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -232,6 +239,28 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   }
 }
 
+class _FakePrinter implements ReceiptPrinter {
+  final printed = <ReceiptData>[];
+
+  @override
+  Future<void> printPdf(ReceiptData data, ReceiptLabels labels) async =>
+      printed.add(data);
+}
+
+class _NoBluetooth extends Fake implements BluetoothPrinterScanner {
+  @override
+  Stream<List<BluetoothPrinter>> get results => const Stream.empty();
+
+  @override
+  Stream<bool> get isScanning => const Stream.empty();
+
+  @override
+  Future<void> startScan() async {}
+
+  @override
+  Future<void> stopScan() async {}
+}
+
 T? _registered<T extends Object>() =>
     serviceLocator.isRegistered<T>() ? serviceLocator<T>() : null;
 
@@ -245,6 +274,7 @@ CheckOutFlowCubit _flowFor(
   return CheckOutFlowCubit(
     sessions: sessions,
     desk: desk,
+    activeLot: () => 1,
     followUp: CheckOutFollowUp(
       desk: desk,
       attachEvidence: _registered<AttachExitEvidence>(),
@@ -278,6 +308,7 @@ void main() {
     bool offline = false,
     bool receiptPending = false,
     PlateImageCapture? capture,
+    ReceiptPrinting? printing,
   }) async {
     repository = _FakeCheckOutRepository()
       ..receiptPending = receiptPending
@@ -338,6 +369,7 @@ void main() {
             scanPlate: initialScan,
             scanQr: scanQr,
             capture: capture,
+            receiptPrinting: printing,
             onOpenEvidence: evidence == null
                 ? null
                 : (context, sessionId, plate) => showSessionEvidence(
@@ -1086,6 +1118,125 @@ void main() {
       expect(invoicing.issueCalls, 1);
       expect(find.text('SETP7'), findsNothing);
       expect(find.text('Ver recibo'), findsOneWidget);
+      // On request and without customer data no document was due.
+      expect(find.byKey(const Key('fiscal_retry')), findsNothing);
+    });
+
+    group('that failed with customer data', () {
+      late FakeInvoicingRepository invoicing;
+      late _FakePrinter printer;
+
+      Future<void> charge(WidgetTester tester, {bool queued = false}) async {
+        // Tall enough for the settlement with the customer form open.
+        tester.view
+          ..physicalSize = const Size(900, 1800)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        invoicing = FakeInvoicingRepository()
+          ..issued = sampleInvoice
+          ..writeError = const NetworkFailure('timeout');
+        printer = _FakePrinter();
+        serviceLocator
+          ..registerSingleton<InvoicingRepository>(invoicing)
+          ..registerSingleton<IssueFiscalDocument>(
+            IssueFiscalDocument(invoicing),
+          );
+        addTearDown(serviceLocator.reset);
+        await pumpPage(
+          tester,
+          receiptPending: queued,
+          printing: ReceiptPrinting(printer: printer, scanner: _NoBluetooth()),
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Cobrar').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fiscal_customer_toggle')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('fiscal_doc_number')),
+          '12345',
+        );
+        await tester.enterText(find.byKey(const Key('fiscal_name')), 'Ana');
+        await tester.pumpAndSettle();
+        await tester.tap(_confirm);
+        await tester.pumpAndSettle();
+      }
+
+      final retry = find.byKey(const Key('fiscal_retry'));
+
+      Future<void> printPdf(WidgetTester tester) async {
+        await tester.tap(find.text('Imprimir'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Impresora del sistema (PDF)'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('Success: a retry puts the number on the receipt', (
+        tester,
+      ) async {
+        await charge(tester);
+        expect(find.textContaining('El cobro está guardado'), findsOneWidget);
+        expect(find.textContaining('CC 12345 · Ana'), findsOneWidget);
+
+        invoicing.writeError = null;
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Documento creado: FE8'), findsOneWidget);
+        expect(invoicing.issueCalls, 2);
+        expect(invoicing.lastCustomer?.documentNumber, '12345');
+
+        await tester.tap(find.text('Ver recibo'));
+        await tester.pumpAndSettle();
+        expect(find.text('FE8'), findsOneWidget);
+      });
+
+      testWidgets('Success: the full receipt keeps the notice and its retry', (
+        tester,
+      ) async {
+        await charge(tester);
+        await tester.tap(find.text('Ver recibo'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('El cobro está guardado'), findsOneWidget);
+
+        invoicing.writeError = null;
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+
+        expect(find.text('FE8'), findsOneWidget);
+      });
+
+      testWidgets('Security: printing keeps the notice out of the paper', (
+        tester,
+      ) async {
+        await charge(tester);
+        await printPdf(tester);
+
+        expect(printer.printed.single.fiscalNumber, isNull);
+        expect(printer.printed.single.fiscalPending, isFalse);
+
+        // Back on screen: the typed data is not lost by printing.
+        invoicing.writeError = null;
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        await printPdf(tester);
+
+        expect(printer.printed.last.fiscalNumber, 'FE8');
+      });
+
+      testWidgets('Failure: a queued charge explains what to do later', (
+        tester,
+      ) async {
+        await charge(tester, queued: true);
+
+        expect(
+          find.textContaining('Cuando el cobro se sincronice'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('CC 12345 · Ana'), findsOneWidget);
+        expect(retry, findsNothing);
+        expect(invoicing.issueCalls, 0);
+      });
     });
   });
 

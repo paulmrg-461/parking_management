@@ -12,6 +12,7 @@ class AssistantTurn extends Equatable {
     this.failure,
     this.tools = const [],
     this.isRunning = false,
+    this.isStopped = false,
   });
 
   final int id;
@@ -21,12 +22,17 @@ class AssistantTurn extends Equatable {
   final List<ToolProgress> tools;
   final bool isRunning;
 
-  /// [failure] belongs to one attempt: it is dropped unless it is given.
+  /// The user stopped the attempt before its answer.
+  final bool isStopped;
+
+  /// [failure] and [isStopped] belong to one attempt: they are dropped unless
+  /// they are given.
   AssistantTurn copyWith({
     AssistantAnswer? answer,
     Failure? failure,
     List<ToolProgress>? tools,
     bool? isRunning,
+    bool isStopped = false,
   }) => AssistantTurn(
     id: id,
     question: question,
@@ -34,8 +40,17 @@ class AssistantTurn extends Equatable {
     failure: failure,
     tools: tools ?? this.tools,
     isRunning: isRunning ?? this.isRunning,
+    isStopped: isStopped,
   );
 
   @override
-  List<Object?> get props => [id, question, answer, failure, tools, isRunning];
+  List<Object?> get props => [
+    id,
+    question,
+    answer,
+    failure,
+    tools,
+    isRunning,
+    isStopped,
+  ];
 }

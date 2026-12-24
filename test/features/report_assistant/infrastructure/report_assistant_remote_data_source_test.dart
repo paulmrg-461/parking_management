@@ -127,6 +127,26 @@ void main() {
     );
   });
 
+  test('Security: asking with a token the router rejects is expired', () async {
+    final remote = SupabaseReportAssistantRemoteDataSource(
+      (name, body, {headers}) async => throw const FunctionException(
+        status: 401,
+        details: {'code': 'UNAUTHORIZED_LEGACY_JWT', 'message': 'Invalid JWT'},
+      ),
+    );
+
+    await expectLater(
+      remote.ask(const AssistantQuestion(text: 'q'), const []).toList(),
+      throwsA(
+        isA<AuthenticationFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'InvalidTokenError',
+        ),
+      ),
+    );
+  });
+
   test('a socket error becomes a NetworkFailure', () async {
     final remote = SupabaseReportAssistantRemoteDataSource((
       name,

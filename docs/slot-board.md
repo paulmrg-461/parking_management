@@ -122,7 +122,7 @@ slot_board() returns jsonb
 -- { car_capacity, moto_capacity, car_out_of_service, moto_out_of_service,
 --   sessions: [{session_id, plate, entry_time, left_keys, photo_count,
 --               has_pass, group: car|moto|heavy}],
---   holds:    [{plate, reserved_until, group}] }
+--   holds:    [{plate, reserved_until, group}] }  (until their grace ends)
 
 usable_capacity(capacity, out_of_service) returns integer
 -- configured minus out of service; `0` capacity (no limit) stays `0`

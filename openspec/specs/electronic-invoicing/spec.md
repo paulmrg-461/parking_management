@@ -145,11 +145,15 @@ The system SHALL reject any change to the type, number, prefix, lot, source, amo
 - **THEN** the system raises `FiscalDocumentImmutableError`
 
 ### Requirement: Credit notes correct accepted documents
-WHEN a lot admin calls `request_credit_note` with a reason of 3 to 200 characters for an accepted, non-voided document without a live credit note, THE SYSTEM SHALL create a `credit_note` document with its own number, the same amounts and customer, and a reference to the original. WHEN the credit note is accepted, THE SYSTEM SHALL mark the original voided and SHALL allow a new document for the same source. IF the original is not accepted, THEN the system SHALL raise `FiscalDocumentNotAcceptedError`. IF a live credit note exists, THEN the system SHALL raise `FiscalDocumentAlreadyCreditedError`.
+WHEN a lot admin calls `request_credit_note` with a reason of 3 to 200 characters for an accepted, non-voided document without a live credit note, THE SYSTEM SHALL create a `credit_note` document with its own number, the same amounts and customer, and a reference to the original. WHEN the credit note is accepted, THE SYSTEM SHALL mark the original voided and SHALL allow a person to issue a new document for the same source with `issue_fiscal_document`. The scheduled issuance SHALL NOT issue for a source that ever had a `pos` or `invoice` document. IF the original is not accepted, THEN the system SHALL raise `FiscalDocumentNotAcceptedError`. IF a live credit note exists, THEN the system SHALL raise `FiscalDocumentAlreadyCreditedError`.
 
 #### Scenario: Credit and reissue
 - **WHEN** an admin credits an accepted invoice and the credit note is accepted
 - **THEN** the original is voided and an `invoice` with the correct customer can be issued for the same session
+
+#### Scenario: The schedule does not reissue
+- **WHEN** a credit note voided a document and the scheduled issuance runs in `always` mode
+- **THEN** no new document is created for that source
 
 #### Scenario: Pending original
 - **WHEN** an admin requests a credit note for a pending document
@@ -198,7 +202,7 @@ The system SHALL let only lot admins list fiscal documents, settings and resolut
 - **THEN** the screen shows the empty state with a call to action to configure a resolution
 
 ### Requirement: Scheduled issuance for always mode
-WHILE a lot is in `always` mode with an active resolution, THE SYSTEM SHALL issue a `pos` document through `enqueue_pending_fiscal_documents` for every paid session and paid pass charge that has no live document 10 minutes after it was closed or paid and that happened after invoicing started. The job SHALL skip lots without an active resolution and SHALL NOT use another lot's settings.
+WHILE a lot is in `always` mode with an active resolution, THE SYSTEM SHALL issue a `pos` document through `enqueue_pending_fiscal_documents` for every paid session and paid pass charge that has no `pos` or `invoice` document, live or voided, 10 minutes after it was closed or paid and that happened after invoicing started. The job SHALL skip lots without an active resolution and SHALL NOT use another lot's settings.
 
 #### Scenario: Offline check-out
 - **WHEN** an offline check-out replays and 10 minutes pass

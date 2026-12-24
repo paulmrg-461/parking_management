@@ -112,10 +112,7 @@ class HistorySessionTile extends StatelessWidget {
     await openWhatsapp(context, url);
   }
 
-  void _showQueued(
-    BuildContext context,
-    HistoryActionResult<void> result,
-  ) {
+  void _showQueued(BuildContext context, HistoryActionResult<void> result) {
     switch (result) {
       case HistoryResultOk():
         showInfoSnack(context, context.l10n.whatsappQueued);
@@ -169,11 +166,8 @@ class HistorySessionTile extends StatelessWidget {
     await showReceiptSummary(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(
-        context,
-        data,
-        printing: receiptPrinting,
-      ),
+      onPrint: () =>
+          showReceiptPrintSheet(context, data, printing: receiptPrinting),
     );
   }
 
@@ -196,18 +190,26 @@ class HistorySessionTile extends StatelessWidget {
         }
         config = value;
     }
-    final customer = await showFiscalCustomerDialog(context, config: config);
-    if (!context.mounted) {
+    final choice = await showFiscalCustomerDialog(context, config: config);
+    if (choice == null || !context.mounted) {
       return;
     }
     final result = await cubit.issueFiscalDocument(
       session.id,
-      customer: customer,
+      customer: choice.customer,
     );
     if (!context.mounted) {
       return;
     }
     switch (result) {
+      case HistoryResultOk(:final value)
+          when choice.customer != null &&
+              value.docType != FiscalDocType.invoice:
+        // The sale already had a POS document and the server kept it.
+        showErrorSnack(
+          context,
+          context.l10n.fiscalCustomerIgnoredTitle(value.fullNumber),
+        );
       case HistoryResultOk(:final value):
         showInfoSnack(context, context.l10n.invoicingIssued(value.fullNumber));
       case HistoryResultFailure(:final failure):
@@ -293,7 +295,8 @@ class HistorySessionTile extends StatelessWidget {
   /// fit beside the date and chips on a phone.
   Widget _actions(BuildContext context) {
     final l10n = context.l10n;
-    final canInvoice = !session.isOpen && context.read<VehicleHistoryCubit>().canInvoice;
+    final canInvoice =
+        !session.isOpen && context.read<VehicleHistoryCubit>().canInvoice;
     final actions = [
       if (!session.isOpen && session.ticketNumber != null)
         AppIconButton(

@@ -17,14 +17,19 @@ void main() {
   Future<BookingProtectionCubit> loaded({
     BookingProtection stored = _off,
     bool configured = true,
+    CaptchaServer server = CaptchaServer.unknown,
+    Completer<void>? serverGate,
   }) async {
-    repository = FakeBookingProtectionRepository(stored);
+    repository = FakeBookingProtectionRepository(stored)
+      ..server = server
+      ..serverGate = serverGate;
     final cubit = BookingProtectionCubit(
       repository,
       captchaConfigured: configured,
     );
     addTearDown(cubit.close);
     await cubit.load();
+    await pumpEventQueue();
     return cubit;
   }
 
@@ -203,5 +208,102 @@ void main() {
 
     final submission = stateOf(cubit).submission as SubmissionFailed;
     expect(submission.failure?.code, 'AdminRequiredError');
+  });
+
+  group('captcha secret of the server', () {
+    test('Success: a ready server is reported and can be required', () async {
+      final cubit = await loaded(server: CaptchaServer.ready);
+
+      cubit.editCaptcha(true);
+      expect(stateOf(cubit).server, CaptchaServer.ready);
+      await cubit.save();
+
+      expect(repository.saves.single.captcha, isTrue);
+      expect(stateOf(cubit).server, CaptchaServer.ready);
+    });
+
+    test('Success: the form does not wait for the answer', () async {
+      final gate = Completer<void>();
+      final cubit = await loaded(
+        server: CaptchaServer.missing,
+        serverGate: gate,
+      );
+      expect(stateOf(cubit).server, CaptchaServer.unknown);
+
+      gate.complete();
+      await pumpEventQueue();
+      expect(stateOf(cubit).server, CaptchaServer.missing);
+    });
+
+    test('Failure: an unknown server can still be required', () async {
+      final cubit = await loaded();
+
+      cubit.editCaptcha(true);
+
+      expect(stateOf(cubit).captcha, isTrue);
+    });
+
+    test('Security: without the secret it cannot be enabled', () async {
+      final cubit = await loaded(server: CaptchaServer.missing);
+
+      cubit.editCaptcha(true);
+      await cubit.save();
+
+      expect(stateOf(cubit).captcha, isFalse);
+      expect(repository.saves, isEmpty);
+    });
+
+    test('Security: without the secret it can be turned off', () async {
+      final cubit = await loaded(stored: _on, server: CaptchaServer.missing);
+
+      cubit.editCaptcha(false);
+      await cubit.save();
+
+      expect(repository.saves.single.captcha, isFalse);
+      cubit.editCaptcha(true);
+      expect(stateOf(cubit).captcha, isFalse, reason: 'cannot be re-enabled');
+    });
+
+    test(
+      'Security: a late "missing" undoes the switch, not the ceiling',
+      () async {
+        final gate = Completer<void>();
+        final cubit = await loaded(
+          server: CaptchaServer.missing,
+          serverGate: gate,
+        );
+        cubit
+          ..editCaptcha(true)
+          ..editLimit('45');
+
+        gate.complete();
+        await pumpEventQueue();
+
+        expect(stateOf(cubit).captcha, isFalse);
+        expect(stateOf(cubit).limitInput, '45');
+      },
+    );
+
+    test('Failure: an answer during a save keeps the save running', () async {
+      final gate = Completer<void>();
+      final cubit = await loaded(
+        server: CaptchaServer.missing,
+        serverGate: gate,
+      );
+      repository
+        ..saveGate = Completer<void>()
+        ..saveError = const NetworkFailure('offline');
+      cubit.editCaptcha(true);
+      final saving = cubit.save();
+      gate.complete();
+      await pumpEventQueue();
+      expect(stateOf(cubit).submission, isA<SubmissionInProgress>());
+
+      repository.saveGate!.complete();
+      await saving;
+      expect(stateOf(cubit).submission, isA<SubmissionFailed>());
+      expect(stateOf(cubit).server, CaptchaServer.missing);
+      expect(stateOf(cubit).captcha, isFalse);
+    });
   });
 }

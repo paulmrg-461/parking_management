@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/lot/lot_context.dart';
 import 'package:parking_management/core/lot/lot_session.dart';
+import 'package:parking_management/core/widgets/error_banner.dart';
 import 'package:parking_management/core/widgets/skeleton.dart';
 import 'package:parking_management/features/auth/application/auth_cubit.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
@@ -32,6 +33,7 @@ const _captcha = Key('settings_booking_captcha');
 const _limit = Key('settings_booking_limit');
 const _save = Key('settings_booking_save');
 const _missingKey = Key('settings_booking_missing_key');
+const _missingSecret = Key('settings_booking_missing_secret');
 
 Future<void> _pump(
   WidgetTester tester,
@@ -162,6 +164,74 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(repository.stored?.captcha, isFalse);
   });
+
+  testWidgets('Success: a server with the secret needs no confirmation', (
+    tester,
+  ) async {
+    final repository = FakeBookingProtectionRepository()
+      ..server = CaptchaServer.ready;
+    await _pump(tester, repository);
+
+    await tester.tap(find.byKey(_captcha));
+    await tester.pump();
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repository.stored?.captcha, isTrue);
+  });
+
+  testWidgets('Security: a server without the secret blocks it and says why', (
+    tester,
+  ) async {
+    final repository = FakeBookingProtectionRepository()
+      ..server = CaptchaServer.missing;
+    await _pump(tester, repository);
+
+    expect(_switch(tester).onChanged, isNull);
+    expect(find.byKey(_missingSecret), findsOneWidget);
+    expect(find.textContaining('TURNSTILE_SECRET_KEY'), findsOneWidget);
+  });
+
+  testWidgets('Security: a captcha the server cannot check can be turned off', (
+    tester,
+  ) async {
+    final repository = FakeBookingProtectionRepository(
+      const BookingProtection(lotId: 1, captcha: true, hourlyLimit: 20),
+    )..server = CaptchaServer.missing;
+    await _pump(tester, repository);
+    expect(find.byType(ErrorBanner), findsOneWidget);
+
+    await tester.tap(find.byKey(_captcha));
+    await tester.pump();
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repository.stored?.captcha, isFalse);
+  });
+
+  for (final captcha in [true, false]) {
+    testWidgets('A11y: no secret fits 360 dp at scale 2 (on: $captcha)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(
+        tester,
+        FakeBookingProtectionRepository(
+          BookingProtection(lotId: 1, captcha: captcha, hourlyLimit: 20),
+        )..server = CaptchaServer.missing,
+        size: const Size(360, 1600),
+        textScale: 2,
+      );
+
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+  }
 
   testWidgets('Security: an operator of the lot never sees or loads it', (
     tester,

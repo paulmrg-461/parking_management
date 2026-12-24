@@ -49,15 +49,16 @@ class SupabaseDamageComparisonRemoteDataSource
   }
 
   @override
-  Future<DamageView> run({
-    required int sessionId,
-    String locale = 'es',
-  }) async {
-    await _invoke('damage-compare', {
-      'mode': 'run',
-      'session_id': sessionId,
-      'locale': locale,
-    });
+  Future<DamageView> run({required int sessionId, String locale = 'es'}) async {
+    try {
+      await _invoke('damage-compare', {
+        'mode': 'run',
+        'session_id': sessionId,
+        'locale': locale,
+      });
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
     return load(sessionId);
   }
 

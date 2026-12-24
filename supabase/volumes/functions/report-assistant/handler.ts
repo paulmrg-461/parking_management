@@ -157,9 +157,9 @@ function createInnerHandler(deps: HandlerDeps) {
       await deps.record(caller, reservation.requestId, usageOf(outcome))
       const answer = events.find((item) => item.event === 'answer')?.data
       if (answer === undefined) {
-        return errorResponse(
-          new AiError(outcome.errorCode ?? 'AiAnswerInvalidError', 422),
-        )
+        const code = outcome.errorCode ?? 'AiAnswerInvalidError'
+        const status = code === 'InvalidTokenError' ? 401 : 422
+        return errorResponse(new AiError(code, status))
       }
       return json({ answer, usage: usageOf(outcome) })
     }

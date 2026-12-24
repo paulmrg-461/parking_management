@@ -2,6 +2,7 @@ import { loadConfig } from '../_shared/ai/config.ts'
 import { callerFrom } from '../_shared/ai/caller.ts'
 import { createModelClient } from '../_shared/ai/deepseek.ts'
 import { rpcPost, rpcGet, restGet } from '../_shared/ai/postgrest.ts'
+import { closeUsage } from '../_shared/ai/usage.ts'
 import { createHandler, type HandlerDeps } from './handler.ts'
 
 function realDeps(): HandlerDeps {
@@ -27,16 +28,8 @@ function realDeps(): HandlerDeps {
       const body = result.body as Record<string, unknown>
       return { requestId: Number(body.request_id) }
     },
-    record: async (caller, requestId, usage) => {
-      try {
-        await rpcPost(caller, 'ai_usage_record', {
-          p_request_id: requestId,
-          p_usage: usage,
-        })
-      } catch (_) {
-        // never break the answer
-      }
-    },
+    record: (caller, requestId, usage) =>
+      closeUsage(caller, 'report_assistant', requestId, usage),
     status: async (caller, feature) => {
       const result = await rpcPost(caller, 'ai_budget_status', {
         p_feature: feature,

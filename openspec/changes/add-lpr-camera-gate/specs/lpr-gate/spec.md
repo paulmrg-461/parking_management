@@ -132,7 +132,7 @@ WHEN a decided exit event is created, the system SHALL NOT modify, close or char
 - **THEN** the event status is `confirmed`
 
 #### Scenario: Pass holder is flagged
-- **WHEN** a vehicle with an active monthly pass is decided
+- **WHEN** a vehicle with a monthly pass of the lot that is active on the lot's business day (`business_timezone`) is decided
 - **THEN** the event has `has_pass = true`
 
 ### Requirement: Operator confirmation of entries

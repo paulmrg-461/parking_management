@@ -38,11 +38,13 @@ class _ReportAssistantPageState extends State<ReportAssistantPage> {
   }
 
   Future<void> _ask(String text) async {
-    if (text.trim().isEmpty) {
+    final cubit = context.read<ReportAssistantCubit>();
+    // The cubit ignores a question asked during a run: keep what was typed.
+    if (text.trim().isEmpty || cubit.isRunning) {
       return;
     }
     _controller.clear();
-    await context.read<ReportAssistantCubit>().ask(text);
+    await cubit.ask(text);
   }
 
   @override
@@ -82,18 +84,52 @@ class _ReportAssistantPageState extends State<ReportAssistantPage> {
                         itemCount: turns.length,
                         itemBuilder: (context, index) => _TurnCard(
                           turn: turns[index],
-                          onRetry: (id) =>
-                              context.read<ReportAssistantCubit>().retry(id),
+                          onRetry: _isAnswering(turns)
+                              ? null
+                              : context.read<ReportAssistantCubit>().retry,
                         ),
                       ),
               ),
-              _Composer(controller: _controller, onSend: _ask),
+              if (_isAnswering(turns))
+                _StopButton(
+                  onPressed: context.read<ReportAssistantCubit>().cancel,
+                ),
+              _Composer(
+                controller: _controller,
+                onSend: _ask,
+                canSend: !_isAnswering(turns),
+              ),
             ],
           ),
         },
       ),
     );
   }
+}
+
+bool _isAnswering(List<AssistantTurn> turns) =>
+    turns.any((turn) => turn.isRunning);
+
+/// Sits above the composer, not in place of "send": a double tap there must
+/// not stop the question it has just sent.
+class _StopButton extends StatelessWidget {
+  const _StopButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: Space.xs),
+    child: OutlinedButton.icon(
+      key: const Key('assistant_stop'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(Layout.minTouch, Layout.minTouch),
+      ),
+      onPressed: onPressed,
+      icon: const Icon(Icons.stop_circle_outlined),
+      label: Text(context.l10n.assistantStop),
+    ),
+  );
 }
 
 class _Banner extends StatelessWidget {
@@ -184,7 +220,9 @@ class _TurnCard extends StatelessWidget {
   const _TurnCard({required this.turn, required this.onRetry});
 
   final AssistantTurn turn;
-  final ValueChanged<int> onRetry;
+
+  /// Null while another answer is being generated.
+  final ValueChanged<int>? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -207,8 +245,7 @@ class _TurnCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Space.xs),
-          if (turn.answer case final answer?)
-            _AnswerCard(answer: answer),
+          if (turn.answer case final answer?) _AnswerCard(answer: answer),
           if (turn.isRunning) ...[
             for (final tool in turn.tools) _ToolTile(tool: tool),
             Padding(
@@ -220,24 +257,57 @@ class _TurnCard extends StatelessWidget {
             ),
           ],
           if (turn.failure case final failure?)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.xs),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.failure(failure),
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ),
-                  TextButton(
-                    key: Key('assistant_retry_${turn.id}'),
-                    onPressed: () => onRetry(turn.id),
-                    child: Text(l10n.actionRetry),
-                  ),
-                ],
-              ),
+            _RetryNotice(
+              turnId: turn.id,
+              message: l10n.failure(failure),
+              color: theme.colorScheme.error,
+              onRetry: onRetry,
+            )
+          else if (turn.isStopped)
+            _RetryNotice(
+              turnId: turn.id,
+              message: l10n.assistantStopped,
+              color: theme.colorScheme.onSurfaceVariant,
+              onRetry: onRetry,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why a turn has no answer, with the way to ask it again.
+class _RetryNotice extends StatelessWidget {
+  const _RetryNotice({
+    required this.turnId,
+    required this.message,
+    required this.color,
+    required this.onRetry,
+  });
+
+  final int turnId;
+  final String message;
+  final Color color;
+  final ValueChanged<int>? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final retry = onRetry;
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(message, style: TextStyle(color: color)),
+            ),
+          ),
+          TextButton(
+            key: Key('assistant_retry_$turnId'),
+            onPressed: retry == null ? null : () => retry(turnId),
+            child: Text(context.l10n.actionRetry),
+          ),
         ],
       ),
     );
@@ -339,10 +409,7 @@ class _AnswerCard extends StatelessWidget {
             ],
             if (answer.figures.isNotEmpty) ...[
               const SizedBox(height: Space.sm),
-              Text(
-                l10n.assistantFigures,
-                style: theme.textTheme.labelLarge,
-              ),
+              Text(l10n.assistantFigures, style: theme.textTheme.labelLarge),
               for (final figure in answer.figures)
                 _FigureTile(answer: answer, figure: figure),
             ],
@@ -374,17 +441,13 @@ class _AnswerCard extends StatelessWidget {
                 ),
                 TextButton.icon(
                   key: const Key('assistant_copy_figures'),
-                  onPressed: () =>
-                      _copy(context, answerFiguresCsv(answer)),
+                  onPressed: () => _copy(context, answerFiguresCsv(answer)),
                   icon: const Icon(Icons.table_chart_outlined, size: 18),
                   label: Text(l10n.assistantCopyFigures),
                 ),
               ],
             ),
-            Text(
-              l10n.assistantDisclaimer,
-              style: theme.textTheme.bodySmall,
-            ),
+            Text(l10n.assistantDisclaimer, style: theme.textTheme.bodySmall),
           ],
         ),
       ),
@@ -424,12 +487,7 @@ class _FigureTile extends StatelessWidget {
             const SizedBox(width: Space.xs),
             Expanded(child: Text(figure.label)),
             Text(
-              FigureFormatter.format(
-                figure,
-                answer.currency,
-                l10n,
-                locale,
-              ),
+              FigureFormatter.format(figure, answer.currency, l10n, locale),
               style: theme.textTheme.titleSmall,
             ),
           ],
@@ -515,10 +573,15 @@ class _NotConfigured extends StatelessWidget {
 }
 
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.onSend});
+  const _Composer({
+    required this.controller,
+    required this.onSend,
+    required this.canSend,
+  });
 
   final TextEditingController controller;
   final Future<void> Function(String) onSend;
+  final bool canSend;
 
   @override
   Widget build(BuildContext context) {
@@ -548,7 +611,7 @@ class _Composer extends StatelessWidget {
               style: FilledButton.styleFrom(
                 minimumSize: const Size(Layout.minTouch, Layout.minTouch),
               ),
-              onPressed: () => onSend(controller.text),
+              onPressed: canSend ? () => onSend(controller.text) : null,
               child: Text(l10n.assistantSend),
             ),
           ],

@@ -44,6 +44,8 @@ export type RunOutcome = {
   model: string
 }
 
+const CALLER_ERRORS = new Set(['AdminRequiredError', 'InvalidTokenError'])
+
 function localToday(now: Date, timezone: string): string {
   try {
     return new Intl.DateTimeFormat('en-CA', {
@@ -84,35 +86,38 @@ export async function run(
     q: redact(turn.q).text,
     a: redact(turn.a).text,
   }))
-  const settingsRaw = await deps.restGet(
-    'parking_settings?select=business_timezone,currency&limit=1',
-  )
-  const settings = Array.isArray(settingsRaw)
-    ? settingsRaw[0] as { business_timezone?: string; currency?: string }
-    : (settingsRaw ?? {}) as { business_timezone?: string; currency?: string }
-  const timezone = settings.business_timezone ?? 'America/Bogota'
-  const today = localToday(deps.now(), timezone)
 
-  const messages: ModelMessage[] = [{
-    role: 'user',
-    content: contextBlock(settings, today, request.locale, history, question),
-  }]
-  const issued = new Map<string, IssuedResult>()
-
-  const tools = [
-    ...TOOL_REGISTRY.filter((tool) => tool.enabled).map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      input_schema: tool.input_schema,
-    })),
-    {
-      name: SUBMIT_ANSWER_TOOL.name,
-      description: SUBMIT_ANSWER_TOOL.description,
-      input_schema: SUBMIT_ANSWER_TOOL.input_schema,
-    },
-  ]
-
+  // The reservation is already open: a failure from here on is an outcome that
+  // the handler records, never a throw.
   try {
+    const settingsRaw = await deps.restGet(
+      'parking_settings?select=business_timezone,currency&limit=1',
+    )
+    const settings = Array.isArray(settingsRaw)
+      ? settingsRaw[0] as { business_timezone?: string; currency?: string }
+      : (settingsRaw ?? {}) as { business_timezone?: string; currency?: string }
+    const timezone = settings.business_timezone ?? 'America/Bogota'
+    const today = localToday(deps.now(), timezone)
+
+    const messages: ModelMessage[] = [{
+      role: 'user',
+      content: contextBlock(settings, today, request.locale, history, question),
+    }]
+    const issued = new Map<string, IssuedResult>()
+
+    const tools = [
+      ...TOOL_REGISTRY.filter((tool) => tool.enabled).map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        input_schema: tool.input_schema,
+      })),
+      {
+        name: SUBMIT_ANSWER_TOOL.name,
+        description: SUBMIT_ANSWER_TOOL.description,
+        input_schema: SUBMIT_ANSWER_TOOL.input_schema,
+      },
+    ]
+
     while (true) {
       iterations += 1
       if (iterations > cfg.maxIterations + 1) throw aiErrors.iteration()
@@ -305,7 +310,9 @@ async function runOtherUses(
       deps.cfg.rpcTimeoutMs,
     )
     if (!response.ok) {
-      if (response.error.code === 'AdminRequiredError') {
+      // The caller lost access: the model cannot fix it and every further
+      // round would only spend tokens.
+      if (CALLER_ERRORS.has(response.error.code)) {
         throw response.error
       }
       const code = response.error.code

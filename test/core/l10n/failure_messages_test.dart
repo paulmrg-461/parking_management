@@ -130,6 +130,27 @@ void main() {
     );
   });
 
+  group('pages without a login', () {
+    test('Security: a rejected token never talks about a session or PIN', () {
+      for (final failure in const <Failure>[
+        AuthenticationFailure('Invalid credentials', 'InvalidTokenError'),
+        AuthenticationFailure('Invalid credentials'),
+        ValidationFailure('InvalidTokenError', 'InvalidTokenError'),
+      ]) {
+        expect(es.publicFailure(failure), es.errorServer);
+        expect(es.publicErrorText('raw', failure), es.errorServer);
+      }
+    });
+
+    test('Success: any other failure keeps its text', () {
+      const full = ValidationFailure('x', 'ParkingFullError');
+
+      expect(es.publicFailure(full), es.errorParkingFull);
+      expect(es.publicFailure(const NetworkFailure()), es.errorNetwork);
+      expect(es.publicErrorText('legacy', null), 'legacy');
+    });
+  });
+
   test('Rate limited: shows the minutes to wait', () {
     const failure = RateLimitedFailure(
       'Too many',
@@ -150,6 +171,7 @@ void main() {
 
     const codes = [
       'LostTicketPassMethodError',
+      'InvalidEntryTimeError',
       'StaleExitTimeError',
       'EvidenceNotFoundError',
       'EvidenceAlreadyUsedError',
@@ -163,7 +185,7 @@ void main() {
       }
       expect(
         codes.map((c) => es.failure(ValidationFailure(c, c))).toSet(),
-        hasLength(4),
+        hasLength(codes.length),
       );
     });
 

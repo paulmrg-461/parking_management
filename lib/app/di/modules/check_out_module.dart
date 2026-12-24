@@ -37,7 +37,6 @@ void registerCheckOutModule(GetIt sl) {
       () => CheckOutRepositoryImpl(
         sl<CheckOutRemoteDataSource>(),
         sl<SyncOutbox>(),
-        sl<LotSession>(),
       ),
     )
     ..registerLazySingleton<CheckOutVehicle>(
@@ -85,6 +84,7 @@ void _registerCheckOutFlow(GetIt sl) {
         sessions: sessions,
         desk: sl<DeskOptionsService>(),
         followUp: sl<CheckOutFollowUp>(),
+        activeLot: () => sl<LotSession>().activeLotId,
         fiscalConfig: FiscalConfigLoader(sl<InvoicingRepository>()),
         preferences: CheckOutPreferences(sl<KeyValueStore>()),
         isOnline: isOnline,

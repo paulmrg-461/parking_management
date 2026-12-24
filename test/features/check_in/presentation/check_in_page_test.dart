@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/categories/domain/entities/category.dart';
 import 'package:parking_management/features/check_out/domain/entities/capacity_snapshot.dart';
@@ -72,6 +74,7 @@ class _FakeCheckInRepository implements CheckInRepository {
 
   @override
   Future<ParkingSession> createCheckIn({
+    required WriteAttempt attempt,
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
@@ -288,7 +291,11 @@ void main() {
         MultiBlocProvider(
           providers: [
             BlocProvider<CheckInCubit>(
-              create: (_) => CheckInCubit(CreateCheckIn(checkIns), checkIns),
+              create: (_) => CheckInCubit(
+                CreateCheckIn(checkIns),
+                checkIns,
+                activeLot: () => 1,
+              ),
             ),
             BlocProvider<DashboardCubit>.value(value: dashboard),
             if (offline)
