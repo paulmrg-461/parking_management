@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../domain/entities/pricing_rule.dart';
 import '../domain/entities/pricing_settings.dart';
@@ -57,18 +58,26 @@ final class PricingFailure extends PricingState {
 }
 
 /// Rules + settings of the active lot.
-class PricingCubit extends ResilientCubit<PricingState> {
+class PricingCubit extends ResilientCubit<PricingState>
+    with SingleFlight<PricingState> {
   PricingCubit(this._repository) : super(const PricingInitial());
 
   final PricingRepository _repository;
 
+  /// Latest rules request: older answers are dropped.
+  int _rulesToken = 0;
+
   Future<void> load() async {
+    final token = ++_rulesToken;
     emit(const PricingLoading());
     try {
       final results = await Future.wait<Object>([
         _repository.listRules(),
         _repository.loadSettings(),
       ]);
+      if (token != _rulesToken) {
+        return;
+      }
       emit(
         PricingLoaded(
           results[0] as List<PricingRule>,
@@ -76,79 +85,86 @@ class PricingCubit extends ResilientCubit<PricingState> {
         ),
       );
     } on Failure catch (failure) {
-      emit(PricingFailure(failure));
+      if (token == _rulesToken) {
+        emit(PricingFailure(failure));
+      }
     }
   }
 
-  Future<void> saveRule(PricingRuleDraft draft) async {
-    final current = state;
-    if (current is! PricingLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final rule = await _repository.saveRule(draft);
-      emit(
-        current.copyWith(
-          submission: SubmissionSucceeded<PricingRule>(rule),
-        ),
-      );
-      await _refresh();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
-  }
-
-  Future<void> toggleRule(PricingRule rule) => saveRule(
-    PricingRuleDraft.fromRule(rule).copyWithActive(!rule.active),
+  Future<void> saveRule(PricingRuleDraft draft) => _submitRules(
+    () => _repository.saveRule(draft),
+    (loaded, saved) => loaded.copyWith(
+      rules: [
+        for (final rule in loaded.rules) rule.id == saved.id ? saved : rule,
+        if (loaded.rules.every((rule) => rule.id != saved.id)) saved,
+      ],
+      submission: SubmissionSucceeded<PricingRule>(saved),
+    ),
   );
 
-  Future<void> deleteRule(int id) async {
-    final current = state;
-    if (current is! PricingLoaded) {
-      return;
-    }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      await _repository.deleteRule(id);
-      emit(
-        current.copyWith(
-          rules: [
-            for (final rule in current.rules)
-              if (rule.id != id) rule,
-          ],
-          submission: const SubmissionSucceeded<Object?>(null),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+  Future<void> toggleRule(PricingRule rule) =>
+      saveRule(PricingRuleDraft.fromRule(rule).copyWithActive(!rule.active));
+
+  Future<void> deleteRule(int id) => _submitRules(
+    () => _repository.deleteRule(id),
+    (loaded, _) => loaded.copyWith(
+      rules: [
+        for (final rule in loaded.rules)
+          if (rule.id != id) rule,
+      ],
+      submission: const SubmissionSucceeded<Object?>(null),
+    ),
+  );
+
+  Future<void> saveSettings(PricingSettings settings) => _submit(
+    () => _repository.saveSettings(settings),
+    (loaded, saved) => loaded.copyWith(
+      settings: saved,
+      submission: SubmissionSucceeded<PricingSettings>(saved),
+    ),
+  );
+
+  Future<void> _submitRules<T>(
+    Future<T> Function() write,
+    PricingLoaded Function(PricingLoaded loaded, T result) apply,
+  ) async {
+    if (await _submit(write, apply)) {
+      await _refresh();
     }
   }
 
-  Future<void> saveSettings(PricingSettings settings) async {
+  /// Runs one write at a time and reflects its answer with [apply] on the
+  /// state that is on screen by then. Answers whether it was committed.
+  Future<bool> _submit<T>(
+    Future<T> Function() write,
+    PricingLoaded Function(PricingLoaded loaded, T result) apply,
+  ) async {
     final current = state;
     if (current is! PricingLoaded) {
-      return;
+      return false;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final saved = await _repository.saveSettings(settings);
-      emit(
-        current.copyWith(
-          settings: saved,
-          submission: SubmissionSucceeded<PricingSettings>(saved),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-    }
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final result = await write();
+        emit(apply(latestOr(current), result));
+        return true;
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+    });
+    return committed ?? false;
   }
 
   Future<void> _refresh() async {
+    final token = ++_rulesToken;
     try {
       final rules = await _repository.listRules();
       final latest = state;
-      if (latest is PricingLoaded) {
+      if (token == _rulesToken && latest is PricingLoaded) {
         emit(latest.copyWith(rules: rules));
       }
     } on Failure {
