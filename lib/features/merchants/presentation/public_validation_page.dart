@@ -141,7 +141,7 @@ class _PublicValidationPageState extends State<PublicValidationPage> {
           MerchantValidationFailure(:final failure) => Padding(
             padding: const EdgeInsets.all(Space.lg),
             child: ErrorState(
-              message: l10n.failure(failure),
+              message: l10n.publicFailure(failure),
               onRetry: () => unawaited(_load()),
             ),
           ),
@@ -151,19 +151,20 @@ class _PublicValidationPageState extends State<PublicValidationPage> {
             :final attemptsLeft,
             :final lockedUntil,
             :final actionFailure,
-          ) => _Form(
-            portal: portal,
-            plate: _plate,
-            pin: _pin,
-            submitting: submitting,
-            attemptsLeft: attemptsLeft,
-            lockedUntil: lockedUntil,
-            actionFailure: actionFailure,
-            localError: _localError,
-            canScan: _canScan,
-            onScan: () => unawaited(_scan()),
-            onSubmit: submitting || lockedUntil != null ? null : _submit,
-          ),
+          ) =>
+            _Form(
+              portal: portal,
+              plate: _plate,
+              pin: _pin,
+              submitting: submitting,
+              attemptsLeft: attemptsLeft,
+              lockedUntil: lockedUntil,
+              actionFailure: actionFailure,
+              localError: _localError,
+              canScan: _canScan,
+              onScan: () => unawaited(_scan()),
+              onSubmit: submitting || lockedUntil != null ? null : _submit,
+            ),
           MerchantValidationDone(:final portal) => Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(Space.lg),
@@ -205,12 +206,15 @@ class _PublicValidationPageState extends State<PublicValidationPage> {
 
   static String _benefit(AppLocalizations l10n, MerchantPortal portal) =>
       switch (portal.kind) {
-        MerchantBenefitKind.freeMinutes =>
-          l10n.validateBenefitMinutes(portal.value),
-        MerchantBenefitKind.percentage =>
-          l10n.validateBenefitPercent(portal.value),
-        MerchantBenefitKind.fixedAmount =>
-          l10n.validateBenefitAmount(Money.format(portal.value)),
+        MerchantBenefitKind.freeMinutes => l10n.validateBenefitMinutes(
+          portal.value,
+        ),
+        MerchantBenefitKind.percentage => l10n.validateBenefitPercent(
+          portal.value,
+        ),
+        MerchantBenefitKind.fixedAmount => l10n.validateBenefitAmount(
+          Money.format(portal.value),
+        ),
       };
 }
 
@@ -314,15 +318,12 @@ class _Form extends StatelessWidget {
         ],
         if (localError != null) ...[
           const SizedBox(height: Space.sm),
-          Text(
-            localError!,
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
+          Text(localError!, style: TextStyle(color: theme.colorScheme.error)),
         ],
         if (actionFailure != null) ...[
           const SizedBox(height: Space.md),
           ErrorState(
-            message: l10n.errorText(
+            message: l10n.publicErrorText(
               actionFailure!.message,
               actionFailure,
             ),
@@ -333,9 +334,7 @@ class _Form extends StatelessWidget {
         FilledButton(
           key: const Key('validate_submit'),
           onPressed: onSubmit,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-          ),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           child: submitting
               ? const SizedBox.square(
                   dimension: 18,

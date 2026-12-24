@@ -113,7 +113,7 @@ class _PublicFeedbackPageState extends State<PublicFeedbackPage> {
                 message: l10n.feedbackInvalidBody,
               ),
               FeedbackFailure(:final failure) => ErrorState(
-                message: l10n.failure(failure),
+                message: l10n.publicFailure(failure),
                 onRetry: () => unawaited(_load()),
               ),
               FeedbackNotRateable(:final invite) => FeedbackNotice(

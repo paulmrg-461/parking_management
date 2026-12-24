@@ -1,6 +1,6 @@
 # SEC-15: Assistant reports an expired session as an AI error
 
-Priority P2 | Size S | Depends on: none | Status: todo
+Priority P2 | Size S | Depends on: none | Status: done
 
 ## Goal
 An expired staff session in the report assistant answers 401
@@ -22,8 +22,15 @@ Touch: `_shared/ai/errors.ts` and its Deno tests. Check the other callers of
 2. Map it, and check what the app shows for `InvalidTokenError`.
 
 ## Acceptance criteria
-- [ ] No upstream message or key reaches the client.
-- [ ] The app shows its session message.
+- [x] No upstream message or key reaches the client.
+- [x] The app shows its session message (assistant page load and question,
+      damage comparison run). The scope was extended to `mapSupabaseError`, the
+      damage comparison data source and `report-assistant/agent.ts`.
+
+## Known limit
+A token that expires during an answer ends the turn, but `ai_usage_record` runs
+with the same caller token (`0126`), so PostgREST refuses it too: the row stays
+`reserved` and counts its worst case until the lot's business day ends.
 
 ## Tests to add
 Deno tests from step 1.

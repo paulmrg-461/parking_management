@@ -100,7 +100,7 @@ class FeedbackSurvey extends StatelessWidget {
                       ),
                       if (failure != null) ...[
                         const SizedBox(height: Space.sm),
-                        ErrorBanner(message: l10n.failure(failure!)),
+                        ErrorBanner(message: l10n.publicFailure(failure!)),
                       ],
                       const SizedBox(height: Space.md),
                       FilledButton.icon(

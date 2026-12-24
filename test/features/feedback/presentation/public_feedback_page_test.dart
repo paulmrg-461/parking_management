@@ -18,6 +18,9 @@ const _invite = FeedbackInvite(
   rated: false,
 );
 
+const _unavailable =
+    'El servidor no está disponible. Intenta de nuevo en un momento';
+
 Future<FakeFeedbackRepository> _pump(
   WidgetTester tester, {
   FakeFeedbackRepository? repository,
@@ -266,5 +269,44 @@ void main() {
       find.text('Escribe la placa del recibo para continuar.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Security: a customer is never told about a session (load)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakeFeedbackRepository()
+        ..inviteError = const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+    );
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
+  });
+
+  testWidgets('Security: a customer is never told about a session (submit)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakeFeedbackRepository()
+        ..inviteToReturn = _invite
+        ..submitError = const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+    );
+    await tester.tap(find.byKey(const Key('feedback-star-3')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('feedback-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
   });
 }

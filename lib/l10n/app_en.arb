@@ -3032,6 +3032,8 @@
     }
   },
   "assistantThinking": "Checking your reports…",
+  "assistantStop": "Stop answer",
+  "assistantStopped": "You stopped this answer.",
   "assistantToolRunning": "Checking {report}…",
   "@assistantToolRunning": {
     "placeholders": {
@@ -3615,6 +3617,8 @@
   "settingsBookingCaptchaHint": "The customer completes a Cloudflare Turnstile check before booking online.",
   "settingsBookingCaptchaMissingKey": "It cannot be turned on: this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY), so nobody could book online.",
   "settingsBookingCaptchaBlocked": "The captcha is on, but this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY). Customers may be unable to book online: turn it off or ask for the key to be configured.",
+  "settingsBookingSecretMissing": "It cannot be turned on: the server has no Turnstile secret key (TURNSTILE_SECRET_KEY), so it would refuse every web booking of this site. Ask for it to be configured and open Settings again.",
+  "settingsBookingSecretBlocked": "The captcha is on, but the server has no Turnstile secret key (TURNSTILE_SECRET_KEY) and refuses every web booking of this site. Turn it off or ask for the key to be configured.",
   "settingsBookingLimit": "Web bookings per hour",
   "settingsBookingLimitHint": "Most online bookings the site accepts within one hour (1 to 1000).",
   "settingsBookingLimitInvalid": "Enter a number between 1 and 1000",

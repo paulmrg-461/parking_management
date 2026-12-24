@@ -12,11 +12,16 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ### Added
 - **Web booking protection in Ajustes**: lot admins set the captcha requirement
   and the hourly ceiling of the public booking page (`0103`) from the settings
-  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`
-  and asks for confirmation otherwise, because the server never reports whether
-  it holds the secret; turning it off is always possible. It saves online only
+  page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`,
+  nor when the server reports that it has no `TURNSTILE_SECRET_KEY`
+  (`public-booking` answers a boolean to the new `captcha_status` action, never
+  the key). A server that gives no answer, such as an older one, keeps the
+  confirmation; turning it off is always possible. It saves online only
   and keeps the settings form's row version in step, so the next save of that
   form is not a false conflict.
+- **Stop an assistant answer**: a "Detener respuesta" button shows while the
+  report assistant is answering. A stopped question reads as stopped and can be
+  retried, and text typed during an answer is kept instead of being cleared.
 
 ### Security
 - **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and
@@ -33,6 +38,19 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Assistant with an expired session** (`SEC-15`): `report-assistant` and
+  `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
+  caller's token, instead of 502 `AiUpstreamError`, and the app says that the
+  session expired instead of "wrong username or PIN". So does every other call
+  whose token PostgREST (`PGRST301`/`PGRST303`) or the functions router
+  (`FUNCTIONS_VERIFY_JWT=true`) rejects; pages without a login say that the
+  server is not available instead. A token that expires
+  during an answer ends it instead of going to the model as a tool error.
+- **Damage comparison that failed to run** no longer stays "running": the error
+  is shown and it can be run again.
+- **Pass cache and the vehicle filter** (`ARC-15`): reading the passes of one
+  vehicle no longer removes the rest of the lot from the offline list, and the
+  same read offline returns only that vehicle's passes.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

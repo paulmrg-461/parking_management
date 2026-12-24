@@ -9,6 +9,9 @@ typedef BookingProtectionRow = ({BookingProtection protection, int version});
 abstract class BookingProtectionRemoteDataSource {
   Future<BookingProtectionRow?> fetch(int lotId);
 
+  /// `captcha_status` of the `public-booking` function; never throws.
+  Future<CaptchaServer> captchaServer();
+
   /// `rpc/set_public_booking_protection`; fields equal to [base] travel as
   /// null, which keeps the stored value.
   Future<BookingProtection> save(
@@ -50,6 +53,26 @@ class SupabaseBookingProtectionRemoteDataSource
     ),
     version: (json['version'] as num).toInt(),
   );
+
+  @override
+  Future<CaptchaServer> captchaServer() async {
+    try {
+      // Only the action: a function too old to know it then has nothing to
+      // book and refuses the call.
+      final response = await _client.functions.invoke(
+        'public-booking',
+        body: {'action': 'captcha_status'},
+      );
+      final data = response.data;
+      return switch (data is Map ? data['captcha_configured'] : null) {
+        true => CaptchaServer.ready,
+        false => CaptchaServer.missing,
+        _ => CaptchaServer.unknown,
+      };
+    } catch (_) {
+      return CaptchaServer.unknown;
+    }
+  }
 
   @override
   Future<BookingProtection> save(

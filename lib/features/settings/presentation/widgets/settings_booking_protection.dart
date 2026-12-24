@@ -17,6 +17,7 @@ import '../../../../core/widgets/submission_listener.dart';
 import '../../../lots/application/lots_cubit.dart';
 import '../../../lots/presentation/lot_role_context.dart';
 import '../../application/booking_protection_cubit.dart';
+import '../../domain/entities/booking_protection.dart';
 
 const bookingProtectionIcon = Icons.shield_outlined;
 
@@ -186,14 +187,15 @@ class _ProtectionForm extends StatelessWidget {
     ],
   );
 
-  /// The server never tells whether it holds the Turnstile secret, and a lot
-  /// that requires the captcha without it refuses every booking: ask first.
+  /// A lot that requires the captcha refuses every booking when the server has
+  /// no Turnstile secret: ask first unless the server said it has one.
   Future<void> _save(BuildContext context) async {
     final cubit = context.read<BookingProtectionCubit>();
     if (!state.canSave) {
       return;
     }
-    if (state.enablesCaptcha && !await _confirmCaptcha(context)) {
+    final unsure = state.enablesCaptcha && state.server != CaptchaServer.ready;
+    if (unsure && !await _confirmCaptcha(context)) {
       return;
     }
     await cubit.save();
@@ -223,8 +225,10 @@ class _CaptchaSwitch extends StatelessWidget {
     final l10n = context.l10n;
     final cubit = context.read<BookingProtectionCubit>();
     final configured = cubit.captchaConfigured;
-    // Off is always reachable; on needs a site key (or to be on already).
-    final allowed = configured || state.captcha || state.saved.captcha;
+    final missingSecret = state.server == CaptchaServer.missing;
+    // Off is always reachable; on needs both keys (or to be on already).
+    final allowed =
+        (configured && !missingSecret) || state.captcha || state.saved.captcha;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -247,6 +251,22 @@ class _CaptchaSwitch extends StatelessWidget {
               key: const Key('settings_booking_missing_key'),
               icon: Icons.info_outline,
               text: l10n.settingsBookingCaptchaMissingKey,
+            ),
+          const SizedBox(height: Space.sm),
+        ],
+        if (missingSecret) ...[
+          const SizedBox(height: Space.xs),
+          if (state.saved.captcha)
+            ErrorBanner(message: l10n.settingsBookingSecretBlocked)
+          else
+            // The answer may arrive after the form, so it is announced.
+            Semantics(
+              liveRegion: true,
+              child: _Note(
+                key: const Key('settings_booking_missing_secret'),
+                icon: Icons.info_outline,
+                text: l10n.settingsBookingSecretMissing,
+              ),
             ),
           const SizedBox(height: Space.sm),
         ],

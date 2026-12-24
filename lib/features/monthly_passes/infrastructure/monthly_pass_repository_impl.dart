@@ -18,11 +18,21 @@ class MonthlyPassRepositoryImpl implements MonthlyPassRepository {
   Future<List<MonthlyPass>> list({int? vehicleId}) async {
     try {
       final monthlyPasses = await _remote.list(vehicleId: vehicleId);
-      await _local.cacheAll(monthlyPasses);
+      // `cacheAll` replaces the whole lot, so a filtered read must not use it.
+      if (vehicleId == null) {
+        await _local.cacheAll(monthlyPasses);
+      }
       return monthlyPasses;
     } on NetworkFailure {
-      return _local.readAll();
+      return _readCached(vehicleId);
     }
+  }
+
+  Future<List<MonthlyPass>> _readCached(int? vehicleId) async {
+    final cached = await _local.readAll();
+    return vehicleId == null
+        ? cached
+        : cached.where((pass) => pass.vehicleId == vehicleId).toList();
   }
 
   @override
@@ -62,8 +72,7 @@ class MonthlyPassRepositoryImpl implements MonthlyPassRepository {
   }
 
   @override
-  Future<bool> sendRenewalLink(int passId) =>
-      _remote.sendRenewalLink(passId);
+  Future<bool> sendRenewalLink(int passId) => _remote.sendRenewalLink(passId);
 
   Map<String, dynamic> _toCreatePayload(CreateMonthlyPassCommand command) => {
     'vehicle_id': command.vehicleId,

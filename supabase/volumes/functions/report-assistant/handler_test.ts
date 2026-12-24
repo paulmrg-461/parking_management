@@ -1,5 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@^1'
 import { loadConfig } from '../_shared/ai/config.ts'
+import { aiErrors, fromPostgrest } from '../_shared/ai/errors.ts'
 import type {
   ContentBlock,
   ModelClient,
@@ -239,5 +240,94 @@ Deno.test('handler: preflight, errors and the SSE stream carry the staff origin'
     const response = await make()(request)
     assertEquals(response.headers.get('Access-Control-Allow-Origin'), null)
     await response.text()
+  }
+})
+
+const expired = () => fromPostgrest(401, { code: 'PGRST303', message: 'JWT expired' })
+
+/** Real `rpcGet`/`restGet` contracts plus what was recorded. */
+function expiring(where: 'tool' | 'settings') {
+  const model = new ScriptedModel(happyScript)
+  const records: Array<{ requestId: number; usage: Record<string, unknown> }> = []
+  const base = deps()
+  const handler = createHandler({
+    ...base,
+    model,
+    rpcGet: () => Promise.resolve({ ok: false, error: expired() }),
+    restGet: where === 'settings' ? () => Promise.reject(expired()) : base.restGet,
+    record: (_caller, requestId, usage) => {
+      records.push({ requestId, usage })
+      return Promise.resolve()
+    },
+  })
+  return { handler, model, records }
+}
+
+for (const where of ['tool', 'settings'] as const) {
+  const spent = where === 'tool'
+    ? { calls: 1, input: 100, output: 20, tools: 1 }
+    : { calls: 0, input: 0, output: 0, tools: 0 }
+
+  for (const accept of ['text/event-stream', 'application/json']) {
+    Deno.test(`an expired token ends the turn (${where}, ${accept})`, async () => {
+      const { handler, model, records } = expiring(where)
+
+      const response = await handler(post(ask, { Accept: accept }))
+      const text = await response.text()
+
+      if (accept === 'application/json') {
+        assertEquals(response.status, 401)
+        assertEquals(JSON.parse(text), { message: 'InvalidTokenError' })
+      } else {
+        assertEquals(
+          text.includes('event: error\ndata: {"code":"InvalidTokenError"}'),
+          true,
+        )
+        assertEquals(text.includes('event: done'), true)
+        assertEquals(text.includes('event: answer'), false)
+      }
+      assertEquals(text.includes('JWT expired'), false)
+      assertEquals(model.calls, spent.calls, 'the model gets no further turn')
+      assertEquals(records.length, 1)
+      assertEquals(records[0].requestId, 7)
+      assertEquals(records[0].usage.status, 'error')
+      assertEquals(records[0].usage.error_code, 'InvalidTokenError')
+      assertEquals(records[0].usage.input_tokens, spent.input)
+      assertEquals(records[0].usage.output_tokens, spent.output)
+      assertEquals(records[0].usage.tool_calls, spent.tools)
+    })
+  }
+}
+
+Deno.test('any other tool error still goes to the model', async () => {
+  for (const error of [aiErrors.upstream(), aiErrors.timeout()]) {
+    const model = new ScriptedModel([
+      happyScript[0],
+      message([{
+        type: 'tool_use',
+        id: 'submit',
+        name: 'submit_answer',
+        input: {
+          status: 'no_data',
+          headline: 'The report is not available.',
+          explanation: '',
+          period_start: '',
+          period_end: '',
+          figures: [],
+          caveats: [],
+        },
+      }]),
+    ])
+    const handler = createHandler({
+      ...deps(),
+      model,
+      rpcGet: () => Promise.resolve({ ok: false, error }),
+    })
+
+    const text = await (await handler(post(ask))).text()
+
+    assertEquals(model.calls, 2)
+    assertEquals(text.includes(`"state":"error","code":"${error.code}"`), true)
+    assertEquals(text.includes('event: answer'), true)
   }
 })

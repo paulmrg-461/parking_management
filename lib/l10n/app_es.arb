@@ -3508,6 +3508,8 @@
     }
   },
   "assistantThinking": "Consultando tus reportes…",
+  "assistantStop": "Detener respuesta",
+  "assistantStopped": "Detuviste esta respuesta.",
   "assistantToolRunning": "Consultando {report}…",
   "@assistantToolRunning": {
     "placeholders": {
@@ -4145,6 +4147,8 @@
   "settingsBookingCaptchaHint": "El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.",
   "settingsBookingCaptchaMissingKey": "No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.",
   "settingsBookingCaptchaBlocked": "El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.",
+  "settingsBookingSecretMissing": "No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.",
+  "settingsBookingSecretBlocked": "El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.",
   "settingsBookingLimit": "Reservas web por hora",
   "settingsBookingLimitHint": "Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).",
   "settingsBookingLimitInvalid": "Escribe un número entre 1 y 1000",

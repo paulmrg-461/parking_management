@@ -1,5 +1,14 @@
 import 'package:equatable/equatable.dart';
 
+/// Whether the server holds the Turnstile secret. Without it, a lot that
+/// requires the captcha refuses every web booking.
+enum CaptchaServer {
+  /// No clear answer: offline, an error, or a server older than the question.
+  unknown,
+  missing,
+  ready,
+}
+
 /// Bot protection of the public booking page of one lot
 /// (`parking_settings.public_booking_*`).
 class BookingProtection extends Equatable {

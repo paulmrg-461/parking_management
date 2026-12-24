@@ -26,23 +26,6 @@ class _GatedRepository extends FakeReportAssistantRepository {
   }
 }
 
-/// One hand-fed stream per question, so a run can be left open.
-class _OpenRepository extends FakeReportAssistantRepository {
-  final runs = <StreamController<AssistantEvent>>[];
-
-  @override
-  Stream<AssistantEvent> ask(
-    AssistantQuestion question,
-    List<AssistantTurn> history,
-  ) {
-    askCalls++;
-    lastHistory = history;
-    final run = StreamController<AssistantEvent>();
-    runs.add(run);
-    return run.stream;
-  }
-}
-
 /// A source whose cancel never completes, like a request waiting for bytes.
 class _SlowRepository extends FakeReportAssistantRepository {
   _SlowRepository(this._events);
@@ -79,11 +62,11 @@ void main() {
   });
 
   group('stopping a run', () {
-    late _OpenRepository repository;
+    late OpenReportAssistantRepository repository;
     late ReportAssistantCubit cubit;
 
     setUp(() async {
-      repository = _OpenRepository();
+      repository = OpenReportAssistantRepository();
       cubit = ReportAssistantCubit(repository);
       await cubit.load();
     });
@@ -101,6 +84,41 @@ void main() {
       expect(repository.runs.single.hasListener, isFalse);
       expect(ready().turns.single.isRunning, isFalse);
       await expectLater(asking.timeout(const Duration(seconds: 1)), completes);
+    });
+
+    test('Success: a cancelled turn reads as stopped, not failed', () async {
+      unawaited(cubit.ask('Revenue?'));
+      await pumpEventQueue();
+      expect(ready().turns.single.isStopped, isFalse);
+      cubit.cancel();
+
+      expect(ready().turns.single.isStopped, isTrue);
+      expect(ready().turns.single.failure, isNull);
+    });
+
+    test('Success: retrying a stopped turn drops the stopped mark', () async {
+      unawaited(cubit.ask('Revenue?'));
+      await pumpEventQueue();
+      cubit.cancel();
+      unawaited(cubit.retry(ready().turns.single.id));
+      await pumpEventQueue();
+      expect(ready().turns.single.isStopped, isFalse);
+
+      repository.runs.last.add(AssistantAnswered(sampleAnswer()));
+      await repository.runs.last.close();
+      await pumpEventQueue();
+      expect(ready().turns.single.answer, isNotNull);
+      expect(ready().turns.single.isStopped, isFalse);
+    });
+
+    test('Failure: cancel after the answer keeps it as answered', () async {
+      unawaited(cubit.ask('Revenue?'));
+      repository.runs.single.add(AssistantAnswered(sampleAnswer()));
+      await pumpEventQueue();
+      cubit.cancel();
+
+      expect(ready().turns.single.answer, isNotNull);
+      expect(ready().turns.single.isStopped, isFalse);
     });
 
     test('Security: no late event changes the state after cancel', () async {

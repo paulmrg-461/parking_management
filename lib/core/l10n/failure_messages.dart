@@ -16,6 +16,18 @@ extension FailureMessages on AppLocalizations {
   String errorText(String message, Failure? failure) =>
       failure == null ? message : this.failure(failure);
 
+  /// [failure] for pages without a login (booking, waitlist, evidence payment,
+  /// renewal, merchant, feedback). A rejected token there is ours to fix: the
+  /// visitor has neither a session that expired nor a PIN that was wrong.
+  String publicFailure(Failure failure) =>
+      failure is AuthenticationFailure || failure.code == 'InvalidTokenError'
+      ? errorServer
+      : this.failure(failure);
+
+  /// [errorText] for the same pages.
+  String publicErrorText(String message, Failure? failure) =>
+      failure == null ? message : publicFailure(failure);
+
   String? _rateLimited(Failure failure) {
     if (failure is! RateLimitedFailure) {
       return null;
