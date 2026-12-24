@@ -1,8 +1,11 @@
 -- Online payments: lost webhooks, events out of order and payments left over.
 --
---   1. `list_reconcilable_payment_intents` also returns `expired` intents of
---      the last 24 hours. `jobs.sh` expires intents right before it calls the
---      reconciler, so an intent older than its 30 minutes was never asked for.
+--   1. `list_reconcilable_payment_intents` also returns `expired`, `declined`
+--      and `error` intents of the last 24 hours. `jobs.sh` expires intents right
+--      before it calls the reconciler, so an intent older than its 30 minutes
+--      was never asked for. The Wompi checkout lets the customer try again after
+--      a failure with the same reference, so a declined intent can be paid too:
+--      https://docs.wompi.co/docs/colombia/reintento-de-pago/
 --      The list rotates (never asked first, then the least recently asked), so
 --      abandoned intents cannot starve the others under the limit of 50.
 --   2. `apply_payment_event`: an APPROVED that arrives after the VOIDED of the
@@ -11,6 +14,10 @@
 --      `online_paid_at` from the approved intents that remain.
 --   4. `settle_payment_intent`: a second payment that exceeds the fare raises
 --      the existing `online_payment_review` notification.
+--   5. The grace window starts when the customer paid (`payment_intents.paid_at`,
+--      the gateway's own time) and not when the payment was credited: a webhook
+--      recovered hours later no longer opens a fresh window at the old price.
+--      `approved_at` stays the moment of crediting; the reports group by it.
 --
 -- Bodies: 0113 (list), 0150 (apply), 0116 (settle).
 
@@ -19,10 +26,15 @@ alter table public.payment_intents
 comment on column public.payment_intents.reconciled_at is
     'Last time the reconcile job took this intent (rotation, not a result).';
 
+alter table public.payment_intents
+    add column if not exists paid_at timestamptz;
+comment on column public.payment_intents.paid_at is
+    'When the customer paid, by the gateway clock. approved_at is when it was credited.';
+
 -- ix_payment_intents_pending stays: expire_payment_intents still scans it.
 create index if not exists ix_payment_intents_reconcilable
     on public.payment_intents (created_at)
-    where status in ('pending', 'expired');
+    where status in ('pending', 'expired', 'declined', 'error');
 
 alter table public.payment_events drop constraint if exists payment_events_outcome_check;
 alter table public.payment_events add constraint payment_events_outcome_check
@@ -49,7 +61,7 @@ begin
     with picked as (
         select i.id
           from public.payment_intents i
-         where i.status in ('pending', 'expired')
+         where i.status in ('pending', 'expired', 'declined', 'error')
            and i.created_at <= now() - make_interval(mins => greatest(coalesce(p_older_than_minutes, 10), 0))
            and i.created_at >= now() - interval '24 hours'
          order by i.reconciled_at nulls first, i.created_at desc, i.id desc
@@ -87,6 +99,8 @@ grant execute on function public.list_reconcilable_payment_intents(integer)
 -- closed is its amount plus the payments approved before it was created. If one
 -- of those was voided, the later payment alone does not cover the stay and must
 -- not open a grace window. Null = no window: the desk collects the difference.
+-- Windows run on `paid_at`; prices were frozen on what was credited by then,
+-- which is `approved_at`.
 -- ---------------------------------------------------------------------------
 create or replace function public.session_online_paid_at(p_session_id integer)
 returns timestamptz
@@ -95,7 +109,7 @@ stable
 security definer
 set search_path = public
 as $$
-    select max(i.approved_at)
+    select max(coalesce(i.paid_at, i.approved_at))
       from public.payment_intents i
      where i.session_id = p_session_id
        and i.kind = 'session'
@@ -106,7 +120,8 @@ as $$
             where kept.session_id = i.session_id
               and kept.kind = 'session'
               and kept.status = 'approved'
-              and kept.approved_at <= i.approved_at
+              and coalesce(kept.paid_at, kept.approved_at)
+                  <= coalesce(i.paid_at, i.approved_at)
        ) >= i.amount + (
            select coalesce(sum(earlier.amount), 0)
              from public.payment_intents earlier
@@ -123,6 +138,38 @@ $$;
 revoke all on function public.session_online_paid_at(integer)
     from public, anon, authenticated;
 grant execute on function public.session_online_paid_at(integer) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- payment_event_time: the gateway's payment time, or now() when it is missing,
+-- unreadable, in the future or older than the intent it pays.
+-- ---------------------------------------------------------------------------
+create or replace function public.payment_event_time(
+    p_occurred_at text,
+    p_created_at timestamptz
+)
+returns timestamptz
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+    result timestamptz;
+begin
+    begin
+        result := nullif(btrim(coalesce(p_occurred_at, '')), '')::timestamptz;
+    exception when others then
+        result := null;
+    end;
+    if result is null or result > now() or result < p_created_at then
+        return now();
+    end if;
+    return result;
+end;
+$$;
+
+revoke all on function public.payment_event_time(text, timestamptz)
+    from public, anon, authenticated;
+grant execute on function public.payment_event_time(text, timestamptz) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- settle_payment_intent
@@ -206,7 +253,8 @@ begin
 
     update public.parking_sessions
        set online_paid_amount = online_paid_amount + intent.amount,
-           online_paid_at = now()
+           -- An older payment recovered late never shortens a newer window.
+           online_paid_at = greatest(online_paid_at, coalesce(intent.paid_at, now()))
      where id = session.id;
 
     perform public.notify_payment(
@@ -413,6 +461,7 @@ begin
                gateway_transaction_id = event_tx,
                gateway_method = event_method,
                approved_at = now(),
+               paid_at = public.payment_event_time(p_event ->> 'occurred_at', intent.created_at),
                updated_at = now()
          where id = intent.id
            and gateway_transaction_id is null

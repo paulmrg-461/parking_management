@@ -84,7 +84,7 @@ returns bigint language sql as $$
     returning id;
 $$;
 
--- `p_ago` back-dates the approval: now() is constant inside the suite.
+-- `p_ago` back-dates payment and approval: now() is constant inside the suite.
 create or replace function pg_temp.event(
     p_ref text, p_status text, p_tx text, p_ago interval default '0')
 returns jsonb language plpgsql as $$
@@ -94,14 +94,11 @@ begin
     result := public.apply_payment_event('wompi', jsonb_build_object(
         'transaction_id', p_tx, 'reference', p_ref, 'status', p_status,
         'amount', (select amount from public.payment_intents where reference = p_ref),
-        'currency', 'COP', 'method', 'CARD'));
+        'currency', 'COP', 'method', 'CARD', 'occurred_at', now() - p_ago));
     if p_status = 'APPROVED' and (result ->> 'applied')::boolean then
         update public.payment_intents
            set approved_at = now() - p_ago, updated_at = now() - p_ago
          where reference = p_ref;
-        update public.parking_sessions
-           set online_paid_at = now() - p_ago
-         where id = (result ->> 'session_id')::integer;
     end if;
     return result;
 end $$;
@@ -150,6 +147,34 @@ begin
     if public.list_reconcilable_payment_intents(10)
        @> jsonb_build_array(jsonb_build_object('id', expired)) then
         raise exception 'reconcile: a settled intent is still listed';
+    end if;
+end $$;
+
+-- The checkout allows a second attempt on the same reference: a declined or
+-- failed intent is still asked for, and its approved attempt settles.
+do $$
+declare
+    s integer := pg_temp.new_session('PFR003', '50 minutes');
+    declined bigint := pg_temp.new_intent(s, 'PF-REC-DEC', 5000, '20 minutes');
+    failed bigint := pg_temp.new_intent(s, 'PF-REC-ERR', 5000, '20 minutes');
+    listed jsonb;
+    result jsonb;
+begin
+    perform pg_temp.event('PF-REC-DEC', 'DECLINED', 'TX-DEC-1');
+    perform pg_temp.event('PF-REC-ERR', 'ERROR', 'TX-ERR-1');
+    listed := public.list_reconcilable_payment_intents(10);
+    if not listed @> jsonb_build_array(jsonb_build_object('id', declined))
+       or not listed @> jsonb_build_array(jsonb_build_object('id', failed)) then
+        raise exception 'reconcile: a declined or failed intent was not listed: %', listed;
+    end if;
+    result := pg_temp.event('PF-REC-DEC', 'APPROVED', 'TX-DEC-2');
+    if result ->> 'outcome' <> 'applied' then
+        raise exception 'reconcile: the second attempt did not settle: %', result;
+    end if;
+    perform pg_temp.event('PF-REC-DEC', 'ERROR', 'TX-DEC-1');
+    if (select status from public.payment_intents where id = declined) <> 'approved'
+       or (select online_paid_amount from public.parking_sessions where id = s) <> 5000 then
+        raise exception 'reconcile: the first attempt downgraded the second';
     end if;
 end $$;
 
@@ -285,6 +310,57 @@ begin
     if (select online_paid_amount from public.parking_sessions where id = s) <> 0
        or (select online_paid_at from public.parking_sessions where id = s) is not null then
         raise exception 'grace: a stay without payments keeps a payment date';
+    end if;
+end $$;
+
+-- The window starts when the customer paid, not when the payment was credited.
+do $$
+declare
+    s integer := pg_temp.new_session('PFG004', '200 minutes');
+    price integer := (public.session_settlement(s, now() - interval '185 minutes')
+                      ->> 'gross')::integer;
+    result jsonb;
+    state jsonb;
+    receipt jsonb;
+    bad text;
+begin
+    perform pg_temp.new_intent(s, 'PFG004-A', price, '185 minutes');
+    result := public.apply_payment_event('wompi', jsonb_build_object(
+        'transaction_id', 'TX-PFG004-A', 'reference', 'PFG004-A', 'status', 'APPROVED',
+        'amount', price, 'currency', 'COP', 'occurred_at', now() - interval '3 hours'));
+    state := public.session_settlement(s, now());
+    if result ->> 'outcome' <> 'applied' or (state ->> 'paid')::integer <> price
+       or (state ->> 'grace_active')::boolean
+       or (state ->> 'due')::integer <> (state ->> 'gross')::integer - price
+       or (state ->> 'due')::integer <= 0 then
+        raise exception 'late credit: it opened a fresh window: % %', result, state;
+    end if;
+    -- Reports keep the moment of crediting; a void recomputes the same start.
+    if (select approved_at from public.payment_intents where reference = 'PFG004-A') <> now()
+       or public.session_online_paid_at(s) <> now() - interval '3 hours'
+       or (select online_paid_at from public.parking_sessions where id = s)
+          <> now() - interval '3 hours' then
+        raise exception 'late credit: the payment and credit times are mixed up';
+    end if;
+    perform pg_temp.actor('a001');
+    receipt := public.check_out(s, now(), null, 'cash', p_cash_received =>
+                                (state ->> 'due')::integer);
+    perform pg_temp.actor('');
+    if (receipt ->> 'amount_charged')::integer <> (state ->> 'gross')::integer
+       or (receipt ->> 'cash_change')::integer <> 0 then
+        raise exception 'late credit: the desk did not collect the difference: %', receipt;
+    end if;
+
+    -- A payment time that cannot be true falls back to the moment of crediting.
+    foreach bad in array array['', 'not a date', 'infinity',
+                               (now() + interval '1 minute')::text,
+                               (now() - interval '21 minutes')::text] loop
+        if public.payment_event_time(bad, now() - interval '20 minutes') <> now() then
+            raise exception 'late credit: the payment time "%" was trusted', bad;
+        end if;
+    end loop;
+    if public.payment_event_time(null, now()) <> now() then
+        raise exception 'late credit: a missing payment time did not fall back';
     end if;
 end $$;
 
@@ -591,6 +667,7 @@ begin
         'public.ai_usage_close(bigint, integer, text, jsonb)',
         'public.public_capacity_check(integer, integer)',
         'public.session_online_paid_at(integer)',
+        'public.payment_event_time(text, timestamptz)',
         'public.list_reconcilable_payment_intents(integer)',
         'public.settle_payment_intent(bigint)',
         'public.apply_payment_event(text, jsonb)',

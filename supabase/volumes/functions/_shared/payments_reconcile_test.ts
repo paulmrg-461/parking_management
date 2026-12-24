@@ -99,3 +99,62 @@ Deno.test('payments-reconcile pending intent found approved is applied', async (
   assertEquals(payload.reference, 'PM-1A2B3C4D5E6F')
   assertEquals(payload.amount, 6000)
 })
+
+async function appliedStatuses(events: GatewayEvent[]): Promise<unknown[]> {
+  const records: Recorded[] = []
+  await handle(post(), deps({ events, records }))
+  return records
+    .filter((entry) => entry.name === 'apply_payment_event')
+    .map((entry) => entry.params.p_event as Record<string, unknown>)
+    .map((event) => [event.transaction_id, event.status])
+}
+
+const attempt = (
+  transactionId: string,
+  status: GatewayEvent['status'],
+  reference = approved.reference,
+): GatewayEvent => ({ ...approved, transactionId, status, reference })
+
+Deno.test('payments-reconcile picks the approved attempt of a reference', async () => {
+  assertEquals(
+    await appliedStatuses([attempt('tx-1', 'DECLINED'), attempt('tx-2', 'APPROVED')]),
+    [['tx-2', 'APPROVED']],
+  )
+  // Two approved attempts are a duplicate charge the database must record.
+  assertEquals(
+    await appliedStatuses([
+      attempt('tx-1', 'VOIDED'),
+      attempt('tx-2', 'APPROVED'),
+      attempt('tx-3', 'APPROVED'),
+    ]),
+    [['tx-2', 'APPROVED'], ['tx-3', 'APPROVED'], ['tx-1', 'VOIDED']],
+  )
+})
+
+Deno.test('payments-reconcile waits while another attempt is running', async () => {
+  assertEquals(
+    await appliedStatuses([attempt('tx-1', 'DECLINED'), attempt('tx-2', 'PENDING')]),
+    [],
+  )
+  assertEquals(
+    await appliedStatuses([attempt('tx-1', 'DECLINED')]),
+    [['tx-1', 'DECLINED']],
+  )
+})
+
+Deno.test('payments-reconcile ignores rows of another reference', async () => {
+  assertEquals(await appliedStatuses([attempt('tx-9', 'APPROVED', 'PM-OTHER')]), [])
+})
+
+Deno.test('payments-reconcile counts the lookups that failed', async () => {
+  const base = deps()
+  const response = await handle(post(), {
+    ...base,
+    gateway: {
+      ...base.gateway,
+      findByReference: () => Promise.reject(new Error('PaymentLookupError')),
+    },
+  })
+  const body = await response.json()
+  assertEquals([response.status, body.applied, body.failed], [200, 0, 1])
+})
