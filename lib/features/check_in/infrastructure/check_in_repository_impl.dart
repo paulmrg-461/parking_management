@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:cross_file/cross_file.dart';
 
 import '../../../core/error/failure.dart';
-import '../../../core/lot/lot_session.dart';
-import '../../../core/sync/client_ref.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/pending_photo_storage.dart';
+import '../../../core/sync/queued_attempt.dart';
 import '../../../core/sync/sync_outbox.dart';
+import '../../../core/sync/write_attempt.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
+import '../domain/check_in_retry.dart';
 import '../domain/repositories/check_in_repository.dart';
 import 'check_in_remote_data_source.dart';
 
@@ -18,15 +19,15 @@ import 'check_in_remote_data_source.dart';
 /// mutation, and returns an optimistic session instead of rethrowing (see
 /// `design.md` for why the synthetic id needs no reconciliation).
 class CheckInRepositoryImpl implements CheckInRepository {
-  CheckInRepositoryImpl(this._remote, this._outbox, this._photos, this._lots);
+  CheckInRepositoryImpl(this._remote, this._outbox, this._photos);
 
   final CheckInRemoteDataSource _remote;
   final SyncOutbox _outbox;
   final PendingPhotoStorage _photos;
-  final LotSession _lots;
 
   @override
   Future<ParkingSession> createCheckIn({
+    required WriteAttempt attempt,
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
@@ -34,11 +35,20 @@ class CheckInRepositoryImpl implements CheckInRepository {
     int? spotId,
     XFile? video,
   }) async {
-    // Generated BEFORE the first attempt: if the server commits but the
+    final entryTime = DateTime.now().toUtc();
+    final business = <String, Object?>{
+      'plate': plate,
+      'left_keys': leftKeys,
+      'spot_id': ?spotId,
+      'lot_id': ?attempt.lotId,
+      ..._newVehiclePayload(newVehicle),
+    };
+    final hasEvidence = photos.isNotEmpty || video != null;
+    final queuedRef = hasEvidence ? null : await _queuedRef(business);
+    // The key exists BEFORE the first attempt: if the server commits but the
     // response is lost, the queued replay sends the same key and gets the
     // original session back instead of a 409 that dead-letters the entry.
-    final clientRef = newClientRef();
-    final entryTime = DateTime.now().toUtc();
+    final clientRef = queuedRef ?? attempt.clientRef;
     try {
       return await _remote.createCheckIn(
         plate: plate,
@@ -48,30 +58,58 @@ class CheckInRepositoryImpl implements CheckInRepository {
         spotId: spotId,
         video: video,
         idempotencyKey: clientRef,
+        lotId: attempt.lotId,
       );
     } on NetworkFailure {
-      return _queueCheckIn(
-        plate: plate,
-        photos: photos,
-        newVehicle: newVehicle,
-        leftKeys: leftKeys,
-        spotId: spotId,
-        video: video,
-        clientRef: clientRef,
-        entryTime: entryTime,
-      );
+      if (queuedRef == null) {
+        await _enqueue(
+          business,
+          photos: photos,
+          video: video,
+          clientRef: clientRef,
+          entryTime: entryTime,
+        );
+      }
     }
+    return ParkingSession(
+      id: -DateTime.now().microsecondsSinceEpoch,
+      plate: plate,
+      status: ParkingSessionStatus.pendingSync,
+      entryTime: entryTime.toLocal(),
+      photoCount: photos.length,
+      leftKeys: leftKeys,
+    );
   }
 
   @override
   Future<List<ParkingSession>> listOpenSessions() => _remote.listOpenSessions();
 
-  Future<ParkingSession> _queueCheckIn({
-    required String plate,
+  /// Key of the same check-in when it is already queued. Not asked for one
+  /// with new evidence: under the old key those photos would be dropped.
+  Future<String?> _queuedRef(Map<String, Object?> business) =>
+      _outbox.queuedRefOf(
+        QueuedAttemptQuery(
+          entity: MutationEntity.checkIn,
+          business: {
+            for (final field in _comparedFields) field: business[field],
+          },
+          maxAge: checkInRetryWindow,
+        ),
+      );
+
+  static const _comparedFields = [
+    'plate',
+    'left_keys',
+    'spot_id',
+    'lot_id',
+    'category_id',
+    'color',
+    'brand',
+  ];
+
+  Future<void> _enqueue(
+    Map<String, Object?> business, {
     required List<XFile> photos,
-    NewVehicleInfo? newVehicle,
-    required bool leftKeys,
-    required int? spotId,
     required XFile? video,
     required String clientRef,
     required DateTime entryTime,
@@ -80,36 +118,22 @@ class CheckInRepositoryImpl implements CheckInRepository {
       clientRef: clientRef,
       photos: photos,
     );
-
     await _outbox.enqueue(
       PendingMutation(
         entityType: MutationEntity.checkIn,
         operation: MutationOperation.create,
         entityId: null,
         payloadJson: jsonEncode({
-          'plate': plate,
+          ...business,
           'photo_paths': persistedPaths,
           'client_entry_time': entryTime.toIso8601String(),
           'client_ref': clientRef,
-          'left_keys': leftKeys,
-          'spot_id': ?spotId,
           'video_ref': video == null
               ? null
               : await _photos.persistVideo(clientRef: clientRef, video: video),
-          'lot_id': ?_lots.activeLotId,
-          ..._newVehiclePayload(newVehicle),
         }),
         enqueuedAt: DateTime.now(),
       ),
-    );
-
-    return ParkingSession(
-      id: -DateTime.now().microsecondsSinceEpoch,
-      plate: plate,
-      status: ParkingSessionStatus.pendingSync,
-      entryTime: entryTime.toLocal(),
-      photoCount: photos.length,
-      leftKeys: leftKeys,
     );
   }
 

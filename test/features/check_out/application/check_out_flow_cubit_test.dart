@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
@@ -68,6 +69,7 @@ class _Repository extends FakeCheckOutRepository {
   @override
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -155,6 +157,7 @@ void main() {
     flow = CheckOutFlowCubit(
       sessions: sessions,
       desk: desk,
+      activeLot: () => 1,
       followUp: CheckOutFollowUp(
         desk: desk,
         attachEvidence: AttachExitEvidence(evidence),
@@ -314,6 +317,7 @@ void main() {
       final scanned = CheckOutFlowCubit(
         sessions: unloaded,
         desk: desk,
+        activeLot: () => 1,
         followUp: CheckOutFollowUp(desk: desk),
       );
       addTearDown(unloaded.close);

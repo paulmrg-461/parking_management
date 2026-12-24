@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/write_attempt.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/check_in/application/check_in_cubit.dart';
@@ -25,6 +26,7 @@ class _FakeCheckInRepository implements CheckInRepository {
 
   @override
   Future<ParkingSession> createCheckIn({
+    required WriteAttempt attempt,
     required String plate,
     required List<XFile> photos,
     NewVehicleInfo? newVehicle,
@@ -53,7 +55,7 @@ class _FakeCheckInRepository implements CheckInRepository {
 }
 
 CheckInCubit _cubit(_FakeCheckInRepository repository) =>
-    CheckInCubit(CreateCheckIn(repository), repository);
+    CheckInCubit(CreateCheckIn(repository), repository, activeLot: () => 1);
 
 void main() {
   final session = ParkingSession(
@@ -181,18 +183,20 @@ void main() {
     },
   );
 
-  test('Security: a second submit while one is in progress is ignored',
-      () async {
-    final repository = _FakeCheckInRepository(sessionToReturn: session)
-      ..gate = Completer<void>();
-    final cubit = _cubit(repository);
+  test(
+    'Security: a second submit while one is in progress is ignored',
+    () async {
+      final repository = _FakeCheckInRepository(sessionToReturn: session)
+        ..gate = Completer<void>();
+      final cubit = _cubit(repository);
 
-    final first = cubit.submitCheckIn(plate: 'ABC123', photos: const []);
-    await Future<void>.delayed(Duration.zero);
-    await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
-    repository.gate!.complete();
-    await first;
+      final first = cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+      await Future<void>.delayed(Duration.zero);
+      await cubit.submitCheckIn(plate: 'ABC123', photos: const []);
+      repository.gate!.complete();
+      await first;
 
-    expect(repository.createCalls, 1);
-  });
+      expect(repository.createCalls, 1);
+    },
+  );
 }

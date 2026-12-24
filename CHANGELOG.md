@@ -33,6 +33,20 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Retrying a check-in or check-out returns the original**: when the server
+  saved it but the answer was lost and the device could not queue it, the
+  operator's retry now sends the same idempotency key and gets the first
+  receipt or session instead of "already closed" or "already inside". A
+  movement that is already queued keeps its key when it is sent again, also
+  from a reopened page, and is not queued twice. Any changed field (method,
+  discount, plate, spot, photos...) is a new attempt. A check-in retry counts
+  as such for ten minutes, so a car that returns is never taken for one.
+- **Switching sites during a check-in or check-out**: the movement stays in the
+  site where it was confirmed, both when it is queued and when evidence is still
+  uploading.
+- **Unexpected cubit errors reach `client_error_reports`**: errors handed to
+  `addError` were lost. Expected failures are not reported, and neither the
+  state nor the text that failed to parse is ever sent.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

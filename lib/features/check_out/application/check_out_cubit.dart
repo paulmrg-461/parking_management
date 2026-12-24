@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/pagination/paged_result.dart';
 import '../../../core/state/submission.dart';
+import '../../../core/sync/write_attempt.dart';
 import '../domain/entities/check_out_preview.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../domain/entities/open_session.dart';
@@ -247,6 +248,7 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
   /// [session] gives the plate and entry time of a row that is not on it.
   Future<Submission?> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -264,6 +266,7 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     try {
       final receipt = await _checkOutVehicle(
         sessionId,
+        attempt: attempt,
         paymentMethod: paymentMethod,
         discountAmount: discountAmount,
         discountReason: discountReason,
