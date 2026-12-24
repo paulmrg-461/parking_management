@@ -190,6 +190,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [ARC-08](ARC-08-money-injection.md) | Remove the mutable `Money` singleton | flutter | L | none (country/currency merged: `0161`/`0162`, `lib/core/region/`) | todo (re-read `money.dart` first) |
 | [ARC-09](ARC-09-material-ui-migration.md) | Migrate `flutter/material.dart` to `material_ui` | flutter | L | SDK check | blocked: package not a dependency; needs spike |
 | [ARC-12](ARC-12-flutter-stable-channel.md) | Move from Flutter beta to stable | build | M | SDK constraint | blocked: waits for stable to reach the SDK constraint |
+| [ARC-15](ARC-15-pass-cache-vehicle-filter.md) | Pass cache ignores the vehicle filter | flutter | S | none | todo |
 | [UI-08](UI-08-shared-kpi-header.md) | `KpiHeader` to `core/widgets` | ui-kit | S | none | done |
 | [UI-10](UI-10-spot-cell-long-stay-flag.md) | `SpotCellView` long-stay flag | ui | S | none | done |
 | [UI-12](UI-12-payment-sheet-sticky-cta.md) | Payment dialog as bottom sheet with sticky "Cobrar" | ui | L | design | done |
