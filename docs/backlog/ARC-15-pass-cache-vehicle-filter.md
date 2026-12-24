@@ -1,6 +1,6 @@
 # ARC-15: Pass cache ignores the vehicle filter
 
-Priority P3 | Size S | Depends on: none | Status: todo
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 A filtered pass read neither shrinks the offline cache nor loses its filter
@@ -25,8 +25,8 @@ Touch: that repository and its test. Out of scope: UI, the Hive box format.
    `vehicleId`.
 
 ## Acceptance criteria
-- [ ] A filtered online read leaves the cache as it was.
-- [ ] A filtered offline read returns only that vehicle's passes.
+- [x] A filtered online read leaves the cache as it was.
+- [x] A filtered offline read returns only that vehicle's passes.
 
 ## Tests to add
 Two in `monthly_pass_repository_impl_test.dart`.

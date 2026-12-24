@@ -12,11 +12,20 @@ import 'package:parking_management/features/monthly_passes/infrastructure/monthl
 import 'package:parking_management/features/monthly_passes/infrastructure/monthly_pass_remote_data_source.dart';
 import 'package:parking_management/features/monthly_passes/infrastructure/monthly_pass_repository_impl.dart';
 
+MonthlyPass _pass(int id, {int vehicleId = 1}) => MonthlyPass(
+  id: id,
+  vehicleId: vehicleId,
+  startDate: DateTime(2026, 1, 1),
+  endDate: DateTime(2026, 1, 31),
+  amount: 100000,
+);
+
 class _FakeRemote implements MonthlyPassRemoteDataSource {
   _FakeRemote({this.failWithNetwork = false});
 
   final bool failWithNetwork;
   int deleteCalls = 0;
+  List<MonthlyPass> passes = [_pass(1)];
 
   @override
   Future<List<MonthlyPass>> list({int? vehicleId}) async {
@@ -24,13 +33,8 @@ class _FakeRemote implements MonthlyPassRemoteDataSource {
       throw const NetworkFailure('offline');
     }
     return [
-      MonthlyPass(
-        id: 1,
-        vehicleId: 1,
-        startDate: DateTime(2026, 1, 1),
-        endDate: DateTime(2026, 1, 31),
-        amount: 100000,
-      ),
+      for (final pass in passes)
+        if (vehicleId == null || pass.vehicleId == vehicleId) pass,
     ];
   }
 
@@ -82,9 +86,7 @@ class _FakeRemote implements MonthlyPassRemoteDataSource {
     if (failWithNetwork) {
       throw const NetworkFailure('offline');
     }
-    return const [
-      PassRenewalOfferSummary(monthlyPassId: 1, status: 'open'),
-    ];
+    return const [PassRenewalOfferSummary(monthlyPassId: 1, status: 'open')];
   }
 
   @override
@@ -153,6 +155,52 @@ void main() {
     expect(await repo.list(), isEmpty);
   });
 
+  group('vehicle filter', () {
+    late HiveMonthlyPassLocalDataSource local;
+    late _FakeRemote remote;
+
+    setUp(() async {
+      local = HiveMonthlyPassLocalDataSource(LotSession());
+      remote = _FakeRemote()..passes = [_pass(1), _pass(2, vehicleId: 2)];
+      await MonthlyPassRepositoryImpl(remote, local).list();
+    });
+
+    Future<List<int?>> cachedIds() async =>
+        (await local.readAll()).map((pass) => pass.id).toList();
+
+    test(
+      'Success: a filtered online read leaves the cache as it was',
+      () async {
+        final repo = MonthlyPassRepositoryImpl(remote, local);
+
+        final result = await repo.list(vehicleId: 2);
+
+        expect(result.map((pass) => pass.id), [2]);
+        expect(await cachedIds(), unorderedEquals([1, 2]));
+      },
+    );
+
+    test('Failure: a filtered offline read keeps its filter', () async {
+      final offline = MonthlyPassRepositoryImpl(
+        _FakeRemote(failWithNetwork: true),
+        local,
+      );
+
+      final result = await offline.list(vehicleId: 2);
+
+      expect(result.map((pass) => pass.id), [2]);
+      expect(await offline.list(vehicleId: 9), isEmpty);
+    });
+
+    test('Success: an unfiltered read still drops deleted passes', () async {
+      remote.passes = [_pass(2, vehicleId: 2)];
+
+      await MonthlyPassRepositoryImpl(remote, local).list();
+
+      expect(await cachedIds(), [2]);
+    });
+  });
+
   test('delete calls the remote data source', () async {
     final remote = _FakeRemote();
     final repo = repository(remote);
@@ -162,14 +210,17 @@ void main() {
     expect(remote.deleteCalls, 1);
   });
 
-  test('Success: renewalOffers returns [] offline and never fails the list', () async {
-    final repository = MonthlyPassRepositoryImpl(
-      _FakeRemote(failWithNetwork: true),
-      HiveMonthlyPassLocalDataSource(LotSession()),
-    );
+  test(
+    'Success: renewalOffers returns [] offline and never fails the list',
+    () async {
+      final repository = MonthlyPassRepositoryImpl(
+        _FakeRemote(failWithNetwork: true),
+        HiveMonthlyPassLocalDataSource(LotSession()),
+      );
 
-    expect(await repository.renewalOffers(), isEmpty);
-  });
+      expect(await repository.renewalOffers(), isEmpty);
+    },
+  );
 
   test('Failure: sendRenewalLink offline throws NetworkFailure', () async {
     final repository = MonthlyPassRepositoryImpl(
@@ -218,9 +269,8 @@ void main() {
   test('Success: registerPayment forwards the idempotency key', () async {
     final remote = _FakeRemote();
 
-    final payment = await repository(
-      remote,
-    ).registerPayment(7, 'card', idempotencyKey: 'pay-key-1');
+    final payment = await repository(remote)
+        .registerPayment(7, 'card', idempotencyKey: 'pay-key-1');
 
     expect(payment.status, 'paid');
     expect(remote.lastPaymentKey, 'pay-key-1');

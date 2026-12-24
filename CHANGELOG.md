@@ -36,6 +36,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Assistant with an expired session** (`SEC-15`): `report-assistant` and
   `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
   caller's token, instead of 502 `AiUpstreamError`.
+- **Pass cache and the vehicle filter** (`ARC-15`): reading the passes of one
+  vehicle no longer removes the rest of the lot from the offline list, and the
+  same read offline returns only that vehicle's passes.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,
