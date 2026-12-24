@@ -24,7 +24,8 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   The retry shows what happened to the first opening (already opened, expired,
   rejected), without another admin alert or use of the hourly limit, and the
   next request opens anew. An overdue command no longer blocks the next opening
-  until the expiry job runs.
+  until the expiry job runs, and two operators asking at the same moment no
+  longer create two commands.
 - **Check-out races**: a list search, page or refresh that overlaps a
   check-out no longer leaves it "in progress", re-announces the previous
   receipt, releases the double-charge guard, mixes pages of two queries or

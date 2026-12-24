@@ -95,6 +95,14 @@ the page forgets it, and then only the in-progress check and the history protect
 against a repeat. Openings are never queued offline or resent automatically. A
 client that sends no key works as before.
 
+Manual requests for one barrier run one at a time (advisory lock
+`barrier_manual_open` + device, held until commit): of two operators asking at
+once, the second gets `BarrierBusyError`. Automatic openings do not take this
+lock, so a check-in or check-out never waits for an operator; they keep their
+own rule in `barrier_issue_command`, which returns a pending command it can see
+instead of adding another. An automatic and a manual opening issued at the same
+instant can therefore still be two commands.
+
 ## Retention and operations
 
 `expire_barrier_commands` runs in `jobs.sh` and the host cron; with barriers

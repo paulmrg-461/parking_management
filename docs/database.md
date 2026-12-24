@@ -743,6 +743,8 @@ makes a retry answer with the first command and its **current** status
 notification or use of the hourly limit; refused calls store nothing. It first
 calls `expire_device_barrier_commands` (internal), so an overdue command the job
 has not swept yet reads `expired` and does not block the next opening.
+Manual requests are serialized per barrier by an advisory lock
+(`barrier_manual_open`, device); automatic openings do not take it.
 `list_barriers` exposes the config and the
 in-flight command; `release_device_firmware` is platform-admin only.
 

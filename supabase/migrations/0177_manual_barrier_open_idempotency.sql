@@ -87,6 +87,11 @@ begin
     if not found then
         raise exception 'DeviceNotFoundError';
     end if;
+    -- Two operators asking at once: the second waits here, then sees the
+    -- command of the first. Not FOR UPDATE on the lot_devices row: every command
+    -- insert references it, so the automatic opening of a check-in or check-out
+    -- would wait too. Nothing else takes this lock.
+    perform pg_advisory_xact_lock(hashtext('barrier_manual_open'), device.id);
     perform public.expire_device_barrier_commands(device.id);
 
     if response is not null then
