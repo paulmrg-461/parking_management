@@ -4,24 +4,26 @@
 // keeps the legacy `*` and logs a warning once.
 // Public checkout (payment-intent, pass-renewal-intent): `checkoutCors` below.
 // Other public functions (booking, merchant portal, public evidence) keep `*`.
+//
+// Envoy adds no CORS headers to the functions that use these policies
+// (function_cors.ts), so the preflight answered here is the one browsers see.
 
-type CorsOptions = { allowHeaders: string; allowMethods?: string }
-
-const baseHeaders = (options: CorsOptions): Record<string, string> => ({
-  'Access-Control-Allow-Headers': options.allowHeaders,
-  'Access-Control-Allow-Methods': options.allowMethods ?? 'POST, OPTIONS',
-})
+// Allow-Headers lists every header the web client sends: the two `x-` ones at
+// the end are set on the whole SupabaseClient (lib/app/di/injection.dart). A
+// header missing here fails the preflight, and with it every call.
+const BASE_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type, x-lot-id, x-versioned-write',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '3600',
+}
 
 const splitList = (value: string) =>
   value.split(',').map((item) => item.trim()).filter(Boolean)
 
 // Echoes the request origin only when it is listed.
-function allowlistHeaders(
-  origin: string,
-  allowed: string[],
-  options: CorsOptions,
-): Record<string, string> {
-  const headers = { ...baseHeaders(options), Vary: 'Origin' }
+function allowlistHeaders(origin: string, allowed: string[]): Record<string, string> {
+  const headers = { ...BASE_HEADERS, Vary: 'Origin' }
   return allowed.includes(origin)
     ? { ...headers, 'Access-Control-Allow-Origin': origin }
     : headers
@@ -32,7 +34,6 @@ let warned = false
 export function staffCorsHeaders(
   req: Request,
   allowedOrigins: string,
-  options: CorsOptions,
 ): Record<string, string> {
   const list = splitList(allowedOrigins)
   if (list.length === 0) {
@@ -40,16 +41,10 @@ export function staffCorsHeaders(
       warned = true
       console.warn('ALLOWED_ORIGINS is not set: staff CORS falls back to "*"')
     }
-    return { ...baseHeaders(options), 'Access-Control-Allow-Origin': '*' }
+    return { ...BASE_HEADERS, 'Access-Control-Allow-Origin': '*' }
   }
-  return allowlistHeaders(req.headers.get('origin') ?? '', list, options)
+  return allowlistHeaders(req.headers.get('origin') ?? '', toWebOrigins(list))
 }
-
-// Every header the web client sends: the two `x-` ones at the end are set on
-// the whole SupabaseClient (lib/app/di/injection.dart). A header missing here
-// fails the preflight, and with it every payment from the browser.
-const CHECKOUT_ALLOW_HEADERS =
-  'authorization, x-client-info, apikey, content-type, x-lot-id, x-versioned-write'
 
 const warnedEntries = new Set<string>()
 
@@ -62,10 +57,13 @@ function toWebOrigin(entry: string): string | null {
   }
   if (!warnedEntries.has(entry)) {
     warnedEntries.add(entry)
-    console.warn(`checkout CORS: ignoring invalid origin ${JSON.stringify(entry)}`)
+    console.warn(`CORS: ignoring invalid origin ${JSON.stringify(entry)}`)
   }
   return null
 }
+
+const toWebOrigins = (entries: string[]) =>
+  entries.map(toWebOrigin).filter((item) => item !== null)
 
 export type CheckoutCorsConfig = {
   // PUBLIC_ALLOWED_ORIGINS; blank means "the origin of redirectBase".
@@ -93,10 +91,10 @@ export function checkoutCors(req: Request, config: CheckoutCorsConfig): Checkout
   const base = config.redirectBase.trim()
   const sources = override.length > 0 ? override : base ? [base] : []
   const allowed = sources.length > 0
-    ? sources.map(toWebOrigin).filter((item) => item !== null)
+    ? toWebOrigins(sources)
     : [origin].filter(Boolean)
   return {
-    headers: allowlistHeaders(origin, allowed, { allowHeaders: CHECKOUT_ALLOW_HEADERS }),
+    headers: allowlistHeaders(origin, allowed),
     refused: origin !== '' && !allowed.includes(origin),
   }
 }

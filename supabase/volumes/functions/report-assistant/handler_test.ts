@@ -216,3 +216,28 @@ Deno.test('CORS only echoes allowlisted origins when ALLOWED_ORIGINS is set', as
   )
   assertEquals(bad.headers.get('Access-Control-Allow-Origin'), null)
 })
+
+Deno.test('handler: preflight, errors and the SSE stream carry the staff origin', async () => {
+  const web = 'https://app.example.com'
+  const make = () => createHandler({ ...deps({ script: happyScript }), allowedOrigins: web })
+  const requests = (origin: string): Array<[Request, number]> => [
+    [new Request('https://fn.test', { method: 'OPTIONS', headers: { origin } }), 204],
+    [new Request('https://fn.test', { method: 'GET', headers: { origin } }), 405],
+    [post({ mode: 'status' }, { origin, Authorization: '' }), 401],
+    [post({ mode: 'other' }, { origin }), 400],
+    [post({ mode: 'status' }, { origin }), 200],
+    [post(ask, { origin }), 200],
+  ]
+  for (const [request, status] of requests(web)) {
+    const response = await make()(request)
+    assertEquals(response.status, status)
+    assertEquals(response.headers.get('Access-Control-Allow-Origin'), web)
+    assertEquals(response.headers.get('Vary'), 'Origin')
+    await response.text()
+  }
+  for (const [request] of requests('https://evil.test')) {
+    const response = await make()(request)
+    assertEquals(response.headers.get('Access-Control-Allow-Origin'), null)
+    await response.text()
+  }
+})

@@ -104,7 +104,7 @@ Future<void> _initSupabase(AppConfig config) async {
   // This build sends row versions on table writes, so a lot that turns on
   // `row_version_required` keeps working. Set before the lot header so both
   // survive the map rebuild below. A header added here must also be allowed by
-  // the checkout preflight (`supabase/volumes/functions/_shared/cors.ts`).
+  // the functions' preflight (`supabase/volumes/functions/_shared/cors.ts`).
   supabase.client.headers = {
     ...supabase.client.headers,
     'x-versioned-write': '1',

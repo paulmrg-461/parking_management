@@ -74,7 +74,7 @@ it; `docker compose down -v` deletes it.
 | Auth | `DISABLE_SIGNUP`, `PASSWORD_MIN_LENGTH`, `RATE_LIMIT_HEADER` | PINs are 6 digits. |
 | Functions | `FUNCTIONS_VERIFY_JWT` | Keep the default; functions verify the caller themselves. |
 | Push | `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*` | Optional; in-app works without them. |
-| Staff CORS | `ALLOWED_ORIGINS` | Comma-separated origins allowed to call `admin-users` and `report-assistant`. Empty keeps `*` (logged once). |
+| Staff CORS | `ALLOWED_ORIGINS` | Comma-separated origins of the web app allowed to call `admin-users` and `report-assistant` from a browser. Empty keeps `*` (logged once). When set, list every address staff use: from any other one, user management and the assistant fail with a connection error. |
 | Checkout CORS | `PUBLIC_ALLOWED_ORIGINS`, `PAYMENT_REDIRECT_BASE_URL` | Comma-separated origins whose pages may start a payment (`payment-intent`, `pass-renewal-intent`). Empty = the origin of `PAYMENT_REDIRECT_BASE_URL`; when set it replaces that origin. See below. |
 | Storage | `GLOBAL_S3_BUCKET`, keys, `FILE_SIZE_LIMIT` | Local filesystem driver by default. |
 
@@ -100,10 +100,24 @@ that body, so the customer sees a connection error: look for the outcome in
   what protect these endpoints.
 - With both variables empty, payments are off: the functions always answer a 503
   that any page can read.
-- Envoy's virtual host echoes every origin and answers preflights itself. The
-  `functions-v1-checkout` route in `lds.template.yaml` turns that off for these
-  two functions; keep it when refreshing the template. The unused `kong.yml` has
-  no equivalent: its `cors` plugin would answer `*`.
+
+### CORS behind the gateway
+
+Envoy's virtual host echoes every origin and answers preflights itself, which
+would override `ALLOWED_ORIGINS` and `PUBLIC_ALLOWED_ORIGINS`. The
+`functions-v1-own-cors` route in `lds.template.yaml` turns that off for
+`payment-intent`, `pass-renewal-intent`, `admin-users` and `report-assistant`.
+
+- Keep the route when refreshing the template, and its list equal to
+  `functions/_shared/function_cors.ts` (a Deno test checks both).
+- `functions/main` adds the same headers when it answers for a function that did
+  not run or crashed (invalid JWT, boot error, timeout), so an expired session
+  still reads as a 401. Keep the `withFunctionCors` call when refreshing it.
+- Errors produced by Envoy itself (runtime down, unknown `sb_` key) carry no CORS
+  headers on these four routes: a browser shows them as a connection error.
+- A header added to every request of the web client must also be added to
+  `_shared/cors.ts`, or the preflight fails.
+- The unused `kong.yml` has no equivalent: its `cors` plugin would answer `*`.
 - After changing the template or these functions, run
   `docker compose restart api-gw functions`. A changed variable needs
   `docker compose up -d functions`.

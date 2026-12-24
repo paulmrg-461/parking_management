@@ -32,11 +32,12 @@ The owner chose B: only their own web origin may start payments. As built:
 - With both variables blank no payment can start, so the 503 is readable from
   any origin. Once an origin is known, only that origin can read the 503.
 - Envoy echoed any origin and answered the preflight, which made the function
-  headers useless. The `functions-v1-checkout` route opts these two out. The
+  headers useless. The `functions-v1-own-cors` route opts them out. The
   preflight therefore has to allow `x-lot-id` and `x-versioned-write`, which the
   app sends on every request.
-- Found, not changed: Envoy still overrides `ALLOWED_ORIGINS` for the staff
-  functions (`admin-users`, `report-assistant`).
+- Follow-up in the same branch: Envoy also overrode `ALLOWED_ORIGINS`, so
+  `admin-users` and `report-assistant` use the same route, and `functions/main`
+  adds the policy headers to the errors it answers itself.
 
 ## Scope
 Touch (if B): `_shared/cors.ts` (a `publicCorsHeaders` using the new var),

@@ -329,15 +329,16 @@ resources:
                                     principals:
                                       - any: true
 
-                      # Public checkout: the functions apply their own origin
-                      # allowlist (PUBLIC_ALLOWED_ORIGINS). The virtual host's
-                      # CORS policy would echo any origin and answer the
-                      # preflight itself, so it is off here. Keep this route
-                      # above functions-v1-all.
-                      - name: functions-v1-checkout
+                      # These functions apply their own origin allowlist
+                      # (PUBLIC_ALLOWED_ORIGINS for checkout, ALLOWED_ORIGINS
+                      # for staff). The virtual host's CORS policy would echo
+                      # any origin and answer the preflight itself, so it is
+                      # off here. Keep this route above functions-v1-all and
+                      # its list equal to functions/_shared/function_cors.ts.
+                      - name: functions-v1-own-cors
                         match:
                           safe_regex:
-                            regex: "/functions/v1/(payment-intent|pass-renewal-intent)(/.*)?"
+                            regex: "/functions/v1/(payment-intent|pass-renewal-intent|admin-users|report-assistant)(/.*)?"
                         route:
                           cluster: functions
                           regex_rewrite:
