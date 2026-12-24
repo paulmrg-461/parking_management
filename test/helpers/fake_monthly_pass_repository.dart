@@ -65,7 +65,13 @@ class FakeMonthlyPassRepository implements MonthlyPassRepository {
   Future<List<MonthlyPass>> list({int? vehicleId}) async {
     listCalls++;
     await listGate;
-    return listError == null ? List.of(passes) : throw listError!;
+    if (listError != null) {
+      throw listError!;
+    }
+    return [
+      for (final pass in passes)
+        if (vehicleId == null || pass.vehicleId == vehicleId) pass,
+    ];
   }
 
   @override

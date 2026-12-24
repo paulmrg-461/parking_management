@@ -145,6 +145,8 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
 
   MonthlyPassesLoaded copyWith({
     List<MonthlyPass>? monthlyPasses,
+    List<Vehicle>? vehicles,
+    Map<int, String>? plates,
     List<MonthlyPassPayment>? pendingPayments,
     List<Tariff>? tariffs,
     Map<int, PassRenewalOfferSummary>? offers,
@@ -155,8 +157,8 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
     pendingPayments: pendingPayments ?? this.pendingPayments,
     tariffs: tariffs ?? this.tariffs,
     offers: offers ?? this.offers,
-    vehicles: vehicles,
-    plates: plates,
+    vehicles: vehicles ?? this.vehicles,
+    plates: plates ?? this.plates,
     submission: submission ?? this.submission,
     lastAction: lastAction ?? this.lastAction,
   );
@@ -188,6 +190,47 @@ final class MonthlyPassesFailure extends MonthlyPassesState {
   List<Object?> get props => [message, failure?.code];
 }
 
+/// One read of the page. A null list is an optional read that failed: the
+/// state it is applied to keeps what it had.
+class _PassLists {
+  const _PassLists({
+    required this.passes,
+    required this.pending,
+    this.vehicles,
+    this.tariffs,
+    this.offers,
+  });
+
+  final List<MonthlyPass> passes;
+  final List<MonthlyPassPayment> pending;
+  final List<Vehicle>? vehicles;
+  final List<Tariff>? tariffs;
+  final List<PassRenewalOfferSummary>? offers;
+
+  MonthlyPassesLoaded applyTo(MonthlyPassesLoaded base) => base.copyWith(
+    monthlyPasses: sortMonthlyPasses(passes),
+    pendingPayments: pending,
+    vehicles: vehicles,
+    plates: _platesOf(vehicles),
+    tariffs: tariffs,
+    offers: _offersByPass(offers),
+  );
+
+  static Map<int, String>? _platesOf(List<Vehicle>? vehicles) =>
+      vehicles == null
+      ? null
+      : {
+          for (final vehicle in vehicles)
+            if (vehicle.id != null) vehicle.id!: vehicle.plate,
+        };
+
+  static Map<int, PassRenewalOfferSummary>? _offersByPass(
+    List<PassRenewalOfferSummary>? offers,
+  ) => offers == null
+      ? null
+      : {for (final offer in offers) offer.monthlyPassId: offer};
+}
+
 class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
     with SingleFlight<MonthlyPassesState> {
   MonthlyPassesCubit(
@@ -212,6 +255,9 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
 
   /// Latest list request: older answers are dropped.
   int _listToken = 0;
+
+  /// Vehicle filter of the last [load]; a refresh keeps the same scope.
+  int? _vehicleId;
 
   /// Queues the pass expiry reminder for the WhatsApp dispatcher. Offline or
   /// without the messaging port it reports unavailable and changes nothing.
@@ -273,38 +319,13 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
 
   Future<void> load({int? vehicleId}) async {
     final token = ++_listToken;
+    _vehicleId = vehicleId;
     emit(const MonthlyPassesLoading());
     try {
-      final results = await Future.wait<Object>([
-        _repository.list(vehicleId: vehicleId),
-        _repository.pendingPayments(),
-        _loadVehicles(),
-        _loadTariffs(),
-        _loadOffers(),
-      ]);
-      if (token != _listToken) {
-        return;
+      final lists = await _fetchLists();
+      if (token == _listToken) {
+        emit(lists.applyTo(const MonthlyPassesLoaded(monthlyPasses: [])));
       }
-      final passes = results[0] as List<MonthlyPass>;
-      final pending = results[1] as List<MonthlyPassPayment>;
-      final loadedVehicles = results[2] as List<Vehicle>;
-      final loadedTariffs = results[3] as List<Tariff>;
-      final loadedOffers = results[4] as List<PassRenewalOfferSummary>;
-      emit(
-        MonthlyPassesLoaded(
-          monthlyPasses: sortMonthlyPasses(passes),
-          pendingPayments: pending,
-          tariffs: loadedTariffs,
-          offers: {
-            for (final offer in loadedOffers) offer.monthlyPassId: offer,
-          },
-          vehicles: loadedVehicles,
-          plates: {
-            for (final vehicle in loadedVehicles)
-              if (vehicle.id != null) vehicle.id!: vehicle.plate,
-          },
-        ),
-      );
     } on Failure catch (failure) {
       if (token == _listToken) {
         emit(MonthlyPassesFailure.of(failure));
@@ -450,47 +471,42 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   Future<void> _refreshLists() async {
     final token = ++_listToken;
     try {
-      final passes = await _repository.list();
-      final pending = await _repository.pendingPayments();
-      final offers = await _repository.renewalOffers();
+      final lists = await _fetchLists();
       final latest = state;
       if (token == _listToken && latest is MonthlyPassesLoaded) {
-        emit(
-          latest.copyWith(
-            monthlyPasses: passes,
-            pendingPayments: pending,
-            offers: {for (final offer in offers) offer.monthlyPassId: offer},
-          ),
-        );
+        emit(lists.applyTo(latest));
       }
     } on Failure {
       // Keep the previous lists; the next load refreshes them.
     }
   }
 
-  /// Best-effort: the offers are a convenience (chips/action).
-  Future<List<PassRenewalOfferSummary>> _loadOffers() async {
-    try {
-      return await _repository.renewalOffers();
-    } on Failure {
-      return const [];
-    }
+  /// Everything the page shows, in the scope of the last [load].
+  Future<_PassLists> _fetchLists() async {
+    final passes = _repository.list(vehicleId: _vehicleId);
+    final pending = _repository.pendingPayments();
+    final vehicles = _optional(_vehicles.list);
+    final tariffs = _optional<Tariff>(
+      () async => await _tariffs?.list() ?? const [],
+    );
+    final offers = _optional(_repository.renewalOffers);
+    await Future.wait<Object?>([passes, pending, vehicles, tariffs, offers]);
+    return _PassLists(
+      passes: await passes,
+      pending: await pending,
+      vehicles: await vehicles,
+      tariffs: await tariffs,
+      offers: await offers,
+    );
   }
 
-  /// Best-effort: without vehicles rows fall back to `Vehicle <id>`.
-  Future<List<Tariff>> _loadTariffs() async {
+  /// Best effort: null when the read fails. Without vehicles the rows fall
+  /// back to `Vehicle <id>`; tariffs and offers are a convenience.
+  Future<List<T>?> _optional<T>(Future<List<T>> Function() read) async {
     try {
-      return await _tariffs?.list() ?? const [];
+      return await read();
     } on Failure {
-      return const [];
-    }
-  }
-
-  Future<List<Vehicle>> _loadVehicles() async {
-    try {
-      return await _vehicles.list();
-    } on Failure {
-      return const [];
+      return null;
     }
   }
 }
