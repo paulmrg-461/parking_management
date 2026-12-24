@@ -143,9 +143,15 @@ operational assumption changes.
 - The Linux desktop target is only a test platform: CI runs the operator
   workflows on it (`linux-workflows`, against an in-memory server) but builds no
   desktop release. The real SQL is covered by the SQL and live-stack e2e suites.
-- A device that goes offline before the operator has looked up any new plate has
-  no categories cached, so it cannot register an unknown plate until it is back
-  online.
+- Categories are cached in the background after sign-in and after a site
+  switch. A device that loses the network before that first read finishes cannot
+  register an unknown plate until it is back online.
+- The receipt of a charge whose answer was lost is recovered while the operator
+  stays on the check-out page: the original request is only kept in its memory.
+- A check-in whose answer was lost and is retried with changed data (plate kept,
+  other photos, bay or keys) answers "already inside", and a pass payment
+  retried with another method "already processed". Nothing is duplicated, but
+  the first ticket or payment has to be looked up.
 - Coverage is measured by `flutter test --coverage` and gated in CI with
   `tool/check_coverage.dart`: global ≥ 78 %, application ≥ 90 %, domain ≥ 47 %,
   infrastructure ≥ 38 %. The layer floors are a ratchet, not the final target
