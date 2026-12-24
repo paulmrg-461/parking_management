@@ -16,6 +16,13 @@ for file in migrations/*.sql; do
 done
 
 echo "running SQL regression tests..."
+# rpc_test.sql goes first: it expects the ids of a fresh database, and a rolled
+# back file still consumes sequence values.
 $PSQL -f tests/rpc_test.sql
+for file in tests/*_test.sql; do
+  [ "$file" = tests/rpc_test.sql ] && continue
+  echo "  $file"
+  $PSQL -f "$file"
+done
 
 echo "SQL tests passed"
