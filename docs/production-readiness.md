@@ -140,9 +140,12 @@ operational assumption changes.
 
 - Single region and self-managed Postgres unless a managed provider is chosen;
   PITR only with that provider.
-- The Linux desktop target and its integration suite are not wired yet (AGENTS
-  asks for them); CI currently covers web/Android plus the SQL and live-stack
-  e2e suites.
+- The Linux desktop target is only a test platform: CI runs the operator
+  workflows on it (`linux-workflows`, against an in-memory server) but builds no
+  desktop release. The real SQL is covered by the SQL and live-stack e2e suites.
+- A device that goes offline before the operator has looked up any new plate has
+  no categories cached, so it cannot register an unknown plate until it is back
+  online.
 - Coverage is measured by `flutter test --coverage` and gated in CI with
   `tool/check_coverage.dart`: global ≥ 78 %, application ≥ 90 %, domain ≥ 47 %,
   infrastructure ≥ 38 %. The layer floors are a ratchet, not the final target

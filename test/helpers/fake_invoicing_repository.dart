@@ -2,8 +2,10 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_customer.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_resolution.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
+import 'package:parking_management/features/invoicing/domain/entities/uninvoiced_payment.dart';
 import 'package:parking_management/features/invoicing/domain/repositories/invoicing_repository.dart';
 
 final sampleDocument = FiscalDocument(
@@ -83,6 +85,12 @@ class FakeInvoicingRepository implements InvoicingRepository {
   /// Holds an issuance until completed.
   Future<void>? issueGate;
   FiscalCustomer? lastCustomer;
+
+  /// Requests received by [keepCustomer] and whether each was for the queue.
+  final List<(FiscalRequest, bool)> kept = [];
+  KeepCustomerResult keepResult = const KeepCustomerResult(KeptCustomer.no);
+  Object? keepError;
+  List<UninvoicedPassPayment> uninvoiced = const [];
   String? lastCreditReason;
   FiscalSettings? lastSavedSettings;
 
@@ -209,4 +217,21 @@ class FakeInvoicingRepository implements InvoicingRepository {
     }
     return sampleSummary;
   }
+
+  @override
+  Future<KeepCustomerResult> keepCustomer(
+    FiscalRequest request, {
+    bool isQueued = false,
+  }) async {
+    kept.add((request, isQueued));
+    final error = keepError;
+    if (error != null) {
+      throw error;
+    }
+    return keepResult;
+  }
+
+  @override
+  Future<List<UninvoicedPassPayment>> uninvoicedPassPayments() async =>
+      uninvoiced;
 }

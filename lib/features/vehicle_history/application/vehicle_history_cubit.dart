@@ -3,8 +3,9 @@ import 'package:equatable/equatable.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
-import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_document.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../plate_scanning/domain/normalize_plate.dart';
@@ -34,19 +35,22 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
     this._repository, {
     CustomerMessageRepository? customerMessages,
     InvoicingRepository? invoicing,
+    IssueFiscalDocument? issueFiscalDocument,
   }) : _customerMessages = customerMessages,
        _invoicing = invoicing,
+       _issueFiscal = issueFiscalDocument,
        super(const VehicleHistoryState());
 
   final VehicleHistoryRepository _repository;
   final CustomerMessageRepository? _customerMessages;
   final InvoicingRepository? _invoicing;
+  final IssueFiscalDocument? _issueFiscal;
 
   /// Latest search: older answers are dropped.
   int _searchToken = 0;
 
   /// Whether the site has fiscal invoicing configured.
-  bool get canInvoice => _invoicing != null;
+  bool get canInvoice => _invoicing != null && _issueFiscal != null;
 
   Future<HistoryActionResult<void>> enqueueReceiptWhatsapp({
     required String phone,
@@ -113,24 +117,10 @@ class VehicleHistoryCubit extends ResilientCubit<VehicleHistoryState> {
     }
   }
 
-  Future<HistoryActionResult<FiscalDocSummary>> issueFiscalDocument(
-    int sessionId, {
-    FiscalCustomer? customer,
-  }) async {
-    final repository = _invoicing;
-    if (repository == null) {
-      return const HistoryResultUnavailable();
-    }
-    try {
-      final summary = await repository.issueForSession(
-        sessionId,
-        customer: customer,
-      );
-      return HistoryResultOk(summary);
-    } on Failure catch (failure) {
-      return HistoryResultFailure(failure);
-    }
-  }
+  /// Issues the document of a closed session, for the first time or again.
+  Future<FiscalOutcome> issueFiscal(FiscalRequest request) async =>
+      await _issueFiscal?.retry(request, onUnexpected: reportUnexpected) ??
+      const FiscalNotApplicable();
 
   /// `blacklisted` null keeps the flag; `notes` null keeps the current text
   /// and an empty string clears it.

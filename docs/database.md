@@ -70,6 +70,7 @@ erDiagram
   parking_lots ||--o| fiscal_settings : "configures"
   parking_lots ||--o{ fiscal_resolutions : "authorizes"
   parking_lots ||--o{ fiscal_documents : "issues"
+  parking_lots ||--o{ fiscal_invoice_requests : "keeps"
   fiscal_resolutions ||--o{ fiscal_documents : "numbers"
   fiscal_documents ||--o| fiscal_documents : "credited by"
 
@@ -87,7 +88,7 @@ erDiagram
 | `users` | Profile mirror of `auth.users` (username, display name, platform role, active). | no |
 | `categories` | Vehicle category per site (`unique (lot_id, name)`) with optional capacity (0 = unlimited). | yes |
 | `tariffs` | Hourly/daily/nightly/monthly amounts per category, with the night window; `(category_id, lot_id)` must match the category's lot (composite FK). | yes |
-| `vehicles` | Global plate registry (category = default for the next check-in, color, brand, notes, blacklist, customer phone). A plate can park anywhere. | no |
+| `vehicles` | Global plate registry (category = default for the next check-in, color, brand, notes, blacklist, customer phone). A plate can park anywhere; a member reads only the vehicles with a visit, pass or reservation in the active lot, or registered by its admin (`registered_lot_id`, `0189`), and since `0184` a pass can only point at a vehicle its seller already reads. | no |
 | `parking_sessions` | A stay: entry/exit, `category_id` (the category it entered with, `0178`), amount, payment method, discount audit, lost ticket, shift, lot, ticket number; `closed_recorded_at` is the server time of the check-out (the exit time may be an offline client time); `loyalty_choice` records the operator's reward choice (`redeem`/`skip`, NULL = automatic). | yes |
 | `evidence_photos` | Check-in photos/videos (storage path per session, unique `file_path`). | via session |
 | `session_feedback` | Customer survey: one row per closed session (`unique (session_id)`), rating 1..5 and an optional comment up to 500 characters. Written only by the public RPCs, read by the lot. | yes |
@@ -111,6 +112,7 @@ erDiagram
 | `fiscal_settings` | Per-site fiscal switch (`off`/`on_request`/`always`), issuer NIT/legal name/municipality, tax regime and one tax rate in basis points. Prices are tax-inclusive. | yes (PK) |
 | `fiscal_resolutions` | Authorized numbering range per document type (`pos`/`invoice`/`credit_note`), prefix, validity, `next_number`; one active per `(lot, type)`. | yes |
 | `fiscal_documents` | The outbox and the legal record: number, source, snapshot amounts/tax, optional customer PII, status/attempts/backoff, provider id, CUFE/QR, rejection/void. Immutable once numbered. | yes |
+| `fiscal_invoice_requests` | Customer typed for an invoice that is not issued yet, one row per source (`0186`). Personal data: deleted when the source gets a document, or 30 days after the last change. | yes |
 | `loyalty_accounts` | Counter per `(lot, plate)`: progress, earned/redeemed totals and the last counted day. Created lazily by the closed-session trigger. | yes |
 | `loyalty_rewards` | One reward: snapshot of kind/max/fixed at earn time, `available`/`redeemed`/`expired`/`reversed`, earning and redeeming session, redeemed amount and expiry. Audited. | yes |
 | `loyalty_visits` | Ledger of closed sessions: counted, skipped (with reason) or reversed, amount, progress before and the reward it earned. Unique per session. | yes |
@@ -164,6 +166,14 @@ category also corrects the open session of the lot that owns the category; a
 lot admin edits only a vehicle their lot served — a session, pass or
 reservation — and the direct UPDATE on `vehicles` is revoked; the RPC keeps
 the `version` check).
+`search_vehicles(p_query, p_limit, p_offset)` (`0185`) backs the vehicle registry
+and the pass picker: plate, owner name or phone contains the term (wildcards are
+literal), ordered by id, `{total, items}`, 1000 rows per page at most. It is
+SECURITY DEFINER because `vehicles_read` calls a function per row and keeps the
+trigram indexes from being used; it repeats the scope of
+`vehicle_in_current_lot` as plain subqueries, so **change both together**
+(`supabase/tests/vehicle_scope_test.sql` compares them for every role). Older
+apps keep reading the table through the policy.
 `can_read_lot(lot_id)` backs the notifications RLS for Realtime (no lot header
 there).
 
@@ -462,10 +472,14 @@ closes (never raises); `loyalty_plate_status` (operators; counts only),
 `next_fiscal_number` (row-locked, gap-free), `fiscal_document_payload`
 (canonical provider-neutral JSON), `fiscal_create_document` (internal);
 `fiscal_config`, `get/save_fiscal_settings`, `save/list_fiscal_resolutions`,
-`issue_fiscal_document`, `fiscal_document_for_session`,
+`issue_fiscal_document`, `request_fiscal_invoice` (keeps the customer; answers
+`stored`, `documented`, `not_billable` or `not_enabled`, `0186`),
+`list_uninvoiced_pass_payments` (`0187`), `fiscal_document_for_session`,
 `list_fiscal_documents`, `retry_fiscal_document`, `request_credit_note`
 (authenticated); `enqueue_pending_fiscal_documents` (cron; skips a source that
-ever had a pos/invoice, so a credited one is reissued only by hand, `0182`);
+ever had a pos/invoice, so a credited one is reissued only by hand, `0182`;
+issues the kept customers first, in `on_request` too, and reports each failure
+through the internal `fiscal_issue_failed`, `0186`);
 `claim_fiscal_documents` / `record_fiscal_result` (service role). The
 immutability trigger `guard_fiscal_document` protects the number and money;
 there is no delete grant.
@@ -525,6 +539,7 @@ cannot leak into `audit_log`.
 | `pricing_rules` | lot admins of the active lot | RPCs (lot admins) |
 | `loyalty_accounts`, `loyalty_rewards`, `loyalty_visits`, `loyalty_adjustments` | lot admins of the active lot (operators get counts through `loyalty_plate_status`) | definer RPCs only |
 | `fiscal_settings`, `fiscal_resolutions`, `fiscal_documents` | lot admins of the active lot (no operator PII read) | definer RPCs only; no update/delete grant |
+| `fiscal_invoice_requests` | nobody (RLS, no policy, no grant) | definer RPCs only |
 | `ai_features` | nobody (RLS on, no policy, no grant) | seed only |
 | `ai_limits`, `ai_requests` | lot admins of the active lot | definer RPCs only |
 | `damage_comparisons`, `damage_findings` | active lot (RLS) | definer RPCs; the result writers are service-role only |
@@ -546,6 +561,21 @@ header validated against `lot_members`. A missing or forged value raises
 `LotRequiredError` (contract since `0032`). Queued offline writes pass the
 captured lot through `resolve_lot()`, which applies the same rule (`0182`): a
 member, or a platform admin on an existing lot.
+A direct insert that names no lot (`categories`, `tariffs`, `monthly_passes`,
+`parking_settings`) takes it from the header through the column default
+`client_lot_id()` (`0188`); the write policy then checks it. For any other writer
+(seed, cron, service role, `security definer`) the default is still lot 1, so
+those must always name the lot.
+
+A lot admin registers a new vehicle with a direct insert: `registered_lot_id`
+records the lot, which then reads the row (`0189`). A plate that already exists
+is refused and never enters the scope of the lot that typed it. Three places
+hold the scope rule and must change together: `vehicle_in_current_lot`,
+`search_vehicles` and `update_vehicle_details`.
+
+`monthly_passes.renewed_from_id` must be a pass of the same lot (`0190`,
+trigger); another lot's pass and an unknown id both raise `PassNotFoundError`.
+
 Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
 `current_lot_id()` and act per row/site instead.
 
@@ -563,7 +593,9 @@ Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
    Failure / Security). An upgrade over existing data goes in
    `billing_upgrade.sh`; two-connection races go in `billing_races.sh`, which
    stays last because it commits its fixtures. `supabase/tests/run.sh` runs
-   them all.
+   them all. Every file must pass at any hour: a rolled back file still
+   consumes ids (no literal user ids), a charge at `now()` must not depend on the
+   night tariff, and two events of the same day need fixed hours of a past date.
 
 ## 6. Useful queries
 

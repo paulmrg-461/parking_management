@@ -471,6 +471,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorDuplicatePlate => 'Ya existe un vehículo con esa placa';
 
   @override
+  String get errorVehicleNotInLot =>
+      'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.';
+
+  @override
   String get errorDuplicateCategory => 'Ya existe una categoría con ese nombre';
 
   @override
@@ -5763,11 +5767,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get fiscalLaterPass =>
-      'Si cierras este aviso, la app ya no puede emitirla para este pago.';
+      'También puedes emitirla después en Mensualidades, en «Pagos sin factura».';
 
   @override
   String get fiscalServerPos =>
-      'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento ya no se puede emitir con los datos del cliente.';
+      'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento, para facturar con los datos del cliente hace falta una nota crédito.';
 
   @override
   String get fiscalServerPosOnly =>
@@ -5779,12 +5783,45 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get fiscalIgnoredPass =>
-      'Este pago ya tenía ese documento. Avisa a un administrador y dale los datos del cliente.';
+      'Este pago ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, emite la factura en Mensualidades, en «Pagos sin factura».';
 
   @override
   String fiscalCustomerData(String data) {
     return 'Datos del cliente: $data';
   }
+
+  @override
+  String get fiscalServerPosUnlessSent =>
+      'Si la conexión no vuelve en unos 10 minutos, el sistema puede generar antes un documento POS sin estos datos. Un administrador recibirá un aviso.';
+
+  @override
+  String get fiscalKeptServer =>
+      'Los datos del cliente quedaron guardados. El sistema intentará emitir la factura con ellos durante 30 días y avisará a un administrador si falla.';
+
+  @override
+  String get fiscalKeptDevice =>
+      'Los datos del cliente quedaron guardados en este dispositivo. Se enviarán con tu usuario cuando haya conexión y el sistema emitirá la factura con ellos.';
+
+  @override
+  String get fiscalNoticeTitle => 'Factura electrónica';
+
+  @override
+  String get fiscalUninvoicedTitle => 'Pagos sin factura';
+
+  @override
+  String fiscalUninvoicedPaid(String date) {
+    return 'Pagado el $date';
+  }
+
+  @override
+  String get fiscalUninvoicedRequested => 'Datos del cliente guardados';
+
+  @override
+  String get fiscalConfigUnavailable =>
+      'La facturación no está disponible. Revisa la conexión e inténtalo de nuevo.';
+
+  @override
+  String get entityFiscalRequest => 'Datos para factura';
 
   @override
   String get fiscalPassNoticeTitle => 'Factura de la mensualidad';

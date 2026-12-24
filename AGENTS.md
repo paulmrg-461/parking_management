@@ -86,7 +86,8 @@ dart run tool/check_coverage.dart
 # 2. Native Linux E2E & Flow Verification
 flutter test -d linux integration_test/parking_workflow_test.dart
 ```
-* Integration tests exercise real Hive local storage, mock/fake network boundaries, and assert that UI state transitions and receipts render within acceptable time budgets ($< 250\text{ ms}$).
+* Integration tests exercise real Hive local storage, mock/fake network boundaries, and assert that UI state transitions and receipts render within acceptable time budgets ($< 250\text{ ms}$). `parking_workflow_test.dart` prints the time from confirming a charge to its receipt instead of asserting it: a debug build with software rendering on a shared CI runner would make the limit flaky.
+* Without a display, run it as CI does: `xvfb-run -a flutter test -d linux integration_test/parking_workflow_test.dart`. The fake server lives in `integration_test/support/`; it enforces the rules these flows depend on (not all of the SQL), and an endpoint it does not know fails the test.
 * Zero skipped tests or deleted assertions are permitted to force a green build.
 
 ---
@@ -123,6 +124,8 @@ flutter test --coverage
 3. **Backend & Integration Verification:**
 ```bash
 sh supabase/tests/run.sh
+flutter test -d linux integration_test/parking_workflow_test.dart
+# Needs a running local stack; skips without it
 flutter test -d linux integration_test/app_flow_test.dart
 ```
 

@@ -13,6 +13,8 @@ import '../../../features/check_in/infrastructure/check_in_mutation_replayer.dar
 import '../../../features/check_in/infrastructure/check_in_remote_data_source.dart';
 import '../../../features/check_out/infrastructure/check_out_mutation_replayer.dart';
 import '../../../features/check_out/infrastructure/check_out_remote_data_source.dart';
+import '../../../features/invoicing/infrastructure/fiscal_request_mutation_replayer.dart';
+import '../../../features/invoicing/infrastructure/invoicing_remote_data_source.dart';
 import '../../../features/settings/infrastructure/parking_settings_local_data_source.dart';
 import '../../../features/settings/infrastructure/parking_settings_mutation_replayer.dart';
 import '../../../features/settings/infrastructure/parking_settings_remote_data_source.dart';
@@ -44,6 +46,7 @@ List<MutationReplayer> buildMutationReplayers(GetIt sl) => [
     sl<PendingPhotoStorage>(),
   ),
   CheckOutMutationReplayer(sl<CheckOutRemoteDataSource>()),
+  FiscalRequestMutationReplayer(sl<InvoicingRemoteDataSource>()),
   ParkingSettingsMutationReplayer(
     sl<ParkingSettingsRemoteDataSource>(),
     sl<ParkingSettingsLocalDataSource>(),

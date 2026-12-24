@@ -10,6 +10,19 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
 ### Added
+- **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
+  without a document in «Pagos sin factura» (`0187`), with the same form and
+  result notice as the vehicle history.
+- **The customer of an invoice survives a failure** (`0186`): when an invoice
+  typed at the desk cannot be issued, or its payment waits in the offline queue,
+  the customer is kept (on the server, or in the device's queue until it
+  connects) and the scheduled job issues the invoice with it, instead of a POS
+  document without it. It is deleted once used, or after 30 days.
+- **Operator workflows tested on the real app**: a headless Linux suite
+  (`integration_test/parking_workflow_test.dart`, CI job `linux-workflows`)
+  covers sign-in, the cash shift with its reconciliation, check-in, check-out,
+  pass payments, offline queueing with lost answers, and an operator kept out of
+  an admin page. Only the network edge is faked.
 - **Web booking protection in Ajustes**: lot admins set the captcha requirement
   and the hourly ceiling of the public booking page (`0103`) from the settings
   page. The captcha cannot be enabled in a build without `TURNSTILE_SITE_KEY`,
@@ -24,6 +37,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   retried, and text typed during an answer is kept instead of being cleared.
 
 ### Security
+- **A pass no longer exposes another lot's customer** (`0184`): a lot admin
+  could sell or re-point a pass to a vehicle id the lot never served, read the
+  owner name, phone and notes registered elsewhere, and delete the pass. The
+  vehicle must now be one the seller can already read; an unknown id and a
+  vehicle of another lot get the same answer. Sales, edits and renewals made
+  from the app do not change.
 - **Wompi events cannot be re-split**: Wompi joins the signed values without a
   separator and the event itself names them, so one captured event could be
   presented as another transaction and credited to another payment. An event now
@@ -49,6 +68,30 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **A second lot can be configured from the app** (`0188`): categories, tariffs
+  and monthly passes created with a lot other than lot 1 active were refused,
+  also for the platform admin, because the row was built for lot 1. The fix is in
+  the database, so installed apps get it too.
+- **Lot admins register vehicles from the registry** (`0189`): a new plate is
+  saved, returned and ready for a pass before its first visit. A plate known only
+  to other lots is still refused, without its owner or notes, and the app now
+  says that it will show after a check-in or a reservation.
+- **A pass cannot renew a pass of another lot** (`0190`): it silently blocked the
+  automatic renewal of that lot.
+- **Scheduled invoicing no longer fails in silence** (`0186`): a document that
+  could not be issued notifies the lot admins once a day, without customer data
+  or the database message. Numbering errors are grouped per lot and document
+  type.
+- **Wompi links end with their price**: the checkout link carries the payment
+  intent's expiry (`expiration-time`, signed), so an old link should not start a
+  payment at a frozen price. A payment that arrives anyway is still credited.
+- **Vehicle search on a large registry** (`0185`): the list, its count and the
+  pass picker use the `search_vehicles` RPC, which reaches the trigram indexes
+  (200,000 vehicles: from 7 s to 13 ms per page). Same rows and same visibility;
+  `%`, `_` and `*` typed in the box are now plain characters. Against a database
+  without the migration the app uses the previous query.
+- **SQL suite independent of the hour**: loyalty and merchant tests assumed a
+  daytime clock and failed at night and between 06:00 and 08:40.
 - **Assistant with an expired session** (`SEC-15`): `report-assistant` and
   `damage-compare` answer 401 `InvalidTokenError` when PostgREST rejects the
   caller's token, instead of 502 `AiUpstreamError`, and the app says that the
@@ -62,6 +105,19 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Pass cache and the vehicle filter** (`ARC-15`): reading the passes of one
   vehicle no longer removes the rest of the lot from the offline list, and the
   same read offline returns only that vehicle's passes.
+- **Offline reads answer in about a second**: the Supabase SDK retried failed
+  reads on top of the app's own retries, so each offline read took about 12 s
+  to fall back to the local cache and held up the receipt of a queued check-out.
+- **The shift page shows cash collected elsewhere**: a pass paid in cash was
+  missing from the expected cash until a manual refresh, so the drawer looked
+  over at closing time.
+- **Simultaneous writes to local storage are no longer lost**: when two parts of
+  the app opened the same encrypted box at once, the second replaced the file
+  under the first, whose write (a cached answer or a queued movement) failed.
+- **The active site survives an offline restart**: it was saved but not read
+  back at boot, so an app started offline did not know its site and an admin
+  lost their role until the network returned.
+- **Offline entry receipts** say the entry is saved, not the exit.
 - **Retrying a check-in or check-out returns the original**: when the server
   saved it but the answer was lost and the device could not queue it, the
   operator's retry now sends the same idempotency key and gets the first

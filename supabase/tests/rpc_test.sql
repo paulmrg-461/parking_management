@@ -11110,6 +11110,10 @@ begin
 end $$;
 
 -- checkout: a benefit that saves nothing forfeits the validation
+-- Day rate only: between 06:00 and 08:40 the 2h40 stay straddles the end of the
+-- 22:00-06:00 tariff, where dropping 30 minutes does change the fare.
+update public.tariffs set active = false
+ where category_id = current_setting('app.merchant_cat')::integer and type = 'nightly';
 do $$
 declare
     s integer;
@@ -11134,6 +11138,9 @@ begin
         raise exception 'a zero benefit did not forfeit the validation';
     end if;
 end $$;
+
+update public.tariffs set active = true
+ where category_id = current_setting('app.merchant_cat')::integer and type = 'nightly';
 
 -- checkout: lost ticket forfeits the validation and keeps the manual discount
 do $$
@@ -12446,22 +12453,25 @@ declare
     lot integer := current_setting('app.loyalty_lot')::integer;
     session_row integer;
     visit public.loyalty_visits%rowtype;
+    -- Fixed hours of one past business day: `now() - 2 hours` and `now()` fall
+    -- on two different days when the suite runs between 00:00 and 02:00.
+    day_start timestamptz := (current_date - 1)::timestamp at time zone 'America/Bogota';
 begin
     insert into public.parking_sessions (vehicle_id, operator_id, lot_id, entry_time, status)
-    select v.id, 1, lot, now() - interval '4 hours', 'open'
+    select v.id, 1, lot, day_start + interval '8 hours', 'open'
       from public.vehicles v where v.plate = 'LYL02'
     returning id into session_row;
     update public.parking_sessions
-       set status = 'closed', exit_time = now() - interval '2 hours',
+       set status = 'closed', exit_time = day_start + interval '10 hours',
            amount_charged = 9000, payment_method = 'cash'
      where id = session_row;
 
     insert into public.parking_sessions (vehicle_id, operator_id, lot_id, entry_time, status)
-    select v.id, 1, lot, now() - interval '1 hour', 'open'
+    select v.id, 1, lot, day_start + interval '11 hours', 'open'
       from public.vehicles v where v.plate = 'LYL02'
     returning id into session_row;
     update public.parking_sessions
-       set status = 'closed', exit_time = now(), amount_charged = 9000,
+       set status = 'closed', exit_time = day_start + interval '12 hours', amount_charged = 9000,
            payment_method = 'cash'
      where id = session_row;
 
@@ -13151,6 +13161,12 @@ begin
     end if;
 end $$;
 
+-- loyalty: day rate only for the three check-outs below. check_out charges at
+-- now(): without the 22:00-06:00 tariff the expected amounts do not depend on
+-- the hour the suite runs at (same approach as the pricing check-outs above).
+update public.tariffs set active = false
+ where lot_id = current_setting('app.loyalty_lot')::integer and type = 'nightly';
+
 -- loyalty: redeem marks reward and skips visit
 do $$
 declare
@@ -13257,6 +13273,10 @@ begin
         raise exception 'a skipped reward still counted the visit as redeeming';
     end if;
 end $$;
+
+-- loyalty: the night rate is back for the tests that follow.
+update public.tariffs set active = true
+ where lot_id = current_setting('app.loyalty_lot')::integer and type = 'nightly';
 
 -- loyalty: choose redeem without reward
 do $$

@@ -8,6 +8,7 @@ import 'package:parking_management/core/widgets/skeleton.dart';
 import 'package:parking_management/features/auth/application/auth_cubit.dart';
 import 'package:parking_management/features/auth/domain/entities/user.dart';
 import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
+import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
 import 'package:parking_management/features/vehicle_history/application/vehicle_history_cubit.dart';
 import 'package:parking_management/features/vehicle_history/domain/entities/vehicle_history.dart';
 import 'package:parking_management/features/vehicle_history/presentation/vehicle_history_page.dart';
@@ -28,6 +29,7 @@ void main() {
       final cubit = VehicleHistoryCubit(
         FakeVehicleHistoryRepository(history: sampleHistory()),
         invoicing: invoicing,
+        issueFiscalDocument: IssueFiscalDocument(invoicing),
       );
       addTearDown(cubit.close);
       await tester.pumpWidget(

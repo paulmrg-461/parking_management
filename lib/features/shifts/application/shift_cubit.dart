@@ -106,6 +106,13 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
     );
   }
 
+  /// Re-reads a shift that is already on screen: money can reach it from other
+  /// pages (a pass payment) or devices. A failed read keeps what is shown.
+  Future<void> refresh({bool admin = false}) =>
+      state.status == ShiftStatus.loaded
+      ? _read(admin: admin, onFailure: (_) {})
+      : load(admin: admin);
+
   Future<void> _read({
     required bool admin,
     required void Function(Failure failure) onFailure,

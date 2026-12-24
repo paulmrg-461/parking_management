@@ -284,7 +284,11 @@ void main() {
       ticketNumber: 'TCK-000042',
     );
     await tester.pumpWidget(
-      testApp(Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data)))),
+      testApp(
+        Scaffold(
+          body: SingleChildScrollView(child: ReceiptCard(data: data)),
+        ),
+      ),
     );
 
     expect(find.text('Pagado en línea'), findsOneWidget);
@@ -315,7 +319,11 @@ void main() {
       ticketNumber: 'TCK-000042',
     );
     await tester.pumpWidget(
-      testApp(Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data)))),
+      testApp(
+        Scaffold(
+          body: SingleChildScrollView(child: ReceiptCard(data: data)),
+        ),
+      ),
     );
 
     expect(find.text('Tarifa'), findsOneWidget);
@@ -431,7 +439,9 @@ void main() {
       );
       await tester.pumpWidget(
         testApp(
-          Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data))),
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
         ),
       );
 
@@ -451,7 +461,9 @@ void main() {
       );
       await tester.pumpWidget(
         testApp(
-          Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data))),
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
         ),
       );
 
@@ -463,7 +475,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           Scaffold(
-            body: SingleChildScrollView(child: ReceiptCard(data: _checkOutData())),
+            body: SingleChildScrollView(
+              child: ReceiptCard(data: _checkOutData()),
+            ),
           ),
         ),
       );
@@ -487,12 +501,38 @@ void main() {
       );
       await tester.pumpWidget(
         testApp(
-          Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data))),
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
         ),
       );
 
       expect(find.textContaining('Visita'), findsNothing);
       expect(find.textContaining('sin conexión'), findsOneWidget);
+    });
+
+    testWidgets('Success: a queued entry does not announce an exit', (
+      tester,
+    ) async {
+      final data = ReceiptData(
+        kind: ReceiptKind.checkIn,
+        plate: 'ABC123',
+        entryTime: DateTime(2026, 1, 1, 8, 30),
+        pendingSync: true,
+      );
+      await tester.pumpWidget(
+        testApp(
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
+        ),
+      );
+
+      expect(
+        find.text('Entrada guardada sin conexión: ABC123'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Salida guardada'), findsNothing);
     });
 
     testWidgets('a reward adjustment uses its own label', (tester) async {
@@ -515,7 +555,9 @@ void main() {
       );
       await tester.pumpWidget(
         testApp(
-          Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data))),
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
         ),
       );
 
@@ -538,7 +580,9 @@ void main() {
       );
       await tester.pumpWidget(
         testApp(
-          Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data))),
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
         ),
       );
 
@@ -562,7 +606,9 @@ void main() {
       );
       await tester.pumpWidget(
         testApp(
-          Scaffold(body: SingleChildScrollView(child: ReceiptCard(data: data))),
+          Scaffold(
+            body: SingleChildScrollView(child: ReceiptCard(data: data)),
+          ),
         ),
       );
 
@@ -573,7 +619,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           Scaffold(
-            body: SingleChildScrollView(child: ReceiptCard(data: _checkOutData())),
+            body: SingleChildScrollView(
+              child: ReceiptCard(data: _checkOutData()),
+            ),
           ),
         ),
       );

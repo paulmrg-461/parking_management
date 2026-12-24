@@ -47,6 +47,31 @@ jobs:
             --dart-define=SUPABASE_URL=https://example.supabase.co \
             --dart-define=SUPABASE_ANON_KEY=ci-placeholder
 
+  linux-workflows:
+    # Operator workflows on the real app (AGENTS section 4B). Only the network
+    # edge is faked, so it needs no stack or secrets.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: beta
+          # Keep in step with the `flutter` job.
+          flutter-version: 3.51.0-0.1.pre
+          cache: true
+      - name: Install the Linux desktop toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
+            xvfb xauth
+      - run: flutter pub get
+      - name: Run the operator workflows headless
+        run: >-
+          xvfb-run -a flutter test -d linux
+          integration_test/parking_workflow_test.dart
+
   supabase-config:
     runs-on: ubuntu-latest
     steps:

@@ -1,10 +1,12 @@
 import '../../../../core/pagination/paged_result.dart';
 import '../entities/fiscal_customer.dart';
 import '../entities/fiscal_document.dart';
+import '../entities/fiscal_outcome.dart';
 import '../entities/fiscal_resolution.dart';
 import '../entities/fiscal_settings.dart';
+import '../entities/uninvoiced_payment.dart';
 
-/// Fiscal port. Every method is online only: nothing is queued in the outbox.
+/// Fiscal port. Online only, except [keepCustomer].
 abstract class InvoicingRepository {
   Future<FiscalConfig> config();
 
@@ -37,4 +39,15 @@ abstract class InvoicingRepository {
   });
 
   Future<FiscalDocSummary?> documentForSession(int sessionId);
+
+  /// Leaves the customer of [request] for the server to invoice later. Without
+  /// an answer, or when the payment itself [isQueued], it goes to the offline
+  /// queue. A server without this feature keeps nothing.
+  Future<KeepCustomerResult> keepCustomer(
+    FiscalRequest request, {
+    bool isQueued = false,
+  });
+
+  /// Pass payments that can still be invoiced; empty on an older server.
+  Future<List<UninvoicedPassPayment>> uninvoicedPassPayments();
 }

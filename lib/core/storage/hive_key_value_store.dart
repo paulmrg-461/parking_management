@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
+
 import 'hive_encryption.dart';
+
 import 'package:hive_ce/hive_ce.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../lot/lot_context.dart';
 import 'key_value_store.dart';
 
 class HiveKeyValueStore implements KeyValueStore {
@@ -36,6 +39,9 @@ class HiveKeyValueStore implements KeyValueStore {
     // holds the offline dashboard snapshot and is read on a failed load.
     await openEncryptedBox<Object?>('preferences');
     await openEncryptedBox<Object?>('cache');
+    // Active lot and role: `LotContext.restore` reads them at boot, and offline
+    // there is no other source, so queued writes would leave without a lot.
+    await openEncryptedBox<Object?>(LotContext.box);
     _initialized = true;
   }
 
