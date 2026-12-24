@@ -11,7 +11,7 @@ mixin SingleFlight<State> on ResilientCubit<State> {
   bool get isWriting => _writing;
 
   /// Runs [write], or drops it (`null`) while another one is in flight.
-  Future<T?> singleFlight<T extends Object>(Future<T> Function() write) async {
+  Future<T?> singleFlight<T>(Future<T> Function() write) async {
     if (_writing) {
       return null;
     }
