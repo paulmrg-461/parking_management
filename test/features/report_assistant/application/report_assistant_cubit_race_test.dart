@@ -160,6 +160,24 @@ void main() {
       expect(ready().turns.single.question, 'New?');
     });
 
+    test('Success: a successful retry clears the old error', () async {
+      unawaited(cubit.ask('Revenue?'));
+      repository.runs.last.add(const AssistantError('AiTimeoutError'));
+      await repository.runs.last.close();
+      await pumpEventQueue();
+      expect(ready().turns.single.failure?.code, 'AiTimeoutError');
+
+      unawaited(cubit.retry(ready().turns.single.id));
+      await pumpEventQueue();
+      expect(ready().turns.single.failure, isNull);
+
+      repository.runs.last.add(AssistantAnswered(sampleAnswer()));
+      await repository.runs.last.close();
+      await pumpEventQueue();
+      expect(ready().turns.single.failure, isNull);
+      expect(ready().turns.single.answer, isNotNull);
+    });
+
     test('Failure: closing during a run stops the stream', () async {
       final asking = cubit.ask('Revenue?');
       await pumpEventQueue();
