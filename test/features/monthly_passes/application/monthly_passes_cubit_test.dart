@@ -192,6 +192,23 @@ void main() {
     expect(repository.paid, [samplePayment.id]);
   });
 
+  test(
+    'Success: collecting another payment in between keeps the key',
+    () async {
+      repository.pending = [samplePayment];
+      await cubit.load();
+      repository.writeError = const ValidationFailure('Bad gateway answer');
+      await cubit.registerPayment(samplePayment.id, 'cash');
+      repository.writeError = null;
+
+      await cubit.registerPayment(99, 'cash');
+      await cubit.registerPayment(samplePayment.id, 'cash');
+
+      expect(repository.paymentKeys, hasLength(3));
+      expect(repository.paymentKeys.last, repository.paymentKeys.first);
+    },
+  );
+
   test('Failure: another payment or method is a new attempt', () async {
     final second = MonthlyPassPayment(
       id: 8,
