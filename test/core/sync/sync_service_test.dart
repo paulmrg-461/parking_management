@@ -59,7 +59,10 @@ class _FakeReplayer extends MutationReplayer {
       discarded.add(mutation);
 
   @override
-  Future<void> adoptServer(Map<String, dynamic>? row) async => adopted.add(row);
+  Future<void> adoptServer(
+    PendingMutation mutation,
+    Map<String, dynamic>? row,
+  ) async => adopted.add(row);
 }
 
 PendingMutation _vehicleUpdate(int id) => PendingMutation(

@@ -53,8 +53,17 @@ Future<Map<String, dynamic>> updateVersioned(
   }
 }
 
-/// Deletes one row with the same optimistic rule. A row that is already gone
-/// is a success (the intent holds); an edit by someone else is a conflict.
+/// Deletes one row with the same optimistic rule; an edit by someone else is a
+/// conflict.
+///
+/// Zero rows is a success only when the row is really gone from the lot it was
+/// deleted in, so the row is read again with the same [lotHeader]:
+/// * the user lost that lot: the policies raise `LotRequiredError` on the row;
+/// * the user may read the row but not delete it: `PermissionDeniedError`;
+/// * nothing is there: the row is gone.
+///
+/// Without a [lotHeader] the row may simply be in another lot. The server never
+/// says so (that would reveal rows of other lots), hence `DeleteUnconfirmed`.
 Future<void> deleteVersioned(
   SupabaseClient client,
   String table, {
@@ -77,19 +86,16 @@ Future<void> deleteVersioned(
     if (rows.length == 1) {
       return;
     }
-    if (baseVersion == null) {
-      return;
-    }
-    final server = await _readRow(
+    final server = await readRow(
       client,
       table,
       match: match,
       lotHeader: lotHeader,
     );
-    if (server == null) {
+    if (server == null && lotHeader != null) {
       return;
     }
-    throw VersionConflictFailure(server);
+    throw _undeleted(server, baseVersion);
   } on Failure {
     // The conflict/permission failures built above are already typed.
     rethrow;
@@ -98,8 +104,24 @@ Future<void> deleteVersioned(
   }
 }
 
+/// Why a delete that matched nothing did not happen.
+Failure _undeleted(Map<String, dynamic>? server, int? baseVersion) {
+  if (server == null) {
+    return const ValidationFailure(
+      ClientFailureCodes.deleteUnconfirmed,
+      ClientFailureCodes.deleteUnconfirmed,
+    );
+  }
+  final edited =
+      baseVersion != null &&
+      (server['version'] as num?)?.toInt() != baseVersion;
+  return edited
+      ? VersionConflictFailure(server)
+      : const ValidationFailure('Forbidden', 'PermissionDeniedError');
+}
+
 /// Reads the row the [match] points at (same RLS and header), or null.
-Future<Map<String, dynamic>?> _readRow(
+Future<Map<String, dynamic>?> readRow(
   SupabaseClient client,
   String table, {
   required Map<String, Object> match,
@@ -125,7 +147,7 @@ Future<Failure> _conflictOrMissing(
   required int? baseVersion,
   required int? lotHeader,
 }) async {
-  final server = await _readRow(
+  final server = await readRow(
     client,
     table,
     match: match,

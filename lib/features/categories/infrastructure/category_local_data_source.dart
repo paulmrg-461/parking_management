@@ -10,9 +10,10 @@ abstract class CategoryLocalDataSource {
 
   Future<List<Category>> readAll();
 
-  Future<void> upsert(Category category);
+  /// Caches [category] for [lotId] (the active lot when `null`).
+  Future<void> upsert(Category category, {int? lotId});
 
-  Future<void> remove(int id);
+  Future<void> remove(int id, {int? lotId});
 }
 
 class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
@@ -23,7 +24,7 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
   static const _boxName = 'categories';
 
   /// Read it before the first `await`: the lot can change while waiting.
-  String get _prefix => '${_lots.activeLotId ?? 1}_';
+  String _prefix([int? lotId]) => '${lotId ?? _lots.activeLotId ?? 1}_';
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
@@ -31,7 +32,7 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
 
   @override
   Future<void> cacheAll(List<Category> categories) async {
-    final prefix = _prefix;
+    final prefix = _prefix();
     final box = await _box();
     for (final key in box.keys.toList()) {
       if ('$key'.startsWith(prefix)) {
@@ -48,7 +49,7 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
 
   @override
   Future<List<Category>> readAll() async {
-    final prefix = _prefix;
+    final prefix = _prefix();
     final box = await _box();
     return [
       for (final key in box.keys)
@@ -57,19 +58,19 @@ class HiveCategoryLocalDataSource implements CategoryLocalDataSource {
   }
 
   @override
-  Future<void> upsert(Category category) async {
+  Future<void> upsert(Category category, {int? lotId}) async {
     final id = category.id;
     if (id == null) {
       return;
     }
-    final key = '$_prefix$id';
+    final key = '${_prefix(lotId)}$id';
     final box = await _box();
     await box.put(key, category);
   }
 
   @override
-  Future<void> remove(int id) async {
-    final key = '$_prefix$id';
+  Future<void> remove(int id, {int? lotId}) async {
+    final key = '${_prefix(lotId)}$id';
     final box = await _box();
     await box.delete(key);
   }

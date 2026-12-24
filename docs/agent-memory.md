@@ -44,6 +44,10 @@ Last updated: 2026-12-24.
 - Direct inserts: `client_lot_id()` (`0188`) fills the lot from `x-lot-id` only
   for the `authenticated` role; definer, cron and seed writers must name it.
   Creates of categories, tariffs, vehicles and passes are never queued offline.
+- Queued edits carry the lot in `PendingMutation.lotId` (not in the payload: a
+  merge rewrites it and `update_vehicle_details` refuses unknown keys). Capture
+  it before the first `await` of the write and pass it to the remote and to the
+  local cache. `null` = entry of an older app.
 - Vehicle scope = visit, pass, reservation or `registered_lot_id` (`0189`); the
   rule is repeated in `search_vehicles` and `update_vehicle_details`.
 - Money: integers in minor units; format only through `Money`/`MoneyText`

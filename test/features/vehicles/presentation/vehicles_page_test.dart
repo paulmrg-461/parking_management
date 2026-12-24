@@ -39,13 +39,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> confirmDelete(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Eliminar vehículo ABC123'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Eliminar'));
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('Success: renders vehicles with category names', (tester) async {
     await pumpPage(tester);
 
@@ -81,26 +74,12 @@ void main() {
     expect(find.text('carro · Mazda 3 · Paul Realpe'), findsOneWidget);
   });
 
-  testWidgets('Success: a confirmed delete removes the vehicle', (
-    tester,
-  ) async {
+  testWidgets('Security: a shared vehicle offers no delete', (tester) async {
     await pumpPage(tester);
 
-    await confirmDelete(tester);
-
-    expect(vehicles.deleted, [1]);
-  });
-
-  testWidgets('Failure: a failed delete keeps the list and shows a SnackBar', (
-    tester,
-  ) async {
-    await pumpPage(tester);
-    vehicles.writeError = const ValidationFailure('Vehicle has open sessions');
-
-    await confirmDelete(tester);
-
-    expect(find.text('Vehicle has open sessions'), findsOneWidget);
-    expect(find.text('ABC123'), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
   });
 
   testWidgets(

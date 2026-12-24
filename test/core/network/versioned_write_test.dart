@@ -169,10 +169,56 @@ void main() {
     },
   );
 
-  test('Success: deleting an already gone row returns normally', () async {
+  Matcher failsWith(String code) => throwsA(
+    isA<ValidationFailure>().having((failure) => failure.code, 'code', code),
+  );
+
+  test('Success: a row gone from its lot counts as deleted', () async {
+    final sent = <http.Request>[];
+    final client = _client((request) async {
+      sent.add(request);
+      return _json(<Object>[], request);
+    });
+
+    await deleteVersioned(client, 'categories', match: {'id': 5}, lotHeader: 2);
+
+    expect([for (final request in sent) request.method], ['DELETE', 'GET']);
+    expect({for (final request in sent) request.headers['x-lot-id']}, {'2'});
+  });
+
+  test('Failure: without a lot nobody knows that the row is gone', () async {
     final client = _client((request) async => _json(<Object>[], request));
 
-    await deleteVersioned(client, 'vehicles', match: {'id': 5}, baseVersion: 7);
+    await expectLater(
+      deleteVersioned(client, 'categories', match: {'id': 5}, baseVersion: 7),
+      failsWith('DeleteUnconfirmedError'),
+    );
+  });
+
+  test('Security: a row the user may read but not delete is refused', () async {
+    for (final base in [null, 7]) {
+      final client = _client(
+        (request) async => _json(
+          request.method == 'GET'
+              ? [
+                  {'id': 5, 'version': 7},
+                ]
+              : <Object>[],
+          request,
+        ),
+      );
+
+      await expectLater(
+        deleteVersioned(
+          client,
+          'categories',
+          match: {'id': 5},
+          baseVersion: base,
+          lotHeader: 2,
+        ),
+        failsWith('PermissionDeniedError'),
+      );
+    }
   });
 
   test('Failure: deleting a row another writer edited is a conflict', () async {

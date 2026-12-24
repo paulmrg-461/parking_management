@@ -82,6 +82,19 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   settlement to the change, which was below the fold on a 1280x900 screen.
 - **Retrying a pass payment after collecting another one** no longer answers
   that the first one was already processed.
+- **Offline edits stay in their lot**: a queued change of a category, tariff or
+  vehicle replays in the lot where it was made, also after switching lots or
+  signing in again, and never fills the cache of another lot. Before, an edit
+  was shown as "deleted by someone else" and a delete was lost in silence. A
+  merged settings edit keeps its lot too.
+- **A queued delete is never dropped without a reason**: it counts as done only
+  when the row is gone from its lot. If the user lost access to that lot, or the
+  change comes from an older app that did not record it, it waits in the sync
+  list with what to do next.
+- **A vehicle edited by two people** shows the other person's values instead of
+  saying that the vehicle was deleted.
+- **The vehicle registry no longer offers "Delete"**, which always failed:
+  vehicles are shared between lots and keep their history.
 - **A second lot can be configured from the app** (`0188`): categories, tariffs
   and monthly passes created with a lot other than lot 1 active were refused,
   also for the platform admin, because the row was built for lot 1. The fix is in

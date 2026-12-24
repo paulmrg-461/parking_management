@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../error/failure.dart';
+import '../l10n/failure_messages.dart';
 import '../l10n/l10n.dart';
 import '../sync/pending_mutation.dart';
 import '../theme/tokens.dart';
@@ -196,10 +198,15 @@ class _DeadLetterTile extends StatelessWidget {
         MutationEntity.fiscalRequest => l10n.entityFiscalRequest,
       };
 
-  static String _reason(AppLocalizations l10n, String? error) =>
-      error == PendingMutation.legacyOwnerUnknown
-      ? l10n.syncLegacyOwnerUnknown
-      : error ?? l10n.syncUnknownError;
+  static String _reason(AppLocalizations l10n, PendingMutation mutation) =>
+      switch (mutation.lastError) {
+        null => l10n.syncUnknownError,
+        PendingMutation.legacyOwnerUnknown => l10n.syncLegacyOwnerUnknown,
+        PendingMutation.deleteUnconfirmed => l10n.syncDeleteUnconfirmed,
+        // The entry names its lot, so it is the user who lost it.
+        'LotRequiredError' when mutation.lot != null => l10n.syncLotUnavailable,
+        final error => l10n.failure(ValidationFailure(error, error)),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +219,7 @@ class _DeadLetterTile extends StatelessWidget {
         color: Theme.of(context).colorScheme.error,
       ),
       title: Text('${_label(context.l10n, mutation.entityType)}$id'),
-      subtitle: Text(_reason(context.l10n, mutation.lastError)),
+      subtitle: Text(_reason(context.l10n, mutation)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
