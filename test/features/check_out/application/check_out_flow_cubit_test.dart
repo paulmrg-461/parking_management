@@ -490,4 +490,72 @@ void main() {
       expect(merchants.applied, isEmpty);
     });
   });
+
+  group('agreement idempotency key', () {
+    const timeout = NetworkFailure('timeout');
+
+    Future<void> timeOut(int merchantId) async {
+      merchants.validationError = timeout;
+      await expectLater(flow.applyMerchant(merchantId), throwsA(timeout));
+      merchants.validationError = null;
+    }
+
+    test('Success: a retry of the same pair reuses the key', () async {
+      await flow.open(_session(1));
+      await timeOut(1);
+
+      await flow.applyMerchant(1);
+
+      expect(merchants.validationKeys, ['key-1', 'key-1']);
+    });
+
+    test('Failure: another merchant or session is a new attempt', () async {
+      await flow.open(_session(1));
+      await timeOut(1);
+      await timeOut(2);
+      flow.cancel();
+      await flow.open(_session(2));
+      await flow.applyMerchant(2);
+
+      expect(merchants.validationKeys.toSet(), hasLength(3));
+    });
+
+    test('Success: a success ends the attempt', () async {
+      await flow.open(_session(1));
+      await flow.applyMerchant(1);
+      await flow.applyMerchant(1);
+
+      expect(merchants.validationKeys, ['key-1', 'key-2']);
+    });
+
+    test('Security: a revoke or a cancel never replays an old key', () async {
+      await flow.open(_session(1));
+      await timeOut(1);
+      await flow.revokeMerchant(5, 'error');
+      await timeOut(1);
+      flow.cancel();
+      await flow.open(_session(1));
+      await flow.applyMerchant(1);
+
+      expect(merchants.validationKeys, ['key-1', 'key-2', 'key-3']);
+    });
+
+    test('Security: a late answer does not drop the current key', () async {
+      final late = Completer<void>();
+      await flow.open(_session(1));
+      merchants.validationGate = late.future;
+      final slow = flow.applyMerchant(1);
+      merchants.validationGate = null;
+      flow.cancel();
+      await flow.open(_session(2));
+      await timeOut(1);
+
+      late.complete();
+      await slow;
+      await flow.applyMerchant(1);
+
+      expect(merchants.validationKeys, ['key-1', 'key-2', 'key-2']);
+      expect(ready().session.id, 2);
+    });
+  });
 }

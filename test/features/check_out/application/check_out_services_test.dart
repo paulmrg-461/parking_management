@@ -33,7 +33,11 @@ void main() {
       final desk = DeskOptionsService();
       expect(await desk.activeMerchants(), isEmpty);
       expect(desk.hasLoyalty, isFalse);
-      await desk.addValidation(merchantId: 1, sessionId: 2);
+      await desk.addValidation(
+        merchantId: 1,
+        sessionId: 2,
+        idempotencyKey: 'key-1',
+      );
       await desk.chooseLoyalty(sessionId: 2, choice: LoyaltyChoice.skip);
     });
 
@@ -44,8 +48,13 @@ void main() {
 
       expect((await desk.activeMerchants()).single.name, 'Cafe Uno');
       expect(desk.hasLoyalty, isTrue);
-      await desk.addValidation(merchantId: 1, sessionId: 9);
+      await desk.addValidation(
+        merchantId: 1,
+        sessionId: 9,
+        idempotencyKey: 'key-1',
+      );
       expect(merchants.applied, [1]);
+      expect(merchants.validationKeys, ['key-1']);
       await desk.revokeValidation(validationId: 3, reason: 'error');
       expect(merchants.revoked.single.id, 3);
       await desk.chooseLoyalty(sessionId: 9, choice: LoyaltyChoice.redeem);

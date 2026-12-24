@@ -39,6 +39,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     this._isOnline = _alwaysOnline,
     String Function() newKey = newClientRef,
   }) : _photosKey = AttemptKey(newKey),
+       _merchantKey = AttemptKey(newKey),
        super(const CheckOutFlowIdle());
 
   final CheckOutCubit _sessions;
@@ -51,6 +52,11 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   /// Upload reference of the exit photos: stable while the same session is
   /// retried, never lent to another one.
   final AttemptKey _photosKey;
+
+  /// Idempotency key of the agreement being applied (merchant + session): a
+  /// lost response never validates twice, and a success, a revoke or a cancel
+  /// ends the attempt so a later one is not answered with a stale replay.
+  final AttemptKey _merchantKey;
 
   /// Receipts completed while the next car is being charged; they wait for
   /// that settlement instead of interrupting it.
@@ -86,6 +92,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   /// The operator closed the settlement without charging.
   void cancel() {
     if (state is CheckOutFlowReady) {
+      _merchantKey.clear();
       emit(const CheckOutFlowIdle());
       _deliverFinished();
     }
@@ -113,16 +120,25 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   }
 
   /// Adds an agreement to the open settlement and returns its new preview.
-  Future<CheckOutPreview> applyMerchant(int merchantId) => _change(
-    (sessionId) =>
-        _desk.addValidation(merchantId: merchantId, sessionId: sessionId),
-  );
+  Future<CheckOutPreview> applyMerchant(int merchantId) =>
+      _change((sessionId) async {
+        final key = _merchantKey.keyFor('$merchantId|$sessionId');
+        await _desk.addValidation(
+          merchantId: merchantId,
+          sessionId: sessionId,
+          idempotencyKey: key,
+        );
+        _merchantKey.release(key);
+      });
 
   Future<CheckOutPreview> revokeMerchant(int validationId, String reason) =>
-      _change(
-        (_) =>
-            _desk.revokeValidation(validationId: validationId, reason: reason),
-      );
+      _change((_) {
+        _merchantKey.clear();
+        return _desk.revokeValidation(
+          validationId: validationId,
+          reason: reason,
+        );
+      });
 
   Future<CheckOutPreview> chooseLoyalty(LoyaltyChoice choice) => _change(
     (sessionId) => _desk.chooseLoyalty(sessionId: sessionId, choice: choice),

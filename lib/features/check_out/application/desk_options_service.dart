@@ -38,12 +38,14 @@ class DeskOptionsService {
   Future<void> addValidation({
     required int merchantId,
     required int sessionId,
+    required String idempotencyKey,
   }) async {
     final repository = _merchants;
     if (repository == null) return;
     await repository.addValidation(
       merchantId: merchantId,
       sessionId: sessionId,
+      idempotencyKey: idempotencyKey,
     );
   }
 

@@ -24,6 +24,9 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   sealed state; `CheckOutPage` only renders and opens dialogs. A receipt that
   completes while the next car is being charged waits for that settlement
   instead of opening on top of it.
+- **Agreement idempotency key (`ARC-05`)**: `CheckOutFlowCubit` holds the key
+  of the merchant validation being applied and `MerchantRepositoryImpl` is
+  stateless; a cancelled settlement no longer leaves its key behind.
 - **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
   `slot_cell`, `session_sheet` and `slot_board_view` now render through small
   private widgets with build methods under 20 lines; behavior unchanged.
