@@ -9,50 +9,18 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_input.dart';
 import '../../../core/receipt/payment_method.dart';
-import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
 import '../../invoicing/presentation/widgets/fiscal_customer_form.dart';
 import '../../loyalty/presentation/desk_loyalty_section.dart';
 import '../../merchants/presentation/desk_merchant_section.dart';
 import '../../plate_scanning/domain/ports/plate_image_capture.dart';
+import '../application/checkout_choice.dart';
 import '../domain/entities/check_out_preview.dart';
 import 'widgets/cash_payment_box.dart';
 import 'widgets/exit_photos_section.dart';
 import 'widgets/fare_breakdown_view.dart';
 import 'widgets/online_paid_box.dart';
 import 'widgets/payment_method_picker.dart';
-
-class CheckoutChoice {
-  const CheckoutChoice({
-    required this.method,
-    this.discountAmount = 0,
-    this.discountReason,
-    this.lostTicket = false,
-    this.lostTicketReason,
-    this.cardType,
-    this.cashReceived,
-    this.fiscalCustomer,
-    this.exitPhotos = const [],
-  });
-
-  final PaymentMethod method;
-  final int discountAmount;
-  final String? discountReason;
-  final bool lostTicket;
-  final String? lostTicketReason;
-
-  /// Card type when the customer pays with card.
-  final CardType? cardType;
-
-  /// Cash handed over (null = exact/unknown); only used to show the change.
-  final int? cashReceived;
-
-  /// Optional buyer data for the electronic invoice (null = POS document).
-  final FiscalCustomer? fiscalCustomer;
-
-  /// Optional exit photos for the damage comparison.
-  final List<XFile> exitPhotos;
-}
 
 /// Phones get a modal bottom sheet with a sticky charge button; wider screens
 /// keep the centered dialog so keyboard and pointer workflows stay unchanged.

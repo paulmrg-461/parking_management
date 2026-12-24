@@ -20,6 +20,7 @@ import 'package:parking_management/features/feedback/application/feedback_summar
 import 'package:parking_management/features/feedback/application/public_feedback_cubit.dart';
 import 'package:parking_management/features/check_in/application/check_in_cubit.dart';
 import 'package:parking_management/features/check_out/application/check_out_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_flow_cubit.dart';
 import 'package:parking_management/features/online_payments/application/online_payment_cubit.dart';
 import 'package:parking_management/features/pass_renewal/application/pass_renewal_cubit.dart';
 import 'package:parking_management/features/merchants/application/merchant_settlement_cubit.dart';
@@ -86,6 +87,10 @@ void main() {
       expect(sl<ReportsCubit>(), isA<ReportsCubit>());
       expect(sl<CheckInCubit>(), isA<CheckInCubit>());
       expect(sl<CheckOutCubit>(), isA<CheckOutCubit>());
+      expect(
+        sl<CheckOutFlowCubit>(param1: sl<CheckOutCubit>()),
+        isA<CheckOutFlowCubit>(),
+      );
       expect(sl<SyncService>(), isA<SyncService>());
     },
   );

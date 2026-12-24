@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:cross_file/cross_file.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -11,31 +9,18 @@ import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/realtime/local_activity.dart';
 import '../../../core/state/submission.dart';
-import '../../../core/sync/attempt_key.dart';
 import '../../../core/qr/qr_decoder.dart';
 import '../../../core/qr/qr_scan_page.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/filter_bar.dart';
-import '../../evidence/presentation/receipt_evidence_url.dart';
-import '../../feedback/presentation/receipt_feedback_url.dart';
 import '../../../core/widgets/receipt_card.dart';
 import '../../../core/widgets/plate_keypad.dart';
 import '../../../core/widgets/search_field.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/sync_badge.dart';
 import '../../emergency/presentation/emergency_action.dart';
-import '../../../core/network/connectivity_cubit.dart';
 import '../../evidence/application/evidence_link_resolver.dart';
-import '../../feedback/application/feedback_link_resolver.dart';
-import '../../invoicing/application/fiscal_config_loader.dart';
-import '../../invoicing/application/issue_fiscal_document.dart';
-import '../../damage_comparison/application/attach_exit_evidence.dart';
-import '../../invoicing/domain/entities/fiscal_customer.dart';
-import '../../invoicing/domain/entities/fiscal_document.dart';
-import '../../invoicing/domain/entities/fiscal_settings.dart';
-import '../../loyalty/application/loyalty_status_cubit.dart';
-import '../../loyalty/domain/entities/loyalty_status.dart';
 import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../../home/application/dashboard_cubit.dart';
 import '../../shifts/application/shift_cubit.dart';
@@ -44,11 +29,9 @@ import '../../receipt_printing/presentation/receipt_print_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../notifications/presentation/realtime_activity_listener.dart';
 import '../application/check_out_cubit.dart';
-import '../application/check_out_preferences.dart';
-import '../application/desk_options_service.dart';
+import '../application/check_out_flow_cubit.dart';
+import '../application/check_out_follow_up.dart';
 import '../domain/entities/check_out_receipt.dart';
-import '../../../core/receipt/payment_method.dart';
-import '../domain/entities/open_session.dart';
 import 'desk_options.dart';
 import 'payment_method_dialog.dart';
 import 'receipt_data_mapper.dart';
@@ -70,13 +53,7 @@ class CheckOutPage extends StatefulWidget {
     this.qrDecoder,
     this.scanQr,
     this.onOpenEvidence,
-    this.deskOptions,
-    this.preferences,
-    this.attachExitEvidence,
-    this.issueFiscalDocument,
-    this.fiscalConfig,
     this.evidenceLinks,
-    this.feedbackLinks,
     this.receiptPrinting,
   });
 
@@ -98,22 +75,8 @@ class CheckOutPage extends StatefulWidget {
   /// Opens a session's evidence; the route builder wires the implementation.
   final EvidenceLauncher? onOpenEvidence;
 
-  /// Agreements + rewards for the settlement dialog. Optional.
-  final DeskOptionsService? deskOptions;
-
-  /// Last payment method memory. Optional.
-  final CheckOutPreferences? preferences;
-
-  /// Exit evidence uploader and fiscal issuance, wired by the router.
-  final AttachExitEvidence? attachExitEvidence;
-  final IssueFiscalDocument? issueFiscalDocument;
-  final FiscalConfigLoader? fiscalConfig;
-
-  /// Builds the receipt's token evidence link; injected by the router.
+  /// Token evidence link of the entry-ticket reprint; injected by the router.
   final EvidenceLinkResolver? evidenceLinks;
-
-  /// Builds the receipt's survey link; injected by the router.
-  final FeedbackLinkResolver? feedbackLinks;
 
   /// Printing adapters injected by the router; null disables printing.
   final ReceiptPrinting? receiptPrinting;
@@ -123,36 +86,12 @@ class CheckOutPage extends StatefulWidget {
 }
 
 class _CheckOutPageState extends State<CheckOutPage> {
-  FiscalConfig? _fiscalConfig;
-  FiscalCustomer? _pendingFiscalCustomer;
-  List<XFile> _pendingExitPhotos = const [];
-
-  /// Upload reference of the exit photos: stable while the same session is
-  /// retried, never lent to another one.
-  final _exitRef = AttemptKey();
   final _searchController = TextEditingController();
-  PaymentMethod? _rememberedMethod;
-  PaymentMethod? _pendingMethod;
-
-  /// Session waiting on the server (fare preview or the check-out itself):
-  /// its charge button shows progress. Cleared while the dialog is open.
-  int? _openingSessionId;
-
-  /// A charge flow (resolve, preview, dialog, submission) is running, so
-  /// double taps or a second scan do not stack dialogs.
-  bool _inFlow = false;
-
-  void _setOpening(int? sessionId) {
-    if (mounted) {
-      setState(() => _openingSessionId = sessionId);
-    }
-  }
 
   @override
   void initState() {
     super.initState();
     unawaited(context.read<CheckOutCubit>().loadOpenSessions());
-    _restoreRememberedMethod();
     final query = widget.initialQuery?.trim();
     if (query != null && query.isNotEmpty) {
       _searchController.text = query;
@@ -162,7 +101,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
     if (scan != null && scan.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          unawaited(_resolveAndOpen(context, scan));
+          _resolveAndOpen(scan);
         }
       });
     }
@@ -172,25 +111,6 @@ class _CheckOutPageState extends State<CheckOutPage> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  /// The last method the operator charged with, so a fleet that always pays
-  /// the same way does not re-pick it every time. A monthly pass is never
-  /// preselected without an active pass (the server would reject it).
-  void _restoreRememberedMethod() {
-    final method = widget.preferences?.readLastMethod();
-    if (method != null) {
-      setState(() => _rememberedMethod = method);
-    }
-  }
-
-  void _chooseMethod(PaymentMethod method) {
-    // Persisted only once the server confirms the check-out.
-    _pendingMethod = method;
-  }
-
-  Future<void> _rememberMethod(PaymentMethod method) async {
-    await widget.preferences?.writeLastMethod(method);
   }
 
   /// Another device checked a car in/out: the list must not stay stale.
@@ -217,38 +137,43 @@ class _CheckOutPageState extends State<CheckOutPage> {
         title: Text(context.l10n.checkOutTitle),
         actions: const [NotificationBell(), EmergencyAction(), SyncBadge()],
       ),
-      body: BlocListener<CheckOutCubit, CheckOutState>(
-        listenWhen: (previous, current) =>
-            submissionJustFailed(
-              _submissionOf(previous),
-              _submissionOf(current),
-            ) ||
-            submissionJustSucceeded(
-              _submissionOf(previous),
-              _submissionOf(current),
-            ),
-        listener: _onSubmission,
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<CheckOutCubit, CheckOutState>(
+            listenWhen: _submissionSettled,
+            listener: _onSubmission,
+          ),
+          BlocListener<CheckOutFlowCubit, CheckOutFlowState>(
+            // A refreshed preview belongs to the dialog that is already open.
+            listenWhen: (previous, current) =>
+                previous is! CheckOutFlowReady || current is! CheckOutFlowReady,
+            listener: _onFlow,
+          ),
+        ],
         child: Column(
           children: [
             _buildFilterBar(context),
             const ShiftBanner(),
-            Expanded(
-              child: SessionsList(
-                rememberedMethod: _rememberedMethod,
-                onMethodChosen: _chooseMethod,
-                onCheckOut: _startCheckout,
-                canReprint: _canDiscount(context),
-                openingSessionId: _openingSessionId,
-                onOpenEvidence: widget.onOpenEvidence,
-                evidenceLinks: widget.evidenceLinks,
-                receiptPrinting: widget.receiptPrinting,
-              ),
-            ),
+            Expanded(child: _buildSessions(context)),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildSessions(BuildContext context) =>
+      BlocSelector<CheckOutFlowCubit, CheckOutFlowState, int?>(
+        selector: (state) => state.openingSessionId,
+        builder: (context, openingSessionId) => SessionsList(
+          onCheckOut: (session) =>
+              unawaited(context.read<CheckOutFlowCubit>().open(session)),
+          canReprint: _canDiscount(context),
+          openingSessionId: openingSessionId,
+          onOpenEvidence: widget.onOpenEvidence,
+          evidenceLinks: widget.evidenceLinks,
+          receiptPrinting: widget.receiptPrinting,
+        ),
+      );
 
   Widget _buildFilterBar(BuildContext context) {
     return Padding(
@@ -295,7 +220,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
       label: context.l10n.searchPlate,
       controller: _searchController,
       onChanged: cubit.search,
-      onSubmitted: (value) => unawaited(_resolveAndOpen(context, value)),
+      onSubmitted: _resolveAndOpen,
       onKeypad: () => showPlateKeypad(
         context,
         controller: _searchController,
@@ -312,20 +237,23 @@ class _CheckOutPageState extends State<CheckOutPage> {
   static Submission? _submissionOf(CheckOutState state) =>
       state is CheckOutLoaded ? state.submission : null;
 
+  static bool _submissionSettled(
+    CheckOutState previous,
+    CheckOutState current,
+  ) {
+    final before = _submissionOf(previous);
+    final after = _submissionOf(current);
+    return submissionJustFailed(before, after) ||
+        submissionJustSucceeded(before, after);
+  }
+
   void _onSubmission(BuildContext context, CheckOutState state) {
     switch (_submissionOf(state)) {
       case SubmissionSucceeded<CheckOutReceipt>(:final result):
         LocalActivity.remember('check_out', result.id);
-        final method = _pendingMethod;
-        _pendingMethod = null;
-        if (method != null) {
-          setState(() => _rememberedMethod = method);
-          unawaited(_rememberMethod(method));
-        }
         _announce(context, result);
         unawaited(context.read<DashboardCubit>().load());
         _refreshShift(context);
-        unawaited(_issueAndShowReceipt(context, result));
       case SubmissionFailed(:final message, :final failure):
         showErrorSnack(context, context.l10n.errorText(message, failure));
       default:
@@ -356,90 +284,44 @@ class _CheckOutPageState extends State<CheckOutPage> {
   /// Discounts need an admin of the checkout's (active) lot.
   bool _canDiscount(BuildContext context) => context.readLotAdmin();
 
-  Future<void> _startCheckout(
-    BuildContext context,
-    OpenSession session,
-    String plate,
-  ) async {
-    if (_inFlow) {
-      return;
-    }
-    _inFlow = true;
-    try {
-      await _runCheckout(context, session, plate);
-    } finally {
-      _inFlow = false;
-      _setOpening(null);
+  /// A rejected charge is already reported by [_onSubmission].
+  void _onFlow(BuildContext context, CheckOutFlowState state) {
+    switch (state) {
+      case CheckOutFlowReady():
+        unawaited(_askPayment(context, state));
+      case CheckOutFlowNotFound(:final plate):
+        showInfoSnack(context, context.l10n.checkOutQrNoSession(plate));
+      case CheckOutFlowDone(:final outcome):
+        _reportExitPhotos(context, outcome.exitPhotos);
+        unawaited(_showReceipt(context, outcome));
+      default:
+        break;
     }
   }
 
-  Future<void> _runCheckout(
+  Future<void> _askPayment(
     BuildContext context,
-    OpenSession session,
-    String plate,
+    CheckOutFlowReady ready,
   ) async {
-    final cubit = context.read<CheckOutCubit>();
-    _setOpening(session.id);
-    final preview = await cubit.preview(session.id);
-    if (!context.mounted) {
-      _setOpening(null);
-      return;
-    }
-    final merchants = await merchantDeskOptions(
-      context,
-      session.id,
-      desk: widget.deskOptions,
-    );
-    if (!context.mounted) {
-      _setOpening(null);
-      return;
-    }
-    final loyalty = loyaltyDeskOptions(
-      context,
-      session.id,
-      preview,
-      desk: widget.deskOptions,
-    );
-    _fiscalConfig = await _fiscalConfigFor();
-    _setOpening(null);
-    if (!context.mounted) {
-      return;
-    }
+    final flow = context.read<CheckOutFlowCubit>();
     final choice = await showCheckoutDialog(
       context,
-      plate: plate,
+      plate: plateOfSession(context, ready.session),
       canDiscount: _canDiscount(context),
-      preview: preview,
-      merchants: merchants,
-      loyalty: loyalty,
-      fiscal: _fiscalConfig,
-      online: _online(context),
-      exitPhotosEnabled: _online(context),
+      preview: ready.preview,
+      merchants: merchantDeskOptions(flow, ready),
+      loyalty: loyaltyDeskOptions(flow, ready),
+      fiscal: ready.fiscal,
+      online: ready.online,
+      exitPhotosEnabled: ready.online,
       capture: widget.capture,
-      initialMethod: (preview?.hasPass ?? false)
-          ? PaymentMethod.monthlyPass
-          : basePaymentMethod(_rememberedMethod),
+      initialMethod: ready.initialMethod,
     );
     if (choice == null) {
-      return;
+      flow.cancel();
+    } else {
+      unawaited(flow.pay(choice));
     }
-    _pendingFiscalCustomer = choice.fiscalCustomer;
-    _pendingExitPhotos = choice.exitPhotos;
-    if (_pendingExitPhotos.isNotEmpty) {
-      _exitRef.keyFor('${session.id}');
-    }
-    _chooseMethod(choice.method);
-    _setOpening(session.id);
-    await cubit.checkOut(
-      session.id,
-      paymentMethod: choice.method.wire,
-      discountAmount: choice.discountAmount,
-      discountReason: choice.discountReason,
-      lostTicket: choice.lostTicket,
-      lostTicketReason: choice.lostTicketReason,
-      cardType: choice.cardType?.wire,
-      cashReceived: choice.cashReceived,
-    );
   }
 
   /// Scans the QR printed on a receipt: live camera on mobile, photo picker on
@@ -457,7 +339,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
       }
       return;
     }
-    await _resolveAndOpen(context, plate);
+    _resolveAndOpen(plate);
   }
 
   Future<String?> _scanPayload(BuildContext context) async {
@@ -484,138 +366,38 @@ class _CheckOutPageState extends State<CheckOutPage> {
   /// dialog when exactly one open session matches (USB QR readers type the
   /// plate and send Enter).
   /// A second scan (or Enter) while one is resolving or charging is ignored.
-  Future<void> _resolveAndOpen(BuildContext context, String rawPlate) async {
+  void _resolveAndOpen(String rawPlate) {
     final plate = rawPlate.replaceAll(RegExp(r'\s'), '').toUpperCase();
-    if (plate.isEmpty || _inFlow) {
+    final flow = context.read<CheckOutFlowCubit>();
+    if (plate.isEmpty || flow.state.isBusy) {
       return;
     }
-    _inFlow = true;
-    final OpenSession? session;
-    try {
-      _searchController.text = plate;
-      final cubit = context.read<CheckOutCubit>()..search(plate);
-      session = await cubit.resolvePlate(plate);
-    } finally {
-      _inFlow = false;
-    }
-    if (!context.mounted) {
-      return;
-    }
-    if (session == null) {
-      showInfoSnack(context, context.l10n.checkOutQrNoSession(plate));
-      return;
-    }
-    await _startCheckout(context, session, plateOfSession(context, session));
+    _searchController.text = plate;
+    context.read<CheckOutCubit>().search(plate);
+    unawaited(flow.openPlate(plate));
   }
 
-  Future<void> _issueAndShowReceipt(
-    BuildContext context,
-    CheckOutReceipt receipt,
-  ) async {
-    await _attachExitEvidence(context, receipt);
-    final fiscal = await _issueFiscal(receipt);
-    if (!context.mounted) {
-      return;
-    }
-    await _showReceipt(context, receipt, fiscal: fiscal);
-  }
-
-  Future<void> _attachExitEvidence(
-    BuildContext context,
-    CheckOutReceipt receipt,
-  ) async {
-    final photos = _pendingExitPhotos;
-    final clientRef = _exitRef.keyFor('${receipt.id}');
-    _pendingExitPhotos = const [];
-    _exitRef.clear();
-    if (photos.isEmpty) {
-      return;
-    }
-    if (receipt.pendingSync) {
-      if (context.mounted) {
-        showInfoSnack(context, context.l10n.damageExitSkippedOffline);
-      }
-      return;
-    }
-    final attach = widget.attachExitEvidence;
-    if (attach == null) {
-      return;
-    }
-    final count = await attach(
-      sessionId: receipt.id,
-      photos: photos,
-      clientRef: clientRef,
-    );
-    if (!context.mounted) {
-      return;
-    }
-    if (count == null) {
-      showErrorSnack(context, context.l10n.damageExitFailed);
-    } else {
-      showInfoSnack(context, context.l10n.damageExitSaved);
+  void _reportExitPhotos(BuildContext context, ExitPhotosOutcome photos) {
+    final l10n = context.l10n;
+    switch (photos) {
+      case ExitPhotosOutcome.none:
+        break;
+      case ExitPhotosOutcome.saved:
+        showInfoSnack(context, l10n.damageExitSaved);
+      case ExitPhotosOutcome.failed:
+        showErrorSnack(context, l10n.damageExitFailed);
+      case ExitPhotosOutcome.skippedOffline:
+        showInfoSnack(context, l10n.damageExitSkippedOffline);
     }
   }
 
-  /// Best effort: a fiscal failure never delays or breaks the receipt.
-  Future<FiscalDocSummary?> _issueFiscal(CheckOutReceipt receipt) async {
-    final customer = _pendingFiscalCustomer;
-    _pendingFiscalCustomer = null;
-    final config = _fiscalConfig;
-    final issue = widget.issueFiscalDocument;
-    if (config == null || !config.enabled || issue == null) {
-      return null;
-    }
-    return issue.forSession(
-      receipt.id,
-      config: config,
-      customer: customer,
-      online: _online(context),
-    );
-  }
-
-  bool _online(BuildContext context) {
-    try {
-      return context.read<ConnectivityCubit>().state;
-    } on ProviderNotFoundException {
-      return true;
-    }
-  }
-
-  Future<FiscalConfig?> _fiscalConfigFor() async {
-    return widget.fiscalConfig?.load();
-  }
-
-  Future<void> _showReceipt(
-    BuildContext context,
-    CheckOutReceipt receipt, {
-    FiscalDocSummary? fiscal,
-  }) async {
-    await _loadLoyalty(receipt.plate);
-    if (!context.mounted) {
-      return;
-    }
-    final evidenceUrl = receipt.pendingSync
-        ? null
-        : await receiptEvidenceUrl(receipt.id, resolver: widget.evidenceLinks);
-    if (!context.mounted) {
-      return;
-    }
-    final feedbackUrl = receipt.pendingSync
-        ? null
-        : await receiptFeedbackUrl(
-            receipt.id,
-            plate: receipt.plate,
-            resolver: widget.feedbackLinks,
-          );
-    if (!context.mounted) {
-      return;
-    }
+  Future<void> _showReceipt(BuildContext context, CheckOutOutcome outcome) {
     final data = checkOutReceiptData(
-      receipt,
-      evidenceUrl,
-      feedbackUrl: feedbackUrl,
-      fiscal: fiscal,
-      loyalty: _loyaltyStatus,
+      outcome.receipt,
+      outcome.evidenceUrl,
+      feedbackUrl: outcome.feedbackUrl,
+      fiscal: outcome.fiscal,
+      loyalty: outcome.loyalty,
     );
     return showReceiptSummary(
       context,
@@ -633,23 +415,5 @@ class _CheckOutPageState extends State<CheckOutPage> {
         }
       },
     );
-  }
-
-  /// Refreshes the plate progress so the receipt can print it.
-  Future<void> _loadLoyalty(String plate) async {
-    try {
-      await context.read<LoyaltyStatusCubit>().load(plate);
-    } on ProviderNotFoundException {
-      // No loyalty provider on this route.
-    }
-  }
-
-  LoyaltyStatus? get _loyaltyStatus {
-    try {
-      final state = context.read<LoyaltyStatusCubit>().state;
-      return state is LoyaltyStatusReady ? state.status : null;
-    } on ProviderNotFoundException {
-      return null;
-    }
   }
 }

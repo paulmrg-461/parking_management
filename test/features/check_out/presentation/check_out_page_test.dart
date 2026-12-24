@@ -16,7 +16,10 @@ import 'package:parking_management/core/widgets/qr_code.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
 import 'package:parking_management/core/storage/key_value_store.dart';
 import 'package:parking_management/features/check_out/application/check_out_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_flow_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_follow_up.dart';
 import 'package:parking_management/features/check_out/application/check_out_preferences.dart';
+import 'package:parking_management/features/check_out/application/desk_options_service.dart';
 import 'package:parking_management/features/notifications/application/notifications_cubit.dart';
 import 'package:parking_management/features/notifications/domain/entities/app_notification.dart';
 import 'package:parking_management/features/check_out/application/check_out_vehicle.dart';
@@ -223,6 +226,31 @@ class _FakeCheckOutRepository implements CheckOutRepository {
   }
 }
 
+T? _registered<T extends Object>() =>
+    serviceLocator.isRegistered<T>() ? serviceLocator<T>() : null;
+
+CheckOutFlowCubit _flowFor(
+  CheckOutCubit sessions, {
+  required bool Function() isOnline,
+}) {
+  final store = _registered<KeyValueStore>();
+  final invoicing = _registered<InvoicingRepository>();
+  final desk = DeskOptionsService();
+  return CheckOutFlowCubit(
+    sessions: sessions,
+    desk: desk,
+    followUp: CheckOutFollowUp(
+      desk: desk,
+      attachEvidence: _registered<AttachExitEvidence>(),
+      issueFiscal: _registered<IssueFiscalDocument>(),
+      isOnline: isOnline,
+    ),
+    fiscalConfig: invoicing == null ? null : FiscalConfigLoader(invoicing),
+    preferences: store == null ? null : CheckOutPreferences(store),
+    isOnline: isOnline,
+  );
+}
+
 void main() {
   late _FakeCheckOutRepository repository;
   late FakeCheckOutRepository occupancy;
@@ -277,6 +305,12 @@ void main() {
                 searchDebounce: Duration.zero,
               ),
             ),
+            BlocProvider<CheckOutFlowCubit>(
+              create: (context) => _flowFor(
+                context.read<CheckOutCubit>(),
+                isOnline: () => !offline,
+              ),
+            ),
             BlocProvider<DashboardCubit>(
               create: (_) => DashboardCubit(occupancy),
             ),
@@ -304,19 +338,6 @@ void main() {
                     plate: plate,
                     loader: SessionEvidenceLoader(evidence),
                   ),
-            preferences: serviceLocator.isRegistered<KeyValueStore>()
-                ? CheckOutPreferences(serviceLocator<KeyValueStore>())
-                : null,
-            attachExitEvidence: serviceLocator.isRegistered<AttachExitEvidence>()
-                ? serviceLocator<AttachExitEvidence>()
-                : null,
-            issueFiscalDocument:
-                serviceLocator.isRegistered<IssueFiscalDocument>()
-                ? serviceLocator<IssueFiscalDocument>()
-                : null,
-            fiscalConfig: serviceLocator.isRegistered<InvoicingRepository>()
-                ? FiscalConfigLoader(serviceLocator<InvoicingRepository>())
-                : null,
           ),
         ),
       ),

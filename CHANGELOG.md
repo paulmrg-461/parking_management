@@ -19,6 +19,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   photo upload reference is never reused by another session.
 
 ### Changed
+- **Check-out flow (`ARC-04`)**: `CheckOutFlowCubit` owns the preview,
+  agreements, payment, exit photos, fiscal document and receipt links behind a
+  sealed state; `CheckOutPage` only renders and opens dialogs. A receipt that
+  completes while the next car is being charged waits for that settlement
+  instead of opening on top of it.
 - **Home widget decomposition (`ARC-11`)**: `trend_card`, `setup_checklist_card`,
   `slot_cell`, `session_sheet` and `slot_board_view` now render through small
   private widgets with build methods under 20 lines; behavior unchanged.

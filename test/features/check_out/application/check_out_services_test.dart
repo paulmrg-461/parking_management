@@ -60,6 +60,37 @@ void main() {
     });
   });
 
+  group('DeskOptionsService loyalty status', () {
+    test('Success: returns the progress of the plate', () async {
+      final loyalty = FakeLoyaltyRepository();
+      final desk = DeskOptionsService(loyalty: loyalty);
+
+      expect(await desk.loyaltyStatus(' abc 123'), sampleStatus);
+      expect(loyalty.lastPlate, 'ABC123');
+    });
+
+    test('Failure: an error only hides the progress', () async {
+      final loyalty = FakeLoyaltyRepository()
+        ..statusError = const NetworkFailure('offline');
+
+      expect(
+        await DeskOptionsService(loyalty: loyalty).loyaltyStatus('ABC123'),
+        isNull,
+      );
+    });
+
+    test('Security: no program or no plate asks nothing', () async {
+      final loyalty = FakeLoyaltyRepository();
+
+      expect(await DeskOptionsService().loyaltyStatus('ABC123'), isNull);
+      expect(
+        await DeskOptionsService(loyalty: loyalty).loyaltyStatus(''),
+        isNull,
+      );
+      expect(loyalty.statusCalls, 0);
+    });
+  });
+
   group('FiscalConfigLoader', () {
     test('Success: returns the config only when enabled', () async {
       final invoicing = FakeInvoicingRepository();

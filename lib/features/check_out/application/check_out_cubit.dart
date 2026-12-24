@@ -208,7 +208,9 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
     }
   }
 
-  Future<void> checkOut(
+  /// Closes a session and returns its outcome, or `null` when it was ignored
+  /// (no list yet, or another check-out in progress).
+  Future<Submission?> checkOut(
     int sessionId, {
     String paymentMethod = 'cash',
     int discountAmount = 0,
@@ -220,7 +222,7 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
   }) async {
     final current = state;
     if (current is! CheckOutLoaded || current.submission.isInProgress) {
-      return;
+      return null;
     }
     emit(current.copyWith(submission: const SubmissionInProgress()));
     final session = _sessionById(current, sessionId);
@@ -242,17 +244,21 @@ class CheckOutCubit extends ResilientCubit<CheckOutState> {
         receipt: receipt,
         sessionId: sessionId,
       );
+      return SubmissionSucceeded<CheckOutReceipt>(receipt);
     } on Failure catch (failure) {
-      emit(_latest(current).copyWith(submission: SubmissionFailed.of(failure)));
+      return _reportRejected(failure, current);
     } catch (_) {
-      emit(
-        _latest(current).copyWith(
-          submission: SubmissionFailed.of(
-            const ValidationFailure('', ClientFailureCodes.unexpected),
-          ),
-        ),
+      return _reportRejected(
+        const ValidationFailure('', ClientFailureCodes.unexpected),
+        current,
       );
     }
+  }
+
+  Submission _reportRejected(Failure failure, CheckOutLoaded fallback) {
+    final submission = SubmissionFailed.of(failure);
+    emit(_latest(fallback).copyWith(submission: submission));
+    return submission;
   }
 
   @override

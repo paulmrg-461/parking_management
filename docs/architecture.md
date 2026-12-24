@@ -196,7 +196,7 @@ by version.
 ```mermaid
 sequenceDiagram
   participant U as Operator
-  participant P as CheckOutPage/Cubit
+  participant P as CheckOutPage/FlowCubit
   participant F as rpc/check_out
   participant DB as PostgreSQL
 
