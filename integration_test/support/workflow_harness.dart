@@ -131,12 +131,16 @@ class WorkflowHarness {
     _connectivity.report(online: true);
   }
 
-  /// Background reads (dashboard, notifications) still write their Hive cache:
-  /// let them finish before the directory goes away.
-  Future<void> stop() async {
+  /// Waits for the background reads and the Hive caches they write.
+  Future<void> settle() async {
     while (!_activity.hasSettled) {
       await _tester.pump(const Duration(milliseconds: 16));
     }
+  }
+
+  /// Settles first, so nothing is written after the directory goes away.
+  Future<void> stop() async {
+    await settle();
     await _tester.pumpWidget(const SizedBox.shrink());
     await serviceLocator<SyncService>().dispose();
     await Supabase.instance.dispose();
