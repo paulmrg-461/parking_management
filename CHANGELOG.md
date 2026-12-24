@@ -19,6 +19,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   form is not a false conflict.
 
 ### Security
+- **A pass no longer exposes another lot's customer** (`0184`): a lot admin
+  could sell or re-point a pass to a vehicle id the lot never served, read the
+  owner name, phone and notes registered elsewhere, and delete the pass. The
+  vehicle must now be one the seller can already read; an unknown id and a
+  vehicle of another lot get the same answer. Sales, edits and renewals made
+  from the app do not change.
 - **Checkout limited to the owner's web** (`SEC-06`): `payment-intent` and
   `pass-renewal-intent` no longer answer `*`. Only the origin of
   `PAYMENT_REDIRECT_BASE_URL`, or the list in the new `PUBLIC_ALLOWED_ORIGINS`,
@@ -33,6 +39,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Vehicle search on a large registry** (`0185`): the list, its count and the
+  pass picker use the `search_vehicles` RPC, which reaches the trigram indexes
+  (200,000 vehicles: from 7 s to 13 ms per page). Same rows and same visibility;
+  `%`, `_` and `*` typed in the box are now plain characters. Against a database
+  without the migration the app uses the previous query.
+- **SQL suite independent of the hour**: loyalty and merchant tests assumed a
+  daytime clock and failed at night and between 06:00 and 08:40.
 - **Manual barrier openings are idempotent** (`0177`): retrying after a lost
   answer no longer opens the barrier a second time once the first command ran.
   The retry shows what happened to the first opening (already opened, expired,

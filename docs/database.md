@@ -86,7 +86,7 @@ erDiagram
 | `users` | Profile mirror of `auth.users` (username, display name, platform role, active). | no |
 | `categories` | Vehicle category per site (`unique (lot_id, name)`) with optional capacity (0 = unlimited). | yes |
 | `tariffs` | Hourly/daily/nightly/monthly amounts per category, with the night window; `(category_id, lot_id)` must match the category's lot (composite FK). | yes |
-| `vehicles` | Global plate registry (category, color, brand, notes, blacklist, customer phone). A plate can park anywhere. | no |
+| `vehicles` | Global plate registry (category, color, brand, notes, blacklist, customer phone). A plate can park anywhere; a member reads only the vehicles with a visit, pass or reservation in the active lot, and since `0184` a pass can only point at a vehicle its seller already reads. | no |
 | `parking_sessions` | A stay: entry/exit, amount, payment method, discount audit, lost ticket, shift, lot, ticket number; `closed_recorded_at` is the server time of the check-out (the exit time may be an offline client time); `loyalty_choice` records the operator's reward choice (`redeem`/`skip`, NULL = automatic). | yes |
 | `evidence_photos` | Check-in photos/videos (storage path per session, unique `file_path`). | via session |
 | `session_feedback` | Customer survey: one row per closed session (`unique (session_id)`), rating 1..5 and an optional comment up to 500 characters. Written only by the public RPCs, read by the lot. | yes |
@@ -162,6 +162,14 @@ and `update_vehicle_details` (category, color, brand, owner name + phone; a
 lot admin edits only a vehicle their lot served — a session, pass or
 reservation — and the direct UPDATE on `vehicles` is revoked; the RPC keeps
 the `version` check).
+`search_vehicles(p_query, p_limit, p_offset)` (`0185`) backs the vehicle registry
+and the pass picker: plate, owner name or phone contains the term (wildcards are
+literal), ordered by id, `{total, items}`, 1000 rows per page at most. It is
+SECURITY DEFINER because `vehicles_read` calls a function per row and keeps the
+trigram indexes from being used; it repeats the scope of
+`vehicle_in_current_lot` as plain subqueries, so **change both together**
+(`supabase/tests/vehicle_scope_test.sql` compares them for every role). Older
+apps keep reading the table through the policy.
 `can_read_lot(lot_id)` backs the notifications RLS for Realtime (no lot header
 there).
 
@@ -536,8 +544,12 @@ Cron jobs (`notify_overstays`, renewals, purges) deliberately avoid
 3. Writes that need trust (money, capacity, users) go through
    `security definer` RPCs; plain table writes stay admin-only.
 4. Grant `execute` explicitly; PostgREST does not expose functions otherwise.
-5. Add a regression to `supabase/tests/rpc_test.sql` (Success / Failure /
-   Security) and run `supabase/tests/run.sh`.
+5. Add a regression to `supabase/tests/rpc_test.sql`, or to its own
+   `supabase/tests/<topic>_test.sql` (one transaction ending in `rollback;`, no
+   literal user ids: sequences survive the rollback of the previous file), with
+   Success / Failure / Security cases, and run `supabase/tests/run.sh`. A test
+   that charges at `now()` must not depend on the night tariff, and two events
+   of "the same day" need fixed hours of a past date.
 
 ## 6. Useful queries
 
