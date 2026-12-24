@@ -62,6 +62,21 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Switching sites during a check-in or check-out**: the movement stays in the
   site where it was confirmed, both when it is queued and when evidence is still
   uploading.
+- **An invoice that was not issued is no longer hidden**: after a check-out or a
+  pass payment, the operator now sees that the payment is saved, why there is no
+  electronic invoice, what to do next and the customer data that was typed, with
+  a retry that sends the same data and cannot create two documents. A lost
+  answer says that the invoice could not be confirmed, not that it was not
+  issued. If the payment already had a POS document without the customer, it says
+  so. Offline, with invoicing off or for a sale that takes no document it stays
+  silent, unless customer data was typed. The notice is never printed.
+- **Cancelling "Emitir factura electrónica" in the vehicle history** issued a POS
+  document without customer data; now it issues nothing.
+- **A pass payment that was rejected** no longer asks the server for its invoice,
+  and the pass payment dialog scrolls when the customer form is open.
+- **A saved check-in or pass payment is never shown as an error** because the
+  list could not be refreshed afterwards: the success and the new session stay
+  on screen and the error is reported.
 - **Unexpected errors reach `client_error_reports`**: errors handed to
   `addError` were lost, and a check-in, check-out, sign-in, dashboard or report
   section that broke for an unexpected reason only showed a generic message or
