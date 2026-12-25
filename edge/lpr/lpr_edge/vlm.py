@@ -68,11 +68,20 @@ def encode_jpeg(image: NDArray[np.uint8], quality: int = 90) -> str:
 
 
 class VlmClient:
-    def __init__(self, config: VlmConfig | None = None, transport: Transport | None = None) -> None:
+    def __init__(
+        self,
+        config: VlmConfig | None = None,
+        transport: Transport | None = None,
+        *,
+        bgr: bool = False,
+    ) -> None:
         self.config = config or VlmConfig()
+        self._bgr = bgr  # OpenCV frames
         self._transport = transport or urllib_transport(self.config)
 
     def _chat(self, system: str, text: str, image: NDArray[np.uint8]) -> dict:
+        if self._bgr and image.ndim == 3:
+            image = image[:, :, ::-1]
         data_url = "data:image/jpeg;base64," + encode_jpeg(
             image, self.config.jpeg_quality)
         body = {
