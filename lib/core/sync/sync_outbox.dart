@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
-import '../storage/hive_encryption.dart';
+import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:hive_ce/hive_ce.dart';
+
+import '../storage/hive_encryption.dart';
 
 import 'pending_mutation.dart';
 
@@ -72,10 +76,33 @@ abstract class SyncOutbox {
 /// JSON-in-a-`Box<String>` implementation keyed by auto-incrementing int.
 /// The box is opened once and cached; decoded entries are memoized by their
 /// raw JSON so a read only decodes what changed since the previous one.
+///
+/// A box that cannot be read (its key is gone) is never deleted: the queue goes
+/// on in the next one of [_boxNames], and what is there moves back when an
+/// earlier box opens again.
+///
+/// Two tabs of a browser share the box and each one counts its keys alone, so a
+/// plain `add` in both gives the same key and one write replaces the other. With
+/// [sharedByTabs] the keys leave random gaps; they still grow (FIFO).
 class HiveSyncOutbox implements SyncOutbox {
-  static const _boxName = 'sync_outbox';
+  HiveSyncOutbox({this.sharedByTabs = kIsWeb, Random? random})
+    : _random = random ?? Random();
+
+  static const _boxNames = [
+    'sync_outbox',
+    'sync_outbox_recovery',
+    'sync_outbox_recovery_2',
+  ];
+  static const _maxGap = 1 << 16;
+  static const _maxKey = 0xFFFFFFFF;
+
+  final bool sharedByTabs;
+  final Random _random;
+  final _changes = StreamController<void>.broadcast();
 
   Box<String>? _cached;
+  Future<Box<String>>? _opening;
+  int _lastKey = -1;
   final Map<int, (String, PendingMutation?)> _decoded = {};
 
   Future<Box<String>> _box() async {
@@ -83,13 +110,71 @@ class HiveSyncOutbox implements SyncOutbox {
     if (cached != null && cached.isOpen) {
       return cached;
     }
-    return _cached = await openEncryptedBox<String>(_boxName);
+    return _opening ??= _open().whenComplete(() => _opening = null);
+  }
+
+  Future<Box<String>> _open() async {
+    for (final (index, name) in _boxNames.indexed) {
+      try {
+        final box = await openEncryptedBox<String>(name);
+        _decoded.clear();
+        for (final later in _boxNames.skip(index + 1)) {
+          await _bringBack(later, box);
+        }
+        return _cached = box;
+      } on HiveEncryptionError {
+        if (name == _boxNames.last) {
+          rethrow;
+        }
+      }
+    }
+    throw StateError('unreachable');
+  }
+
+  /// Moves the entries of [name] to [target]. Stopping half way repeats an entry
+  /// at worst, which its `client_ref` or version makes harmless.
+  Future<void> _bringBack(String name, Box<String> target) async {
+    try {
+      if (!kIsWeb && !await Hive.boxExists(name)) {
+        return;
+      }
+      final box = await openEncryptedBox<String>(name);
+      for (final key in box.keys.toList()) {
+        await target.put(_nextKey(target), box.get(key)!);
+        await box.delete(key);
+      }
+      await box.close();
+    } on Object catch (_) {
+      // It stays where it is until the next start; the main queue goes on.
+    }
+  }
+
+  int _nextKey(Box<String> box) {
+    final stored = box.isEmpty ? -1 : box.keys.last as int;
+    final last = max(_lastKey, stored);
+    final gap = sharedByTabs && last < _maxKey - _maxGap
+        ? 1 + _random.nextInt(_maxGap)
+        : 1;
+    return _lastKey = last + gap;
+  }
+
+  /// A write that fails half way (full disk) leaves a torn record, and the next
+  /// start would drop everything written after it. Closing the box makes the
+  /// next use open it again, which cuts the torn record off first.
+  Future<void> _write(Future<void> Function(Box<String> box) action) async {
+    final box = await _box();
+    try {
+      await action(box);
+    } on Object {
+      await box.close().catchError((Object _) {});
+      rethrow;
+    }
+    _changes.add(null);
   }
 
   @override
-  Future<void> enqueue(PendingMutation mutation) async {
-    await (await _box()).add(jsonEncode(mutation.toJson()));
-  }
+  Future<void> enqueue(PendingMutation mutation) =>
+      _write((box) => box.put(_nextKey(box), jsonEncode(mutation.toJson())));
 
   @override
   Future<OutboxSnapshot> snapshot() async =>
@@ -109,27 +194,21 @@ class HiveSyncOutbox implements SyncOutbox {
   @override
   Future<void> settle(int key, PendingMutation expected) async {
     final box = await _box();
-    final current = _decode(box.get(key));
-    if (current == expected) {
-      await box.delete(key);
+    if (_decode(box.get(key)) == expected) {
+      await remove(key);
     }
   }
 
   @override
-  Future<void> replace(int key, PendingMutation mutation) async {
-    await (await _box()).put(key, jsonEncode(mutation.toJson()));
-  }
+  Future<void> replace(int key, PendingMutation mutation) =>
+      _write((box) => box.put(key, jsonEncode(mutation.toJson())));
 
   @override
-  Future<void> remove(int key) async {
-    await (await _box()).delete(key);
-  }
+  Future<void> remove(int key) => _write((box) => box.delete(key));
 
+  /// Its own stream: the one of a box ends when the box is closed.
   @override
-  Stream<void> watch() async* {
-    final box = await _box();
-    yield* box.watch().map((_) {});
-  }
+  Stream<void> watch() => _changes.stream;
 
   Future<List<OutboxEntry>> _readAll() async {
     final box = await _box();

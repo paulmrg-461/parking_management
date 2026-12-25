@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
 
 import 'hive_encryption.dart';
@@ -37,12 +39,22 @@ class HiveKeyValueStore implements KeyValueStore {
     // preference box here so theme/locale/auto-lock survive a process restart
     // (previously it only opened lazily on the first `put`). The `cache` box
     // holds the offline dashboard snapshot and is read on a failed load.
-    await openEncryptedBox<Object?>('preferences');
-    await openEncryptedBox<Object?>('cache');
+    await _openIfReadable('preferences');
+    await _openIfReadable('cache');
     // Active lot and role: `LotContext.restore` reads them at boot, and offline
     // there is no other source, so queued writes would leave without a lot.
-    await openEncryptedBox<Object?>(LotContext.box);
+    await _openIfReadable(LotContext.box);
     _initialized = true;
+  }
+
+  /// This runs before the first frame: an exception here is an app that never
+  /// starts. A box that stays closed reads as empty; the vault reports it.
+  Future<void> _openIfReadable(String box) async {
+    try {
+      await openEncryptedBox<Object?>(box);
+    } on Object catch (error) {
+      developer.log('storage: $box not opened', name: 'storage', error: error);
+    }
   }
 
   @override

@@ -1,4 +1,4 @@
-import 'package:hive_ce/hive_ce.dart';
+import 'hive_encryption.dart';
 
 /// Drops reference data cached for the previous user on logout.
 ///
@@ -24,7 +24,7 @@ class SessionCacheCleaner {
 
   Future<void> clear() async {
     for (final name in cacheBoxNames) {
-      await Hive.deleteBoxFromDisk(name);
+      await emptyStoredBox(name);
     }
   }
 }
