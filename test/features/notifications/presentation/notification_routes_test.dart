@@ -104,4 +104,12 @@ void main() {
     );
     expect(routeForNotification(_n('exit_backdated')), '/records');
   });
+
+  test('Success: free exits by validation open the vehicle or the records', () {
+    expect(
+      routeForNotification(_n('exit_free_validation', {'plate': 'ABC123'})),
+      '/history?plate=ABC123',
+    );
+    expect(routeForNotification(_n('exit_free_validation')), '/records');
+  });
 }

@@ -7187,4 +7187,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifTypeExitBackdated => 'Back-dated exit';
+
+  @override
+  String get notifTypeExitFreeValidation => 'Free exit by validation';
 }

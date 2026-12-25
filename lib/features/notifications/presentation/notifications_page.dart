@@ -569,6 +569,7 @@ class _NotificationTile extends StatelessWidget {
         'waitlist_joined' || 'waitlist_offer' => l10n.notifTypeWaitlist,
         'cash_anomaly' => l10n.notifTypeCashAnomaly,
         'exit_backdated' => l10n.notifTypeExitBackdated,
+        'exit_free_validation' => l10n.notifTypeExitFreeValidation,
         'feedback_low' => l10n.notifTypeFeedbackLow,
         'fiscal_document_failed' => l10n.notifTypeFiscalFailed,
         'fiscal_resolution_low' => l10n.notifTypeFiscalResolutionLow,
@@ -597,6 +598,7 @@ class _NotificationTile extends StatelessWidget {
     'waitlist_joined' || 'waitlist_offer' => Icons.hourglass_top_outlined,
     'cash_anomaly' => Icons.report_problem_outlined,
     'exit_backdated' => Icons.history_toggle_off,
+    'exit_free_validation' => Icons.money_off_outlined,
     'feedback_low' => Icons.sentiment_dissatisfied_outlined,
     'fiscal_document_failed' ||
     'fiscal_resolution_low' => Icons.receipt_long_outlined,

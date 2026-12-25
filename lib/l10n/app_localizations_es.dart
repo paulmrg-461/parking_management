@@ -7247,4 +7247,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifTypeExitBackdated => 'Salida con hora anterior';
+
+  @override
+  String get notifTypeExitFreeValidation => 'Salida sin cobro';
 }

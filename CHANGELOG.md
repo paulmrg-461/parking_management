@@ -43,6 +43,11 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   not change; the text is neutral because an offline exit that syncs late looks
   the same. A notice that grows now also arrives live, and the push dispatcher
   shortens a long one to fit the 4 KB of a push.
+- **Admins hear about free exits by validation** (`0194`): when an operator
+  closes a stay in 0 with merchant validations they applied themselves, the lot
+  admins get one notice per operator and day with every plate, merchant and
+  amount. Nothing is blocked. A validation applied by an admin, by another
+  operator or on the merchant's page does not count.
 
 ### Security
 - **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the

@@ -368,6 +368,8 @@ days).
 **Notifications and push**
 `mark_notifications_read`, `notify_session_event` (trigger),
 `notify_backdated_exit` and `backdated_exits_notice` (internal, `0193`),
+`notify_free_validated_exit`, `free_validated_exits_notice`,
+`notify_exit_group` and `exit_group_notice` (internal, `0194`),
 `notify_overstays`, `register_device_token`, `unregister_device_token`,
 `save_web_push_subscription`, `delete_web_push_subscription`.
 
@@ -693,6 +695,14 @@ calls `notify_backdated_exit` (internal). It keeps one `exit_backdated` row per
 admin, operator and business day of the recording: `data.exits` holds every exit,
 and a new one makes the row unread, unpushed and first again. It never raises: a
 failure is a database warning and the exit goes on.
+
+**Free exits by validation (`0194`).** When a caller who is not an admin of the
+lot closes a stay with `amount_charged = 0` and `applied` desk validations they
+created took something off, `check_out` calls `notify_free_validated_exit`
+(internal): one `exit_free_validation` row per admin, operator and business day,
+with the same grouping as the back-dated one. Both go through
+`notify_exit_group`; a new kind of grouped exit notice needs a text function and
+a branch in `exit_group_notice`.
 
 **Entry time.** `p_client_entry_time` must not be later than now + 5 min nor
 older than `max_client_entry_age()` (7 days, `0180`), else

@@ -12598,6 +12598,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Salida con hora anterior'**
   String get notifTypeExitBackdated;
+
+  /// No description provided for @notifTypeExitFreeValidation.
+  ///
+  /// In es, this message translates to:
+  /// **'Salida sin cobro'**
+  String get notifTypeExitFreeValidation;
 }
 
 class _AppLocalizationsDelegate
