@@ -4,6 +4,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import '../error/failure.dart';
 import 'pending_photo_storage.dart';
 
 /// Mobile [PendingPhotoStorage]: copies photos into
@@ -26,7 +27,8 @@ class FilePendingPhotoStorage implements PendingPhotoStorage {
 
   @override
   Future<List<XFile>> load(List<String> refs) async => [
-    for (final ref in refs) XFile(ref, mimeType: photoMimeType(ref)),
+    for (final ref in refs)
+      XFile(await _existing(ref), mimeType: photoMimeType(ref)),
   ];
 
   @override
@@ -46,7 +48,19 @@ class FilePendingPhotoStorage implements PendingPhotoStorage {
     if (ref == null) {
       return null;
     }
-    return XFile(ref, mimeType: videoMimeType(ref));
+    return XFile(await _existing(ref), mimeType: videoMimeType(ref));
+  }
+
+  /// Checked here because a missing file only fails while it is uploaded, where
+  /// it reads as a server problem and is retried for ever.
+  Future<String> _existing(String ref) async {
+    if (await File(ref).exists()) {
+      return ref;
+    }
+    throw const StorageFailure(
+      'Queued evidence photo is missing',
+      ClientFailureCodes.missingPendingPhoto,
+    );
   }
 
   @override

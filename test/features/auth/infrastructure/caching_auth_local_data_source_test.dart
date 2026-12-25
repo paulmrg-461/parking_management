@@ -71,4 +71,41 @@ void main() {
       },
     );
   });
+
+  group('CachingAuthLocalDataSource when the device storage fails', () {
+    test('Failure: a sign-in works until the app is closed', () async {
+      final cache = CachingAuthLocalDataSource(_BrokenLocal());
+
+      await cache.saveSession(_session('t1'));
+
+      expect(await cache.currentToken(), 't1');
+    });
+
+    test('Security: a sign-out never leaves the session in memory', () async {
+      final cache = CachingAuthLocalDataSource(_BrokenLocal());
+      await cache.saveSession(_session('t1'));
+
+      await expectLater(cache.clearSession(), throwsStateError);
+
+      expect(await cache.currentToken(), isNull);
+    });
+
+    test('Failure: an unreadable session means signed out', () async {
+      expect(
+        await CachingAuthLocalDataSource(_BrokenLocal()).readSession(),
+        isNull,
+      );
+    });
+  });
+}
+
+class _BrokenLocal implements AuthLocalDataSource {
+  @override
+  Future<void> saveSession(AuthSession session) => throw StateError('disk');
+
+  @override
+  Future<AuthSession?> readSession() => throw StateError('disk');
+
+  @override
+  Future<void> clearSession() => throw StateError('disk');
 }

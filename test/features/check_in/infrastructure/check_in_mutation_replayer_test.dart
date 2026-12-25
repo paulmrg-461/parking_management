@@ -97,10 +97,8 @@ void main() {
     final remote = _FakeRemote();
     final photos = _FakePhotos();
 
-    final version = await CheckInMutationReplayer(
-      remote,
-      photos,
-    ).replay(_queued(_withVehicle));
+    final replayer = CheckInMutationReplayer(remote, photos);
+    final version = await replayer.replay(_queued(_withVehicle));
 
     expect(version, isNull);
     expect(remote.plate, 'XYZ999');
@@ -111,6 +109,9 @@ void main() {
     );
     expect(remote.idempotencyKey, 'ref-2');
     expect(remote.clientEntryTime, DateTime.parse('2026-01-01T00:00:00.000'));
+    // Still queued here: a replay after a crash needs the photos again.
+    expect(photos.deleted, isEmpty);
+    await replayer.afterSettled(_queued(_withVehicle));
     expect(photos.deleted, ['ref-2']);
   });
 

@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+
 import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/storage/token_store.dart';
@@ -57,8 +58,12 @@ class HiveAuthLocalDataSource implements AuthLocalDataSource {
 
   @override
   Future<void> clearSession() async {
-    final box = await _box();
-    await box.delete(_sessionKey);
-    await _tokens.delete();
+    // The token goes even when the profile cannot be removed.
+    try {
+      final box = await _box();
+      await box.delete(_sessionKey);
+    } finally {
+      await _tokens.delete();
+    }
   }
 }

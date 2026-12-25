@@ -316,4 +316,30 @@ void main() {
     expect(refused('ReservationExistsError').code, 'ReservationExistsError');
     expect(refused(null).code, 'ReservationLimitError');
   });
+
+  // A database that restarts or fails over: PostgREST is up and answers these.
+  for (final code in [
+    'PGRST000',
+    'PGRST001',
+    'PGRST002',
+    'PGRST003',
+    '57P01',
+    '57P02',
+    '57P03',
+    '08000',
+    '08006',
+    '53000',
+    '53100',
+    '53200',
+    '55P03',
+    '25006',
+  ]) {
+    test('Failure: $code means try again later, the write stays queued', () {
+      final failure = mapSupabaseError(
+        PostgrestException(message: 'no connection', code: code),
+      );
+
+      expect(failure, isA<ServerFailure>());
+    });
+  }
 }

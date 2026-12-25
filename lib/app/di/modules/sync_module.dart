@@ -6,6 +6,7 @@ import '../../../core/sync/pending_photo_storage.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../../../core/sync/sync_service.dart';
 import '../../../core/sync/sync_status_cubit.dart';
+import '../../../features/auth/infrastructure/auth_local_data_source.dart';
 import '../../../features/categories/infrastructure/category_local_data_source.dart';
 import '../../../features/categories/infrastructure/category_mutation_replayer.dart';
 import '../../../features/categories/infrastructure/category_remote_data_source.dart';
@@ -62,6 +63,8 @@ void registerSyncModule(GetIt sl) {
         sl<SyncOutbox>(),
         sl<ConnectivityService>(),
         buildMutationReplayers(sl),
+        currentUser: () async =>
+            (await sl<AuthLocalDataSource>().readSession())?.user.username,
       ),
     )
     ..registerLazySingleton<SyncStatusCubit>(

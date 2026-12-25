@@ -13,6 +13,7 @@ import 'mutation_replayer.dart';
 import 'outbox_scheduler.dart';
 import 'pending_mutation.dart';
 import 'sync_outbox.dart';
+import 'user_scoped_sync_outbox.dart' show CurrentUserKey;
 
 /// Drains the [SyncOutbox] once connectivity is available.
 ///
@@ -36,6 +37,11 @@ import 'sync_outbox.dart';
 /// conflict), so it can never overtake it and be dead-lettered against a
 /// row state the server has not seen yet.
 ///
+/// A device that cannot store the result of an attempt (full disk) keeps the
+/// entry as it was, goes on with the next one and tries again on the stall
+/// timer. A change of user stops the drain: the rest of the snapshot belongs to
+/// somebody whose token is no longer the one in use.
+///
 /// A dead letter never blocks the queue: the loop continues with the next
 /// entry. Concurrent [flush] calls share a single in-flight drain; a call
 /// that joins one asks for another pass, so entries queued after the drain
@@ -46,6 +52,7 @@ class SyncService {
     this._connectivity,
     List<MutationReplayer> replayers, {
     DateTime Function()? clock,
+    this._currentUser,
   }) : _replayers = {for (final r in replayers) r.entity: r},
        _clock = clock ?? DateTime.now,
        _scheduler = OutboxScheduler(clock);
@@ -55,7 +62,7 @@ class SyncService {
   /// Automatic merge rounds per entry; the next conflict is parked for the
   /// operator instead of looping.
   static const maxMergeRounds = 3;
-  static const maxBackoff = Duration(minutes: 5);
+  static const maxBackoff = OutboxScheduler.maxBackoff;
   static const stallBase = OutboxScheduler.stallBase;
   static const maxStallBackoff = OutboxScheduler.maxStallBackoff;
   static const _idempotent = {MutationEntity.checkIn, MutationEntity.checkOut};
@@ -64,11 +71,17 @@ class SyncService {
   final ConnectivityService _connectivity;
   final Map<MutationEntity, MutationReplayer> _replayers;
   final DateTime Function() _clock;
+
+  /// Who is signed in, to stop a drain when that changes. Null skips the check.
+  final CurrentUserKey? _currentUser;
   final OutboxScheduler _scheduler;
   StreamSubscription<bool>? _subscription;
   Timer? _retryTimer;
   Future<void>? _inFlight;
   bool _rerun = false;
+
+  /// An attempt of this drain could not be written down.
+  bool _unstored = false;
   Duration? _retryDelay;
   final Map<int, int> _mergeRounds = {};
 
@@ -166,13 +179,29 @@ class SyncService {
     final blocked = {
       for (final entry in queue.conflicts) ?_aggregateOf(entry.value),
     };
+    _unstored = false;
     for (final entry in queue.pending) {
+      if (!await _isOwnerSignedIn(entry.value)) {
+        // One more pass, with the queue of whoever is signed in now.
+        _rerun = true;
+        return DrainOutcome.completed;
+      }
       final outcome = await _visit(entry, blocked);
       if (outcome != null) {
         return outcome;
       }
     }
-    return DrainOutcome.completed;
+    return _unstored ? DrainOutcome.networkStall : DrainOutcome.completed;
+  }
+
+  /// Whether the entry may go out with the token in use right now.
+  Future<bool> _isOwnerSignedIn(PendingMutation mutation) async {
+    final read = _currentUser;
+    if (read == null) {
+      return true;
+    }
+    final user = await read();
+    return user != null && mutation.replayableBy(user.trim().toLowerCase());
   }
 
   /// Attempts [entry] unless its aggregate is [blocked]; returns the outcome
@@ -183,7 +212,7 @@ class SyncService {
       return null;
     }
     final step = _isDue(entry.value)
-        ? await _attempt(await _withKey(entry))
+        ? await _attemptStored(entry)
         : _Step.retained;
     if (step == _Step.retained && aggregate != null) {
       blocked.add(aggregate);
@@ -198,27 +227,51 @@ class SyncService {
     if (id == null && mutation.entityType != MutationEntity.settings) {
       return null;
     }
-    return '${mutation.entityType.name}:$id';
+    // One settings row per lot.
+    return id == null
+        ? '${mutation.entityType.name}:lot:${mutation.lot}'
+        : '${mutation.entityType.name}:$id';
   }
 
+  /// No backoff is longer than [maxBackoff]: a later date was written while the
+  /// device clock was wrong and would hold the entry for that long.
   bool _isDue(PendingMutation mutation) {
-    final next = mutation.nextAttemptAt;
-    return next == null || !next.isAfter(_clock());
+    final wait = mutation.nextAttemptAt?.difference(_clock());
+    return wait == null || wait <= Duration.zero || wait > maxBackoff;
+  }
+
+  /// Only the storage can throw here: `_attempt` handles what the server says.
+  Future<_Step> _attemptStored(OutboxEntry entry) async {
+    try {
+      return await _attempt(await _withKey(entry));
+    } on Object {
+      _unstored = true;
+      return _Step.retained;
+    }
   }
 
   Future<_Step> _attempt(OutboxEntry entry) async {
     try {
       await _replay(entry.value);
-      // Settle, not remove: an edit coalesced while the replay was in flight
-      // must survive.
-      await _outbox.settle(entry.key, entry.value);
-      _mergeRounds.remove(entry.key);
-      return _Step.done;
     } on Failure catch (failure) {
       return _onFailure(entry, failure);
     } catch (error) {
       await _park(entry, 'Unexpected error: ${error.runtimeType}');
       return _Step.done;
+    }
+    // Settle, not remove: an edit coalesced while the replay was in flight
+    // must survive.
+    await _outbox.settle(entry.key, entry.value);
+    _mergeRounds.remove(entry.key);
+    await _afterSettled(entry.value);
+    return _Step.done;
+  }
+
+  Future<void> _afterSettled(PendingMutation mutation) async {
+    try {
+      await _replayers[mutation.entityType]?.afterSettled(mutation);
+    } on Object {
+      // The write is done: a file left behind is not a reason to send it again.
     }
   }
 

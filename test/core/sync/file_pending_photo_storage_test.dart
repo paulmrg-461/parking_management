@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/sync/file_pending_photo_storage.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -117,6 +118,33 @@ void main() {
 
       expect(loaded.single.name, endsWith('.png'));
       expect(utf8.decode(await loaded.single.readAsBytes()), 'png-bytes');
+    },
+  );
+
+  test(
+    'Failure: a photo that is gone is reported, not sent for ever',
+    () async {
+      final storage = FilePendingPhotoStorage();
+      final refs = await storage.persist(
+        clientRef: 'ref-e',
+        photos: [writeSourcePhoto('e.jpg', 'e')],
+      );
+      await storage.deleteFor('ref-e');
+
+      await expectLater(
+        storage.load(refs),
+        throwsA(
+          isA<StorageFailure>().having(
+            (f) => f.code,
+            'code',
+            ClientFailureCodes.missingPendingPhoto,
+          ),
+        ),
+      );
+      await expectLater(
+        storage.loadVideo(refs.single),
+        throwsA(isA<StorageFailure>()),
+      );
     },
   );
 }
