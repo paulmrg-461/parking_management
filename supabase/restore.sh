@@ -11,7 +11,11 @@
 #
 # At the end the stack starts, and supabase-migrate applies every migration of
 # this checkout that the backup does not have. To go back to an older version,
-# check out that version BEFORE running this.
+# check out that version BEFORE running this. Exit code 0 means that all of it
+# worked, a photo upload through the API included.
+#
+# Keep this file on its own: the way back to an older version runs a copy of it
+# in a checkout that may not have the other scripts of this one.
 set -eu
 
 if [ "${RESTORE_CONFIRM:-}" != "yes" ]; then
@@ -36,7 +40,11 @@ DB_NAME=${DB_NAME:-parking}
 STAMP=$(date -u +%Y%m%dt%H%M%Sz)
 NEW="${DB_NAME}_restore_$STAMP"
 OLD="${DB_NAME}_before_$STAMP"
-WRITERS="supabase-migrate supabase-jobs functions storage rest realtime auth supavisor"
+# The gateway too: the containers below get other addresses when they start
+# again, and a running Envoy may keep sending to an old one until its health
+# checks fail there: minutes for a service without traffic. After its own
+# restart it only knows the new addresses.
+SERVICES="api-gw supabase-migrate supabase-jobs functions storage rest realtime auth supavisor"
 
 admin() { # DATABASE, then psql arguments
   database=$1
@@ -52,9 +60,73 @@ give_up() {
   exit 1
 }
 
-echo "stopping writers..."
+incomplete() {
+  echo "RESTORE INCOMPLETE: the data is restored, but $*" >&2
+  echo "kept: $kept" >&2
+  exit 1
+}
+
+# Storage reads the type and cache header of a photo from extended attributes of
+# the file. Neither tar nor most copies keep them, but the database has them too.
+# shellcheck disable=SC2016 # JavaScript
+PHOTO_TYPES='
+const path = require("path"), xattr = require("fs-xattr")
+const { FILE_STORAGE_BACKEND_PATH: root, GLOBAL_S3_BUCKET: top, TENANT_ID: tenant } = process.env
+let last, set = 0, missing = 0
+require("readline").createInterface({ input: process.stdin }).on("line", (line) => {
+  last = line
+  if (line === "end") return
+  const [bucket, name, version, type, cache] = JSON.parse(line)
+  const file = path.join(root, top, tenant, bucket, name, version ?? "")
+  try {
+    const has = xattr.listAttributesSync(file)
+    const add = (key, value) => {
+      if (value && !has.includes(key)) { xattr.setAttributeSync(file, key, value); set++ }
+    }
+    add("user.supabase.content-type", type)
+    add("user.supabase.cache-control", cache)
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error
+    missing++
+  }
+}).on("close", () => {
+  if (last !== "end") { console.error("the list of photos is not complete"); process.exit(1) }
+  if (missing) console.log(`NOTE: ${missing} file(s) of the database are not in the backup`)
+})'
+photo_types() {
+  {
+    admin "$DB_NAME" -tA \
+      -c "select json_build_array(bucket_id, name, version, metadata->>'mimetype',
+                 metadata->>'cacheControl') from storage.objects where metadata is not null" \
+      -c "select 'end'" || true
+  } | docker compose exec -T -w /app storage node -e "$PHOTO_TYPES"
+}
+
+# The way of the cameras: through the gateway to Storage, its tables and files.
+# shellcheck disable=SC2016 # JavaScript
+UPLOAD_CHECK='
+const url = "http://api-gw:8000/storage/v1/object/evidence/restore-check/" + Date.now() + ".jpg"
+const headers = { apikey: process.env.SERVICE_KEY, Authorization: "Bearer " + process.env.SERVICE_KEY }
+const call = async (method, more) => {
+  const answer = await fetch(url, { method, headers, signal: AbortSignal.timeout(10000), ...more })
+  const text = await answer.text()
+  if (!answer.ok) throw new Error(`${method} answered ${answer.status} ${text}`)
+}
+call("POST", { headers: { ...headers, "Content-Type": "image/jpeg" }, body: "check" })
+  .then(() => call("DELETE"))
+  .catch((error) => { console.error(String(error.cause ?? error)); process.exit(1) })'
+wait_for_uploads() {
+  tries=0
+  until answer=$(docker compose exec -T storage node -e "$UPLOAD_CHECK" 2>&1); do
+    tries=$((tries + 1))
+    [ "$tries" -lt 30 ] || { echo "$answer" >&2; return 1; }
+    sleep 2
+  done
+}
+
+echo "stopping services..."
 # shellcheck disable=SC2086 # one name per line on purpose
-STOPPED=$(docker compose ps --services --status running | grep -xF "$(printf '%s\n' $WRITERS)" || true)
+STOPPED=$(docker compose ps --services --status running | grep -xF "$(printf '%s\n' $SERVICES)" || true)
 # shellcheck disable=SC2086
 [ -z "$STOPPED" ] || docker compose stop $STOPPED
 
@@ -110,7 +182,14 @@ done
 echo "starting services..."
 # Recreated, not only started: storage and imgproxy must see the new directory.
 docker compose up -d --force-recreate --no-deps storage imgproxy
+if [ -s "$BACKUP/storage.tgz" ]; then
+  photo_types || echo "WARN: old photos may be served without their type (application/octet-stream)" >&2
+fi
 docker compose up -d
+code=$(docker wait "$(docker compose ps -aq supabase-migrate)")
+[ "$code" = 0 ] || incomplete "a migration failed: docker compose logs supabase-migrate"
+echo "checking a photo upload..."
+wait_for_uploads || incomplete "photos cannot be uploaded: docker compose logs storage api-gw"
 echo "restore complete"
 echo "kept: $kept"
 echo "when everything is checked, delete them:"
