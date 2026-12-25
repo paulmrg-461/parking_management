@@ -28,6 +28,9 @@ abstract final class Layout {
   /// Width at which the shell switches the bottom bar for the side navigation.
   static const railBreakpoint = 900.0;
 
+  /// A screen whose shortest side is below it is a phone, in any orientation.
+  static const phoneBreakpoint = 600.0;
+
   /// Content width at which the home moves the "inside" list to a side panel.
   static const homeSplit = 1000.0;
 

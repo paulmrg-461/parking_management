@@ -167,7 +167,13 @@ class FakeSupabaseClient extends http.BaseClient {
         'my_lots' => _Reply([_lotFor(caller)]),
         'current_shift' => _Reply(backend.currentShift(caller)),
         'list_shifts' => const _Reply(<Object?>[]),
+        'stored_write_result' => _Reply(
+          backend.storedResult('${call.json['p_key']}', caller),
+        ),
         'pending_pass_payments' => _Reply(backend.pendingPassPayments(caller)),
+        'pass_payment_receipt' => _Reply(
+          backend.passReceipt(call.json['p_monthly_pass_id'] as int, caller),
+        ),
         'check_out_preview' => _Reply(
           backend.preview(call.json['p_session_id'] as int),
         ),
@@ -264,7 +270,8 @@ class FakeSupabaseClient extends http.BaseClient {
       'vehicles' => backend.vehicles,
       'open_sessions_view' => backend.openSessions.toList(),
       'monthly_passes' => backend.passes,
-      'notifications' || 'pass_renewal_offers' => <Map<String, dynamic>>[],
+      'notifications' => backend.notifications,
+      'pass_renewal_offers' => <Map<String, dynamic>>[],
       'parking_settings' => [_settings],
       _ => null,
     };

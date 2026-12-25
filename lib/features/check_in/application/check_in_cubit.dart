@@ -10,6 +10,7 @@ import '../domain/check_in_retry.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
 import '../domain/repositories/check_in_repository.dart';
+import '../domain/repositories/stored_check_ins.dart';
 import 'check_in_attempt.dart';
 import 'create_check_in.dart';
 import '../../../core/state/resilient_cubit.dart';
@@ -26,6 +27,7 @@ class CheckInState extends Equatable {
     this.loadError,
     this.loadFailure,
     this.submission = const SubmissionIdle(),
+    this.alreadyStored,
   });
 
   final SessionsStatus status;
@@ -34,18 +36,24 @@ class CheckInState extends Equatable {
   final Failure? loadFailure;
   final Submission submission;
 
+  /// The stay an earlier attempt registered, when it is why [submission] was
+  /// refused: what the operator changed since then was not saved.
+  final ParkingSession? alreadyStored;
+
   CheckInState copyWith({
     SessionsStatus? status,
     List<ParkingSession>? sessions,
     String? loadError,
     Failure? loadFailure,
     Submission? submission,
+    ParkingSession? alreadyStored,
   }) => CheckInState(
     status: status ?? this.status,
     sessions: sessions ?? this.sessions,
     loadError: loadError,
     loadFailure: loadFailure,
     submission: submission ?? this.submission,
+    alreadyStored: alreadyStored,
   );
 
   @override
@@ -55,14 +63,19 @@ class CheckInState extends Equatable {
     loadError,
     loadFailure?.code,
     submission,
+    alreadyStored,
   ];
 }
+
+/// The plate at the desk and the lot it enters.
+typedef _Visit = ({String plate, int? lotId});
 
 class CheckInCubit extends ResilientCubit<CheckInState> {
   CheckInCubit(
     this._createCheckIn,
     this._repository, {
     required this._activeLot,
+    this._stored,
     String Function() newKey = newClientRef,
     DateTime Function() clock = DateTime.now,
   }) : _keys = AttemptKeys(
@@ -75,6 +88,7 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
   final CreateCheckIn _createCheckIn;
   final CheckInRepository _repository;
   final int? Function() _activeLot;
+  final StoredCheckIns? _stored;
 
   /// Idempotency keys of the check-ins without a known outcome. The same plate
   /// can come back later, so unlike a charge the key must not outlive its
@@ -120,9 +134,13 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
       spotId: spotId,
       video: video,
     );
+    final visit = (plate: normalizePlateText(plate), lotId: lotId);
     try {
       final session = await _createCheckIn(
-        attempt: WriteAttempt(clientRef: _keys.keyFor(attempt), lotId: lotId),
+        attempt: WriteAttempt(
+          clientRef: _keys.keyFor(attempt, about: '$visit'),
+          lotId: lotId,
+        ),
         plate: plate,
         photos: photos,
         newVehicle: newVehicle,
@@ -130,7 +148,7 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
         spotId: spotId,
         video: video,
       );
-      _keys.release(attempt);
+      _keys.releaseAbout('$visit');
       emit(
         state.copyWith(
           status: SessionsStatus.loaded,
@@ -142,7 +160,7 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
       if (_isRejection(failure)) {
         _keys.release(attempt);
       }
-      emit(state.copyWith(submission: SubmissionFailed.of(failure)));
+      await _refused(failure, visit);
     } catch (error, stackTrace) {
       reportUnexpected(error, stackTrace);
       // A non-Failure throw (unreadable photo, Hive write error) used to leave
@@ -156,6 +174,44 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
       );
     }
   }
+
+  /// "Already inside" may be this desk's own entry, whose answer was lost.
+  Future<void> _refused(Failure failure, _Visit visit) async {
+    final stored = failure.code == _alreadyInside
+        ? await _storedEntry(visit)
+        : null;
+    if (stored == null) {
+      emit(state.copyWith(submission: SubmissionFailed.of(failure)));
+      return;
+    }
+    _keys.releaseAbout('$visit');
+    emit(
+      state.copyWith(
+        status: SessionsStatus.loaded,
+        sessions: await _sessionsAfter(stored),
+        submission: SubmissionFailed.of(failure),
+        alreadyStored: stored,
+      ),
+    );
+  }
+
+  /// Best effort: without an answer the operator gets the usual message.
+  Future<ParkingSession?> _storedEntry(_Visit visit) async {
+    try {
+      return await _stored
+          ?.find(
+            plate: visit.plate,
+            lotId: visit.lotId,
+            heldKeys: _keys.keysAbout('$visit'),
+          )
+          .timeout(_lookupPatience);
+    } on Object {
+      return null;
+    }
+  }
+
+  static const _alreadyInside = 'DuplicateOpenSessionError';
+  static const _lookupPatience = Duration(seconds: 5);
 
   /// The server (or a local rule) refused it with a typed code, so nothing was
   /// saved under the key. Without a code it may be a gateway answer to a

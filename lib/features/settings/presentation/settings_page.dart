@@ -92,7 +92,13 @@ class _SettingsPageState extends State<SettingsPage> {
   final _passRenewalKey = GlobalKey();
   final _preferencesKey = GlobalKey();
   final _legalKey = GlobalKey();
-  var _seeded = false;
+
+  /// The record in the form. A save compares with it, never with a newer one
+  /// loaded meanwhile: that would write the old values over somebody's change.
+  ParkingSettings? _base;
+
+  /// The fields as the last save sent them; null when an image is uploaded.
+  List<String>? _submitted;
   bool _whatsappAuto = false;
   List<String>? _baseline;
   final _dirtyNotifier = ValueNotifier<bool>(false);
@@ -315,11 +321,12 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// Fills the form, unless it has edits: those stay, with their own base.
   void _seed(ParkingSettings settings) {
-    if (_seeded) {
+    if (_dirty) {
       return;
     }
-    _seeded = true;
+    _base = settings;
     _name.text = settings.name;
     _address.text = settings.address;
     _schedule.text = settings.schedule;
@@ -351,10 +358,30 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _onSaved(BuildContext context, Object? result) {
-    _baseline = _snapshot();
-    _recomputeDirty();
+    final submitted = _submitted;
+    if (result is ParkingSettings) {
+      submitted == null ? _afterUpload(result) : _afterSave(result, submitted);
+    }
     showInfoSnack(context, context.l10n.settingsSaved);
     unawaited(context.read<BrandingCubit>().load());
+  }
+
+  /// What was typed while the save was running is still unsaved.
+  void _afterSave(ParkingSettings saved, List<String> submitted) {
+    _base = saved;
+    _baseline = submitted;
+    _recomputeDirty();
+  }
+
+  /// An image is stored on its own: the edits in the form are still unsaved.
+  /// Their base moves on only when the image is all that changed.
+  void _afterUpload(ParkingSettings saved) {
+    final base = _base;
+    if (_dirty && base != null && saved.version - base.version <= 1) {
+      _base = saved;
+      return;
+    }
+    setState(() => _seed(saved));
   }
 
   Widget _form(BuildContext context, SettingsLoaded state) {
@@ -844,16 +871,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _saveBar(BuildContext context) {
     final state = context.watch<SettingsCubit>().state;
-    final settings = state is SettingsLoaded
-        ? state.settings
-        : ParkingSettings.defaults();
     final saving = state is SettingsLoaded && state.submission.isInProgress;
     return ValueListenableBuilder<bool>(
       valueListenable: _dirtyNotifier,
       builder: (context, dirty, _) => SettingsSaveBar(
         saving: saving,
         dirty: dirty,
-        onSave: () => _save(context, settings),
+        onSave: () => _save(context, _base ?? ParkingSettings.defaults()),
       ),
     );
   }
@@ -927,6 +951,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (bytes == null || !mounted) {
       return;
     }
+    _submitted = null;
     await context.read<SettingsCubit>().uploadCover(bytes);
   }
 
@@ -967,7 +992,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!await _confirmSensitive(context, current) || !context.mounted) {
       return;
     }
+    _submitted = _snapshot();
     await context.read<SettingsCubit>().save(
+      base: current,
       current.copyWith(
         name: _name.text.trim(),
         address: _address.text.trim(),
@@ -1066,6 +1093,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (bytes == null || !mounted) {
       return;
     }
+    _submitted = null;
     await context.read<SettingsCubit>().uploadLogo(bytes);
     if (!mounted) {
       return;

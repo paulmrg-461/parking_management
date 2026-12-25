@@ -70,7 +70,7 @@ operational assumption changes.
 - [x] Evidence bucket policy uses `can_read_evidence()` (membership) because
       Storage/Realtime cannot see `x-lot-id`; public evidence requires the
       session + plate through the `public-evidence` function.
-- [x] PIN rotation (`rotate-pin.sh`), last-admin/self-delete guards, audited
+- [x] PIN rotation (`rotate-pin.sh`), last-admin (per lot) and self-delete guards, audited
       user changes.
 - [x] Audit trail covers reference data (actor, changed columns only, secrets
       dropped).
@@ -111,7 +111,8 @@ operational assumption changes.
       error reports, with `rpc/diagnostics_snapshot` and
       `rpc/list_client_error_reports`.
 - [x] Uncaught Flutter errors go to `client_error_reports` through
-      `core/observability` (never throws, never reports expected failures).
+      `core/observability` (never throws, never reports expected failures);
+      the server groups repeats and limits the rows per user and day (`0201`).
 - [x] Edge Functions log one JSON line per request.
 - [x] `supabase/healthcheck.sh` / `diagnostics.sh` for triage; `restore-drill.sh`
       in CI.
@@ -126,14 +127,13 @@ operational assumption changes.
 4. `flutter build web --release` with `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
    `APP_URL`; `flutter build apk --release` (or app bundle) with the same
    defines behind HTTPS.
-5. Apply migrations (`docker compose up -d supabase-migrate`) and verify
-   `/auth/v1/health`, `/rest/v1/`, `/storage/v1/health`.
+5. Deploy with [`runbook-deploy.md`](runbook-deploy.md): `supabase/preflight.sh`,
+   backup with the site closed, migrations, `supabase/healthcheck.sh`.
 6. Smoke: login → check-in → check-out → receipt → shift close → reports →
    `/policies` → `/about`; verify `/diagnostics` has no new alerts.
    With online payments on, run `docs/backlog/OPS-04-smoke-wompi-sandbox.md`
    in the Wompi sandbox first.
-7. Keep the previous image/APK for rollback; restore uses
-   `RESTORE_CONFIRM=yes sh supabase/restore.sh <dir>`.
+7. Keep the previous image/APK for rollback (section 5 of the deploy runbook).
 8. Tag the build once the smoke passes.
 
 ## 8. Known limits / next steps
@@ -146,12 +146,25 @@ operational assumption changes.
 - Categories are cached in the background after sign-in and after a site
   switch. A device that loses the network before that first read finishes cannot
   register an unknown plate until it is back online.
-- The receipt of a charge whose answer was lost is recovered while the operator
-  stays on the check-out page: the original request is only kept in its memory.
-- A check-in whose answer was lost and is retried with changed data (plate kept,
-  other photos, bay or keys) answers "already inside", and a pass payment
-  retried with another method "already processed". Nothing is duplicated, but
-  the first ticket or payment has to be looked up.
+- If a device loses its encryption key (phone restored from a backup, keystore
+  reset), work queued before that cannot be read again without the key. It is kept
+  on disk and reported to the admin; new work is queued normally.
+- A queued charge goes to the shift that is open when it is sent. The app sends the
+  queue before closing a shift and warns if something stays behind on that device;
+  it does not know about the queue of other devices.
+- The receipt of a charge whose answer was lost can be recovered for 24 hours,
+  on the same device and by the same user, until they sign out. The request is
+  kept in an encrypted box without the exit photos or the invoice data: after a
+  restart the invoice has to be issued from the vehicle history.
+- A check-in or a pass payment whose answer was lost and is retried with changed
+  data is not saved twice, and the app says what the first attempt stored
+  (`stored_write_result`, `0194`). It only knows it while the attempt is held in
+  the open page or the offline queue (10 minutes for a check-in); later, or with
+  an older database, the answer is "already inside" / "already processed" again.
+- The receipt of a pass payment (`0200`) knows about a void only when the gateway
+  reports it. Money given back at the desk is not recorded anywhere, so that
+  receipt still reads as paid. With a database older than `0200` the receipt
+  prints right after collecting, but cannot be reprinted later.
 - Coverage is measured by `flutter test --coverage` and gated in CI with
   `tool/check_coverage.dart`: global ≥ 78 %, application ≥ 90 %, domain ≥ 47 %,
   infrastructure ≥ 38 %. The layer floors are a ratchet, not the final target

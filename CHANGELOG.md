@@ -9,6 +9,100 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
+### Check-out with large text
+- **Fixed** on a phone with large text the search bar and the notices filled the
+  check-out page and left no room for the cars. They now scroll away with the list.
+
+### Barrier, plate cameras and devices
+- **Fixed** the barrier opening with no car in front (`0203`): confirming a read
+  whose pass had already opened, repeating a confirmation after a lost answer,
+  and reads, check-ins or check-outs that arrive late from an offline queue.
+- **Fixed** the gateway signing a repeated delivery as a new command: a barrier
+  that lost one answer could open twice.
+- **Fixed** openings that never happened, in silence (`0203`): an overdue command
+  swallowed the next one, and two commands in one second were refused as a replay.
+- **Fixed** one read becoming two stays when two operators confirmed it, and
+  photos left without their evidence row (`0203`).
+- **Fixed** `evidence-archive`: a module was missing from the repository, so after a
+  clean checkout it did not start and no photo or read was ever deleted. Its dry run
+  no longer deletes rows, and the rows wait until their files are deleted.
+- **Fixed** the damage comparison, which failed with photos over about 100 KB.
+- **Fixed** the LPR edge service: colours of the snapshots (red and blue were
+  swapped), frames lost during an outage, watchdog restarts with a slow network,
+  snapshots lost after a network error, and heartbeats that did not recover from a
+  wrong clock. A camera without frames is no longer reported as working.
+- **Fixed** devices (`0204`): one log line per rejected request without limit, older
+  firmware offered to an updated device, and daily alerts of a disabled hub.
+- **Added** a notice in Devices when a connected camera gives no image, and an error
+  when the phone camera cannot open (plate scan, entry and exit photos).
+
+### Deploy and recovery (rehearsed from `0167` to `0198`)
+- **Fixed** photos after a restore: uploads could fail for minutes because the gateway
+  kept the old address of Storage, and old photos and videos lost their type
+  (`application/octet-stream`) and cache time. `restore.sh` now restarts the gateway,
+  writes the types again from the database (old backups too), waits for the
+  migrations and fails if a photo cannot be uploaded. The gateway drops an address as
+  soon as it leaves DNS, also outside a restore.
+- **Added** `docs/runbook-deploy.md` (steps, measured downtime, way back) and
+  `supabase/preflight.sh`, a read-only check of `.env` and the host that never
+  prints a value.
+- **Fixed** `restore.sh`: over a database with newer migrations it left a mix of both
+  versions and a stopped stack, and `--no-owner` gave every function to the
+  superuser. It now restores into a new database and swaps the names.
+- **Fixed** `backup.sh`: failed runs pushed good backups out of the retention, photos
+  that could not be read were skipped in silence, and a missing `rclone` was only a
+  warning. Backups are now readable only by their owner.
+- **Fixed** `migrate.sh`: two runs at once failed, a run without a reachable database
+  waited for ever, and any `POSTGRES_PORT` other than 5432 was ignored.
+- **Fixed** `generate-env.sh`: a second run changed the keys and addresses in use, and
+  the public example `SECRET_KEY_BASE` was kept. Run `preflight.sh` to see whether
+  your installation has it.
+- **Changed** `healthcheck.sh` fails on migrations not applied and on a stopped
+  `supabase-jobs`, and its webhook also reports old backups, a full disk and
+  scheduled jobs that fail or stop.
+- **Added** `POSTGRES_BIND_ADDRESS`: the documented `POSTGRES_PORT=127.0.0.1:5432`
+  stopped the stack.
+
+### Server gaps (`0201`, `0202`)
+- **Fixed** push notices for users without a device held places in the queue of
+  `push-dispatch` and delayed the others. They are closed without counting as
+  failures. A device registered later, or that changes hands, gets no old notices.
+- **Fixed** notices that failed three times were stored as sent, so
+  `healthcheck.sh` and the diagnostics page always showed 0.
+- **Added** limits for the error reports of the app: repeats are counted in one
+  report, 30 per user and 500 in total in 24 hours, and a size for the context.
+- **Fixed** `admin-users` could leave a lot without an active admin when it
+  deactivated, deleted or demoted a user, also with two requests at once. The app
+  showed the code `LastAdminError`; it now says how to go on.
+- **Fixed** a car that entered while it was on the waitlist kept its turn, and was
+  offered a place (with a WhatsApp) when it left. The check-in closes the turn.
+- Deploy the migrations first, then `push-dispatch` and `admin-users`.
+
+### Offline queue, storage and desk
+- **Fixed** the app did not start, or could not queue, when the encryption key of the
+  device was lost or its keystore was locked. The queue goes on in a second box; the
+  old one stays on disk and the admin is told.
+- **Fixed** on the web, encrypted boxes failed to open now and then, and two tabs could
+  write over each other's queued work.
+- **Fixed** queued work was refused or stopped by an expired session without network, a
+  wrong device clock, a database restart, a disk error or a change of user half way.
+  An expired token is renewed once and the request is sent again.
+- **Fixed** photos of a check-in were deleted before the queue had settled it.
+- **Fixed** a failing local copy hid lists (monthly passes too) and refused saves, and a late answer could be
+  kept as the copy of another lot.
+- **Fixed** saving the settings put back old values over the change of another admin.
+- **Fixed** a stay over the change to winter time could cost 0, and nights with a clock
+  change split their hours wrongly (`0205`). Zones without a clock change, such as
+  Bogotá, are charged the same as before.
+- **Added** closing a shift sends the queued charges first and warns when some stay
+  behind; tariffs that are active but not charged, because an older one of the same
+  type is active, are marked in the list and announced in the form.
+- **Fixed** receipts: long values were cut on 80 mm paper, accents came out as other
+  symbols on Bluetooth printers (they now print the plain letter), and a print or scan
+  that could not start said nothing.
+- **Fixed** the home showed old numbers as current after a failed refresh, and the list
+  of lot members loaded for ever when it failed.
+
 ### Added
 - **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
   without a document in «Pagos sin factura» (`0187`), with the same form and
@@ -43,8 +137,51 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   not change; the text is neutral because an offline exit that syncs late looks
   the same. A notice that grows now also arrives live, and the push dispatcher
   shortens a long one to fit the 4 KB of a push.
+- **Admins hear about free exits by validation** (`0194`): when an operator
+  closes a stay in 0 with merchant validations they applied themselves, the lot
+  admins get one notice per operator and day with every plate, merchant and
+  amount. Nothing is blocked. A validation applied by an admin, by another
+  operator or on the merchant's page does not count.
+- **A lost receipt survives leaving the page or restarting the app**: a charge
+  without an answer is kept in an encrypted box, per user and lot, for 24 hours
+  and at most 20. When the server says that the stay is closed, the check-out
+  page shows "Revisa el cobro de {placa}" with a button that recovers the
+  receipt; scanning its ticket does the same. An open stay is never charged
+  again by it, nothing goes to the offline queue, and signing out deletes it. No
+  exit photo or invoice data is stored.
+- **What a first attempt stored is told** (`0194`): when a check-in without an
+  answer is retried with other photos, bay or keys, the page says that the first
+  one was saved, with its entry time, spot, keys and photos, that the later
+  changes were not, and opens its ticket. A pass payment retried with another
+  method says the recorded method and amount and offers its invoice. Another
+  booth's entry or payment keeps the usual message.
+- **Receipt of a monthly pass payment** (`0200`): collecting a pass shows its
+  receipt, ready to print like the one of a check-out (PDF or thermal), with
+  the plate, owner, period, method, payment number, time and who registered it.
+  "Ver recibo" on each paid pass prints it again, and the notice of a payment
+  that was already stored offers it too. It is no invoice and does not read as
+  one; an online payment that the gateway voided says so in large letters.
+- **Room for the monthly passes on a phone**: the totals take one line each and
+  scroll away with the filters. With a large text the filters wait behind a
+  button that shows how many are in use. "Limpiar filtros" now also empties the
+  search field. Nothing moves on a desktop.
+- **Large text on the operator screens**: at 1.5 and 2.0 times the text size the
+  photo guide, the receipts, the monthly passes and the notifications bar no
+  longer overflow on a 360x640 phone. The Linux workflows visit sign-in, home,
+  shift, check-in, check-out, receipts, notifications and passes at three text
+  sizes on a phone and a desktop, and fail on an overflow or a touch target
+  under 48 dp.
 
 ### Security
+- **A deleted or deactivated account stays out** (`0195`): deleting a user with
+  history left an active profile, so an access token that was still valid kept
+  working and the ghost counted as "another admin". Changing the name or the
+  role of a deactivated user also reactivated it. Existing profiles without an
+  account are deactivated by the migration. A deactivated admin no longer counts
+  as the last admin of a lot, and two demotions at once cannot remove both.
+- **Exports cannot run formulas**: a name typed on the public booking page, such
+  as `=HYPERLINK(...)`, reached the CSV as a live formula. Every CSV export now
+  writes such text with a leading apostrophe; numbers do not change.
 - **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the
   server refuses it for every role, with the expected cash the shift page and
   the close use, and two withdrawals at once cannot both take the same cash. The
@@ -84,6 +221,30 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Long PDF exports finish**: a report of 50 days, or a log of 50 records, no
+  longer fit in one page and the export never ended. All the PDFs now flow over
+  as many pages as they need.
+- **An export of records says when it is partial**: it stops at the newest 2,000
+  rows. The app and the PDF now say how many are missing, and a check-in during
+  the export or the scroll no longer repeats a row.
+- **The cash of the day matches the shift** (`0197`): the home card counted as
+  cash the part of a stay that was paid online.
+- **The dynamic pricing report keeps the past** (`0197`): the difference of each
+  exit is stored with the tariffs of that moment, so a new tariff no longer
+  rewrites old months and an inactive one no longer breaks the report. A year of
+  50,000 stays went from 20 s (over the API limit) to 1.3 s. Exits before the
+  migration are derived from their own locked rule, exact up to its rounding.
+- **One desk reservation per plate** (`0196`): a repeated tap or retry held two
+  places for one car. The app says that the plate already has one.
+- **Waitlist offers and entries do not collide** (`0196`): an offer claimed in its
+  last instant could expire after it was confirmed, and an entry could fail with
+  a deadlock while the offer was closed. One lot with an error no longer stops
+  the queue of the others.
+- **The validation limit per stay holds** (`0196`) when two merchants validate at
+  the same time.
+- **Every outage alerts** (`0198`): a camera, barrier or hub only alerted the first
+  time it went offline (and came back). The daily alert of a faulty bay sensor
+  was never sent.
 - **A lost charge gives its receipt back**: when the server had charged but the
   answer was lost, retrying with other choices (another method, or without the
   cash that was typed) only said that the exit was already registered. The desk

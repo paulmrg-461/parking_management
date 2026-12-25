@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:parking_management/core/receipt/payment_method.dart';
 
+import 'support/large_text_tests.dart';
 import 'support/operator_robot.dart';
 import 'support/workflow_harness.dart';
 
@@ -104,8 +106,15 @@ void main() {
     await admin.openShift('0');
     await admin.goTo('/monthly-passes');
     await admin.payPendingPass();
+    await admin.see(l10n.passReceiptTitle.toUpperCase());
+    await admin.see(adminLuis.username);
+    await admin.closeReceipt();
     await admin.see(l10n.monthlyPassPaymentDone);
     await admin.seeNo(l10n.monthlyPassCharge);
+
+    await admin.press(l10n.passReceiptView);
+    await admin.see(l10n.passReceiptTitle.toUpperCase());
+    await admin.closeReceipt();
 
     await admin.goToShift();
     await admin.see(r'$120.000');
@@ -231,6 +240,131 @@ void main() {
     expect(app.backend.replayed, hasLength(1));
   });
 
+  /// The server charges, a proxy hides the answer and nobody saw a receipt.
+  Future<(WorkflowHarness, OperatorRobot)> loseCharge(
+    WidgetTester tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final session = app.backend.seedCarInside(
+      'ABC123',
+      ago: const Duration(minutes: 30),
+    );
+    await operator.signIn(operatorAna);
+    await operator.startCharging(session);
+    await operator.receiveCash('10000');
+    app.server.garbleNextResponseOf('check_out');
+    await operator.confirmCharge();
+    await operator.see(find.byType(SnackBar));
+    return (app, operator);
+  }
+
+  Future<void> recoverReceipt(OperatorRobot operator) async {
+    await operator.see(operator.l10n.checkOutLostTitle('ABC123'));
+    await operator.tap(const Key('check_out_lost_receipt_recover'));
+    await operator.see(operator.l10n.receiptDoneTitle);
+    await operator.scrollTo('TCK-CENTRO-000001');
+    await operator.press(operator.l10n.receiptView);
+    await operator.scrollTo(r'$7.000');
+    await operator.closeReceipt();
+    await operator.seeNo(const Key('check_out_lost_receipt'));
+  }
+
+  testWidgets('a lost receipt is recovered after leaving the page', (
+    tester,
+  ) async {
+    final (app, operator) = await loseCharge(tester);
+    await operator.goTo('/check-in');
+    await operator.goTo('/check-out');
+    await recoverReceipt(operator);
+
+    expect(app.committedRpcs, ['check_out']);
+    expect(app.backend.replayed, hasLength(1));
+  });
+
+  testWidgets('a lost receipt is recovered after restarting the app', (
+    tester,
+  ) async {
+    final (app, operator) = await loseCharge(tester);
+    await app.restart();
+    await operator.goTo('/check-out');
+    await recoverReceipt(operator);
+
+    expect(app.committedRpcs, ['check_out']);
+    expect(app.backend.replayed, hasLength(1));
+
+    // Solved for good: another start has nothing to offer.
+    await app.restart();
+    await operator.goTo('/check-out');
+    await operator.see(operator.l10n.checkOutTitle);
+    await app.settle();
+    await operator.seeNo(const Key('check_out_lost_receipt'));
+  });
+
+  testWidgets('a lost receipt is never offered to the next user', (
+    tester,
+  ) async {
+    final (app, operator) = await loseCharge(tester);
+    await operator.signOut();
+    await operator.signIn(adminLuis);
+    await operator.goTo('/check-out');
+    await operator.see(operator.l10n.checkOutTitle);
+    await app.settle();
+
+    await operator.seeNo(const Key('check_out_lost_receipt'));
+    expect(app.backend.replayed, isEmpty);
+  });
+
+  testWidgets('an entry that was saved is told when retried with changes', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final l10n = operator.l10n;
+    await operator.signIn(operatorAna);
+    app.server.garbleNextResponseOf('check_in');
+    await operator.checkInNewCar('NEW222');
+    await operator.see(find.byType(SnackBar));
+
+    await operator.tap(const Key('check_in_left_keys'));
+    await operator.tap(const Key('check_in_submit'));
+    await operator.see(l10n.checkInStoredTitle('NEW222'));
+    await operator.see(l10n.checkInStoredKeys(l10n.cfNo));
+    await operator.see(l10n.alreadyStoredChangesLost);
+    await operator.press(l10n.checkInStoredOpen);
+    await operator.closeReceipt();
+
+    expect(app.committedRpcs, ['check_in']);
+    expect(app.backend.sessions.single['left_keys'], isFalse);
+  });
+
+  testWidgets('a pass payment that was saved is told, with its method', (
+    tester,
+  ) async {
+    final (app, admin) = await start(tester);
+    final l10n = admin.l10n;
+    app.backend.seedUnpaidPass('MES001', amount: 120000);
+    await admin.signIn(adminLuis);
+    await admin.goTo('/monthly-passes');
+    app.server.garbleNextResponseOf('register_pass_payment');
+    await admin.payPendingPass(PaymentMethod.transfer);
+    await admin.see(find.byType(SnackBar));
+
+    await admin.payPendingPass(PaymentMethod.card);
+    await admin.see(l10n.passPaymentStoredTitle);
+    await admin.see(
+      l10n.passPaymentStoredBody(
+        r'$120.000',
+        PaymentMethod.transfer.label(l10n),
+      ),
+    );
+    await admin.press(l10n.passReceiptView);
+    await admin.see(l10n.passReceiptTitle.toUpperCase());
+    await admin.see(PaymentMethod.transfer.label(l10n));
+    await admin.closeReceipt();
+    await admin.seeNo(l10n.monthlyPassCharge);
+
+    expect(app.committedRpcs, ['register_pass_payment']);
+  });
+
   testWidgets('cash actions are blocked while offline', (tester) async {
     final (app, admin) = await start(tester);
     final l10n = admin.l10n;
@@ -331,4 +465,6 @@ void main() {
     await operator.see(operator.l10n.homeShift);
     expect(find.text(operator.l10n.monthlyPassCharge), findsNothing);
   });
+
+  largeTextTests(binding);
 }

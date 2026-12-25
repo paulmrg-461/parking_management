@@ -87,6 +87,27 @@ void main() {
     expect((cubit.state as DashboardLoaded).openSessions, 7);
   });
 
+  test('Failure: a failed refresh says from when the numbers are', () async {
+    final repository = FakeCheckOutRepository(sessions: _sessions(7));
+    var now = DateTime(2026, 11, 9, 16);
+    final cubit = DashboardCubit(repository, clock: () => now);
+    addTearDown(cubit.close);
+
+    await cubit.load();
+    now = DateTime(2026, 11, 9, 17);
+    repository.listError = const NetworkFailure('offline');
+    await cubit.load();
+    await cubit.load();
+
+    final stale = cubit.state as DashboardLoaded;
+    expect(stale.cachedAt, DateTime(2026, 11, 9, 16));
+    expect(stale.sessions, isNotEmpty);
+
+    repository.listError = null;
+    await cubit.load();
+    expect((cubit.state as DashboardLoaded).isStale, isFalse);
+  });
+
   test('Security: occupancy uses the dedicated snapshot RPC', () async {
     final repository = FakeCheckOutRepository(sessions: _sessions(3));
     final cubit = DashboardCubit(repository);

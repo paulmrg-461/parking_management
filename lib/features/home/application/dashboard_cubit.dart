@@ -67,8 +67,9 @@ final class DashboardLoaded extends DashboardState {
   /// Next 12 hours (unavailable when the RPC failed; never cached).
   final OccupancyForecast forecast;
 
-  /// When this came from the offline cache: the state is stale, the board and
-  /// the inside list are intentionally empty.
+  /// Set when the numbers are stale: the time they are from. From the offline
+  /// cache the board and the inside list are empty; after a failed refresh the
+  /// last ones stay.
   final DateTime? cachedAt;
 
   bool get isStale => cachedAt != null;
@@ -77,7 +78,10 @@ final class DashboardLoaded extends DashboardState {
 
   /// Only the capacity changes on the hot check-in refresh; everything else
   /// is preserved.
-  DashboardLoaded copyWith({CapacitySnapshot? capacity}) => DashboardLoaded(
+  DashboardLoaded copyWith({
+    CapacitySnapshot? capacity,
+    DateTime? cachedAt,
+  }) => DashboardLoaded(
     openSessions: openSessions,
     totalCapacity: totalCapacity,
     categories: categories,
@@ -88,7 +92,7 @@ final class DashboardLoaded extends DashboardState {
     slotBoard: slotBoard,
     setup: setup,
     forecast: forecast,
-    cachedAt: cachedAt,
+    cachedAt: cachedAt ?? this.cachedAt,
   );
 
   String plateOf(OpenSession session) =>
@@ -141,6 +145,7 @@ class DashboardCubit extends ResilientCubit<DashboardState> {
   final int? Function()? _activeLot;
   int _loadSeq = 0;
   int? _loadedLot;
+  DateTime? _loadedAt;
 
   Future<void> load() async {
     final token = ++_loadSeq;
@@ -153,13 +158,18 @@ class DashboardCubit extends ResilientCubit<DashboardState> {
       final (loaded, complete) = await _fetch();
       if (token == _loadSeq) {
         _loadedLot = lot;
+        _loadedAt = _clock();
         _emit(loaded);
-        if (complete) {
+        if (complete && lot == _activeLot?.call()) {
           unawaited(_writeCache(loaded));
         }
       }
     } on Failure catch (failure) {
-      if (token != _loadSeq || sameLot) {
+      if (token != _loadSeq) {
+        return;
+      }
+      if (sameLot) {
+        _markStale();
         return;
       }
       final cached = await _readCache();
@@ -172,6 +182,14 @@ class DashboardCubit extends ResilientCubit<DashboardState> {
       } else {
         _emit(DashboardFailure(failure));
       }
+    }
+  }
+
+  /// A failed refresh keeps the numbers but never shows them as current.
+  void _markStale() {
+    final current = state;
+    if (current is DashboardLoaded && !current.isStale) {
+      _emit(current.copyWith(cachedAt: _loadedAt));
     }
   }
 

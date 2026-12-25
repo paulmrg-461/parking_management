@@ -12,7 +12,14 @@ abstract class ParkingSettingsRepository {
   Future<ParkingSettings?> loadCached();
 
   /// Optimistic local save + outbox queue when the backend is unreachable.
-  Future<ParkingSettings> save(ParkingSettings settings);
+  ///
+  /// [base] is the record the operator was editing: only what differs from it
+  /// is written, on top of its version. Without it the cached record is used,
+  /// which may already hold the newer change of someone else.
+  Future<ParkingSettings> save(
+    ParkingSettings settings, {
+    ParkingSettings? base,
+  });
 
   /// Logo bytes for [version]; fetches and caches them when missing.
   /// `null` when there is no logo or it cannot be fetched offline.

@@ -14,8 +14,15 @@ import '../../../helpers/test_app.dart';
 void main() {
   late FakeTariffRepository repository;
 
-  Future<void> pumpPage(WidgetTester tester, {Failure? listError}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    Failure? listError,
+    List<Tariff>? tariffs,
+  }) async {
     repository = FakeTariffRepository()..listError = listError;
+    if (tariffs != null) {
+      repository.tariffs = tariffs;
+    }
     await tester.pumpWidget(
       BlocProvider<TariffsCubit>(
         create: (_) => TariffsCubit(
@@ -109,5 +116,68 @@ void main() {
 
   test('tariff types are all covered', () {
     expect(TariffType.values, hasLength(4));
+  });
+
+  group('two active tariffs of one type', () {
+    const old = Tariff(
+      id: 1,
+      categoryId: 1,
+      type: TariffType.hourly,
+      amount: 3000,
+    );
+    const newer = Tariff(
+      id: 2,
+      categoryId: 1,
+      type: TariffType.hourly,
+      amount: 4000,
+    );
+
+    test('Security: only the oldest active one is charged', () {
+      expect(tariffsNotCharged(const [newer, old]), {2});
+      expect(
+        tariffsNotCharged([
+          newer,
+          const Tariff(
+            id: 1,
+            categoryId: 1,
+            type: TariffType.hourly,
+            amount: 3000,
+            active: false,
+          ),
+          const Tariff(
+            id: 3,
+            categoryId: 2,
+            type: TariffType.hourly,
+            amount: 1,
+          ),
+        ]),
+        isEmpty,
+      );
+    });
+
+    testWidgets('Success: the list marks the one that is not charged', (
+      tester,
+    ) async {
+      await pumpPage(tester, tariffs: const [old, newer]);
+
+      expect(
+        find.textContaining('No se cobra: hay otra más antigua activa'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Failure: the form warns before a price that is not used', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      await tester.tap(find.byTooltip('Agregar tarifa'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(r'Ya hay una tarifa activa de este tipo ($3.000)'),
+        findsOneWidget,
+      );
+    });
   });
 }

@@ -17,6 +17,7 @@ import '../../plate_scanning/domain/ports/plate_image_capture.dart';
 import '../application/checkout_choice.dart';
 import '../domain/entities/check_out_preview.dart';
 import 'widgets/cash_payment_box.dart';
+import '../../../core/widgets/submission_feedback.dart';
 import 'widgets/exit_photos_section.dart';
 import 'widgets/fare_breakdown_view.dart';
 import 'widgets/online_paid_box.dart';
@@ -233,6 +234,10 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       final bytes = await image.readAsBytes();
       if (mounted) {
         setState(() => _exitPhotos.add((file: image, bytes: bytes)));
+      }
+    } catch (_) {
+      if (mounted) {
+        showErrorSnack(context, context.l10n.scanQrCameraError);
       }
     } finally {
       if (mounted) setState(() => _capturing = false);

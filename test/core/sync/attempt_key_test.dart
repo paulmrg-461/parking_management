@@ -72,6 +72,26 @@ void main() {
       expect(many.keyFor('b'), 'key-2');
     });
 
+    test('Success: the keys about one thing, latest first', () {
+      many
+        ..keyFor('a', about: 'plate')
+        ..keyFor('b', about: 'other')
+        ..keyFor('c', about: 'plate');
+
+      expect(many.keysAbout('plate'), ['key-3', 'key-1']);
+
+      many.releaseAbout('plate');
+      expect(many.keysAbout('plate'), isEmpty);
+      expect(many.keysAbout('other'), ['key-2']);
+    });
+
+    test('Security: an expired key is not told either', () {
+      many.keyFor('a', about: 'plate');
+      now = now.add(const Duration(minutes: 11));
+
+      expect(many.keysAbout('plate'), isEmpty);
+    });
+
     test('Security: a key is not lent after its maximum age', () {
       many.keyFor('a');
       now = now.add(const Duration(minutes: 10));

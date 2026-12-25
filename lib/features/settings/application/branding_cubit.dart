@@ -64,17 +64,25 @@ class BrandingCubit extends ResilientCubit<BrandingState> {
 
   final ParkingSettingsRepository _repository;
 
+  /// The newest call wins: a slow answer for the previous lot must not put its
+  /// name and currency back.
+  int _request = 0;
+
   Future<void> load() async {
+    final request = ++_request;
     final cached = await _repository.loadCached();
+    if (request != _request) {
+      return;
+    }
     if (_isConfigured(cached)) {
-      await _show(cached!);
+      await _show(cached!, request);
     } else {
       _reset();
     }
     try {
       final fresh = await _repository.load();
-      if (_isConfigured(fresh)) {
-        await _show(fresh);
+      if (request == _request && _isConfigured(fresh)) {
+        await _show(fresh, request);
       }
     } on Failure {
       // Keep whatever is on screen (this lot's seed or the reset state).
@@ -84,11 +92,13 @@ class BrandingCubit extends ResilientCubit<BrandingState> {
   bool _isConfigured(ParkingSettings? settings) =>
       settings != null && settings != ParkingSettings.defaults();
 
-  Future<void> _show(ParkingSettings settings) async {
+  Future<void> _show(ParkingSettings settings, int request) async {
     Money.configure(Currency.fromCode(settings.currency));
     LotRegion.configure(Country.fromCode(settings.country));
     final logo = await _repository.loadLogo(settings.logoVersion);
-    emit(BrandingLoaded(settings, logo: logo));
+    if (request == _request) {
+      emit(BrandingLoaded(settings, logo: logo));
+    }
   }
 
   /// Nothing is known for the active lot (first run or a lot switch): never

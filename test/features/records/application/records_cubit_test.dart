@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/records/application/records_cubit.dart';
+import 'package:parking_management/features/records/domain/entities/session_record.dart';
 
 import '../../../helpers/fake_record_repository.dart';
 
@@ -105,9 +106,71 @@ void main() {
     addTearDown(cubit.close);
     await cubit.load();
 
-    final rows = await cubit.exportAll();
+    final export = await cubit.exportAll();
 
-    expect(rows, hasLength(5));
-    expect(rows!.map((row) => row.id).toSet(), hasLength(5));
+    expect(export!.rows.map((row) => row.id).toSet(), hasLength(5));
+    expect(export.isPartial, isFalse);
   });
+
+  test(
+    'Failure: an export over the limit says that rows are missing',
+    () async {
+      final cubit = RecordsCubit(
+        FakeRecordRepository([
+          for (var i = 1; i <= 700; i++) sampleRecord(id: i),
+        ]),
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      final export = await cubit.exportAll(max: 400);
+
+      expect(export!.rows, hasLength(400));
+      expect(export.total, 700);
+      expect(export.isPartial, isTrue);
+    },
+  );
+
+  test('Failure: an entry during the paging does not repeat a row', () async {
+    final repository = _GrowingRecordRepository([
+      for (var i = 1; i <= 450; i++) sampleRecord(id: i),
+    ]);
+    final cubit = RecordsCubit(repository);
+    addTearDown(cubit.close);
+    await cubit.load();
+    await cubit.loadMore();
+
+    final listed = cubit.state.records.map((row) => row.id).toList();
+    expect(listed.toSet(), hasLength(listed.length));
+
+    final export = await cubit.exportAll();
+
+    final exported = export!.rows.map((row) => row.id).toList();
+    expect(exported.toSet(), hasLength(exported.length));
+    expect(export.isPartial, isFalse);
+  });
+}
+
+/// A new check-in arrives after every page.
+class _GrowingRecordRepository extends FakeRecordRepository {
+  _GrowingRecordRepository(super.records);
+
+  @override
+  Future<SessionRecordPage> list({
+    String plate = '',
+    DateTime? from,
+    DateTime? to,
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    final page = await super.list(
+      plate: plate,
+      from: from,
+      to: to,
+      offset: offset,
+      limit: limit,
+    );
+    records = [sampleRecord(id: 10000 + listCalls), ...records];
+    return page;
+  }
 }

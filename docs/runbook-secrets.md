@@ -87,7 +87,7 @@ must inject it through your distribution channel).
 
 ```bash
 cd /opt/parking
-sh supabase/backup.sh /var/backups/parking/pre-jwt-rotation
+sh supabase/backup.sh
 
 # 1. Blank the three values so generate-env.sh regenerates them together
 sed -i 's/^JWT_SECRET=.*/JWT_SECRET=/' .env
@@ -129,6 +129,22 @@ sh supabase/healthcheck.sh
 
 If a service still fails to connect, check its `DATABASE_URL`/`PGRST_DB_URI`
 in `docker-compose.yml` and repeat the `alter user` for that role.
+
+## 5b. Replace a value that is still the one of `.env.example`
+
+`preflight.sh` names it. Until 2026-12-24 `generate-env.sh` left the public
+`SECRET_KEY_BASE` in place, so older installations have it.
+
+```bash
+sh supabase/generate-env.sh      # replaces only empty and example values
+docker compose up -d             # recreates realtime and the pooler
+```
+
+Not for `POSTGRES_PASSWORD` or `JWT_SECRET`: follow sections 5 and 4 for those.
+`VAULT_ENC_KEY` encrypts what the pooler stored: after changing it on a running
+installation, delete the old tenant and recreate the pooler
+(`docker compose exec -T db psql -U supabase_admin -d _supabase -c 'delete from
+_supavisor.tenants'`, then `docker compose up -d --force-recreate supavisor`).
 
 ## 6. Rotate push / WhatsApp credentials
 

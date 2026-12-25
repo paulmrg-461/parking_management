@@ -18,7 +18,7 @@ String checkInAttemptOf({
   XFile? video,
 }) => jsonEncode([
   lotId,
-  plate.replaceAll(RegExp(r'\s'), '').toUpperCase(),
+  normalizePlateText(plate),
   newVehicle?.categoryId,
   _text(newVehicle?.color),
   _text(newVehicle?.brand),
@@ -27,6 +27,10 @@ String checkInAttemptOf({
   [for (final photo in photos) _fileId(photo)],
   if (video != null) _fileId(video),
 ]);
+
+/// As `check_in` stores it.
+String normalizePlateText(String plate) =>
+    plate.replaceAll(RegExp(r'\s'), '').toUpperCase();
 
 /// The form keeps the same file object between retries; in-memory files have
 /// no path.

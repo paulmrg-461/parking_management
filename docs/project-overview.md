@@ -29,7 +29,7 @@ WhatsApp (manual or automated).
 |---|---|---|
 | Check-in / check-out / billing | Complete, incl. offline | SQL tests, widget tests, live e2e |
 | Shifts and cash reconciliation | Complete, incl. admin corrections | SQL + widget tests |
-| Monthly passes and payments | Complete, incl. auto-renew charges | SQL + widget tests |
+| Monthly passes and payments | Complete, incl. auto-renew charges and printed receipts | SQL + widget tests |
 | Capacity and reservations | Complete | SQL + widget tests |
 | Multi-site | Complete, contract enforced | SQL isolation tests, shell/router tests |
 | Users and roles | Complete, last-admin guards | Edge Function verified live |

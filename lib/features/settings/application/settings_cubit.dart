@@ -80,8 +80,9 @@ class SettingsCubit extends ResilientCubit<SettingsState> {
     }
   }
 
-  Future<void> save(ParkingSettings settings) =>
-      _submit(() => _repository.save(settings));
+  /// [base] is the record the form was filled from.
+  Future<void> save(ParkingSettings settings, {ParkingSettings? base}) =>
+      _submit(() => _repository.save(settings, base: base));
 
   Future<void> uploadLogo(Uint8List bytes) =>
       _submit(() => _repository.uploadLogo(bytes));

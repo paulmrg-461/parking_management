@@ -1605,6 +1605,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get recordsExportEmpty => 'No hay registros para exportar';
 
   @override
+  String recordsExportPartial(int count, int total) {
+    return 'Se exportaron los $count registros más recientes de $total. Elige un rango de fechas más corto para exportarlos todos.';
+  }
+
+  @override
   String get recordsEntry => 'Ingreso';
 
   @override
@@ -1741,6 +1746,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shiftClose => 'Cerrar turno';
 
   @override
+  String get shiftPendingTitle => 'Hay cobros sin enviar';
+
+  @override
+  String shiftPendingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Faltan enviar $count cobros',
+      one: 'Falta enviar 1 cobro',
+    );
+    return '$_temp0. Si cierras ahora, ese dinero no quedará en este turno y el arqueo no cuadrará. Espera a que se envíen o ciérralo igualmente.';
+  }
+
+  @override
   String get shiftDifferenceConfirmTitle => 'El arqueo no cuadra';
 
   @override
@@ -1787,7 +1806,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorShiftNotFound => 'Turno no encontrado';
 
   @override
-  String get errorLastAdmin => 'No puedes dejar el sistema sin administradores';
+  String get errorLastAdmin =>
+      'Es el último administrador activo de una sede o del sistema. Primero asigna otro administrador a esa sede y repite el cambio.';
 
   @override
   String get errorCannotDeleteSelf => 'No puedes eliminar tu propia cuenta';
@@ -3314,6 +3334,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tariffActiveLabel => 'Tarifa activa';
+
+  @override
+  String get tariffNotUsed => 'No se cobra: hay otra más antigua activa';
+
+  @override
+  String tariffDuplicate(String amount) {
+    return 'Ya hay una tarifa activa de este tipo ($amount) y se seguirá cobrando esa. Desactívala para que se use la nueva.';
+  }
 
   @override
   String get tariffDeleteTooltip => 'Eliminar tarifa';
@@ -6276,6 +6304,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get devicesCameraDown => 'En línea, pero la cámara no da imagen';
+
+  @override
   String devicesFirmware(String version) {
     return 'Firmware: $version';
   }
@@ -6931,6 +6962,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorLotAccessDenied => 'No tienes acceso a este parqueadero';
 
   @override
+  String get errorReservationExists =>
+      'Ya hay una reserva activa para esta placa';
+
+  @override
   String get errorReservationLimit =>
       'Se alcanzó el límite de reservas. Intenta más tarde';
 
@@ -7247,4 +7282,125 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifTypeExitBackdated => 'Salida con hora anterior';
+
+  @override
+  String get notifTypeExitFreeValidation => 'Salida sin cobro';
+
+  @override
+  String get errorFiscalCustomerLost =>
+      'Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.';
+
+  @override
+  String checkOutLostTitle(String plate) {
+    return 'Revisa el cobro de $plate';
+  }
+
+  @override
+  String get checkOutLostBody =>
+      'La estadía ya está cerrada, pero su recibo no llegó a este equipo.';
+
+  @override
+  String get checkOutLostAction => 'Recuperar recibo';
+
+  @override
+  String get alreadyStoredChangesLost =>
+      'Lo que cambiaste después no se guardó.';
+
+  @override
+  String checkInStoredTitle(String plate) {
+    return '$plate ya había quedado registrado';
+  }
+
+  @override
+  String checkInStoredEntry(String time) {
+    return 'El primer intento sí se guardó. Entrada: $time';
+  }
+
+  @override
+  String checkInStoredSpot(String spot) {
+    return 'Puesto: $spot';
+  }
+
+  @override
+  String checkInStoredKeys(String answer) {
+    return 'Deja las llaves: $answer';
+  }
+
+  @override
+  String checkInStoredPhotos(String count) {
+    return 'Fotos guardadas: $count';
+  }
+
+  @override
+  String get checkInStoredOpen => 'Ver el tiquete';
+
+  @override
+  String get passPaymentStoredTitle => 'El pago ya había quedado registrado';
+
+  @override
+  String passPaymentStoredBody(String amount, String method) {
+    return 'El primer intento sí se guardó: $amount, $method.';
+  }
+
+  @override
+  String get passReceiptTitle => 'Recibo de mensualidad';
+
+  @override
+  String get passReceiptView => 'Ver recibo';
+
+  @override
+  String passReceiptViewOf(String plate) {
+    return 'Ver el recibo de pago de $plate';
+  }
+
+  @override
+  String get passReceiptPlate => 'Placa';
+
+  @override
+  String get passReceiptHolder => 'Titular';
+
+  @override
+  String get passReceiptPeriod => 'Periodo';
+
+  @override
+  String get passReceiptCharge => 'Fecha del cobro';
+
+  @override
+  String get passReceiptPaidAt => 'Fecha de pago';
+
+  @override
+  String get passReceiptNumber => 'Pago No.';
+
+  @override
+  String get passReceiptRegisteredBy => 'Registrado por';
+
+  @override
+  String get passReceiptVoided => 'PAGO ANULADO: este recibo no prueba un pago';
+
+  @override
+  String get errorPassNotPaid => 'Esta mensualidad no tiene un pago registrado';
+
+  @override
+  String get errorPassReceiptUnavailable =>
+      'El servidor aún no permite reimprimir este recibo. Pide que lo actualicen.';
+
+  @override
+  String get passFilters => 'Filtros';
+
+  @override
+  String passFiltersCount(int count) {
+    return 'Filtros ($count)';
+  }
+
+  @override
+  String passFiltersActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Filtros, $count activos',
+      one: 'Filtros, 1 activo',
+      zero: 'Filtros',
+    );
+    return '$_temp0';
+  }
 }

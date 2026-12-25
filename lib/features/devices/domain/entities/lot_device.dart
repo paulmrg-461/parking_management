@@ -80,6 +80,10 @@ class LotDevice extends Equatable {
     apiKey: json['api_key'] as String?,
   );
 
+  /// It answers, but its last heartbeat says that the camera gives no image.
+  bool get cameraDown =>
+      status == DeviceStatus.online && lastStatus['camera'] == 'down';
+
   /// The same device without the one-time [apiKey].
   LotDevice withoutKey() => LotDevice(
     id: id,

@@ -1590,6 +1590,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordsExportEmpty => 'No records to export';
 
   @override
+  String recordsExportPartial(int count, int total) {
+    return 'Exported the $count most recent of $total records. Pick a shorter date range to export them all.';
+  }
+
+  @override
   String get recordsEntry => 'Entry';
 
   @override
@@ -1726,6 +1731,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shiftClose => 'Close shift';
 
   @override
+  String get shiftPendingTitle => 'Some charges are not sent yet';
+
+  @override
+  String shiftPendingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count charges are still to be sent',
+      one: '1 charge is still to be sent',
+    );
+    return '$_temp0. If you close now, that money will not be in this shift and the count will not match. Wait until they are sent, or close it anyway.';
+  }
+
+  @override
   String get shiftDifferenceConfirmTitle => 'The cash count does not match';
 
   @override
@@ -1773,7 +1792,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorLastAdmin =>
-      'You cannot leave the system without administrators';
+      'This is the last active administrator of a site or of the system. First give that site another administrator, then repeat the change.';
 
   @override
   String get errorCannotDeleteSelf => 'You cannot delete your own account';
@@ -3289,6 +3308,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tariffActiveLabel => 'Tariff active';
+
+  @override
+  String get tariffNotUsed => 'Not charged: an older one is active';
+
+  @override
+  String tariffDuplicate(String amount) {
+    return 'There is already an active tariff of this type ($amount) and it will still be the one charged. Deactivate it to use the new one.';
+  }
 
   @override
   String get tariffDeleteTooltip => 'Delete tariff';
@@ -6217,6 +6244,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get devicesCameraDown => 'Online, but the camera gives no image';
+
+  @override
   String devicesFirmware(String version) {
     return 'Firmware: $version';
   }
@@ -6872,6 +6902,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You do not have access to this parking lot';
 
   @override
+  String get errorReservationExists =>
+      'There is already an active reservation for this plate';
+
+  @override
   String get errorReservationLimit =>
       'The reservation limit was reached. Try again later';
 
@@ -7187,4 +7221,126 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifTypeExitBackdated => 'Back-dated exit';
+
+  @override
+  String get notifTypeExitFreeValidation => 'Free exit by validation';
+
+  @override
+  String get errorFiscalCustomerLost =>
+      'The customer data typed for the invoice was not kept on this device. Ask for it again.';
+
+  @override
+  String checkOutLostTitle(String plate) {
+    return 'Check the charge of $plate';
+  }
+
+  @override
+  String get checkOutLostBody =>
+      'The stay is already closed, but its receipt never reached this device.';
+
+  @override
+  String get checkOutLostAction => 'Get the receipt';
+
+  @override
+  String get alreadyStoredChangesLost =>
+      'What you changed afterwards was not saved.';
+
+  @override
+  String checkInStoredTitle(String plate) {
+    return '$plate was already registered';
+  }
+
+  @override
+  String checkInStoredEntry(String time) {
+    return 'The first attempt did get saved. Entry: $time';
+  }
+
+  @override
+  String checkInStoredSpot(String spot) {
+    return 'Spot: $spot';
+  }
+
+  @override
+  String checkInStoredKeys(String answer) {
+    return 'Left the keys: $answer';
+  }
+
+  @override
+  String checkInStoredPhotos(String count) {
+    return 'Photos saved: $count';
+  }
+
+  @override
+  String get checkInStoredOpen => 'View the ticket';
+
+  @override
+  String get passPaymentStoredTitle => 'The payment was already registered';
+
+  @override
+  String passPaymentStoredBody(String amount, String method) {
+    return 'The first attempt did get saved: $amount, $method.';
+  }
+
+  @override
+  String get passReceiptTitle => 'Monthly pass receipt';
+
+  @override
+  String get passReceiptView => 'View receipt';
+
+  @override
+  String passReceiptViewOf(String plate) {
+    return 'View the payment receipt of $plate';
+  }
+
+  @override
+  String get passReceiptPlate => 'Plate';
+
+  @override
+  String get passReceiptHolder => 'Holder';
+
+  @override
+  String get passReceiptPeriod => 'Period';
+
+  @override
+  String get passReceiptCharge => 'Charge date';
+
+  @override
+  String get passReceiptPaidAt => 'Paid on';
+
+  @override
+  String get passReceiptNumber => 'Payment No.';
+
+  @override
+  String get passReceiptRegisteredBy => 'Registered by';
+
+  @override
+  String get passReceiptVoided =>
+      'PAYMENT VOIDED: this receipt proves no payment';
+
+  @override
+  String get errorPassNotPaid => 'This monthly pass has no recorded payment';
+
+  @override
+  String get errorPassReceiptUnavailable =>
+      'The server cannot reprint this receipt yet. Ask for it to be updated.';
+
+  @override
+  String get passFilters => 'Filters';
+
+  @override
+  String passFiltersCount(int count) {
+    return 'Filters ($count)';
+  }
+
+  @override
+  String passFiltersActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Filters, $count active',
+      one: 'Filters, 1 active',
+      zero: 'Filters',
+    );
+    return '$_temp0';
+  }
 }

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Generates/updates the secrets required by the self-hosted Supabase stack in
-# the repository root `.env`. Safe to re-run: keeps existing values.
+# the repository root `.env`. Safe to re-run: keeps every value that is not
+# empty or still the one of `.env.example`, so installed apps keep working.
 #
 #   cp .env.example .env
 #   sh supabase/generate-env.sh
@@ -51,6 +52,13 @@ def current() -> dict[str, str]:
     return values
 
 
+EXAMPLE = {
+    match.group(1): match.group(2)
+    for match in map(pattern.match, Path(".env.example").read_text().splitlines())
+    if match
+}
+
+
 def put(key: str, value: str) -> None:
     global lines
     for index, line in enumerate(lines):
@@ -63,7 +71,7 @@ def put(key: str, value: str) -> None:
 
 def ensure(key: str, value: str) -> None:
     existing = current().get(key, "")
-    if existing in PLACEHOLDERS or (key in {"JWT_SECRET", "SECRET_KEY"} and len(existing) < 32):
+    if existing in PLACEHOLDERS or existing == EXAMPLE.get(key) or (key in {"JWT_SECRET", "SECRET_KEY"} and len(existing) < 32):
         put(key, value)
 
 
@@ -89,30 +97,46 @@ def jwt(secret: str, role: str) -> str:
     return signing_input + "." + b64(signature)
 
 
+def ensure_local(key: str, value: str) -> None:
+    """An address nobody has set yet follows the gateway port."""
+    if current().get(key, "").startswith(("http://localhost", "http://127.0.0.1")):
+        put(key, value)
+    else:
+        ensure(key, value)
+
+
+def ensure_key(key: str, role: str) -> None:
+    """The gateway compares API keys as text: a new one locks out built apps."""
+    secret = current()["JWT_SECRET"]
+    head, _, signature = current().get(key, "").rpartition(".")
+    expected = hmac.new(secret.encode(), head.encode(), hashlib.sha256).digest()
+    if not head or not hmac.compare_digest(signature, b64(expected)):
+        put(key, jwt(secret, role))
+
+
 ensure("JWT_SECRET", secrets.token_urlsafe(48))
 ensure("POSTGRES_PASSWORD", secrets.token_urlsafe(24))
 ensure("SECRET_KEY_BASE", secrets.token_urlsafe(48))
 ensure("DASHBOARD_PASSWORD", secrets.token_urlsafe(18))
 ensure("PG_META_CRYPTO_KEY", secrets.token_hex(32))
 
-# Fixed-length keys required by the services.
-put("REALTIME_DB_ENC_KEY", secrets.token_hex(8))       # 16 chars
-put("VAULT_ENC_KEY", secrets.token_hex(16))            # 32 chars
-put("POOLER_TENANT_ID", str(uuid.uuid4()))
-put("S3_PROTOCOL_ACCESS_KEY_ID", secrets.token_hex(16))
-put("S3_PROTOCOL_ACCESS_KEY_SECRET", secrets.token_hex(32))
+# Fixed-length keys required by the services. Realtime and the pooler encrypt
+# what they store in the database with the first two: a new value locks them out.
+ensure("REALTIME_DB_ENC_KEY", secrets.token_hex(8))       # 16 chars
+ensure("VAULT_ENC_KEY", secrets.token_hex(16))            # 32 chars
+ensure("POOLER_TENANT_ID", str(uuid.uuid4()))
+ensure("S3_PROTOCOL_ACCESS_KEY_ID", secrets.token_hex(16))
+ensure("S3_PROTOCOL_ACCESS_KEY_SECRET", secrets.token_hex(32))
 
 # Stack wiring (idempotent: only set when missing/placeholder).
 put("POSTGRES_DB", current().get("POSTGRES_DB") or "parking")
 put("POSTGRES_HOST", "db")
 put("POSTGRES_PORT", current().get("POSTGRES_PORT") or "5432")
 put("API_GW_HTTP_PORT", current().get("API_GW_HTTP_PORT") or "8000")
-put("SUPABASE_PUBLIC_URL", f"http://localhost:{current().get('API_GW_HTTP_PORT', '8000')}")
-put(
-    "API_EXTERNAL_URL",
-    f"{current().get('SUPABASE_PUBLIC_URL')}/auth/v1",
-)
-put("SITE_URL", current().get("SUPABASE_PUBLIC_URL"))
+gateway_port = current()["API_GW_HTTP_PORT"].rpartition(":")[2]
+ensure_local("SUPABASE_PUBLIC_URL", f"http://localhost:{gateway_port}")
+ensure_local("API_EXTERNAL_URL", f"{current()['SUPABASE_PUBLIC_URL']}/auth/v1")
+ensure_local("SITE_URL", current()["SUPABASE_PUBLIC_URL"])
 put("PASSWORD_MIN_LENGTH", "6")
 put("DISABLE_SIGNUP", "true")
 put("ENABLE_EMAIL_AUTOCONFIRM", "true")
@@ -122,13 +146,10 @@ put("PGRST_DB_SCHEMAS", "public")
 put("PGRST_DB_EXTRA_SEARCH_PATH", "public")
 
 # API keys are HS256 JWTs signed with the current JWT_SECRET.
-JWT_SECRET = current()["JWT_SECRET"]
-put("ANON_KEY", jwt(JWT_SECRET, "anon"))
-put("SERVICE_ROLE_KEY", jwt(JWT_SECRET, "service_role"))
-put("JWT_KEYS", "")
-put("JWT_JWKS", "")
-put("SUPABASE_PUBLISHABLE_KEY", "")
-put("SUPABASE_SECRET_KEY", "")
+ensure_key("ANON_KEY", "anon")
+ensure_key("SERVICE_ROLE_KEY", "service_role")
+for optional in ("JWT_KEYS", "JWT_JWKS", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"):
+    put(optional, current().get(optional, ""))
 
 # Fill any optional key the stack expects but this .env predates, using the
 # example defaults (existing values are never overwritten).

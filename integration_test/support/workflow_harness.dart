@@ -138,8 +138,14 @@ class WorkflowHarness {
     }
   }
 
-  /// Settles first, so nothing is written after the directory goes away.
-  Future<void> stop() async {
+  /// The app is closed and opened again: only what is on disk is left.
+  Future<void> restart() async {
+    await _shutDown();
+    await _boot();
+  }
+
+  /// Settles first, so nothing is written after the boxes are closed.
+  Future<void> _shutDown() async {
     await settle();
     await _tester.pumpWidget(const SizedBox.shrink());
     await serviceLocator<SyncService>().dispose();
@@ -147,6 +153,10 @@ class WorkflowHarness {
     await serviceLocator.reset();
     await Hive.close();
     resetHiveVault();
+  }
+
+  Future<void> stop() async {
+    await _shutDown();
     await _connectivity.close();
     await _directory.delete(recursive: true);
     expect(server.unhandled, isEmpty, reason: 'requests the fake ignores');

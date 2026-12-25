@@ -919,6 +919,17 @@
   "recordsExportPdf": "Exportar PDF",
   "recordsCsvCopied": "CSV copiado al portapapeles",
   "recordsExportEmpty": "No hay registros para exportar",
+  "recordsExportPartial": "Se exportaron los {count} registros más recientes de {total}. Elige un rango de fechas más corto para exportarlos todos.",
+  "@recordsExportPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "recordsEntry": "Ingreso",
   "recordsExit": "Salida",
   "recordsDuration": "Duración",
@@ -970,6 +981,15 @@
   "shiftWithdraw": "Retirar efectivo",
   "shiftDeposit": "Ingresar efectivo",
   "shiftClose": "Cerrar turno",
+  "shiftPendingTitle": "Hay cobros sin enviar",
+  "shiftPendingBody": "{count, plural, =1{Falta enviar 1 cobro} other{Faltan enviar {count} cobros}}. Si cierras ahora, ese dinero no quedará en este turno y el arqueo no cuadrará. Espera a que se envíen o ciérralo igualmente.",
+  "@shiftPendingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shiftDifferenceConfirmTitle": "El arqueo no cuadra",
   "shiftDifferenceConfirmBody": "Diferencia de {amount} frente al efectivo esperado. ¿Cerrar el turno igualmente?",
   "@shiftDifferenceConfirmBody": {
@@ -998,7 +1018,7 @@
   "errorShiftAlreadyOpen": "Ya tienes un turno abierto",
   "errorNoOpenShift": "No hay un turno abierto",
   "errorShiftNotFound": "Turno no encontrado",
-  "errorLastAdmin": "No puedes dejar el sistema sin administradores",
+  "errorLastAdmin": "Es el último administrador activo de una sede o del sistema. Primero asigna otro administrador a esa sede y repite el cambio.",
   "errorCannotDeleteSelf": "No puedes eliminar tu propia cuenta",
   "errorPaymentNotFound": "Pago no encontrado",
   "errorPaymentAlreadyProcessed": "Este pago ya fue procesado",
@@ -1988,6 +2008,15 @@
   "tariffStart": "Inicio (HH:MM)",
   "tariffEnd": "Fin (HH:MM)",
   "tariffActiveLabel": "Tarifa activa",
+  "tariffNotUsed": "No se cobra: hay otra más antigua activa",
+  "tariffDuplicate": "Ya hay una tarifa activa de este tipo ({amount}) y se seguirá cobrando esa. Desactívala para que se use la nueva.",
+  "@tariffDuplicate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "tariffDeleteTooltip": "Eliminar tarifa",
   "tariffDeleteTitle": "¿Eliminar tarifa?",
   "tariffDeleteBody": "Se eliminará la tarifa {label}. Esta acción no se puede deshacer.",
@@ -3715,6 +3744,7 @@
       }
     }
   },
+  "devicesCameraDown": "En línea, pero la cámara no da imagen",
   "devicesFirmware": "Firmware: {version}",
   "@devicesFirmware": {
     "placeholders": {
@@ -4026,6 +4056,7 @@
   "errorLotRequired": "Selecciona un parqueadero para continuar",
   "errorInvalidRole": "El rol indicado no es válido",
   "errorLotAccessDenied": "No tienes acceso a este parqueadero",
+  "errorReservationExists": "Ya hay una reserva activa para esta placa",
   "errorReservationLimit": "Se alcanzó el límite de reservas. Intenta más tarde",
   "checkInOfflineHint": "Sin conexión: la entrada se guardará y se enviará al volver la red.",
   "checkOutOfflineHint": "Sin conexión: el cobro se guardará y se enviará al volver la red.",
@@ -4206,5 +4237,45 @@
   "checkoutAdminOnlyExempt": "Solo un administrador puede cerrar como exento.",
   "checkoutAdminOnlyNoPass": "Solo un administrador puede cerrar como exento o como mensualidad: no consta una vigente. Si el vehículo la tiene, se aplicará al registrar la salida.",
   "syncExitNeedsAdmin": "La salida no se registró y el vehículo sigue abierto: solo un administrador puede cerrarla como exenta, o como mensualidad sin una vigente. Pide a un administrador que la cierre en Salida y descarta este aviso. Si el cliente pagó, descártalo y regístrala de nuevo con el medio de pago que usó.",
-  "notifTypeExitBackdated": "Salida con hora anterior"
+  "notifTypeExitBackdated": "Salida con hora anterior",
+  "notifTypeExitFreeValidation": "Salida sin cobro",
+  "errorFiscalCustomerLost": "Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.",
+  "checkOutLostTitle": "Revisa el cobro de {plate}",
+  "@checkOutLostTitle": {"placeholders": {"plate": {"type": "String"}}},
+  "checkOutLostBody": "La estadía ya está cerrada, pero su recibo no llegó a este equipo.",
+  "checkOutLostAction": "Recuperar recibo",
+  "alreadyStoredChangesLost": "Lo que cambiaste después no se guardó.",
+  "checkInStoredTitle": "{plate} ya había quedado registrado",
+  "@checkInStoredTitle": {"placeholders": {"plate": {"type": "String"}}},
+  "checkInStoredEntry": "El primer intento sí se guardó. Entrada: {time}",
+  "@checkInStoredEntry": {"placeholders": {"time": {"type": "String"}}},
+  "checkInStoredSpot": "Puesto: {spot}",
+  "@checkInStoredSpot": {"placeholders": {"spot": {"type": "String"}}},
+  "checkInStoredKeys": "Deja las llaves: {answer}",
+  "@checkInStoredKeys": {"placeholders": {"answer": {"type": "String"}}},
+  "checkInStoredPhotos": "Fotos guardadas: {count}",
+  "@checkInStoredPhotos": {"placeholders": {"count": {"type": "String"}}},
+  "checkInStoredOpen": "Ver el tiquete",
+  "passPaymentStoredTitle": "El pago ya había quedado registrado",
+  "passPaymentStoredBody": "El primer intento sí se guardó: {amount}, {method}.",
+  "@passPaymentStoredBody": {"placeholders": {"amount": {"type": "String"}, "method": {"type": "String"}}},
+  "passReceiptTitle": "Recibo de mensualidad",
+  "passReceiptView": "Ver recibo",
+  "passReceiptViewOf": "Ver el recibo de pago de {plate}",
+  "@passReceiptViewOf": {"placeholders": {"plate": {"type": "String"}}},
+  "passReceiptPlate": "Placa",
+  "passReceiptHolder": "Titular",
+  "passReceiptPeriod": "Periodo",
+  "passReceiptCharge": "Fecha del cobro",
+  "passReceiptPaidAt": "Fecha de pago",
+  "passReceiptNumber": "Pago No.",
+  "passReceiptRegisteredBy": "Registrado por",
+  "passReceiptVoided": "PAGO ANULADO: este recibo no prueba un pago",
+  "errorPassNotPaid": "Esta mensualidad no tiene un pago registrado",
+  "errorPassReceiptUnavailable": "El servidor aún no permite reimprimir este recibo. Pide que lo actualicen.",
+  "passFilters": "Filtros",
+  "passFiltersCount": "Filtros ({count})",
+  "@passFiltersCount": {"placeholders": {"count": {"type": "int"}}},
+  "passFiltersActive": "{count, plural, =0{Filtros} one{Filtros, 1 activo} other{Filtros, {count} activos}}",
+  "@passFiltersActive": {"placeholders": {"count": {"type": "int"}}}
 }

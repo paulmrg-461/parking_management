@@ -2819,6 +2819,12 @@ abstract class AppLocalizations {
   /// **'No hay registros para exportar'**
   String get recordsExportEmpty;
 
+  /// No description provided for @recordsExportPartial.
+  ///
+  /// In es, this message translates to:
+  /// **'Se exportaron los {count} registros más recientes de {total}. Elige un rango de fechas más corto para exportarlos todos.'**
+  String recordsExportPartial(int count, int total);
+
   /// No description provided for @recordsEntry.
   ///
   /// In es, this message translates to:
@@ -3083,6 +3089,18 @@ abstract class AppLocalizations {
   /// **'Cerrar turno'**
   String get shiftClose;
 
+  /// No description provided for @shiftPendingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Hay cobros sin enviar'**
+  String get shiftPendingTitle;
+
+  /// No description provided for @shiftPendingBody.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{Falta enviar 1 cobro} other{Faltan enviar {count} cobros}}. Si cierras ahora, ese dinero no quedará en este turno y el arqueo no cuadrará. Espera a que se envíen o ciérralo igualmente.'**
+  String shiftPendingBody(int count);
+
   /// No description provided for @shiftDifferenceConfirmTitle.
   ///
   /// In es, this message translates to:
@@ -3170,7 +3188,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorLastAdmin.
   ///
   /// In es, this message translates to:
-  /// **'No puedes dejar el sistema sin administradores'**
+  /// **'Es el último administrador activo de una sede o del sistema. Primero asigna otro administrador a esa sede y repite el cambio.'**
   String get errorLastAdmin;
 
   /// No description provided for @errorCannotDeleteSelf.
@@ -5842,6 +5860,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tarifa activa'**
   String get tariffActiveLabel;
+
+  /// No description provided for @tariffNotUsed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se cobra: hay otra más antigua activa'**
+  String get tariffNotUsed;
+
+  /// No description provided for @tariffDuplicate.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay una tarifa activa de este tipo ({amount}) y se seguirá cobrando esa. Desactívala para que se use la nueva.'**
+  String tariffDuplicate(String amount);
 
   /// No description provided for @tariffDeleteTooltip.
   ///
@@ -10907,6 +10937,12 @@ abstract class AppLocalizations {
   /// **'Último contacto: {when}'**
   String devicesLastSeen(String when);
 
+  /// No description provided for @devicesCameraDown.
+  ///
+  /// In es, this message translates to:
+  /// **'En línea, pero la cámara no da imagen'**
+  String get devicesCameraDown;
+
   /// No description provided for @devicesFirmware.
   ///
   /// In es, this message translates to:
@@ -12083,6 +12119,12 @@ abstract class AppLocalizations {
   /// **'No tienes acceso a este parqueadero'**
   String get errorLotAccessDenied;
 
+  /// No description provided for @errorReservationExists.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay una reserva activa para esta placa'**
+  String get errorReservationExists;
+
   /// No description provided for @errorReservationLimit.
   ///
   /// In es, this message translates to:
@@ -12598,6 +12640,186 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Salida con hora anterior'**
   String get notifTypeExitBackdated;
+
+  /// No description provided for @notifTypeExitFreeValidation.
+  ///
+  /// In es, this message translates to:
+  /// **'Salida sin cobro'**
+  String get notifTypeExitFreeValidation;
+
+  /// No description provided for @errorFiscalCustomerLost.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.'**
+  String get errorFiscalCustomerLost;
+
+  /// No description provided for @checkOutLostTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa el cobro de {plate}'**
+  String checkOutLostTitle(String plate);
+
+  /// No description provided for @checkOutLostBody.
+  ///
+  /// In es, this message translates to:
+  /// **'La estadía ya está cerrada, pero su recibo no llegó a este equipo.'**
+  String get checkOutLostBody;
+
+  /// No description provided for @checkOutLostAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Recuperar recibo'**
+  String get checkOutLostAction;
+
+  /// No description provided for @alreadyStoredChangesLost.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo que cambiaste después no se guardó.'**
+  String get alreadyStoredChangesLost;
+
+  /// No description provided for @checkInStoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'{plate} ya había quedado registrado'**
+  String checkInStoredTitle(String plate);
+
+  /// No description provided for @checkInStoredEntry.
+  ///
+  /// In es, this message translates to:
+  /// **'El primer intento sí se guardó. Entrada: {time}'**
+  String checkInStoredEntry(String time);
+
+  /// No description provided for @checkInStoredSpot.
+  ///
+  /// In es, this message translates to:
+  /// **'Puesto: {spot}'**
+  String checkInStoredSpot(String spot);
+
+  /// No description provided for @checkInStoredKeys.
+  ///
+  /// In es, this message translates to:
+  /// **'Deja las llaves: {answer}'**
+  String checkInStoredKeys(String answer);
+
+  /// No description provided for @checkInStoredPhotos.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos guardadas: {count}'**
+  String checkInStoredPhotos(String count);
+
+  /// No description provided for @checkInStoredOpen.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver el tiquete'**
+  String get checkInStoredOpen;
+
+  /// No description provided for @passPaymentStoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El pago ya había quedado registrado'**
+  String get passPaymentStoredTitle;
+
+  /// No description provided for @passPaymentStoredBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El primer intento sí se guardó: {amount}, {method}.'**
+  String passPaymentStoredBody(String amount, String method);
+
+  /// No description provided for @passReceiptTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Recibo de mensualidad'**
+  String get passReceiptTitle;
+
+  /// No description provided for @passReceiptView.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver recibo'**
+  String get passReceiptView;
+
+  /// No description provided for @passReceiptViewOf.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver el recibo de pago de {plate}'**
+  String passReceiptViewOf(String plate);
+
+  /// No description provided for @passReceiptPlate.
+  ///
+  /// In es, this message translates to:
+  /// **'Placa'**
+  String get passReceiptPlate;
+
+  /// No description provided for @passReceiptHolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Titular'**
+  String get passReceiptHolder;
+
+  /// No description provided for @passReceiptPeriod.
+  ///
+  /// In es, this message translates to:
+  /// **'Periodo'**
+  String get passReceiptPeriod;
+
+  /// No description provided for @passReceiptCharge.
+  ///
+  /// In es, this message translates to:
+  /// **'Fecha del cobro'**
+  String get passReceiptCharge;
+
+  /// No description provided for @passReceiptPaidAt.
+  ///
+  /// In es, this message translates to:
+  /// **'Fecha de pago'**
+  String get passReceiptPaidAt;
+
+  /// No description provided for @passReceiptNumber.
+  ///
+  /// In es, this message translates to:
+  /// **'Pago No.'**
+  String get passReceiptNumber;
+
+  /// No description provided for @passReceiptRegisteredBy.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrado por'**
+  String get passReceiptRegisteredBy;
+
+  /// No description provided for @passReceiptVoided.
+  ///
+  /// In es, this message translates to:
+  /// **'PAGO ANULADO: este recibo no prueba un pago'**
+  String get passReceiptVoided;
+
+  /// No description provided for @errorPassNotPaid.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta mensualidad no tiene un pago registrado'**
+  String get errorPassNotPaid;
+
+  /// No description provided for @errorPassReceiptUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El servidor aún no permite reimprimir este recibo. Pide que lo actualicen.'**
+  String get errorPassReceiptUnavailable;
+
+  /// No description provided for @passFilters.
+  ///
+  /// In es, this message translates to:
+  /// **'Filtros'**
+  String get passFilters;
+
+  /// No description provided for @passFiltersCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Filtros ({count})'**
+  String passFiltersCount(int count);
+
+  /// No description provided for @passFiltersActive.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =0{Filtros} one{Filtros, 1 activo} other{Filtros, {count} activos}}'**
+  String passFiltersActive(int count);
 }
 
 class _AppLocalizationsDelegate

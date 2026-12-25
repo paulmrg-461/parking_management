@@ -14,7 +14,8 @@ String? routeForNotification(AppNotification notification) {
     'check_in' || 'check_out' || 'overstay' || 'online_payment' => historyRoute,
     'online_payment_review' => historyRoute,
     // One exit opens its vehicle; a group, the records of the lot.
-    'exit_backdated' => historyRoute ?? '/records',
+    'exit_backdated' ||
+    'exit_free_validation' => historyRoute ?? '/records',
     'public_reservation' ||
     'waitlist_joined' ||
     'waitlist_offer' => '/reservations',

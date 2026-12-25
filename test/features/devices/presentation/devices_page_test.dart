@@ -5,6 +5,7 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/widgets/empty_state.dart';
 import 'package:parking_management/core/widgets/error_state.dart';
 import 'package:parking_management/features/devices/application/devices_cubit.dart';
+import 'package:parking_management/features/devices/domain/entities/lot_device.dart';
 import 'package:parking_management/features/devices/presentation/devices_page.dart';
 
 import '../../../helpers/fake_device_repository.dart';
@@ -115,5 +116,26 @@ void main() {
 
     expect(repository.updateCalls, 1);
     expect(find.text('Cámara norte'), findsOneWidget);
+  });
+
+  testWidgets('a connected device without image says so', (tester) async {
+    await _pump(
+      tester,
+      FakeDeviceRepository(
+        devices: [
+          sampleDevice(lastStatus: const {'camera': 'down'}),
+          sampleDevice(id: 2, lastStatus: const {'camera': 'up'}),
+          sampleDevice(
+            id: 3,
+            status: DeviceStatus.offline,
+            lastStatus: const {'camera': 'down'},
+          ),
+        ],
+      ),
+    );
+    expect(find.byKey(const Key('device_camera_down_1')), findsOneWidget);
+    expect(find.text('En línea, pero la cámara no da imagen'), findsOneWidget);
+    expect(find.byKey(const Key('device_camera_down_2')), findsNothing);
+    expect(find.byKey(const Key('device_camera_down_3')), findsNothing);
   });
 }

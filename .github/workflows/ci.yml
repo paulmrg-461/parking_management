@@ -29,6 +29,10 @@ jobs:
       - run: flutter test --coverage
       # Ratchet: keeps global/layer coverage from regressing (tool/check_coverage.dart).
       - run: dart run tool/check_coverage.dart
+      # IndexedDB behaves unlike the files of the other platforms; the VM run
+      # above skips these.
+      - name: Browser storage tests
+        run: flutter test --platform chrome test/core/storage/hive_web_test.dart
       # Guards F-WEB: no dart:io / mobile-only plugin may leak into the web
       # build (platform adapters are picked via conditional imports).
       - name: Build web (release)
@@ -84,6 +88,8 @@ jobs:
         run: |
           docker compose config -q
           test -n "$(ls supabase/migrations/*.sql)"
+      - name: Test the host scripts
+        run: sh supabase/tests/ops_scripts.sh
 
   supabase-sql:
     # Real Postgres + migrations + RPC/RLS regression tests. This is the guard
@@ -117,6 +123,8 @@ jobs:
       # Accounts created by a real GoTrue (own throwaway containers).
       - name: Account bootstrap
         run: sh supabase/tests/bootstrap_admin.sh
+      - name: Migration runner (own throwaway container)
+        run: sh supabase/tests/migrate_runner.sh
 
   # Real stack: compose up, admin login, API e2e (curl) and the Flutter client
   # e2e (pure-Dart Supabase client) against the same server the app talks to.
@@ -164,10 +172,20 @@ jobs:
           [ "$code" = 0 ] || { echo "migrations failed ($code)" >&2; exit 1; }
           sh supabase/create-operator.sh admin 123456 admin
 
-      - name: Backup + restore drill
+      # sudo: the photos belong to root, as in production.
+      - name: Backup, restore drill and a real restore
         run: |
-          sh supabase/backup.sh
-          sh supabase/restore-drill.sh
+          sh supabase/tests/photo_check.sh keep
+          sudo sh supabase/restore-drill.sh
+          # What a newer migration leaves: a restore must remove it.
+          docker compose exec -T db psql -U postgres -d parking -v ON_ERROR_STOP=1 \
+            -c 'create table public.newer (id int references public.users(id))'
+          latest=$(sudo find backups -maxdepth 1 -name '2*' | sort | tail -1)
+          sudo env RESTORE_CONFIRM=yes sh supabase/restore.sh "$latest"
+          sh supabase/tests/photo_check.sh kept
+          gone=$(docker compose exec -T db psql -U postgres -d parking -tAc \
+            "select to_regclass('public.newer') is null and count(*) > 0 from public.users")
+          [ "$gone" = t ]
 
       - name: API e2e (curl)
         run: sh supabase/tests/e2e.sh

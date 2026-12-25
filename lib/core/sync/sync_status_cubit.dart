@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 
 import 'conflict/conflict_resolution.dart';
+import 'pending_mutation.dart';
 import 'sync_outbox.dart';
 import '../state/resilient_cubit.dart';
 
@@ -16,11 +17,15 @@ typedef ConflictResolver = Future<void> Function(
 class SyncStatus extends Equatable {
   const SyncStatus({
     this.pendingCount = 0,
+    this.pendingCharges = 0,
     this.deadLetters = const [],
     this.conflicts = const [],
   });
 
   final int pendingCount;
+
+  /// The check-outs among them: money that no shift has yet.
+  final int pendingCharges;
   final List<OutboxEntry> deadLetters;
 
   /// Entries parked for the operator after a version conflict.
@@ -32,7 +37,7 @@ class SyncStatus extends Equatable {
   int get total => pendingCount + deadLetters.length + conflicts.length;
 
   @override
-  List<Object?> get props => [pendingCount, deadLetters, conflicts];
+  List<Object?> get props => [pendingCount, pendingCharges, deadLetters, conflicts];
 }
 
 /// Exposes the outbox size (pending + dead letters) for the `SyncBadge`
@@ -65,6 +70,9 @@ class SyncStatusCubit extends ResilientCubit<SyncStatus> {
       emit(
         SyncStatus(
           pendingCount: queue.pending.length,
+          pendingCharges: queue.pending
+              .where((e) => e.value.entityType == MutationEntity.checkOut)
+              .length,
           deadLetters: queue.deadLetters,
           conflicts: queue.conflicts,
         ),

@@ -12,14 +12,14 @@ back after data loss or a bad deploy.
 
 ## 1. Monthly drill (safe, no downtime)
 
-Restores the newest backup into a scratch database, compares schema, RPCs, RLS
+Restores a backup into a scratch database the same way as the real restore, compares schema, RPCs, RLS
 policies, grants and row counts against the live database, checks the storage
 archive, then drops the scratch database.
 
 ```bash
 cd /opt/parking
 sh supabase/restore-drill.sh                # takes a fresh backup first
-sh supabase/restore-drill.sh backups/<stamp> # or an existing one
+sh supabase/restore-drill.sh backups/<stamp> # or an existing one (differences are printed, not failed)
 ```
 
 Expected output ends with `restore drill OK: … is restorable`. Record the date
@@ -34,6 +34,8 @@ What it verifies:
 | Core RPCs exist | `check_in`, `check_out`, `dashboard_today`, `report_revenue`, `list_audit_log`, `current_lot_id`. |
 | RLS policy count matches | Data isolation survived the dump. |
 | `authenticated` table grants | The app can read its tables after the restore. |
+| Owners of tables and functions | GoTrue and Storage can migrate; no function runs as superuser. |
+| An operator calls two RPCs | Roles, grants and RLS work together. |
 | Row counts per table | Data is complete (users, lots, categories, sessions, shifts, …). |
 | Storage archive entries | Photos/branding objects are present. |
 
@@ -45,29 +47,43 @@ What it verifies:
 ```bash
 cd /opt/parking
 
-# 1. Freeze writes: stop API/auth (keeps the DB up for the restore)
-docker compose stop auth rest realtime storage functions supavisor
-
-# 2. Restore (guarded by an explicit confirmation)
+# To go back to an older version, check out that version first: see
+# runbook-deploy.md, section 5.
 RESTORE_CONFIRM=yes sh supabase/restore.sh backups/<stamp>
-
-# 3. Bring everything back
-docker compose up -d
 docker compose ps                    # wait for healthy
 docker compose logs --tail=20 supabase-migrate
 ```
 
-`restore.sh` terminates sessions, `pg_restore --clean --if-exists --no-owner`
-as **`supabase_admin`** (the role that owns the app objects and granted the
-original ACLs — restoring as `postgres` loses every grant), replaces
-`supabase/volumes/storage`, and restarts the stack.
+`restore.sh` checks the checksums, stops the gateway and everything that writes, and restores into
+a **new** database as `supabase_admin` with the original owners. Only when that
+worked it swaps the names. If anything fails before, the current database is
+untouched and the services start again. The replaced data stays as
+`parking_before_<stamp>` and `supabase/volumes/storage.before_<stamp>` until you
+delete it, so the disk needs room for both.
+
+At the end `supabase-migrate` applies the migrations of the checkout that the
+backup does not have (the script prints how many). The script waits for them, uploads
+and deletes a small photo through the API, and only then says `restore complete`.
+
+Two things a restore must repair, and the script does:
+
+- **Addresses.** The containers come back with other addresses. A gateway that keeps
+  running may send photos to the old address of Storage for minutes (503, and 502
+  for the cameras). If you ever recreate containers by hand and see that:
+  `docker compose restart api-gw`.
+- **Types of the photos.** Storage keeps the type and cache header of each file in
+  extended attributes, which the archive does not have. The script writes them again
+  from the database. Without them every old photo and video is served as
+  `application/octet-stream` and without its cache time.
+
+Rehearsed on 2026-12-24: 32 s for 150,000 sessions, almost without photos, migrations
+and upload check included.
 
 ### Verification checklist
 
 ```bash
 sh supabase/healthcheck.sh          # services, endpoints, backlog, no failures
 sh supabase/diagnostics.sh          # counts and stuck work
-sh supabase/tests/e2e.sh            # login → check-in → check-out → report
 ```
 
 In the app: log in, check the dashboard occupancy, open `/reports`, `/audit`
@@ -77,9 +93,8 @@ the system is back.
 ### On a new host
 
 1. Install Docker and clone the repository at the same version.
-2. Recreate `.env` with `generate-env.sh`. **Keep the same `JWT_SECRET`,
-   `ANON_KEY` and `SERVICE_ROLE_KEY`** if restored clients (offline outbox) must
-   keep working; rotating them forces every device to log in again.
+2. Copy the saved `.env` back. Without it, `generate-env.sh` makes new keys: every
+   device must log in again and the apps need a build with the new `ANON_KEY`.
 3. `docker compose up -d`, then restore the DB + storage as above.
 4. Recreate host cron jobs (`notifications-cron.sh`, `evidence-archive.sh`,
    `backup.sh`, `healthcheck.sh`).
@@ -87,13 +102,15 @@ the system is back.
 
 ## 3. If the restore fails
 
-- Keep the failed dump: `pg_restore` logs to `/tmp/parking-restore-drill.log`
-  for the drill; for the real restore run it with the same `-v` output captured.
-- Restore the pre-restore backup you took in step 0 to return to the previous
-  state, then restore `supabase/volumes/storage` the same way.
-- If `pg_restore` reports only ACL warnings (grantor/ownership), the data is
-  usually intact: verify with the drill and the checklist, and re-run the
-  migrations' grants by restoring as `supabase_admin`.
+- `RESTORE FAILED`: nothing changed. Read the `pg_restore` line above it, free disk
+  space or try another backup.
+- `RESTORE INCOMPLETE`: the data is restored, but the photos are not, a migration
+  failed or uploads do not work. The message says which. Follow it.
+- To undo a restore that worked, stop the services and swap the names back
+  (`alter database … rename to …` as `supabase_admin`, from the `postgres`
+  database), and move `storage.before_<stamp>` back.
+- Backups made before 2026-12-24 are fine, photos included. The old `restore.sh` is not: over a
+  database with newer migrations it left a mix of both. Always use the new one.
 - Escalate with: `diagnostics.sh` output, `docker compose logs db`, the
   `manifest.txt` of both backups, and the failing `pg_restore` lines.
 

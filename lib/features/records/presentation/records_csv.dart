@@ -1,16 +1,10 @@
 import '../../../core/money/money.dart';
+import '../../../core/utils/csv.dart';
 import '../domain/entities/session_record.dart';
 
 /// Machine-readable CSV of the records log (RFC 4180 quoting). Amounts are
 /// exported in major units (`5000` COP, `50.50` USD) for spreadsheets.
 String recordsCsv(List<SessionRecord> records) {
-  String cell(Object? value) {
-    final text = (value ?? '').toString();
-    return text.contains(RegExp('[",\n]'))
-        ? '"${text.replaceAll('"', '""')}"'
-        : text;
-  }
-
   String stamp(DateTime? value) => value == null
       ? ''
       : '${value.toLocal().year.toString().padLeft(4, '0')}-'
@@ -42,5 +36,5 @@ String recordsCsv(List<SessionRecord> records) {
         record.ticketNumber ?? '',
       ],
   ];
-  return rows.map((row) => row.map(cell).join(',')).join('\n');
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }

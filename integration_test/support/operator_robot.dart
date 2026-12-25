@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/app/shell/app_shell.dart';
 import 'package:parking_management/app/shell/app_sidebar.dart';
 import 'package:parking_management/core/l10n/l10n.dart';
+import 'package:parking_management/core/receipt/payment_method.dart';
 import 'package:parking_management/core/widgets/plate_input_field.dart';
 import 'package:parking_management/core/widgets/sync_badge.dart';
 
@@ -110,6 +112,13 @@ class OperatorRobot {
     await see(ValueKey('sidebar_item_/check-in'));
   }
 
+  Future<void> signOut() async {
+    await tap(find.byTooltip(l10n.actionLogout));
+    await see(l10n.loginSubmit);
+    // Faster than any person: the page that is leaving still has the shell.
+    await seeNo(find.byType(AppShell));
+  }
+
   Future<void> goTo(String path) async {
     final item = find.byKey(ValueKey('sidebar_item_$path'));
     if (item.evaluate().isEmpty) {
@@ -206,9 +215,12 @@ class OperatorRobot {
     ),
   );
 
-  Future<void> payPendingPass() async {
+  Future<void> payPendingPass([
+    PaymentMethod method = PaymentMethod.cash,
+  ]) async {
     await press(l10n.monthlyPassCharge);
     await see(l10n.paymentMethodTitle);
+    await tap(find.widgetWithText(ListTile, method.label(l10n)));
     await press(l10n.actionConfirm);
   }
 }

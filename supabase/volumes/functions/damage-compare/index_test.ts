@@ -1,7 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@^1'
 import { AiError } from '../_shared/ai/errors.ts'
 import { loadConfig } from '../_shared/ai/config.ts'
-import { createHandler, createVision, normalise, SYSTEM_PROMPT, type DamageDeps } from './index.ts'
+import { createHandler, createVision, normalise, SYSTEM_PROMPT, toBase64, type DamageDeps } from './index.ts'
 
 function deps(options: {
   key?: string
@@ -257,4 +257,11 @@ Deno.test('damage records the tokens spent when a later step fails', async () =>
     input_tokens: 100,
     output_tokens: 20,
   }])
+})
+
+Deno.test('a photo of a normal size is encoded', () => {
+  const photo = new Uint8Array(400_001).map((_, index) => index % 251)
+  const decoded = Uint8Array.from(atob(toBase64(photo)), (c) => c.charCodeAt(0))
+  assertEquals(decoded, photo)
+  assertEquals(toBase64(new Uint8Array()), '')
 })

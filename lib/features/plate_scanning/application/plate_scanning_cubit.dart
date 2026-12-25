@@ -72,6 +72,16 @@ class PlateScanningCubit extends ResilientCubit<PlateScanningState> {
   /// device camera), so the UI can show progress.
   void startCapture() => emit(const PlateScanningCapturing());
 
+  /// The device camera did not open (no permission, or busy).
+  void captureFailed() => emit(
+    PlateScanningFailure.of(
+      const ValidationFailure(
+        'The camera could not start',
+        ClientFailureCodes.cameraUnavailable,
+      ),
+    ),
+  );
+
   /// Scans [image] for a plate and emits the resulting candidate, or falls
   /// back to manual entry when OCR finds no plate-like text.
   Future<void> scan(XFile image) async {

@@ -74,6 +74,7 @@ class FakeParkingBackend {
   final List<Map<String, dynamic>> shifts = [];
   final List<Map<String, dynamic>> passes = [];
   final List<Map<String, dynamic>> passPayments = [];
+  final List<Map<String, dynamic>> notifications = [];
 
   DateTime get _now => _clock().toUtc();
 
@@ -98,6 +99,19 @@ class FakeParkingBackend {
     });
     return session['id'] as int;
   }
+
+  /// A grouped notice, the longest kind there is.
+  void seedNotice() => notifications.add({
+    'id': notifications.length + 1,
+    'type': 'exit_free_validation',
+    'title': 'Salidas sin cobro por validación',
+    'body':
+        'ana registró 2 salidas sin cobro con validaciones que aplicó: '
+        r'ABC123 (Restaurante La Esquina, $12.000), XYZ789 (Café, $6.000).',
+    'data': {'plate': 'ABC123'},
+    'created_at': _iso(_now),
+    'read_at': null,
+  });
 
   /// A monthly pass whose current period still has to be paid.
   void seedUnpaidPass(String plate, {required int amount}) {
@@ -141,6 +155,22 @@ class FakeParkingBackend {
       );
     }
     return body;
+  }
+
+  /// `stored_write_result` (0194): what [caller]'s own key stored, while it is
+  /// still an open stay or a paid charge.
+  Object? storedResult(String key, Staff caller) {
+    final stored = _idempotency[key];
+    if (stored == null || stored.userId != caller.id) {
+      return null;
+    }
+    final body = stored.body! as Map<String, dynamic>;
+    final current = switch (stored.rpc) {
+      'check_in' => openSessions.any((row) => row['id'] == body['id']),
+      'register_pass_payment' => caller.isAdmin,
+      _ => false,
+    };
+    return current ? body : null;
   }
 
   Object? _replay(
@@ -453,8 +483,42 @@ class FakeParkingBackend {
     if (method == 'cash') {
       _addPassCash(payment['amount'] as int, caller);
     }
-    payment.addAll({'status': 'paid', 'payment_method': method});
-    return {...payment, 'paid_at': _iso(_now)};
+    payment.addAll({
+      'status': 'paid',
+      'payment_method': method,
+      'paid_at': _iso(_now),
+      'paid_by': caller.username,
+    });
+    return {...payment};
+  }
+
+  /// `pass_payment_receipt` (0200), in the zone of the lot (Bogota, UTC-5).
+  Map<String, dynamic>? passReceipt(int passId, Staff caller) {
+    _requireAdmin(caller);
+    final payment = passPayments
+        .where((row) => row['monthly_pass_id'] == passId)
+        .firstOrNull;
+    if (payment == null) {
+      throw const RuleViolation('PaymentNotFoundError');
+    }
+    if (payment['status'] != 'paid') {
+      return null;
+    }
+    final paidAt = _parse(payment['paid_at'])!;
+    return {
+      'payment_id': payment['id'],
+      'plate': payment['plate'],
+      'amount': payment['amount'],
+      'payment_method': payment['payment_method'],
+      'paid_at_local': _iso(
+        paidAt.subtract(const Duration(hours: 5)),
+      ).substring(0, 19),
+      'due_date': payment['due_date'],
+      'period_start': payment['start_date'],
+      'period_end': payment['end_date'],
+      'registered_by': payment['paid_by'],
+      'voided': false,
+    };
   }
 
   void _addPassCash(int amount, Staff caller) {

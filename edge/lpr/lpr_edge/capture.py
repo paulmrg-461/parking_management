@@ -128,12 +128,14 @@ class ReconnectingSource:
         self._last_frame: float | None = None
         self._connected_at: float | None = None
         self._attempt = 0
+        self._got_frame = False
         self._next_connect = 0.0
         self.reconnects = 0
 
     @property
     def connected(self) -> bool:
-        return self._source is not None
+        """Frames arrive: an open stream without images is a dead camera."""
+        return self._source is not None and self._got_frame
 
     def read(self) -> Frame | None:
         now = self._clock()
@@ -147,6 +149,7 @@ class ReconnectingSource:
                 self._source = self._factory()
                 self._connected_at = now
                 self._last_frame = now
+                self._got_frame = False
                 self.reconnects += 1
             except Exception as error:
                 log.warning("camera connect failed: %s", error)
@@ -156,6 +159,7 @@ class ReconnectingSource:
         if frame is None or frame.image is None:
             return None
         self._last_frame = now
+        self._got_frame = True
         if self._connected_at is not None and now - self._connected_at >= 30:
             self._attempt = 0
         return frame

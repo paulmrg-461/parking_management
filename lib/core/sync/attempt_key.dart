@@ -49,16 +49,40 @@ class AttemptKeys {
   /// How long a retry is still the same attempt; null when it always is.
   final Duration? maxAge;
 
-  final _held = <String, ({String key, DateTime since})>{};
+  final _held = <String, ({String key, DateTime since, String? about})>{};
 
-  /// Call it BEFORE the first request, never from a `catch`.
-  String keyFor(String attempt) {
-    final now = _clock();
+  /// Call it BEFORE the first request, never from a `catch`. [about] is what
+  /// the attempt writes on (a plate, a payment), whatever its other data.
+  String keyFor(String attempt, {String? about}) {
+    _dropExpired();
+    return _held
+        .putIfAbsent(
+          attempt,
+          () => (key: _newKey(), since: _clock(), about: about),
+        )
+        .key;
+  }
+
+  /// Keys of the attempts [about] the same thing without a known outcome,
+  /// latest first: one of them may be what the server already has.
+  List<String> keysAbout(String about) {
+    _dropExpired();
+    return [
+      for (final held in _held.values)
+        if (held.about == about) held.key,
+    ].reversed.toList();
+  }
+
+  /// What the attempts [about] it wrote is known.
+  void releaseAbout(String about) =>
+      _held.removeWhere((_, held) => held.about == about);
+
+  void _dropExpired() {
     final limit = maxAge;
     if (limit != null) {
+      final now = _clock();
       _held.removeWhere((_, held) => now.difference(held.since) > limit);
     }
-    return _held.putIfAbsent(attempt, () => (key: _newKey(), since: now)).key;
   }
 
   /// The outcome of [attempt] is known: the same data is a new attempt.

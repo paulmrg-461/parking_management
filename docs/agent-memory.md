@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0193` (applied by
+- Schema owner: `supabase/migrations/0001..0204` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -23,10 +23,19 @@ Last updated: 2026-12-24.
   `0186` invoice requests, `0187` uninvoiced pass payments,
   `0188`-`0190` direct writes, vehicle registration and renewals per lot,
   `0191` withdrawal limit, `0192` free exits need an admin,
-  `0193` back-dated exit notice.
-- Flutter: ~2964 tests green, 2 skipped (`test/integration` needs live env);
+  `0193` back-dated exit notice, `0194` free exits by validation and
+  `stored_write_result`, `0195` account access guards,
+  `0196` reservation and waitlist races, `0197` report totals and
+  `pricing_delta`, `0198` device alerts, `0200` receipt of a pass payment,
+  `0201` push queue and error report limits, `0202` last admin of a lot and
+  waitlist turn at check-in, `0203` barrier and LPR guards (one opening per
+  event, none for late data), `0204` device log limit and firmware manifest.
+  There is no `0199`.
+- `supabase/.gitignore` hides every function file it does not name: a new module
+  needs its own line. `_shared/imports_test.ts` fails in CI when one is missing.
+- Flutter: ~3080 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
-  Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
+  Deno: `public-evidence` 6, `device-gateway` 59 green; `pytest` edge/lpr green.
 - Web release build has been green with:
   `flutter build web --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`.
 - OpenSpec: all software specs archived; only hardware changes active. Backlog
@@ -74,11 +83,40 @@ Last updated: 2026-12-24.
 - `search_vehicles` repeats the scope of `vehicle_in_current_lot`; change both
   together (parity test in `vehicle_scope_test.sql`).
 - A rule added to an RPC that old apps call raises a message they already
-  translate and names the exact rule in the `hint` (`0191`, `0192`);
+  translate and names the exact rule in the `hint` (`0191`, `0192`,
+  `0196`);
   `_byHint` in `supabase_error_mapper.dart` reads it.
 - `check_out`: `exempt`, and `monthly_pass` without a valid pass, need an admin
   of the lot. Check after `claim_idempotent` and the settlement, never before.
-- `exit_backdated` notices grow in place (`created_at` moves forward): the
+- `held_charges` (encrypted, per user and lot, 24 h: under the 48 h purge of
+  `idempotency_keys`) keeps charges without an answer. Resend one only after the
+  server says the stay is closed, never through the outbox; it holds no buyer
+  data or photos, and a storage failure never stops a charge.
+- "Already inside" / "already processed" may be this device's own lost write: ask
+  `stored_write_result` with the held keys, never resend the first request.
+- A pass has one charge, and a manual renewal moves the dates of that pass: never
+  print its current dates as the period of an old payment
+  (`pass_payment_receipt`). Its `paid_at_local` is a wall clock: do not convert it.
+- Pass receipts share their rows on screen, PDF and thermal paper:
+  `core/receipt/pass_receipt_lines.dart`.
+- Large text is audited on the real app (`integration_test/support/
+  large_text_tests.dart`); the font of `flutter test` is too wide for it.
+- Lock order of a parking group: advisory `group:<lot>:<group>`, then
+  `reservation_waitlist` rows, then `category_reservations` rows (`check_in`,
+  `waitlist_expire_group`). Jobs isolate the error of each lot or group. The
+  check-in trigger on turns (`0202`) runs after the holds: it must never wait for
+  a turn (`skip locked`), the job finishes what it skips.
+- Push: `take_push_batch` (`0201`) decides what is sent. `device_tokens` and
+  `web_push_subscriptions.created_at` mean "since it belongs to this user".
+- Access, role or lot of a user change only through `admin_update_user` or
+  `set_lot_member` (last-admin rule under a lock), never with plain writes.
+- `anon` reads no row of `parking_settings` (its policy depends on
+  `parking_lots`). Restrict the columns before repairing that policy.
+- PDF builders return a flat `List<pw.Widget>` for `MultiPage`; a `Column`
+  around a table or a list cannot break a page and never ends.
+- CSV cells go through `core/utils/csv.dart` (formula guard).
+- `exit_backdated` and `exit_free_validation` notices grow in place
+  (`created_at` moves forward): the
   notifications cubit compares dates, never only ids.
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.
@@ -111,6 +149,8 @@ sh supabase/tests/e2e.sh          # needs stack at SUPABASE_URL
 flutter test -d linux integration_test/app_flow_test.dart
 ```
 
+- Scripts: `sh supabase/tests/ops_scripts.sh` (backup, restore, healthcheck, preflight,
+  generate-env; no Docker) and `sh supabase/tests/migrate_runner.sh`.
 - SQL suite runs against a scratch DB inside a disposable Postgres container;
   never `docker compose down` on the dev stack for tests.
 - Compose container names honor `CONTAINER_PREFIX` (default `supabase`), ports
@@ -121,6 +161,24 @@ flutter test -d linux integration_test/app_flow_test.dart
 
 ## Known gotchas
 
+- Deploys follow `docs/runbook-deploy.md` (rehearsed `0167` → `0198`). In the
+  `supabase/postgres` image every `drop trigger` / `create policy` by `postgres`
+  also takes ACCESS EXCLUSIVE on all `auth.*` and `storage.*` tables
+  (`supautils`), so a long migration should do it before the slow part or not at
+  all.
+- Restore into a new database and swap names; never `pg_restore --clean` over a
+  newer schema, never `--no-owner`.
+- Envoy keeps an address that left DNS while its last health check was good, and
+  checks a cluster without traffic only every 60 s: after a container changed its
+  address, requests failed for minutes (503; 502 from `device-gateway`). Hence
+  `ignore_health_on_host_removal` in `cds.yaml`, and `restore.sh` stops the gateway.
+- Storage keeps content type and cache header in `user.supabase.*` attributes of the
+  files; `tar` (busybox in the images) drops them. `restore.sh` writes them again
+  from `storage.objects.metadata`. `restore.sh` must stay one file.
+- A dump loses the image's own grants on the `graphql` schemas and the fixed
+  `search_path` of `net.http_get/post`. Nothing here uses them; look there first if
+  that changes.
+
 - CORS: `payment-intent`, `pass-renewal-intent`, `admin-users` and
   `report-assistant` answer their own CORS (Envoy route
   `functions-v1-own-cors`). A new global header on the Dart `SupabaseClient`
@@ -128,6 +186,18 @@ flutter test -d linux integration_test/app_flow_test.dart
   Checkout accepts only the origin of `PAYMENT_REDIRECT_BASE_URL` (or
   `PUBLIC_ALLOWED_ORIGINS`). Envoy template changes need
   `docker compose restart api-gw functions`.
+- Local storage: use `keepCopy`/`readCopy` (`lib/core/storage/local_copy.dart`) for
+  caches; a storage failure must never fail a charge or a list. A new box that can be
+  rebuilt from the server goes in `rebuildableBoxes`; any other one is never deleted.
+  The locked `hive_ce` is 2.22.0; on the web its `boxExists` keeps a connection that
+  blocks deleting the box, so use `emptyStoredBox`.
+- Clean up after a replayed mutation in `afterSettled`, not in `replay`: the queue can
+  still fail to store the result and send it again.
+- `test/core/storage/hive_web_test.dart` only runs in a browser:
+  `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --no-pub --platform chrome <file>`.
+  The `flutter` job of CI runs it.
+- Workflows without Xvfb: `dbus-run-session mutter --headless --virtual-monitor
+  1280x800 -- flutter test -d linux integration_test/parking_workflow_test.dart`.
 - Cubit writes: use `SingleFlight` (`lib/core/state/single_flight.dart`), not a
   guard read from the state (a refresh replaces it). After an `await` build on
   `latestOr(captured)`, emit success before the refresh, and keep the refresh

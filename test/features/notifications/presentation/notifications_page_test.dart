@@ -359,6 +359,36 @@ void main() {
     expect(find.byIcon(Icons.history_toggle_off), findsWidgets);
     expect(find.byIcon(Icons.notifications), findsNothing);
   });
+
+  testWidgets('Success: a free exit notice has its label and icon', (
+    tester,
+  ) async {
+    final repository = FakeNotificationRepository(
+      items: [
+        AppNotification(
+          id: 10,
+          type: 'exit_free_validation',
+          title: 'Salidas sin cobro por convenio: 2',
+          body: 'Ana registró 2 salidas',
+          createdAt: DateTime.utc(2026, 12, 24, 12),
+        ),
+      ],
+    );
+    final cubit = NotificationsCubit(repository);
+    await cubit.start(1);
+    addTearDown(cubit.close);
+    addTearDown(repository.dispose);
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(value: cubit, child: const NotificationsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('· Salida sin cobro'), findsOneWidget);
+    expect(find.byIcon(Icons.money_off_outlined), findsWidgets);
+    expect(find.byIcon(Icons.notifications), findsNothing);
+  });
 }
 
 class _FakeWebPushService implements WebPushService {

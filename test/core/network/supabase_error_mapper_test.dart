@@ -217,6 +217,17 @@ void main() {
     }
   });
 
+  test('Failure: the refusals of admin-users keep their code', () {
+    for (final code in ['LastAdminError', 'CannotDeleteSelfError']) {
+      expect(
+        mapSupabaseError(
+          FunctionException(status: 409, details: {'message': code}),
+        ),
+        ValidationFailure(code, code),
+      );
+    }
+  });
+
   test('Success: an already typed failure keeps its identity', () {
     const conflict = VersionConflictFailure({'id': 1, 'version': 3});
 
@@ -303,4 +314,43 @@ void main() {
     expect(refused(null).code, 'AdminRequiredError');
     expect(refused('Something else').code, 'AdminRequiredError');
   });
+
+  test('Failure: a plate that already holds a place is told apart', () {
+    Failure refused(String? hint) => mapSupabaseError(
+      PostgrestException(
+        message: 'ReservationLimitError',
+        code: 'P0001',
+        hint: hint,
+      ),
+    );
+
+    expect(refused('ReservationExistsError').code, 'ReservationExistsError');
+    expect(refused(null).code, 'ReservationLimitError');
+  });
+
+  // A database that restarts or fails over: PostgREST is up and answers these.
+  for (final code in [
+    'PGRST000',
+    'PGRST001',
+    'PGRST002',
+    'PGRST003',
+    '57P01',
+    '57P02',
+    '57P03',
+    '08000',
+    '08006',
+    '53000',
+    '53100',
+    '53200',
+    '55P03',
+    '25006',
+  ]) {
+    test('Failure: $code means try again later, the write stays queued', () {
+      final failure = mapSupabaseError(
+        PostgrestException(message: 'no connection', code: code),
+      );
+
+      expect(failure, isA<ServerFailure>());
+    });
+  }
 }

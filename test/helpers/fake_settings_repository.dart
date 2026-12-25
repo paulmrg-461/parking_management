@@ -14,6 +14,7 @@ class FakeParkingSettingsRepository implements ParkingSettingsRepository {
   ParkingSettings settings;
   ParkingSettings? cached;
   Uint8List? logoBytes;
+  ParkingSettings? lastBase;
   Failure? loadError;
   Failure? saveError;
   Failure? logoError;
@@ -42,7 +43,11 @@ class FakeParkingSettingsRepository implements ParkingSettingsRepository {
   Future<ParkingSettings?> loadCached() async => cached;
 
   @override
-  Future<ParkingSettings> save(ParkingSettings next) async {
+  Future<ParkingSettings> save(
+    ParkingSettings next, {
+    ParkingSettings? base,
+  }) async {
+    lastBase = base;
     final error = saveError;
     if (error != null) {
       throw error;

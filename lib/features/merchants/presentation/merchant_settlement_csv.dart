@@ -1,3 +1,4 @@
+import '../../../core/utils/csv.dart';
 import '../domain/entities/merchant_settlement.dart';
 
 /// Settlement rows as `section,label,value` CSV with raw integers (minor
@@ -32,8 +33,7 @@ String merchantSettlementCsv(MerchantSettlement settlement) {
   return rows.map(_line).join('\n');
 }
 
-String _line(List<String> cells) =>
-    cells.map((cell) => '"${cell.replaceAll('"', '""')}"').join(',');
+String _line(List<String> cells) => cells.map(csvQuotedCell).join(',');
 
 String _date(DateTime value) {
   final year = value.year.toString().padLeft(4, '0');

@@ -592,9 +592,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text(
-        'Valor mínimo aceptado en línea, en la moneda de la sede.',
-      ),
+      find.text('Valor mínimo aceptado en línea, en la moneda de la sede.'),
       findsOneWidget,
     );
   });
@@ -641,5 +639,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cambios sin guardar'), findsNothing);
     expect(repository.settings.name, 'Parqueadero Nuevo');
+  });
+
+  group('what the form was filled from', () {
+    final name = find.byKey(const Key('settings_name'));
+    final address = find.byKey(const Key('settings_address'));
+    final save = find.byKey(const Key('settings_save'));
+
+    testWidgets('Failure: a new logo does not mark the edits as saved', (
+      tester,
+    ) async {
+      final repository = FakeParkingSettingsRepository(_configured);
+      await pumpPage(
+        tester,
+        repository: repository,
+        pickLogo: () async => Uint8List.fromList(_logoBytes),
+      );
+      await tester.enterText(name, 'Parqueadero Sur');
+      await tester.tap(find.widgetWithText(FilledButton, 'Elegir logo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cambios sin guardar'), findsOneWidget);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(repository.settings.name, 'Parqueadero Sur');
+    });
+
+    testWidgets('Security: a save says which record was edited', (
+      tester,
+    ) async {
+      final repository = FakeParkingSettingsRepository(
+        _configured.copyWith(version: 3),
+      );
+      await pumpPage(tester, repository: repository);
+      await tester.enterText(name, 'Parqueadero Sur');
+      // Another admin saves and this page is refreshed with edits in it.
+      repository.settings = repository.settings.copyWith(
+        address: 'Calle 100',
+        version: 4,
+      );
+      final context = tester.element(find.byType(SettingsPage));
+      await context.read<SettingsCubit>().load();
+      await tester.pumpAndSettle();
+
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(repository.lastBase?.version, 3);
+      expect(repository.lastBase?.address, 'Cra 7 # 12-34');
+    });
+
+    testWidgets('Success: a refresh without edits shows the new values', (
+      tester,
+    ) async {
+      final repository = FakeParkingSettingsRepository(_configured);
+      await pumpPage(tester, repository: repository);
+      repository.settings = _configured.copyWith(address: 'Calle 100');
+
+      final context = tester.element(find.byType(SettingsPage));
+      await context.read<SettingsCubit>().load();
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextFormField>(address).controller!.text,
+        'Calle 100',
+      );
+      expect(find.text('Cambios sin guardar'), findsNothing);
+    });
   });
 }

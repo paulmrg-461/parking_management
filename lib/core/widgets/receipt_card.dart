@@ -6,6 +6,7 @@ import '../fare/fare_adjustment.dart';
 import '../l10n/l10n.dart';
 import '../receipt/receipt_data.dart';
 import '../theme/status_colors.dart';
+import 'pass_receipt_body.dart';
 import 'qr_code.dart';
 import '../theme/tokens.dart';
 import '../receipt/payment_method.dart';
@@ -253,7 +254,7 @@ class ReceiptSummaryDialog extends StatelessWidget {
                   status: status,
                 )
               else if (data.isCheckOut && data.amountCharged != null)
-                _AmountBlock(
+                ReceiptAmount(
                   amount: data.amountCharged!,
                   label: l10n.receiptAmount,
                 ),
@@ -459,7 +460,9 @@ class ReceiptCard extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: Space.md),
           child: _DashedDivider(),
         ),
-        if (data.isCheckOut) ...[
+        if (data.pass != null)
+          PassReceiptBody(data: data)
+        else if (data.isCheckOut) ...[
           ReceiptRow(
             label: l10n.receiptEntry,
             value: Formatters.dateTimeFull(data.entryTime),
@@ -525,7 +528,7 @@ class ReceiptCard extends StatelessWidget {
         if (data.pendingSync)
           _PendingNotice(message: _queuedMessage(l10n, data), status: status)
         else if (data.isCheckOut && data.amountCharged != null)
-          _AmountBlock(amount: data.amountCharged!, label: l10n.receiptAmount),
+          ReceiptAmount(amount: data.amountCharged!, label: l10n.receiptAmount),
         if (data.isCheckOut && !data.pendingSync && data.discountAmount > 0)
           ReceiptRow(
             label: l10n.receiptDiscount,
@@ -598,7 +601,7 @@ class ReceiptCard extends StatelessWidget {
               child: QrCode(data: data.fiscalQr!, size: 88),
             ),
         ],
-        if (!data.isCheckOut) ...[
+        if (data.kind == ReceiptKind.checkIn) ...[
           const SizedBox(height: Space.md),
           Center(
             child: Semantics(
@@ -688,9 +691,12 @@ class _Header extends StatelessWidget {
     final scheme = theme.colorScheme;
     final status = StatusColors.of(context);
 
-    final IconData icon = data.isCheckOut
-        ? (data.pendingSync ? Icons.sync_rounded : Icons.logout_rounded)
-        : Icons.login_rounded;
+    final icon = switch (data.kind) {
+      ReceiptKind.checkIn => Icons.login_rounded,
+      ReceiptKind.checkOut when data.pendingSync => Icons.sync_rounded,
+      ReceiptKind.checkOut => Icons.logout_rounded,
+      ReceiptKind.passPayment => Icons.card_membership,
+    };
 
     final circleColor = data.pendingSync
         ? status.pending.withValues(alpha: 0.15)
@@ -699,9 +705,11 @@ class _Header extends StatelessWidget {
         ? status.pending
         : scheme.onPrimaryContainer;
 
-    final kicker = data.isCheckOut
-        ? l10n.receiptDoneTitle
-        : l10n.checkInReceiptTitle;
+    final kicker = switch (data.kind) {
+      ReceiptKind.checkIn => l10n.checkInReceiptTitle,
+      ReceiptKind.checkOut => l10n.receiptDoneTitle,
+      ReceiptKind.passPayment => l10n.passReceiptTitle,
+    };
 
     return Column(
       children: [
@@ -773,27 +781,21 @@ class ReceiptRow extends StatelessWidget {
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: labelStyle?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(width: Space.md),
-            Text(value, style: effectiveValueStyle),
-          ],
+        child: _LabelAndValue(
+          label: Text(
+            label,
+            style: labelStyle?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          value: Text(value, style: effectiveValueStyle),
         ),
       ),
     );
   }
 }
 
-class _AmountBlock extends StatelessWidget {
-  const _AmountBlock({required this.amount, required this.label});
+/// The amount of a receipt, on its own colored block.
+class ReceiptAmount extends StatelessWidget {
+  const ReceiptAmount({super.key, required this.amount, required this.label});
 
   final int amount;
   final String label;
@@ -811,31 +813,46 @@ class _AmountBlock extends StatelessWidget {
       ),
       child: Semantics(
         label: '$label ${Formatters.money(amount)}',
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label.toUpperCase(),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1,
-                ),
-              ),
+        child: _LabelAndValue(
+          label: Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1,
             ),
-            Text(
-              Formatters.money(amount),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+          ),
+          value: Text(
+            Formatters.money(amount),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Both ends of a line; the value goes below when they do not fit in it.
+class _LabelAndValue extends StatelessWidget {
+  const _LabelAndValue({required this.label, required this.value});
+
+  final Widget label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.md,
+      children: [label, value],
+    ),
+  );
 }
 
 String _queuedMessage(AppLocalizations l10n, ReceiptData data) =>

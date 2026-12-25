@@ -538,7 +538,9 @@ GoRoute _homeRoute(EffectiveRoleCubit roles) => GoRoute(
     _deferred(
       'monthly-passes',
       monthly_passes.loadLibrary,
-      () => monthly_passes.buildMonthlyPassesEntry(),
+      () => monthly_passes.buildMonthlyPassesEntry(
+        receiptPrinting: _receiptPrintingOrNull(),
+      ),
     ),
     _deferred(
       'reports',

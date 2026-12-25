@@ -37,14 +37,19 @@ journalctl -u parking-backup.service -n 50 --no-pager
 
 `supabase/backup.sh` writes `backups/<UTC timestamp>/` with the database dump,
 storage archive, `SHA256SUMS` and a manifest, and validates the dump with
-`pg_restore --list` before declaring success.
+`pg_restore --list` before declaring success. A failed run exits with an error,
+leaves no directory behind and never counts for the retention.
 
 - `BACKUP_KEEP=14` keeps the newest 14 local archives (default in the unit).
 - `BACKUP_REMOTE=rclone-remote:parking/backups` (set in `.env` or the unit) copies
   each archive offsite with `rclone copy --checksum`; the job fails if the copy
-  fails. Install `rclone` and `rclone config` once on the host.
-- `HEALTHCHECK_WEBHOOK` posts failures to Slack/Teams. The healthcheck also warns
-  when the newest backup is older than 26 h or the disk is ≥ 90 % full.
+  fails, also when `rclone` is missing. Install `rclone` and `rclone config` once on the host.
+- `HEALTHCHECK_WEBHOOK` posts failures to Slack/Teams and, at most every six hours,
+  these warnings: newest backup older than 26 h or missing, disk ≥ 90 % full,
+  scheduled jobs failing or not running. Nothing watches the healthcheck timer
+  itself: add an external uptime check.
+- There is no unit for `supabase/evidence-archive.sh`: if a site limits its photo
+  retention, add the crontab line of `setup-cloud.md`.
 - Restore procedure: [`runbook-restore.md`](runbook-restore.md). Drill monthly
   with `supabase/restore-drill.sh`.
 

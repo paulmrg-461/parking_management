@@ -1,3 +1,4 @@
+import '../../../core/storage/local_copy.dart';
 import '../domain/entities/auth_session.dart';
 import 'auth_local_data_source.dart';
 
@@ -13,22 +14,24 @@ class CachingAuthLocalDataSource implements AuthLocalDataSource {
 
   @override
   Future<void> saveSession(AuthSession session) async {
-    await _inner.saveSession(session);
     _remember(session);
+    // A device that cannot store it signs in again after a restart, which is
+    // better than nobody being able to work.
+    await keepCopy(() => _inner.saveSession(session));
   }
 
   @override
   Future<AuthSession?> readSession() async {
     if (!_loaded) {
-      _remember(await _inner.readSession());
+      _remember(await readCopy(_inner.readSession));
     }
     return _session;
   }
 
   @override
   Future<void> clearSession() async {
-    await _inner.clearSession();
     _remember(null);
+    await _inner.clearSession();
   }
 
   /// Current bearer token without touching Hive on every call.

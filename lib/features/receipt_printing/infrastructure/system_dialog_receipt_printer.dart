@@ -1,11 +1,14 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:barcode/barcode.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/fare/fare_adjustment.dart';
+import '../../../core/receipt/pass_receipt_lines.dart';
 import '../../../core/receipt/receipt_data.dart';
 import '../../../core/receipt/receipt_labels.dart';
 import '../../../core/utils/cop_formatter.dart';
@@ -26,19 +29,30 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
   Future<void> printPdf(ReceiptData data, ReceiptLabels labels) async {
     final settings = await _cachedSettings();
     final logo = await _cachedLogo(settings);
-    final document = pw.Document();
-    document.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.roll80,
-        margin: const pw.EdgeInsets.all(8),
-        build: (context) => _build(context, data, settings, logo, labels),
-      ),
-    );
+    final document = documentOf(data, settings, logo, labels);
     await Printing.layoutPdf(
       name: 'recibo-${data.plate}',
       onLayout: (format) async => document.save(),
     );
   }
+
+  @visibleForTesting
+  static pw.Document documentOf(
+    ReceiptData data,
+    ParkingSettings? settings,
+    Uint8List? logo,
+    ReceiptLabels labels, {
+    bool compress = true,
+  }) => pw.Document(compress: compress)
+    ..addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.roll80,
+        margin: const pw.EdgeInsets.all(8),
+        build: (context) => data.pass == null
+            ? _build(context, data, settings, logo, labels)
+            : _passPayment(data, settings, logo, labels),
+      ),
+    );
 
   Future<ParkingSettings?> _cachedSettings() async {
     try {
@@ -59,7 +73,7 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
     }
   }
 
-  pw.Widget _build(
+  static pw.Widget _build(
     pw.Context context,
     ReceiptData data,
     ParkingSettings? settings,
@@ -165,8 +179,16 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
           ),
           if (data.fiscalNumber != null)
             _row(context, labels.ticket, data.fiscalNumber!),
-          if (data.cufe != null)
-            _row(context, labels.cufeLabel, data.cufe!),
+          if (data.cufe != null) ...[
+            pw.Text(labels.cufeLabel, textAlign: pw.TextAlign.center),
+            // 96 characters without a space: broken by hand, or it is cut.
+            for (final part in _inParts(data.cufe!, 32))
+              pw.Text(
+                part,
+                textAlign: pw.TextAlign.center,
+                style: const pw.TextStyle(fontSize: 9),
+              ),
+          ],
           if (data.fiscalPending)
             pw.Text(
               labels.fiscalPendingLabel,
@@ -231,18 +253,70 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
             style: const pw.TextStyle(fontSize: 7),
           ),
         ],
-        pw.SizedBox(height: 8),
-        pw.Text(
-          '${labels.generatedOn} ${_dateTime(DateTime.now())}',
-          textAlign: pw.TextAlign.center,
-        ),
-        pw.Text(labels.thanks, textAlign: pw.TextAlign.center),
-        ..._footer(settings),
+        ..._closing(settings, labels),
       ],
     );
   }
 
-  pw.Widget _title(Uint8List? logo, ParkingSettings? settings) {
+  static pw.Widget _passPayment(
+    ReceiptData data,
+    ParkingSettings? settings,
+    Uint8List? logo,
+    ReceiptLabels labels,
+  ) {
+    const bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
+    final pass = labels.pass;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        _title(logo, settings),
+        pw.Text(pass.title, textAlign: pw.TextAlign.center),
+        if (data.pass!.voided)
+          pw.Text(pass.voided, textAlign: pw.TextAlign.center, style: bold),
+        pw.Divider(),
+        for (final line in passReceiptLines(data, pass)) _wrappedRow(line),
+        pw.Divider(),
+        _wrappedRow((
+          label: labels.total,
+          value: CopFormatter.format(data.amountCharged!),
+        ), style: bold),
+        pw.Divider(),
+        ..._closing(settings, labels),
+      ],
+    );
+  }
+
+  /// A holder's name can be longer than the paper is wide.
+  static pw.Widget _wrappedRow(PassReceiptLine line, {pw.TextStyle? style}) =>
+      pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 2),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(line.label),
+            pw.SizedBox(width: 8),
+            pw.Expanded(
+              child: pw.Text(
+                line.value,
+                textAlign: pw.TextAlign.right,
+                style: style,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  static List<pw.Widget> _closing(ParkingSettings? settings, ReceiptLabels labels) => [
+    pw.SizedBox(height: 8),
+    pw.Text(
+      '${labels.generatedOn} ${_dateTime(DateTime.now())}',
+      textAlign: pw.TextAlign.center,
+    ),
+    pw.Text(labels.thanks, textAlign: pw.TextAlign.center),
+    ..._footer(settings),
+  ];
+
+  static pw.Widget _title(Uint8List? logo, ParkingSettings? settings) {
     const bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
     return pw.Column(
       children: [
@@ -260,12 +334,12 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
     );
   }
 
-  String _header(ParkingSettings? settings) {
+  static String _header(ParkingSettings? settings) {
     final name = settings?.name.trim() ?? '';
     return name.isEmpty ? 'PARQUEADERO' : name;
   }
 
-  List<pw.Widget> _footer(ParkingSettings? settings) {
+  static List<pw.Widget> _footer(ParkingSettings? settings) {
     if (settings == null) {
       return const [];
     }
@@ -279,7 +353,7 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
     ];
   }
 
-  pw.Widget _row(
+  static pw.Widget _row(
     pw.Context context,
     String label,
     String value, {
@@ -289,8 +363,11 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
       padding: const pw.EdgeInsets.symmetric(vertical: 2),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        // A long label wraps instead of pushing the amount off the paper.
         children: [
-          pw.Text(label),
+          pw.Flexible(child: pw.Text(label)),
+          pw.SizedBox(width: 8),
           pw.Text(
             value,
             style: bold
@@ -302,16 +379,21 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
     );
   }
 
-  String _dateTime(DateTime value) {
+  static List<String> _inParts(String text, int size) => [
+    for (var i = 0; i < text.length; i += size)
+      text.substring(i, math.min(i + size, text.length)),
+  ];
+
+  static String _dateTime(DateTime value) {
     final l = value.toLocal();
     return '${_two(l.day)}/${_two(l.month)}/${l.year} '
         '${_two(l.hour)}:${_two(l.minute)}:${_two(l.second)}';
   }
 
-  String _duration(Duration value) {
+  static String _duration(Duration value) {
     final minutes = value.isNegative ? 0 : value.inMinutes;
     return '${minutes ~/ 60} h ${minutes % 60} min';
   }
 
-  String _two(int n) => n.toString().padLeft(2, '0');
+  static String _two(int n) => n.toString().padLeft(2, '0');
 }

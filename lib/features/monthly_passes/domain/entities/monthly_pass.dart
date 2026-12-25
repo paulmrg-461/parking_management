@@ -21,6 +21,10 @@ class MonthlyPass extends Equatable {
   final bool autoRenew;
   final String autoRenewPaymentMethod;
 
+  /// Switched on and covering [now].
+  bool isValidAt(DateTime now) =>
+      active && monthlyPassStatus(this, now) == MonthlyPassStatus.active;
+
   /// `true` when the pass is expired or ends within [days] calendar days, so
   /// the list can offer a manual renewal.
   bool needsRenewal({DateTime? now, int days = 7}) {

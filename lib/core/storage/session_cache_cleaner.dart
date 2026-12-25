@@ -1,4 +1,4 @@
-import 'package:hive_ce/hive_ce.dart';
+import 'hive_encryption.dart';
 
 /// Drops reference data cached for the previous user on logout.
 ///
@@ -9,7 +9,8 @@ import 'package:hive_ce/hive_ce.dart';
 class SessionCacheCleaner {
   const SessionCacheCleaner();
 
-  /// Hive boxes holding reference data. Branding/settings are deliberately
+  /// Hive boxes holding reference data, and the charges whose receipt was not
+  /// seen (they only answer to the user who made them). Branding/settings are deliberately
   /// kept: they belong to the parking lot, not to the signed-in user.
   static const cacheBoxNames = [
     'vehicles',
@@ -18,11 +19,12 @@ class SessionCacheCleaner {
     'monthly_passes',
     'notifications',
     'vehicle_history',
+    'held_charges',
   ];
 
   Future<void> clear() async {
     for (final name in cacheBoxNames) {
-      await Hive.deleteBoxFromDisk(name);
+      await emptyStoredBox(name);
     }
   }
 }

@@ -119,5 +119,8 @@ values:
   disabled.
 - A read is written to the outbox before the first send, so a crash or a
   network loss replays the same `client_ref` (the server deduplicates it).
+- OpenCV frames are BGR: the snapshot and the vision model get RGB.
+- `camera: up` in the heartbeat means that frames arrive, not that the stream
+  opened. The Devices screen shows a connected camera without image.
 - Reads older than the server's 15-minute window are dropped locally and
   counted in the heartbeat.

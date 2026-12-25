@@ -47,19 +47,27 @@ class AngleGuideBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // The button goes below the text when both do not fit in a line.
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: Space.xs,
             children: [
-              Icon(
-                Icons.photo_camera_outlined,
-                size: 18,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: Space.xs),
-              Expanded(
-                child: Text(
-                  l10n.guideNextPhoto(slot.name),
-                  style: theme.textTheme.titleSmall,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.photo_camera_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: Space.xs),
+                  Flexible(
+                    child: Text(
+                      l10n.guideNextPhoto(slot.name),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ],
               ),
               TextButton(
                 key: const Key('guide_show_illustration'),
@@ -117,7 +125,7 @@ class _AngleIllustration extends StatelessWidget {
   const _AngleIllustration();
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SingleChildScrollView(
     key: const Key('guide_illustration'),
     padding: const EdgeInsets.all(Space.lg),
     child: Column(

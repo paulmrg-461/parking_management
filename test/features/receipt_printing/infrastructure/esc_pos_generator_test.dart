@@ -246,4 +246,69 @@ void main() {
     final text = _decode(const EscPosGenerator().build(_checkOut, _configured));
     expect(text, isNot(contains('DOCUMENTO EQUIVALENTE POS')));
   });
+
+  group('a monthly pass payment', () {
+    ReceiptData receipt({bool voided = false}) => ReceiptData.passPayment(
+      plate: 'ABC123',
+      paidAt: DateTime.utc(2026, 1, 2, 22, 30),
+      amount: 100000,
+      method: 'transfer',
+      pass: PassReceiptDetails(
+        paymentNumber: 7,
+        period: (start: DateTime(2026, 1, 1), end: DateTime(2026, 1, 31)),
+        voided: voided,
+      ),
+    );
+
+    test('Success: prints the lot, the period and the amount', () {
+      final bytes = const EscPosGenerator().build(receipt(), _configured);
+
+      final text = _decode(bytes);
+      expect(text, contains('Parqueadero Central'));
+      expect(text, contains('RECIBO DE MENSUALIDAD'));
+      expect(text, contains('Periodo: 01/01/2026 - 31/01/2026'));
+      expect(text, contains('Pago: Transferencia'));
+      expect(text, contains('Pago No.: 7'));
+      expect(text, contains(r'Total: $100.000'));
+      expect(text, contains('+57 300 111 2233'));
+      expect(text, isNot(contains('ANULADO')));
+    });
+
+    test('Failure: a voided one says it', () {
+      final bytes = const EscPosGenerator().build(
+        receipt(voided: true),
+        _configured,
+      );
+
+      expect(_decode(bytes), contains('PAGO ANULADO'));
+    });
+
+    test('Security: it is no ticket and no invoice', () {
+      final bytes = const EscPosGenerator().build(receipt(), _configured);
+
+      final text = _decode(bytes);
+      expect(_contains(bytes, _qrPrint), isFalse);
+      expect(text, isNot(contains('Entrada')));
+      expect(text, isNot(contains('FACTURA')));
+      expect(text, isNot(contains('CUFE')));
+    });
+  });
+
+  test('Success: only characters every printer has reach the paper', () {
+    final bytes = const EscPosGenerator().build(
+      _checkOut,
+      const ParkingSettings(
+        name: 'Parqueadero Peñón',
+        address: 'Bogotá · Calle 10 “B”',
+        schedule: 'Sábado–Domingo 6am',
+      ),
+    );
+
+    // Printers start in code page 437, where the Latin-1 byte of "ñ" is "±".
+    expect(bytes.where((byte) => byte >= 0x80), isEmpty);
+    final text = _decode(bytes);
+    expect(text, contains('Parqueadero Penon'));
+    expect(text, contains('Bogota - Calle 10 "B"'));
+    expect(text, contains('Sabado-Domingo 6am'));
+  });
 }

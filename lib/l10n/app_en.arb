@@ -885,6 +885,17 @@
   "recordsExportPdf": "Export PDF",
   "recordsCsvCopied": "CSV copied to the clipboard",
   "recordsExportEmpty": "No records to export",
+  "recordsExportPartial": "Exported the {count} most recent of {total} records. Pick a shorter date range to export them all.",
+  "@recordsExportPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "recordsEntry": "Entry",
   "recordsExit": "Exit",
   "recordsDuration": "Duration",
@@ -929,6 +940,15 @@
   "shiftWithdraw": "Withdraw cash",
   "shiftDeposit": "Deposit cash",
   "shiftClose": "Close shift",
+  "shiftPendingTitle": "Some charges are not sent yet",
+  "shiftPendingBody": "{count, plural, =1{1 charge is still to be sent} other{{count} charges are still to be sent}}. If you close now, that money will not be in this shift and the count will not match. Wait until they are sent, or close it anyway.",
+  "@shiftPendingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shiftDifferenceConfirmTitle": "The cash count does not match",
   "shiftDifferenceConfirmBody": "Difference of {amount} against the expected cash. Close the shift anyway?",
   "@shiftDifferenceConfirmBody": {
@@ -957,7 +977,7 @@
   "errorShiftAlreadyOpen": "You already have an open shift",
   "errorNoOpenShift": "There is no open shift",
   "errorShiftNotFound": "Shift not found",
-  "errorLastAdmin": "You cannot leave the system without administrators",
+  "errorLastAdmin": "This is the last active administrator of a site or of the system. First give that site another administrator, then repeat the change.",
   "errorCannotDeleteSelf": "You cannot delete your own account",
   "errorPaymentNotFound": "Payment not found",
   "errorPaymentAlreadyProcessed": "This payment was already processed",
@@ -1749,6 +1769,15 @@
   "tariffStart": "Start (HH:MM)",
   "tariffEnd": "End (HH:MM)",
   "tariffActiveLabel": "Tariff active",
+  "tariffNotUsed": "Not charged: an older one is active",
+  "tariffDuplicate": "There is already an active tariff of this type ({amount}) and it will still be the one charged. Deactivate it to use the new one.",
+  "@tariffDuplicate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "tariffDeleteTooltip": "Delete tariff",
   "tariffDeleteTitle": "Delete tariff?",
   "tariffDeleteBody": "Tariff {label} will be deleted. This cannot be undone.",
@@ -3246,6 +3275,7 @@
       }
     }
   },
+  "devicesCameraDown": "Online, but the camera gives no image",
   "devicesFirmware": "Firmware: {version}",
   "@devicesFirmware": {
     "placeholders": {
@@ -3501,6 +3531,7 @@
   "errorLotRequired": "Select a parking lot to continue",
   "errorInvalidRole": "The selected role is not valid",
   "errorLotAccessDenied": "You do not have access to this parking lot",
+  "errorReservationExists": "There is already an active reservation for this plate",
   "errorReservationLimit": "The reservation limit was reached. Try again later",
   "checkInOfflineHint": "Offline: the check-in will be saved and sent when the network returns.",
   "@checkInQueued": {
@@ -3683,5 +3714,45 @@
   "checkoutAdminOnlyExempt": "Only an admin can close a stay as exempt.",
   "checkoutAdminOnlyNoPass": "Only an admin can close a stay as exempt or as a monthly pass: no valid pass is on record. If the vehicle has one, it is applied when the exit is recorded.",
   "syncExitNeedsAdmin": "The exit was not recorded and the vehicle is still open: only an admin can close it as exempt, or as a monthly pass without a valid one. Ask an admin to close it in Check-out and discard this notice. If the customer paid, discard it and record the exit again with the payment method they used.",
-  "notifTypeExitBackdated": "Back-dated exit"
+  "notifTypeExitBackdated": "Back-dated exit",
+  "notifTypeExitFreeValidation": "Free exit by validation",
+  "errorFiscalCustomerLost": "The customer data typed for the invoice was not kept on this device. Ask for it again.",
+  "checkOutLostTitle": "Check the charge of {plate}",
+  "@checkOutLostTitle": {"placeholders": {"plate": {"type": "String"}}},
+  "checkOutLostBody": "The stay is already closed, but its receipt never reached this device.",
+  "checkOutLostAction": "Get the receipt",
+  "alreadyStoredChangesLost": "What you changed afterwards was not saved.",
+  "checkInStoredTitle": "{plate} was already registered",
+  "@checkInStoredTitle": {"placeholders": {"plate": {"type": "String"}}},
+  "checkInStoredEntry": "The first attempt did get saved. Entry: {time}",
+  "@checkInStoredEntry": {"placeholders": {"time": {"type": "String"}}},
+  "checkInStoredSpot": "Spot: {spot}",
+  "@checkInStoredSpot": {"placeholders": {"spot": {"type": "String"}}},
+  "checkInStoredKeys": "Left the keys: {answer}",
+  "@checkInStoredKeys": {"placeholders": {"answer": {"type": "String"}}},
+  "checkInStoredPhotos": "Photos saved: {count}",
+  "@checkInStoredPhotos": {"placeholders": {"count": {"type": "String"}}},
+  "checkInStoredOpen": "View the ticket",
+  "passPaymentStoredTitle": "The payment was already registered",
+  "passPaymentStoredBody": "The first attempt did get saved: {amount}, {method}.",
+  "@passPaymentStoredBody": {"placeholders": {"amount": {"type": "String"}, "method": {"type": "String"}}},
+  "passReceiptTitle": "Monthly pass receipt",
+  "passReceiptView": "View receipt",
+  "passReceiptViewOf": "View the payment receipt of {plate}",
+  "@passReceiptViewOf": {"placeholders": {"plate": {"type": "String"}}},
+  "passReceiptPlate": "Plate",
+  "passReceiptHolder": "Holder",
+  "passReceiptPeriod": "Period",
+  "passReceiptCharge": "Charge date",
+  "passReceiptPaidAt": "Paid on",
+  "passReceiptNumber": "Payment No.",
+  "passReceiptRegisteredBy": "Registered by",
+  "passReceiptVoided": "PAYMENT VOIDED: this receipt proves no payment",
+  "errorPassNotPaid": "This monthly pass has no recorded payment",
+  "errorPassReceiptUnavailable": "The server cannot reprint this receipt yet. Ask for it to be updated.",
+  "passFilters": "Filters",
+  "passFiltersCount": "Filters ({count})",
+  "@passFiltersCount": {"placeholders": {"count": {"type": "int"}}},
+  "passFiltersActive": "{count, plural, =0{Filters} one{Filters, 1 active} other{Filters, {count} active}}",
+  "@passFiltersActive": {"placeholders": {"count": {"type": "int"}}}
 }

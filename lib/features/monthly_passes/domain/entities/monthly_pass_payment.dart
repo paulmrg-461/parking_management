@@ -13,6 +13,7 @@ class MonthlyPassPayment extends Equatable {
     required this.paymentMethod,
     required this.status,
     required this.dueDate,
+    this.paidAt,
   });
 
   final int id;
@@ -25,6 +26,9 @@ class MonthlyPassPayment extends Equatable {
   final String paymentMethod;
   final String status;
   final DateTime dueDate;
+
+  /// Null while it is pending.
+  final DateTime? paidAt;
 
   bool get isPending => status == 'pending';
 
@@ -54,5 +58,6 @@ class MonthlyPassPayment extends Equatable {
     paymentMethod,
     status,
     dueDate,
+    paidAt,
   ];
 }

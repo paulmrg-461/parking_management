@@ -12,6 +12,10 @@ abstract class MutationReplayer {
   /// (`null` when the entity has no version or the operation deleted it).
   Future<int?> replay(PendingMutation mutation);
 
+  /// Cleans up local side artifacts once the sent entry has left the queue. Not
+  /// earlier: an entry that is replayed again still needs them.
+  Future<void> afterSettled(PendingMutation mutation) async {}
+
   /// Cleans up local side artifacts when the operator discards a dead letter.
   Future<void> discard(PendingMutation mutation) async {}
 

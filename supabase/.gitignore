@@ -1,5 +1,7 @@
 volumes/db/data
 volumes/storage
+volumes/storage.*
+restore-next.sh
 volumes/snippets
 volumes/functions/**
 !volumes/functions/deno.json*
@@ -29,7 +31,7 @@ volumes/functions/public-evidence/**
 !volumes/functions/public-evidence/*.ts
 !volumes/functions/evidence-archive/
 volumes/functions/evidence-archive/**
-!volumes/functions/evidence-archive/index.ts
+!volumes/functions/evidence-archive/*.ts
 .env
 test.http
 docker-compose.override.yml

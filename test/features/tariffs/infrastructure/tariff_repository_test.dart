@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +108,19 @@ void main() {
     final result = await repository(_FakeRemote()).list();
 
     expect(result.single.amount, 3000);
+  });
+
+  test('Security: a late list is never cached for another lot', () async {
+    final lots = LotSession()..select(1);
+    final local = HiveTariffLocalDataSource(lots);
+    final remote = _SlowRemote();
+    final listing = TariffRepositoryImpl(remote, local, outbox, lots).list();
+
+    lots.select(2);
+    remote.answer.complete(await _FakeRemote().list());
+    await listing;
+
+    expect(await local.readAll(), isEmpty);
   });
 
   test('list falls back to the local cache on network failure', () async {
@@ -258,4 +272,11 @@ void main() {
       expect((await outbox.listConflicts()).single.value.entityId, 1);
     },
   );
+}
+
+class _SlowRemote extends _FakeRemote {
+  final answer = Completer<List<Tariff>>();
+
+  @override
+  Future<List<Tariff>> list() => answer.future;
 }

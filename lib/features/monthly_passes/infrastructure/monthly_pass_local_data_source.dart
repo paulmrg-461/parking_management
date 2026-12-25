@@ -1,4 +1,5 @@
 import 'package:hive_ce/hive_ce.dart';
+
 import '../../../core/storage/hive_encryption.dart';
 
 import '../../../core/lot/lot_session.dart';
@@ -22,14 +23,13 @@ class HiveMonthlyPassLocalDataSource implements MonthlyPassLocalDataSource {
 
   Future<Box<MonthlyPass>> _box() => openEncryptedBox<MonthlyPass>(_boxName);
 
-  int get _lotId => _lots.activeLotId ?? 1;
-
-  String _key(int lotId, int passId) => '${lotId}_$passId';
+  /// Read it before the first `await`: the lot can change while waiting.
+  String _prefix() => '${_lots.activeLotId ?? 1}_';
 
   @override
   Future<void> cacheAll(List<MonthlyPass> monthlyPasses) async {
+    final prefix = _prefix();
     final box = await _box();
-    final prefix = '${_lotId}_';
     for (final key in box.keys.toList()) {
       if ('$key'.startsWith(prefix)) {
         await box.delete(key);
@@ -38,15 +38,15 @@ class HiveMonthlyPassLocalDataSource implements MonthlyPassLocalDataSource {
     for (final monthlyPass in monthlyPasses) {
       final id = monthlyPass.id;
       if (id != null) {
-        await box.put(_key(_lotId, id), monthlyPass);
+        await box.put('$prefix$id', monthlyPass);
       }
     }
   }
 
   @override
   Future<List<MonthlyPass>> readAll() async {
+    final prefix = _prefix();
     final box = await _box();
-    final prefix = '${_lotId}_';
     return [
       for (final key in box.keys)
         if ('$key'.startsWith(prefix)) box.get(key)!,

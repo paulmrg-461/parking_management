@@ -128,7 +128,7 @@ erDiagram
 | `web_push_subscriptions` | Browser push endpoints (endpoint + p256dh + auth). | no |
 | `whatsapp_messages` | Queue of customer WhatsApp templates (`pending`/`sent`/`failed`, attempts, error, lot). | yes |
 | `audit_log` | Admin audit trail: actor, action, table, entity, lot, changed columns (before/after). | via row |
-| `client_error_reports` | Uncaught app errors (platform, message, stack, context) for support; admin-readable. | no |
+| `client_error_reports` | Uncaught app errors (platform, message, stack, context) for support, `repeats` / `last_seen_at` for the same error (`0201`); platform admins read them. | no |
 | `idempotency_keys` | Replay cache for write RPCs keyed by `Idempotency-Key`. `request_hash` binds the key to the payload of its first call (null = written before `0174`, not checked). | — |
 | `schema_migrations` | Applied migration files. | — |
 
@@ -269,7 +269,14 @@ and is drained by `waitlist_dispatch_all()`. An offer is a normal
 `waitlist_dispatch_all`, `purge_waitlist`. Triggers on session closed, hold
 released, bay back in service and capacity raised call the try-lock dispatch.
 `report_reservations` counts the queue in a `waitlist` block and excludes
-unclaimed offers from the booking counts.
+unclaimed offers from the booking counts. Since `0196` the jobs work group by
+group (`waitlist_expire_group`, internal): group lock, turns, holds, the order of
+`check_in`. An error rolls back only its group and leaves a `WARNING` in the log
+of the job; two overlapping runs do not wait for each other. Since `0202` a
+check-in closes the turn of its plate in that lot (trigger
+`trg_waitlist_session_opened`): `offered` becomes `claimed`, `waiting` becomes
+`left`. The trigger never waits for a turn (`skip locked`), because `check_in`
+already has the holds; `waitlist_expire_group` closes what it skipped.
 
 **Row versions (offline conflict resolution)**
 `vehicles`, `tariffs`, `categories` and `parking_settings` carry `version`
@@ -294,7 +301,9 @@ timezone), split by `source` (`public`/`app`) and `status`, plus
 
 **Public booking**
 `public_availability(lot_id)` (anon: identity + per-category availability and
-hourly tariff, no plates), `public_create_reservation(lot, plate, category, until, name,
+hourly tariff, no plates), `create_reservation` (staff; one active hold per plate
+since `0196`: message `ReservationLimitError`, hint `ReservationExistsError`),
+`public_create_reservation(lot, plate, category, until, name,
 phone)` (anon: name required, phone must be a Colombian mobile — 10 digits
 starting with 3, optional +57 —, 10-min..24-h window, one active hold per
 plate, two per phone, shared capacity check) and
@@ -338,6 +347,13 @@ adjustments keep `for share`.
 **Monthly passes and payments**
 `pending_pass_payments`, `register_pass_payment`, `renew_monthly_passes`,
 `create_pass_payment` (trigger), `notify_expiring_monthly_passes`.
+`pass_payment_receipt(pass)` (`0200`, read-only, lot admins): what the printed
+receipt says, or null while the pass is not paid. `paid_at_local` is a wall clock
+in `business_timezone`. The period is the one that was paid: a manual renewal
+moves the dates of the same pass, so they come from `audit_log`; for a payment
+older than its 365 days they are null unless the pass still starts on the due
+date. `voided` is true when the gateway voided the online payment and no other
+approved one of the same offer covers it. `paid_pass_period` is internal.
 
 **Capacity and reservations**
 `create_reservation`, `cancel_reservation`, `expire_reservations`,
@@ -368,11 +384,16 @@ days).
 **Notifications and push**
 `mark_notifications_read`, `notify_session_event` (trigger),
 `notify_backdated_exit` and `backdated_exits_notice` (internal, `0193`),
+`notify_free_validated_exit`, `free_validated_exits_notice`,
+`notify_exit_group` and `exit_group_notice` (internal, `0194`),
 `notify_overstays`, `register_device_token`, `unregister_device_token`,
 `save_web_push_subscription`, `delete_web_push_subscription`.
 
 **Helpers / infrastructure**
 `current_app_user_id`, `current_app_role`, `is_admin`, `require_app_user`,
+`stored_write_result` (`0194`, read-only: what the caller's own idempotency key
+stored, for an open stay of the active lot, or a paid pass charge if they are
+its admin; null otherwise),
 `is_lot_member`, `can_read_evidence`,
 `require_admin`, `current_lot_id`, `lot_from_header`, `is_lot_admin`,
 `require_lot_admin`, `resolve_lot`, `replay_idempotent`, `remember_idempotent`,
@@ -461,6 +482,10 @@ internal `create_merchant_validation`, `merchant_hash_token`, `merchant_summary`
 `pricing_quote`, `pricing_session_lock`, `public_reservation_pricing`,
 `pricing_simulate`, `report_pricing_impact`,
 `pricing_decorate_availability`; `fare_pricing_step` is now the real hook.
+`parking_sessions.pricing_delta` (`0197`) is the gross amount minus the plain
+tariff, stored at the exit by `trg_store_pricing_delta` (never blocks it) and read
+by `report_pricing_impact`. Exits before `0197` have none: `pricing_base_of`
+(internal) undoes their own locked rule, exact up to `round_to`.
 
 **Loyalty rewards (`0122`–`0123`)**
 `loyalty_norm_plate` (pure), `loyalty_settings_json` (internal);
@@ -521,21 +546,23 @@ photos.
 `device_heartbeat` (service role); `notify_offline_devices`,
 `purge_device_events` (jobs). Keys are generated with `gen_random_bytes` and
 stored only as a SHA-256 hash; `lot_devices` has no audit trigger so the hash
-cannot leak into `audit_log`.
+cannot leak into `audit_log`. `device_log_rejection` (internal, `0204`) keeps one
+`request_rejected` event per device, error and 10 minutes. The `device_offline` and `device_online` notices are
+one per outage and admin (`0198`).
 
 ## 4. Access control (RLS)
 
 | Table | Read | Write |
 |---|---|---|
 | `parking_lots` | any authenticated | via `create_lot` / `update_lot` (platform admin) |
-| `lot_members` | own memberships or platform admin | via `set_lot_member` (platform admin) |
-| `users` | own profile or platform admin | via `admin-users` Edge Function |
+| `lot_members` | own memberships or platform admin | via `set_lot_member` (platform admin) or `admin-users` |
+| `users` | own profile or platform admin | via `admin-users` Edge Function (`admin_update_user`, `0202`); `on_auth_user_deleted` deactivates the profile of a deleted account (`0195`) |
 | `categories`, `tariffs`, `monthly_passes` | active lot | RPC/table writes by lot admins of the active lot |
 | `parking_sessions` | active lot | only through RPCs |
 | `evidence_photos` | active lot | only through RPCs (rows deleted by `evidence-archive`) |
 | `shifts`, `cash_movements`, `shift_adjustments` | own shift or lot admin, active lot | RPCs |
 | `monthly_pass_payments`, `category_reservations` | active lot | RPCs |
-| `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | active lot; anonymous only the first lot (login branding) | lot admins |
+| `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | active lot; anonymous gets no row: the policy for the first lot reads `parking_lots`, which has no policy for `anon` | lot admins |
 | `whatsapp_messages` | admins | `enqueue_whatsapp_message` / `queue_whatsapp_message` + the dispatcher |
 | `session_feedback` | active lot | only the public RPCs (no client write grant) |
 | `payment_intents` | lot admins of the active lot | service RPCs only (Edge Functions) |
@@ -639,7 +666,10 @@ window, lot business timezone) and the hours are distributed by largest
 remainder of each bucket's seconds (`allocate_billable_hours`; ties go to the
 earliest bucket). Each day is charged `day_hours × hourly + night_hours ×
 nightly`, capped by the daily tariff. Only tariffs with `t.lot_id` equal to the
-category's lot are read. Output keys are unchanged.
+category's lot are read. Output keys are unchanged. Since `0205` the borders of the
+buckets are instants, so a night with a clock change has its real length and a stay
+is never billed 0 hours because the local time went back. Of several active tariffs of
+one category and type, the one with the lowest id is charged.
 
 **Category of a stay.** `parking_sessions.category_id` decides the tariff, the
 capacity count and the report line of a stay. `vehicles` is shared by every
@@ -693,6 +723,14 @@ calls `notify_backdated_exit` (internal). It keeps one `exit_backdated` row per
 admin, operator and business day of the recording: `data.exits` holds every exit,
 and a new one makes the row unread, unpushed and first again. It never raises: a
 failure is a database warning and the exit goes on.
+
+**Free exits by validation (`0194`).** When a caller who is not an admin of the
+lot closes a stay with `amount_charged = 0` and `applied` desk validations they
+created took something off, `check_out` calls `notify_free_validated_exit`
+(internal): one `exit_free_validation` row per admin, operator and business day,
+with the same grouping as the back-dated one. Both go through
+`notify_exit_group`; a new kind of grouped exit notice needs a text function and
+a branch in `exit_group_notice`.
 
 **Entry time.** `p_client_entry_time` must not be later than now + 5 min nor
 older than `max_client_entry_age()` (7 days, `0180`), else
@@ -827,7 +865,8 @@ per camera, read through `get_lpr_settings`); `lpr_events` and `lpr_reads`
 `device_lpr_attach_snapshot`) are service-role only; the operator RPCs are
 `list_lpr_events`, `confirm_lpr_entry` (runs `check_in` as the caller, with
 `p_idempotency_key = 'lpr-confirm:<event>'`), `dismiss_lpr_event` and, for the
-jobs, `expire_lpr_events` / `purge_lpr_events`. Auto entry impersonates the
+jobs, `expire_lpr_events` / `purge_lpr_events` (`expired_lpr_snapshots`, `0203`, lists its
+photos without deleting). Auto entry impersonates the
 lot's system operator by setting the request claims inside the ingest
 transaction and restoring them afterwards. `can_read_lpr_snapshot(path)` backs
 the Storage read policy for snapshots that are not yet evidence.
@@ -845,7 +884,10 @@ TTL); `barrier_events` stores the device-reported events (unique per device and
 `expire_barrier_commands` and `purge_barrier_events(365)` run from the jobs.
 `barrier_issue_command` is the only issuer (check-in, paid exit, recognised
 pass, manual, online-payment hook); it de-duplicates an open command and
-records an `expired` one (with a notification) when the device is offline. The
+records an `expired` one (with a notification) when the device is offline. Since
+`0203` it expires overdue commands first and stores an `issued_at` at least one
+second after the last one; the triggers open once per LPR event and skip late data
+(`docs/barrier-control.md`). The
 three triggers are wrapped so they never roll back check-in/check-out.
 `request_manual_barrier_open` requires a reason, an online and idle barrier and
 allows ten opens per user per hour. Its optional `p_idempotency_key` (`0177`)
@@ -922,3 +964,26 @@ select u.username, lm.role, a.raw_app_meta_data ->> 'initial_lot_id' as created_
    and lm.created_at = u.created_at
    and coalesce(a.raw_app_meta_data ->> 'initial_lot_id', '1') <> '1';
 ```
+
+**Push queue (`0201`).** `take_push_batch(p_fcm, p_web, p_limit)` (service role)
+gives `push-dispatch` the oldest pending notices that a configured channel can
+deliver. A device receives the notices created since it belongs to its user
+(`created_at`, renewed when a token or a browser changes hands), so registering
+one later sends nothing old. The rest is closed with `pushed_at` and no failed
+attempt, 1000 per run, and stays unread in the app. After three failed attempts
+`pushed_at` stays empty: `push_attempts >= 3 and pushed_at is null` counts the
+notices that could not be delivered. There is no age limit for a late push.
+
+**Error reports (`0201`).** `report_client_error` (signed-in users only) keeps
+one row per user, platform, version, message and stack in 24 hours and counts the
+repeats. Limits per 24 hours: 30 rows per user and 500 in total, where a user
+without reports still gets one. Over the limit it answers `stored: false`. Sizes:
+message 2000, stack 8000, context 4000 bytes (then its first 1000 characters).
+
+**Last admin (`0154`, `0195`, `0202`).** A lot never loses its last active
+admin: `set_lot_member` and `admin_update_user` (service role, used by
+`admin-users` to change the role, the access or the lot of a user, and before
+deleting one) raise `LastAdminError`. Both lock the admin rows of the lot. The
+way out: a platform admin gives the lot another admin in Sites, then repeats the
+change. `admin-users` stores the change before it asks GoTrue; if GoTrue refuses
+(4xx) it puts it back, and without a clear answer the change stays.

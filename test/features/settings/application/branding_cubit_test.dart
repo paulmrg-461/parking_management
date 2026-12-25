@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -137,6 +138,27 @@ void main() {
     expect(cubit.state.settingsOrNull?.name, 'Sede Sur');
   });
 
+  test('Security: a late answer never brings back the previous lot', () async {
+    final slow = _SlowRepository();
+    final branding = BrandingCubit(slow);
+    addTearDown(branding.close);
+    addTearDown(() => Money.configure(Currency.cop));
+
+    final first = branding.load();
+    await pumpEventQueue();
+    final second = branding.load();
+    await pumpEventQueue();
+    slow.answers[1].complete(const ParkingSettings(name: 'Sede Sur'));
+    await second;
+    slow.answers[0].complete(
+      const ParkingSettings(name: 'Sede Norte', currency: 'USD'),
+    );
+    await first;
+
+    expect(branding.state.settingsOrNull?.name, 'Sede Sur');
+    expect(Money.currency, Currency.cop);
+  });
+
   group('lot switch', () {
     tearDown(() => Money.configure(Currency.cop));
 
@@ -188,4 +210,14 @@ void main() {
       expect(Money.currency, Currency.usd);
     });
   });
+}
+
+class _SlowRepository extends FakeParkingSettingsRepository {
+  final answers = <Completer<ParkingSettings>>[];
+
+  @override
+  Future<ParkingSettings> load() {
+    answers.add(Completer());
+    return answers.last.future;
+  }
 }

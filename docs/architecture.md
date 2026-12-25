@@ -498,7 +498,7 @@ flowchart LR
 - In-app notifications need no configuration.
 - Background delivery is opt-in: FCM service account for Android, VAPID keys
   for browsers. `push-dispatch` is service-role-only and also prunes dead
-  endpoints.
+  endpoints. Notices of users without a device take no place in its queue.
 - Tapping a notification deep-links by type (`/shift`, `/monthly-passes`,
   `/history?plate=…`).
 

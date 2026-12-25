@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import '../../../core/fare/fare_adjustment.dart';
+import '../../../core/receipt/pass_receipt_lines.dart';
 import '../../../core/receipt/receipt_data.dart';
 import '../../../core/receipt/receipt_labels.dart';
 import '../../../core/utils/cop_formatter.dart';
+import '../domain/printable_ascii.dart';
 import '../../settings/domain/entities/parking_settings.dart';
 
 /// Builds raw ESC/POS bytes for an 80mm thermal receipt. Pure Dart (no I/O),
@@ -49,6 +51,11 @@ class EscPosGenerator {
 
     bytes.addAll(_init);
     _text(bytes, _header(settings), align: 1, bold: true, doubleSize: true);
+    if (data.pass != null) {
+      _passPayment(bytes, data, labels);
+      _closing(bytes, settings, labels);
+      return bytes;
+    }
     _text(
       bytes,
       data.isCheckOut ? labels.checkOutTitle : labels.checkInTitle,
@@ -184,6 +191,35 @@ class EscPosGenerator {
       _rule(bytes);
     }
 
+    _closing(bytes, settings, labels);
+    return bytes;
+  }
+
+  void _passPayment(List<int> bytes, ReceiptData data, ReceiptLabels labels) {
+    final pass = labels.pass;
+    _text(bytes, pass.title, align: 1);
+    if (data.pass!.voided) {
+      _text(bytes, pass.voided, align: 1, bold: true);
+    }
+    _rule(bytes);
+    for (final line in passReceiptLines(data, pass)) {
+      _row(bytes, line.label, line.value);
+    }
+    _rule(bytes);
+    _row(
+      bytes,
+      labels.total,
+      CopFormatter.format(data.amountCharged!),
+      bold: true,
+    );
+    _rule(bytes);
+  }
+
+  void _closing(
+    List<int> bytes,
+    ParkingSettings? settings,
+    ReceiptLabels labels,
+  ) {
     _text(
       bytes,
       '${labels.generatedOn} ${_dateTime(DateTime.now())}',
@@ -193,8 +229,6 @@ class EscPosGenerator {
     _footer(bytes, settings);
     _feed(bytes, 2);
     bytes.addAll(_cut);
-
-    return bytes;
   }
 
   String _header(ParkingSettings? settings) {
@@ -228,7 +262,7 @@ class EscPosGenerator {
     }
     out.addAll([0x1B, 0x45, bold ? 1 : 0]); // ESC E — bold
     out.addAll([0x1B, 0x61, align]); // ESC a — alignment
-    out.addAll(latin1.encode(_latin1Safe(text)));
+    out.addAll(ascii.encode(printableAscii(text)));
     out.add(0x0A);
     if (doubleSize) {
       out.addAll(const [0x1D, 0x21, 0x00]); // reset size
@@ -240,17 +274,13 @@ class EscPosGenerator {
     if (bold) {
       out.addAll(const [0x1B, 0x45, 1]);
     }
-    out.addAll(latin1.encode(_latin1Safe('$label: $value')));
+    out.addAll(ascii.encode(printableAscii('$label: $value')));
     out.add(0x0A);
     if (bold) {
       out.addAll(const [0x1B, 0x45, 0]);
     }
   }
 
-  /// Replaces anything outside CP437/Latin-1 so user-typed settings (emoji,
-  /// accents) can never throw mid-print.
-  String _latin1Safe(String text) =>
-      String.fromCharCodes(text.runes.map((r) => r < 0x100 ? r : 0x3F));
 
   void _rule(List<int> out) {
     out.addAll(latin1.encode('--------------------------------'));

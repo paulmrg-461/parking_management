@@ -102,6 +102,26 @@ class _FakeRemote implements MonthlyPassRemoteDataSource {
   }
 }
 
+/// Every call fails, like a full disk or a damaged file.
+class _BrokenLocal implements MonthlyPassLocalDataSource {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw HiveError('No space left on device');
+}
+
+/// The operator changes to another lot while the server answers.
+class _LotChangesRemote extends _FakeRemote {
+  _LotChangesRemote(this._lots);
+
+  final LotSession _lots;
+
+  @override
+  Future<List<MonthlyPass>> list({int? vehicleId}) async {
+    _lots.select(2);
+    return passes;
+  }
+}
+
 void main() {
   late Directory tempDir;
 
@@ -123,6 +143,7 @@ void main() {
       MonthlyPassRepositoryImpl(
         remote,
         HiveMonthlyPassLocalDataSource(LotSession()),
+        LotSession(),
       );
 
   test('Success: list returns remote monthly passes and caches them', () async {
@@ -135,11 +156,16 @@ void main() {
     'Failure: list falls back to the local cache on network failure',
     () async {
       final local = HiveMonthlyPassLocalDataSource(LotSession());
-      await MonthlyPassRepositoryImpl(_FakeRemote(), local).list();
+      await MonthlyPassRepositoryImpl(
+        _FakeRemote(),
+        local,
+        LotSession(),
+      ).list();
 
       final offline = MonthlyPassRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         local,
+        LotSession(),
       );
 
       expect((await offline.list()).single.amount, 100000);
@@ -150,9 +176,34 @@ void main() {
     final repo = MonthlyPassRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       HiveMonthlyPassLocalDataSource(LotSession()),
+      LotSession(),
     );
 
     expect(await repo.list(), isEmpty);
+  });
+
+  test('Failure: a device that cannot store the copy still lists', () async {
+    MonthlyPassRepositoryImpl on(_FakeRemote remote) =>
+        MonthlyPassRepositoryImpl(remote, _BrokenLocal(), LotSession());
+
+    expect(await on(_FakeRemote()).list(), hasLength(1));
+    await expectLater(
+      on(_FakeRemote(failWithNetwork: true)).list(),
+      throwsA(isA<NetworkFailure>()),
+    );
+  });
+
+  test('Security: a late answer is not kept for another lot', () async {
+    final lots = LotSession()..select(1);
+    final local = HiveMonthlyPassLocalDataSource(lots);
+
+    await MonthlyPassRepositoryImpl(
+      _LotChangesRemote(lots),
+      local,
+      lots,
+    ).list();
+
+    expect(await local.readAll(), isEmpty);
   });
 
   group('vehicle filter', () {
@@ -162,7 +213,7 @@ void main() {
     setUp(() async {
       local = HiveMonthlyPassLocalDataSource(LotSession());
       remote = _FakeRemote()..passes = [_pass(1), _pass(2, vehicleId: 2)];
-      await MonthlyPassRepositoryImpl(remote, local).list();
+      await MonthlyPassRepositoryImpl(remote, local, LotSession()).list();
     });
 
     Future<List<int?>> cachedIds() async =>
@@ -171,7 +222,7 @@ void main() {
     test(
       'Success: a filtered online read leaves the cache as it was',
       () async {
-        final repo = MonthlyPassRepositoryImpl(remote, local);
+        final repo = MonthlyPassRepositoryImpl(remote, local, LotSession());
 
         final result = await repo.list(vehicleId: 2);
 
@@ -184,6 +235,7 @@ void main() {
       final offline = MonthlyPassRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         local,
+        LotSession(),
       );
 
       final result = await offline.list(vehicleId: 2);
@@ -195,7 +247,7 @@ void main() {
     test('Success: an unfiltered read still drops deleted passes', () async {
       remote.passes = [_pass(2, vehicleId: 2)];
 
-      await MonthlyPassRepositoryImpl(remote, local).list();
+      await MonthlyPassRepositoryImpl(remote, local, LotSession()).list();
 
       expect(await cachedIds(), [2]);
     });
@@ -216,6 +268,7 @@ void main() {
       final repository = MonthlyPassRepositoryImpl(
         _FakeRemote(failWithNetwork: true),
         HiveMonthlyPassLocalDataSource(LotSession()),
+        LotSession(),
       );
 
       expect(await repository.renewalOffers(), isEmpty);
@@ -226,6 +279,7 @@ void main() {
     final repository = MonthlyPassRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       HiveMonthlyPassLocalDataSource(LotSession()),
+      LotSession(),
     );
 
     await expectLater(
@@ -243,6 +297,7 @@ void main() {
     final repository = MonthlyPassRepositoryImpl(
       remote,
       HiveMonthlyPassLocalDataSource(LotSession()),
+      LotSession(),
     );
 
     await expectLater(
@@ -261,6 +316,7 @@ void main() {
     final repository = MonthlyPassRepositoryImpl(
       _FakeRemote(),
       HiveMonthlyPassLocalDataSource(LotSession()),
+      LotSession(),
     );
 
     expect(await repository.sendRenewalLink(1), isTrue);

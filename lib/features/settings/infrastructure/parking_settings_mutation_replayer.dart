@@ -1,3 +1,4 @@
+import '../../../core/storage/local_copy.dart';
 import '../../../core/sync/mutation_replayer.dart';
 import '../../../core/sync/pending_mutation.dart';
 import 'models/parking_settings_dto.dart';
@@ -28,7 +29,7 @@ class ParkingSettingsMutationReplayer extends MutationReplayer {
       lotId: lotId,
       baseVersion: mutation.baseVersion,
     );
-    await _local.upsert(saved, lotId: lotId);
+    await keepCopy(() => _local.upsert(saved, lotId: lotId));
     return saved.version;
   }
 

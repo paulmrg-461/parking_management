@@ -24,6 +24,21 @@ void main() {
     expect(es.failure(failure), 'Ingresa la placa');
   });
 
+  test('Failure: the last admin of a lot says how to go on', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const failure = ValidationFailure('LastAdminError', 'LastAdminError');
+    expect(
+      es.failure(failure),
+      'Es el último administrador activo de una sede o del sistema. '
+      'Primero asigna otro administrador a esa sede y repite el cambio.',
+    );
+    expect(
+      en.failure(failure),
+      'This is the last active administrator of a site or of the system. '
+      'First give that site another administrator, then repeat the change.',
+    );
+  });
+
   test('Success: a plate outside the lot says how to bring it in', () async {
     final en = await AppLocalizations.delegate.load(const Locale('en'));
     const failure = ValidationFailure('x', ClientFailureCodes.vehicleNotInLot);
@@ -256,5 +271,13 @@ void main() {
     expect(en.failure(withdrawal), contains(r'Available: $12.500.'));
     expect(es.failure(exit), startsWith('Solo un administrador puede cerrar'));
     expect(en.failure(exit), startsWith('Only an admin can close'));
+  });
+
+  test('Success: a repeated reservation says that the plate has one', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const failure = ValidationFailure('x', 'ReservationExistsError');
+
+    expect(es.failure(failure), 'Ya hay una reserva activa para esta placa');
+    expect(en.failure(failure), contains('active reservation for this plate'));
   });
 }

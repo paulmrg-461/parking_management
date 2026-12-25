@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/error/failure.dart';
 import '../../../core/lot/lot_session.dart';
+import '../../../core/storage/local_copy.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../domain/commands/create_tariff_command.dart';
@@ -21,12 +22,16 @@ class TariffRepositoryImpl implements TariffRepository {
 
   @override
   Future<List<Tariff>> list() async {
+    final lotId = _lots.activeLotId;
     try {
       final tariffs = await _remote.list();
-      await _local.cacheAll(tariffs);
+      // The cache writes to the active lot, which may have changed meanwhile.
+      if (_lots.activeLotId == lotId) {
+        await keepCopy(() => _local.cacheAll(tariffs));
+      }
       return tariffs;
     } on NetworkFailure {
-      return _local.readAll();
+      return await readCopy(_local.readAll) ?? (throw const NetworkFailure());
     }
   }
 
@@ -49,7 +54,7 @@ class TariffRepositoryImpl implements TariffRepository {
         baseVersion: (base ?? 0) > 0 ? base : null,
         lotId: lotId,
       );
-      await _local.upsert(updated, lotId: lotId);
+      await keepCopy(() => _local.upsert(updated, lotId: lotId));
       return updated;
     } on VersionConflictFailure catch (failure) {
       await _parkConflict(command.id, payload, cached, failure, lotId);
@@ -87,12 +92,12 @@ class TariffRepositoryImpl implements TariffRepository {
         baseVersion: (base ?? 0) > 0 ? base : null,
         lotId: lotId,
       );
-      await _local.remove(id, lotId: lotId);
+      await keepCopy(() => _local.remove(id, lotId: lotId));
     } on VersionConflictFailure catch (failure) {
       await _parkConflict(id, null, cached, failure, lotId);
       rethrow;
     } on NetworkFailure {
-      await _local.remove(id, lotId: lotId);
+      await keepCopy(() => _local.remove(id, lotId: lotId));
       await _outbox.enqueue(
         PendingMutation(
           entityType: MutationEntity.tariff,
@@ -179,12 +184,12 @@ class TariffRepositoryImpl implements TariffRepository {
       active: command.active ?? existing.active,
       version: existing.version,
     );
-    await _local.upsert(merged, lotId: lotId);
+    await keepCopy(() => _local.upsert(merged, lotId: lotId));
     return merged;
   }
 
   Future<Tariff?> _cachedById(int id) async {
-    for (final tariff in await _local.readAll()) {
+    for (final tariff in await readCopy(_local.readAll) ?? const []) {
       if (tariff.id == id) {
         return tariff;
       }

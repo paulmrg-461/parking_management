@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
@@ -7,7 +9,11 @@ import '../../core/config/app_config.dart';
 import '../../core/storage/key_value_store.dart';
 import '../../core/lot/lot_context.dart';
 import '../../core/network/resilient_http_client.dart';
+import '../../core/observability/error_reporter.dart';
+import '../../core/storage/local_copy.dart';
 import '../../core/storage/secure_supabase_storage.dart';
+import '../../core/storage/stored_boxes.dart';
+import '../../core/sync/sync_service.dart';
 import '../../features/auth/application/auth_cubit.dart';
 import '../../features/auth/infrastructure/auth_local_data_source.dart';
 import 'auth_state_sync.dart';
@@ -87,23 +93,36 @@ Future<void> configureDependencies([
   // Configured before the first box opens (the Supabase boot below reads the
   // cached session). On an insecure web origin the key is unavailable and the
   // boxes stay plain, which the vault logs once.
-  configureHiveVault(
-    HiveVault(SecureStorageHiveKeyProvider(PlatformSecretStore())),
+  final vault = HiveVault(
+    SecureStorageHiveKeyProvider(PlatformSecretStore()),
+    rebuildable: rebuildableBoxes,
   );
+  configureHiveVault(vault);
   // Hive must know its path before anything opens a box: the Supabase boot
   // below clears a stale cached session, which reads `auth` through Hive.
   await serviceLocator<KeyValueStore>().init();
   await _initSupabase(config, overrides);
+  // An unreadable box may be queued work nobody will see again: tell the admin.
+  vault.reportTo(
+    (error) => unawaited(
+      serviceLocator<ErrorReporter>().report(
+        error,
+        null,
+        context: {'kind': 'storage', 'box': error.box},
+      ),
+    ),
+  );
 }
 
 /// Boots GoTrue and keeps the cached bearer token fresh: Supabase rotates
 /// access tokens in the background, so the Hive snapshot is rewritten; a
 /// GoTrue sign-out of a live session surfaces as an expired session.
 Future<void> _initSupabase(AppConfig config, BootOverrides overrides) async {
+  final transport = ResilientHttpClient(overrides.httpClient ?? http.Client());
   final supabase = await Supabase.initialize(
     url: config.supabaseUrl,
     anonKey: config.supabaseAnonKey,
-    httpClient: ResilientHttpClient(overrides.httpClient ?? http.Client()),
+    httpClient: transport,
     realtimeClientOptions: RealtimeClientOptions(
       transport: overrides.realtimeTransport,
     ),
@@ -116,6 +135,10 @@ Future<void> _initSupabase(AppConfig config, BootOverrides overrides) async {
     ),
   );
   serviceLocator.registerSingleton<SupabaseClient>(supabase.client);
+  final auth = supabase.client.auth;
+  transport.renewToken = () async => auth.currentSession == null
+      ? null
+      : (await auth.refreshSession()).session?.accessToken;
   // This build sends row versions on table writes, so a lot that turns on
   // `row_version_required` keeps working. Set before the lot header so both
   // survive the map rebuild below. A header added here must also be allowed by
@@ -140,13 +163,19 @@ Future<void> _initSupabase(AppConfig config, BootOverrides overrides) async {
   // Hive and the SDK must agree on whether there is a session; a stale Hive
   // token without an SDK session would make every query unauthenticated.
   if (supabase.client.auth.currentSession == null) {
-    await serviceLocator<AuthLocalDataSource>().clearSession();
+    await keepCopy(serviceLocator<AuthLocalDataSource>().clearSession);
   }
   final authSync = AuthStateSync(
     serviceLocator<AuthLocalDataSource>(),
     () => serviceLocator<AuthCubit>().sessionExpired(),
+    onRenewed: () => serviceLocator<SyncService>().onEnqueued(),
   );
-  supabase.client.auth.onAuthStateChange.listen(authSync.handle);
+  // The SDK also sends every renewal that failed for lack of network through
+  // this stream; the calls that needed the token report it themselves.
+  supabase.client.auth.onAuthStateChange.listen(
+    authSync.handle,
+    onError: (Object _) {},
+  );
 }
 
 /// Registers every module into [sl] without touching storage (testable).

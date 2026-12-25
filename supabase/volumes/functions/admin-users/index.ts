@@ -157,20 +157,6 @@ async function auditUser(
   }).catch(() => ({ response: null, body: null }))
 }
 
-async function activeAdminCount(
-  excludeId: number,
-  platformOnly = false,
-): Promise<number> {
-  const scope = platformOnly ? 'is_platform_admin=eq.true' : 'role=eq.admin'
-  const { response, body } = await rest(
-    `users?${scope}&is_active=eq.true&select=id&id=neq.${excludeId}`,
-  )
-  if (!response.ok || !Array.isArray(body)) {
-    throw new Error('InternalError')
-  }
-  return body.length
-}
-
 async function profile(authUserId: string) {
   const { response, body } = await rest(
     `users?auth_user_id=eq.${authUserId}&select=id,username,display_name,role,is_active,is_platform_admin`,
@@ -200,14 +186,73 @@ async function assignLot(userId: number, lotId: number, role: string) {
   }
 }
 
-// A role change applies to every membership of the target (the caller was
-// checked to administer all of them, or is a platform admin).
-async function setMembershipRole(userId: number, role: string) {
-  const { response } = await rest(`lot_members?user_id=eq.${userId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ role }),
+interface UserChange {
+  role: string | null
+  active: boolean | null
+  displayName: string | null
+  lotId: number | null
+}
+
+interface UserBefore {
+  role: string
+  is_active: boolean
+  display_name: string
+  members: { user_id: number; lot_id: number; role: string }[]
+}
+
+const RULES = ['LastAdminError', 'UserNotFoundError', 'LotNotFoundError', 'InvalidRoleError']
+
+// Role, access and lots of a user in one transaction (0202). It refuses to
+// leave a lot, or the installation, without an active admin; two requests at
+// once wait for each other. A role applies to every membership of the user (the
+// caller administers all of them, or is a platform admin).
+async function applyChange(id: number, change: UserChange): Promise<UserBefore> {
+  const { response, body } = await rest('rpc/admin_update_user', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_user_id: id,
+      p_role: change.role,
+      p_is_active: change.active,
+      p_display_name: change.displayName,
+      p_lot_id: change.lotId,
+    }),
   })
-  if (!response.ok) throw new Error('InternalError')
+  if (response.ok) return body as UserBefore
+  if (RULES.includes(body?.message)) throw new Error(body.message)
+  console.error('the user could not be changed', body)
+  throw new Error('InternalError')
+}
+
+// Compensation: GoTrue refused after the change was stored. Putting admins back
+// can never break the rule, so plain writes are enough.
+async function undoChange(id: number, change: UserChange, before: UserBefore) {
+  const writes: [string, RequestInit][] = [[`users?id=eq.${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      role: before.role,
+      is_active: before.is_active,
+      display_name: before.display_name,
+    }),
+  }]]
+  if (before.members.length > 0) {
+    writes.push(['lot_members?on_conflict=user_id,lot_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(before.members),
+    }])
+  }
+  if (
+    change.lotId != null &&
+    !before.members.some((member) => member.lot_id === change.lotId)
+  ) {
+    writes.push([`lot_members?user_id=eq.${id}&lot_id=eq.${change.lotId}`, {
+      method: 'DELETE',
+    }])
+  }
+  for (const [path, init] of writes) {
+    const undone = await rest(path, init).then((r) => r.response.ok, () => false)
+    if (!undone) console.error(`user ${id} keeps a change that GoTrue refused`)
+  }
 }
 
 // Compensation: a half-created account (no lot) must not survive.
@@ -304,13 +349,11 @@ async function deleteUser(payload: Record<string, unknown>, caller: Caller) {
   if (target.auth_user_id === caller.authId) {
     throw new Error('CannotDeleteSelfError')
   }
-  await assertNotLastAdmin(id, target)
-  const removed = await auth(`admin/users/${target.auth_user_id}`, {
-    method: 'DELETE',
-  })
-  if (!removed.response.ok) {
-    throw new Error('User delete failed')
-  }
+  // The account loses its access first, under the last-admin rule.
+  const change = { role: null, active: false, displayName: null, lotId: null }
+  const before = await applyChange(id, change)
+  await authOrUndo(id, change, before, 'User delete failed', () =>
+    auth(`admin/users/${target.auth_user_id}`, { method: 'DELETE' }))
   await rest(`users?id=eq.${id}`, { method: 'DELETE' })
   await auditUser(caller.id, 'delete', id, {
     username: target.username,
@@ -320,19 +363,20 @@ async function deleteUser(payload: Record<string, unknown>, caller: Caller) {
   return { deleted: true }
 }
 
-// Never leave the installation without an active admin, nor without an
-// active platform admin.
-async function assertNotLastAdmin(
+// Runs a GoTrue call; when it says no, the stored change is put back. Without a
+// clear answer (network, 5xx) the account may be deleted or changed: the change
+// stays, so nobody gets access back by mistake, and the caller can repeat it.
+async function authOrUndo(
   id: number,
-  target: { role: string; is_active: boolean; is_platform_admin?: boolean },
+  change: UserChange | null,
+  before: UserBefore | null,
+  fallback: string,
+  call: () => ReturnType<typeof auth>,
 ) {
-  if (!target.is_active) return
-  if (target.role === 'admin' && (await activeAdminCount(id)) === 0) {
-    throw new Error('LastAdminError')
-  }
-  if (target.is_platform_admin && (await activeAdminCount(id, true)) === 0) {
-    throw new Error('LastAdminError')
-  }
+  const { response, body } = await call()
+  if (response.ok) return
+  if (response.status < 500 && change && before) await undoChange(id, change, before)
+  throw new Error(body?.msg ?? body?.message ?? fallback)
 }
 
 async function updateUser(payload: Record<string, unknown>, caller: Caller) {
@@ -351,59 +395,45 @@ async function updateUser(payload: Record<string, unknown>, caller: Caller) {
     assertCanChangeCredentials(caller.actor, target)
   }
   assertCanManageTarget(caller.actor, target)
-  const demoting = newRole != null && newRole !== 'admin'
-  const deactivating = payload.is_active === false
+  if (payload.is_active != null && typeof payload.is_active !== 'boolean') {
+    throw new Error('InvalidDataError')
+  }
   const lotId = payload.lot_id == null ? null : parseLotId(payload.lot_id)
   if (lotId != null) assertCanAssignLot(caller.actor, lotId)
-  if (demoting || deactivating) {
-    await assertNotLastAdmin(id, {
-      ...body[0],
-      // Demoting a role never removes the platform flag (SQL-only).
-      is_platform_admin: deactivating && body[0].is_platform_admin,
-    })
+  const change: UserChange = {
+    role: newRole,
+    active: payload.is_active ?? null,
+    displayName: payload.display_name == null ? null : String(payload.display_name),
+    lotId,
   }
+  const before = Object.values(change).some((value) => value != null)
+    ? await applyChange(id, change)
+    : null
 
   const authPatch: Record<string, unknown> = {}
   if (payload.pin != null) authPatch.password = String(payload.pin)
   if (payload.is_active != null) {
     authPatch.ban_duration = payload.is_active ? 'none' : '876000h'
   }
-  if (payload.role != null || payload.display_name != null) {
-    const current = await auth(`admin/users/${authUserId}`)
-    const appMetadata = { ...(current.body?.app_metadata ?? {}) }
-    const userMetadata = { ...(current.body?.user_metadata ?? {}) }
-    if (newRole != null) appMetadata.role = newRole
-    if (payload.display_name != null) {
-      userMetadata.display_name = payload.display_name
+  const updateAccount = async () => {
+    if (payload.role != null || payload.display_name != null) {
+      const current = await auth(`admin/users/${authUserId}`)
+      const appMetadata = { ...(current.body?.app_metadata ?? {}) }
+      const userMetadata = { ...(current.body?.user_metadata ?? {}) }
+      if (newRole != null) appMetadata.role = newRole
+      if (payload.display_name != null) {
+        userMetadata.display_name = payload.display_name
+      }
+      authPatch.app_metadata = appMetadata
+      authPatch.user_metadata = userMetadata
     }
-    authPatch.app_metadata = appMetadata
-    authPatch.user_metadata = userMetadata
-  }
-  if (Object.keys(authPatch).length > 0) {
-    const updated = await auth(`admin/users/${authUserId}`, {
+    return await auth(`admin/users/${authUserId}`, {
       method: 'PUT',
       body: JSON.stringify(authPatch),
     })
-    if (!updated.response.ok) {
-      const message = updated.body?.msg ?? updated.body?.message ?? 'User update failed'
-      throw new Error(message)
-    }
   }
-
-  const localPatch: Record<string, unknown> = {}
-  if (newRole != null) localPatch.role = newRole
-  if (payload.is_active != null) localPatch.is_active = payload.is_active
-  if (payload.display_name != null) localPatch.display_name = payload.display_name
-  if (Object.keys(localPatch).length > 0) {
-    await rest(`users?id=eq.${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(localPatch),
-    })
-  }
-  if (newRole != null) await setMembershipRole(id, newRole)
-  if (lotId != null) {
-    const membershipRole = newRole ?? (body[0].role === 'admin' ? 'admin' : 'operator')
-    await assignLot(id, lotId, membershipRole)
+  if (payload.pin != null || newRole != null || change.active != null || change.displayName != null) {
+    await authOrUndo(id, change, before, 'User update failed', updateAccount)
   }
   const changed: Record<string, unknown> = {}
   if (newRole != null) changed.role = newRole

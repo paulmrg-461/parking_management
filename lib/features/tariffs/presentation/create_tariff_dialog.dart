@@ -18,10 +18,14 @@ class CreateTariffDialog extends StatefulWidget {
   const CreateTariffDialog({
     super.key,
     required this.categories,
+    this.tariffs = const [],
     required this.onCreate,
   });
 
   final List<Category> categories;
+
+  /// The existing ones, to warn when the new price would not be used.
+  final List<Tariff> tariffs;
   final void Function(CreateTariffCommand command) onCreate;
 
   @override
@@ -44,6 +48,19 @@ class _CreateTariffDialogState extends State<CreateTariffDialog> {
     _startController.dispose();
     _endController.dispose();
     super.dispose();
+  }
+
+  /// The tariff that is charged now for the chosen category and type.
+  Tariff? get _inUse {
+    final same = widget.tariffs.where(
+      (tariff) => tariff.categoryId == _categoryId && tariff.type == _type,
+    );
+    final unused = tariffsNotCharged(same);
+    return _type == TariffType.monthly
+        ? null
+        : same
+              .where((tariff) => tariff.active && !unused.contains(tariff.id))
+              .firstOrNull;
   }
 
   void _submit() {
@@ -93,6 +110,13 @@ class _CreateTariffDialogState extends State<CreateTariffDialog> {
                 validator: _amount,
               ),
               if (_nightly) ..._windowFields(l10n),
+              if (_inUse case final inUse?) ...[
+                const SizedBox(height: Space.md),
+                Text(
+                  l10n.tariffDuplicate(Money.format(inUse.amount)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
           ),
         ),
