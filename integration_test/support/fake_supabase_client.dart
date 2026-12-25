@@ -19,6 +19,7 @@ class FakeSupabaseClient extends http.BaseClient {
     'check_out',
     'open_shift',
     'close_shift',
+    'add_cash_movement',
     'register_pass_payment',
   };
 
@@ -79,8 +80,8 @@ class FakeSupabaseClient extends http.BaseClient {
       return _Reply({
         'code': 'P0001',
         'message': violation.code,
-        'details': null,
-        'hint': null,
+        'details': violation.detail,
+        'hint': violation.hint,
       }, status: 400);
     }
   }

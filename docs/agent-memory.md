@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0190` (applied by
+- Schema owner: `supabase/migrations/0001..0193` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -21,8 +21,10 @@ Last updated: 2026-12-24.
   `0181` payment reconciliation, `0182` fiscal sweeper and LPR time zone,
   `0183` AI usage ledger, `0184` pass vehicle scope, `0185` `search_vehicles`,
   `0186` invoice requests, `0187` uninvoiced pass payments,
-  `0188`-`0190` direct writes, vehicle registration and renewals per lot.
-- Flutter: ~2392 tests green, 2 skipped (`test/integration` needs live env);
+  `0188`-`0190` direct writes, vehicle registration and renewals per lot,
+  `0191` withdrawal limit, `0192` free exits need an admin,
+  `0193` back-dated exit notice.
+- Flutter: ~2964 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
 - Web release build has been green with:
@@ -71,6 +73,13 @@ Last updated: 2026-12-24.
 - `fiscal_invoice_requests` holds personal data: no API role may read it.
 - `search_vehicles` repeats the scope of `vehicle_in_current_lot`; change both
   together (parity test in `vehicle_scope_test.sql`).
+- A rule added to an RPC that old apps call raises a message they already
+  translate and names the exact rule in the `hint` (`0191`, `0192`);
+  `_byHint` in `supabase_error_mapper.dart` reads it.
+- `check_out`: `exempt`, and `monthly_pass` without a valid pass, need an admin
+  of the lot. Check after `claim_idempotent` and the settlement, never before.
+- `exit_backdated` notices grow in place (`created_at` moves forward): the
+  notifications cubit compares dates, never only ids.
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.
 - WhatsApp queue `to_phone` is international digits without `+` (trigger
@@ -134,4 +143,4 @@ flutter test -d linux integration_test/app_flow_test.dart
   LPR RTSP + systemd, Wompi sandbox, Envoy XFF hops, backup drill. Leave to
   owner/hardware.
 - Remaining backlog: ARC-08/10/13, EDG-04a-d, OPS-11, UI-19;
-  blocked/owner decisions: SEC-07/10, OPS-09, ARC-09/12.
+  blocked/owner decisions: SEC-07, OPS-09, ARC-09/12.

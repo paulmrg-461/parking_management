@@ -118,3 +118,29 @@ The system SHALL create, after each detection run, at most one notification of t
 - **WHEN** an admin taps a `cash_anomaly` notification in the inbox
 - **THEN** the app navigates to `/anomalies`
 
+### Requirement: Back-dated exits are reported to admins
+WHEN a user who is not an admin of the lot closes a session with an exit time
+more than 15 minutes before the server time, the system SHALL notify the active
+admins of the lot with an `exit_backdated` notification, without blocking the
+exit or changing its price. The text SHALL be neutral and say that it may be an
+offline exit. The system SHALL keep one notification per admin, operator and
+business day, listing every exit with its plate and amount, the count, the total
+and the largest difference. A failure to notify SHALL NOT break the check-out.
+
+#### Scenario: One back-dated exit
+- **WHEN** an operator records an exit dated 40 minutes before
+- **THEN** each active admin of the lot gets one notification that opens the
+  vehicle's history
+
+#### Scenario: Many exits after an offline period
+- **WHEN** more back-dated exits of the same operator arrive the same day
+- **THEN** the same notification lists them all, is unread and first again, and
+  opens the records
+
+#### Scenario: Within the tolerance, or by an admin
+- **WHEN** the exit is dated 15 minutes before or less, or an admin records it
+- **THEN** no notification is created
+
+#### Scenario: Replayed exit
+- **WHEN** the same check-out is sent again with its key
+- **THEN** the notification does not count it twice

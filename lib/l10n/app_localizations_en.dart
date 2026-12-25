@@ -7163,4 +7163,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBookingConfirm => 'Turn on captcha';
+
+  @override
+  String errorWithdrawalExceedsCash(String amount) {
+    return 'The withdrawal exceeds the cash of the shift. Available: $amount.';
+  }
+
+  @override
+  String get errorExitMethodAdmin =>
+      'Only an admin can close a stay as exempt, or as a monthly pass without a valid one. Choose another payment method or ask an admin for help.';
+
+  @override
+  String get checkoutAdminOnlyExempt =>
+      'Only an admin can close a stay as exempt.';
+
+  @override
+  String get checkoutAdminOnlyNoPass =>
+      'Only an admin can close a stay as exempt or as a monthly pass: no valid pass is on record. If the vehicle has one, it is applied when the exit is recorded.';
+
+  @override
+  String get syncExitNeedsAdmin =>
+      'The exit was not recorded and the vehicle is still open: only an admin can close it as exempt, or as a monthly pass without a valid one. Ask an admin to close it in Check-out and discard this notice. If the customer paid, discard it and record the exit again with the payment method they used.';
+
+  @override
+  String get notifTypeExitBackdated => 'Back-dated exit';
 }

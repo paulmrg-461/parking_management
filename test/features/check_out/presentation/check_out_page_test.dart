@@ -272,6 +272,7 @@ T? _registered<T extends Object>() =>
 CheckOutFlowCubit _flowFor(
   CheckOutCubit sessions, {
   required bool Function() isOnline,
+  required bool Function() isLotAdmin,
 }) {
   final store = _registered<KeyValueStore>();
   final invoicing = _registered<InvoicingRepository>();
@@ -289,6 +290,7 @@ CheckOutFlowCubit _flowFor(
     fiscalConfig: invoicing == null ? null : FiscalConfigLoader(invoicing),
     preferences: store == null ? null : CheckOutPreferences(store),
     isOnline: isOnline,
+    isLotAdmin: isLotAdmin,
   );
 }
 
@@ -353,6 +355,8 @@ void main() {
               create: (context) => _flowFor(
                 context.read<CheckOutCubit>(),
                 isOnline: () => !offline,
+                isLotAdmin: () =>
+                    role != null && roles.resolve() == UserRole.admin,
               ),
             ),
             BlocProvider<DashboardCubit>(
@@ -636,6 +640,34 @@ void main() {
     await tester.tap(_confirm);
     await tester.pumpAndSettle();
   });
+
+  for (final (name, role, lotRole, allowed) in [
+    ('an operator', UserRole.operator, 'operator', false),
+    (
+      'a global admin who is an operator here',
+      UserRole.admin,
+      'operator',
+      false,
+    ),
+    ('an admin of the lot', UserRole.operator, 'admin', true),
+  ]) {
+    testWidgets('Security: exempt for $name: $allowed', (tester) async {
+      await pumpPage(tester, role: role, lotRole: lotRole);
+      await tester.tap(find.widgetWithText(FilledButton, 'Cobrar').first);
+      await tester.pumpAndSettle();
+
+      final chip = tester.widget<ChoiceChip>(
+        find.ancestor(
+          of: find.text('Exento'),
+          matching: find.byType(ChoiceChip),
+        ),
+      );
+      expect(chip.onSelected != null, allowed);
+
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('Success: a completed check-out remembers the method', (
     tester,

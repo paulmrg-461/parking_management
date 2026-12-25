@@ -29,6 +29,34 @@ own `online_sales` line.
 - **THEN** the shift's cash sales grow by 3000, `online_sales` by 6000 and the
   expected cash by 3000
 
+### Requirement: A withdrawal never exceeds the expected cash
+The system SHALL refuse, for every role, a cash withdrawal above the expected
+cash of the open shift, computed as the shift page and the close compute it. Two
+simultaneous withdrawals SHALL NOT both take the same cash. Deposits and
+adjustments SHALL NOT change. The app SHALL show the available amount and refresh
+the shift on screen.
+
+#### Scenario: Withdrawal above the expected cash
+- **WHEN** a shift expects 10000 and someone withdraws 10001
+- **THEN** the system refuses it with `WithdrawalExceedsCashError` and the
+  available 10000, and stores nothing
+
+#### Scenario: Everything in the drawer
+- **WHEN** the withdrawal equals the expected cash
+- **THEN** it is recorded and the expected cash becomes 0
+
+#### Scenario: Two withdrawals at once
+- **WHEN** two withdrawals of 8000 arrive together and the shift expects 10000
+- **THEN** one is recorded and the other is refused
+
+#### Scenario: Retry of an accepted withdrawal
+- **WHEN** an accepted withdrawal is sent again with the same key
+- **THEN** its stored result returns, even if the cash left would not cover it
+
+#### Scenario: Old figure on screen
+- **WHEN** the withdrawal is refused because cash left on another device
+- **THEN** the app shows the available amount and the current expected cash
+
 ### Requirement: Admins can review shifts
 The system SHALL let admins list recent shifts with revenue, cash, discounts,
 withdrawals/deposits and the close difference.

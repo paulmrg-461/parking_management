@@ -256,7 +256,30 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
           error: failure,
         ),
       );
+      if (failure is WithdrawalExceedsCashFailure) {
+        await _refreshCurrent();
+      }
       return false;
+    }
+  }
+
+  /// The expected cash on screen was old. Best effort: the refusal, with the
+  /// right amount, is already reported. The history stays as it is.
+  Future<void> _refreshCurrent() async {
+    final writes = _writes;
+    try {
+      final shift = await _repository.current();
+      if (writes == _writes) {
+        emit(
+          state.copyWith(
+            current: shift,
+            clearCurrent: shift == null,
+            error: state.error,
+          ),
+        );
+      }
+    } on Failure {
+      return;
     }
   }
 

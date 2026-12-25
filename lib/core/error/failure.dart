@@ -30,6 +30,20 @@ class ValidationFailure extends Failure {
   const ValidationFailure([super.message = 'Validation failed', super.code]);
 }
 
+/// The server refused a withdrawal above the expected cash of the shift.
+/// [available] is what can still leave the drawer, in minor units.
+class WithdrawalExceedsCashFailure extends ValidationFailure {
+  const WithdrawalExceedsCashFailure(this.available)
+    : super(serverCode, serverCode);
+
+  static const serverCode = 'WithdrawalExceedsCashError';
+
+  final int available;
+
+  @override
+  List<Object?> get props => [...super.props, available];
+}
+
 class AuthenticationFailure extends Failure {
   const AuthenticationFailure([
     super.message = 'Authentication failed',

@@ -1,6 +1,6 @@
 # SEC-10: Server rule "withdrawal <= expected cash"
 
-Priority P3 | Size S | Depends on: none | Status: blocked: PENDING USER DECISION
+Priority P3 | Size S | Depends on: none | Status: done
 
 ## Goal
 Decide and, if approved, enforce server-side that a cash withdrawal cannot
@@ -13,10 +13,12 @@ comes from `ShiftSummary`). `add_cash_movement` (latest body
 `0151_shift_money_idempotency.sql:~55-110`) does not check it. A modified
 client or a second device could create a negative drawer.
 
-## Decision needed from the human
+## Decision (owner, 2026-12-24)
+**A: enforce always, for every role.** Done in `0191`; `adjustment` movements
+keep their rules. The options were:
 A) Enforce always. B) Enforce with an admin override (a reason is required).
 C) Keep client-only (admins may need to record a withdrawal that exceeds the
-expected figure after a counting mistake). Do not code before the answer.
+expected figure after a counting mistake).
 
 ## Scope (if A or B)
 Touch: new migration redefining `add_cash_movement` (copy the 0151 body), SQL
@@ -36,11 +38,12 @@ l10n. Out of scope: close/adjust shift.
 5. (B) add `p_override_reason` and admin check.
 
 ## Acceptance criteria
-- [ ] Decision recorded in this file.
-- [ ] Parallel-withdrawal race covered (sequential test with the lock).
+- [x] Decision recorded in this file.
+- [x] Parallel-withdrawal race covered (two real connections in
+  `supabase/tests/billing_races.sh`).
 
 ## Tests to add
-SQL as above; mapper test.
+SQL as above (`supabase/tests/cash_controls_test.sql`); mapper test.
 
 ## Commands to verify
 ```bash

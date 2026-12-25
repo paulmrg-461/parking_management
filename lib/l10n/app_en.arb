@@ -3676,5 +3676,12 @@
   "settingsBookingEmpty": "This site has no web booking settings yet.",
   "settingsBookingConfirmTitle": "Turn on the captcha?",
   "settingsBookingConfirmBody": "The app cannot check whether the server has the Turnstile secret key (TURNSTILE_SECRET_KEY). If it is missing or wrong, every online booking for this site will be blocked. Make a test booking after turning it on; you can turn it off here at any time.",
-  "settingsBookingConfirm": "Turn on captcha"
+  "settingsBookingConfirm": "Turn on captcha",
+  "errorWithdrawalExceedsCash": "The withdrawal exceeds the cash of the shift. Available: {amount}.",
+  "@errorWithdrawalExceedsCash": {"placeholders": {"amount": {"type": "String"}}},
+  "errorExitMethodAdmin": "Only an admin can close a stay as exempt, or as a monthly pass without a valid one. Choose another payment method or ask an admin for help.",
+  "checkoutAdminOnlyExempt": "Only an admin can close a stay as exempt.",
+  "checkoutAdminOnlyNoPass": "Only an admin can close a stay as exempt or as a monthly pass: no valid pass is on record. If the vehicle has one, it is applied when the exit is recorded.",
+  "syncExitNeedsAdmin": "The exit was not recorded and the vehicle is still open: only an admin can close it as exempt, or as a monthly pass without a valid one. Ask an admin to close it in Check-out and discard this notice. If the customer paid, discard it and record the exit again with the payment method they used.",
+  "notifTypeExitBackdated": "Back-dated exit"
 }

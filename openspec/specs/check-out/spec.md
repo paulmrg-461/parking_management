@@ -83,6 +83,42 @@ captured time, instead of failing the operator's action.
 - **THEN** the system rejects it immediately and does NOT queue it for
   replay
 
+### Requirement: Free exits need an admin
+The system SHALL let only an admin of the lot (or a platform admin) close a
+session as `exempt`, or as `monthly_pass` when no pass of the lot covers the exit
+date. The app SHALL disable these options for an operator, by the effective role
+of the lot, and explain why.
+
+#### Scenario: Operator chooses exempt
+- **WHEN** an operator closes a session as `exempt`
+- **THEN** the system refuses it with `ExitMethodAdminError` and the session
+  stays open
+
+#### Scenario: Admin chooses exempt
+- **WHEN** an admin of the lot closes a session as `exempt`
+- **THEN** it closes as before
+
+#### Scenario: Valid pass at the exit time
+- **WHEN** an operator closes a session whose vehicle has a pass covering the
+  exit date, even if the pass ended before the exit was recorded
+- **THEN** it closes as `monthly_pass`
+
+#### Scenario: Free without choosing it
+- **WHEN** a full merchant validation, a zero fare or an online payment leaves
+  nothing to collect
+- **THEN** an operator closes the session as before
+
+#### Scenario: Queued exit refused later
+- **WHEN** an offline exit reaches the server with a method the operator may not
+  use
+- **THEN** the entry is parked with what to do, is never charged another way, and
+  the session stays open until an admin closes it or the operator discards the
+  entry and charges it
+
+#### Scenario: Replay of an earlier check-out
+- **WHEN** a stored check-out is sent again with the same key
+- **THEN** its stored receipt returns whatever its method
+
 ### Requirement: Locked pricing rule in the fare
 The gross fare used by check-out, the check-out preview, the public session page and the history reprint SHALL include the session's locked pricing rule (through `fare_pricing_step`), and the breakdown and every receipt SHALL list the applied rule and its delta. A session without lock SHALL be charged the tariff fare exactly as before.
 

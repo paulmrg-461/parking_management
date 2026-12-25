@@ -278,7 +278,8 @@ the app); nothing in the repository can generate them.
 ## Check-out, payments and history
 
 Check-out asks for the payment method (cash, card, transfer, monthly pass or
-exempt); monthly passes override the selection and charge zero. Admins can also
+exempt); monthly passes override the selection and charge zero. Only an admin of
+the lot can close a stay as exempt, or as monthly pass without a valid one. Admins can also
 apply a discount with a mandatory reason; the actor, instant and reason are
 stored with the session and revenue reports show the discounted total. Receipts
 (screen, thermal, PDF) include the method and discount.

@@ -96,4 +96,12 @@ void main() {
   test('Success: cash_anomaly routes to /anomalies', () {
     expect(routeForNotification(_n('cash_anomaly')), '/anomalies');
   });
+
+  test('Success: back-dated exits open the vehicle or the records', () {
+    expect(
+      routeForNotification(_n('exit_backdated', {'plate': 'ABC123'})),
+      '/history?plate=ABC123',
+    );
+    expect(routeForNotification(_n('exit_backdated')), '/records');
+  });
 }

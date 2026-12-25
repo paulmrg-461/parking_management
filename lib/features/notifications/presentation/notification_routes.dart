@@ -13,6 +13,8 @@ String? routeForNotification(AppNotification notification) {
     'pass_renewal_paid' => '/monthly-passes',
     'check_in' || 'check_out' || 'overstay' || 'online_payment' => historyRoute,
     'online_payment_review' => historyRoute,
+    // One exit opens its vehicle; a group, the records of the lot.
+    'exit_backdated' => historyRoute ?? '/records',
     'public_reservation' ||
     'waitlist_joined' ||
     'waitlist_offer' => '/reservations',

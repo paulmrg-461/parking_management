@@ -44,6 +44,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     this._fiscalConfig,
     this._preferences,
     this._isOnline = _alwaysOnline,
+    this._isLotAdmin = _neverAdmin,
     String Function() newKey = newClientRef,
     String Function() newPaymentKey = newClientRef,
   }) : _photosKey = AttemptKey(newKey),
@@ -58,6 +59,9 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   final FiscalConfigLoader? _fiscalConfig;
   final CheckOutPreferences? _preferences;
   final bool Function() _isOnline;
+
+  /// Effective role in the active lot, the one a settlement is opened in.
+  final bool Function() _isLotAdmin;
 
   /// Upload reference of the exit photos: stable while the same session is
   /// retried, never lent to another one.
@@ -82,6 +86,8 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   late PaymentMethod? _lastMethod = _preferences?.readLastMethod();
 
   static bool _alwaysOnline() => true;
+
+  static bool _neverAdmin() => false;
 
   /// Opens the only open session of a scanned or typed [plate].
   Future<void> openPlate(String plate) async {
@@ -185,11 +191,13 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     final preview = await bestEffort(() => _sessions.preview(session.id));
     final merchants = await bestEffort(_desk.activeMerchants);
     final fiscal = await bestEffort(() async => _fiscalConfig?.load());
+    final adminOnly = _adminOnlyMethods(session, preview);
     emit(
       CheckOutFlowReady(
         session: session,
         lotId: lotId,
-        initialMethod: _initialMethod(preview),
+        initialMethod: _initialMethod(preview, adminOnly),
+        adminOnly: adminOnly,
         online: _isOnline(),
         preview: preview,
         merchants: merchants ?? const [],
@@ -199,14 +207,33 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     );
   }
 
-  /// A remembered monthly pass is meaningless without an active pass (the
-  /// server would reject it), so it falls back to cash.
-  PaymentMethod _initialMethod(CheckOutPreview? preview) {
+  /// What the server refuses to an operator (0192). Offline there is no
+  /// preview, so the pass is the one the open-sessions list knew about; if it
+  /// knew none, the server still applies a valid pass to any other method.
+  Set<PaymentMethod> _adminOnlyMethods(
+    OpenSession session,
+    CheckOutPreview? preview,
+  ) => _isLotAdmin()
+      ? const {}
+      : {
+          PaymentMethod.exempt,
+          if (!(preview?.hasPass ?? session.hasPass)) PaymentMethod.monthlyPass,
+        };
+
+  /// A remembered monthly pass is meaningless without an active pass, and the
+  /// last one to charge on this device may have been an admin: both fall back
+  /// to cash.
+  PaymentMethod _initialMethod(
+    CheckOutPreview? preview,
+    Set<PaymentMethod> adminOnly,
+  ) {
     if (preview?.hasPass ?? false) {
       return PaymentMethod.monthlyPass;
     }
     final last = _lastMethod;
-    return last == null || last == PaymentMethod.monthlyPass
+    return last == null ||
+            last == PaymentMethod.monthlyPass ||
+            adminOnly.contains(last)
         ? PaymentMethod.cash
         : last;
   }
