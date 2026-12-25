@@ -116,7 +116,7 @@ The host must run the Docker daemon (systemd) and start at boot
 | 80/tcp | public | ACME challenge / redirect to HTTPS |
 | 22/tcp | restricted | SSH (allowlist/VPN, key auth) |
 | 8000 (gateway) | **loopback only** in production | `API_GW_HTTP_PORT=127.0.0.1:8000` |
-| 5432 / 6543 | **loopback only** | Postgres / pooler, only for admin tooling |
+| 5432 / 6543 | **loopback only** | `POSTGRES_BIND_ADDRESS=127.0.0.1` and `POOLER_PROXY_PORT_TRANSACTION=127.0.0.1:6543`, only for admin tooling |
 | 8080 (optional) | LAN only | static public evidence page (see `docs/slot-board.md` / nginx helper) |
 
 Requirements:
@@ -190,7 +190,7 @@ Before going live, confirm:
 - [ ] DNS resolves, TLS certificate valid, HTTP redirects to HTTPS.
 - [ ] Only 22/80/443 public; gateway/Postgres/pooler on loopback.
 - [ ] WebSockets work (Realtime) and the proxy body limit is ≥ 60 MB.
-- [ ] `.env` filled, `chmod 600`, `check-secrets.sh` passes; admin user created
+- [ ] `.env` filled, `chmod 600`, `supabase/preflight.sh` reports 0 failures; admin user created
       with a non-default PIN.
 - [ ] `docker compose up -d` healthy; `supabase/healthcheck.sh` reports 0
       failures (includes migrations).
@@ -199,8 +199,8 @@ Before going live, confirm:
 - [ ] Public URLs (`SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`,
       `APP_URL`) point to the HTTPS host.
 - [ ] Optional integrations decided: FCM, VAPID, Meta WhatsApp.
-- [ ] A real e2e pass against the deployment
-      (`SUPABASE_URL=… SUPABASE_ANON_KEY=… flutter test test/integration` or
+- [ ] A real e2e pass against the deployment, before the first real sale (it
+      charges a made-up car) (`SUPABASE_URL=… SUPABASE_ANON_KEY=… flutter test test/integration` or
       `sh supabase/tests/e2e.sh`).
 
 ---
@@ -223,5 +223,6 @@ sh supabase/healthcheck.sh
 
 Related: [`setup-cloud.md`](setup-cloud.md) (VM + TLS proxy walkthrough),
 [`infrastructure.md`](infrastructure.md) (services, ports, volumes),
+[`runbook-deploy.md`](runbook-deploy.md),
 [`runbook-restore.md`](runbook-restore.md),
 [`runbook-secrets.md`](runbook-secrets.md).

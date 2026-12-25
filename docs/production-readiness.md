@@ -126,14 +126,13 @@ operational assumption changes.
 4. `flutter build web --release` with `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
    `APP_URL`; `flutter build apk --release` (or app bundle) with the same
    defines behind HTTPS.
-5. Apply migrations (`docker compose up -d supabase-migrate`) and verify
-   `/auth/v1/health`, `/rest/v1/`, `/storage/v1/health`.
+5. Deploy with [`runbook-deploy.md`](runbook-deploy.md): `supabase/preflight.sh`,
+   backup with the site closed, migrations, `supabase/healthcheck.sh`.
 6. Smoke: login → check-in → check-out → receipt → shift close → reports →
    `/policies` → `/about`; verify `/diagnostics` has no new alerts.
    With online payments on, run `docs/backlog/OPS-04-smoke-wompi-sandbox.md`
    in the Wompi sandbox first.
-7. Keep the previous image/APK for rollback; restore uses
-   `RESTORE_CONFIRM=yes sh supabase/restore.sh <dir>`.
+7. Keep the previous image/APK for rollback (section 5 of the deploy runbook).
 8. Tag the build once the smoke passes.
 
 ## 8. Known limits / next steps

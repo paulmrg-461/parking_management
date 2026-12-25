@@ -34,7 +34,7 @@ flowchart LR
   rest -.-> meta
   storage --> imgproxy
   storage --> files[("volumes/storage")]
-  db --> pgdata[("pgdata volume")]
+  db --> pgdata[("volumes/db/data")]
   pooler[supavisor :6543] --> db
 ```
 
@@ -45,22 +45,27 @@ In production bind them to loopback so only the TLS proxy is public:
 
 ```ini
 API_GW_HTTP_PORT=127.0.0.1:8000
-POSTGRES_PORT=127.0.0.1:5432
+POSTGRES_BIND_ADDRESS=127.0.0.1
 POOLER_PROXY_PORT_TRANSACTION=127.0.0.1:6543
 ```
+
+`POSTGRES_PORT` stays a plain number: the containers use it to reach the database,
+so an address in it stops the whole stack. Docker publishes ports around `ufw`: a
+firewall rule does not replace these lines.
 
 ## 3. Persistent data
 
 | What | Where | Backup |
 |---|---|---|
-| Database | Docker volume `pgdata` | `supabase/backup.sh` → `pg_dump` |
+| Database | `supabase/volumes/db/data` (on the host) | `supabase/backup.sh` → `pg_dump` |
 | Evidence + branding objects | `supabase/volumes/storage` | `supabase/backup.sh` → tar |
 | Studio snippets | `supabase/volumes/snippets` | not critical |
 | Edge Functions source | `supabase/volumes/functions` (in git) | git |
 | Envoy config | `supabase/volumes/api/envoy` (in git) | git |
 
-Losing the Docker volume means losing the database. `docker compose down` keeps
-it; `docker compose down -v` deletes it.
+Losing that directory means losing the database. `docker compose down` keeps it,
+and so does `down -v`, which deletes the `db-config` volume instead (the key of
+`pgsodium`/Vault, not used by the app).
 
 ## 4. Configuration
 
@@ -128,7 +133,7 @@ would override `ALLOWED_ORIGINS` and `PUBLIC_ALLOWED_ORIGINS`. The
 docker compose ps                                  # health
 docker compose logs -f --tail=100 api-gw rest      # follow
 docker compose restart functions                   # after editing an Edge Function
-docker compose up -d supabase-migrate              # apply new migrations
+docker compose run --rm supabase-migrate           # apply new migrations (see runbook-deploy.md)
 docker exec -it supabase-db psql -U supabase_admin -d parking
 docker compose exec -T db psql -U postgres -d parking -c "select 1"
 ```
@@ -154,7 +159,12 @@ client error reports (no shell access needed).
 notifications that exhausted their push attempts, a push backlog (only when
 push is configured), failed WhatsApp messages, client error reports and an
 oversized idempotency table.
-Set `HEALTHCHECK_WEBHOOK` to a Slack-compatible endpoint to alert on failures.
+It fails when a migration of this checkout is not applied or `supabase-jobs` is
+down.
+Set `HEALTHCHECK_WEBHOOK` to a Slack-compatible endpoint. It gets every failure
+and, at most every six hours, the warnings nobody would see: no backup in 26 h,
+disk at 90 %, a scheduled job that keeps failing or stopped running.
+Before a deploy, `sh supabase/preflight.sh` checks `.env` and the host.
 
 Client errors are stored in `public.client_error_reports` (admins can select
 them; the app reports via `rpc/report_client_error`, throttled and bounded).
