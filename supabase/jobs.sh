@@ -30,6 +30,7 @@ dispatch() {
     echo "jobs: $1 failed" >&2
 }
 
+echo "jobs: started"
 while true; do
   # Alerts for passes and overstays, pass renewals, and the retention jobs.
   run notify_expiring_monthly_passes
@@ -82,5 +83,7 @@ while true; do
   # Both are no-ops until their credentials are configured.
   dispatch "${API_URL}/functions/v1/push-dispatch"
   dispatch "${API_URL}/functions/v1/whatsapp-dispatch"
+  # supabase/healthcheck.sh looks for this line: a stuck run never prints it.
+  echo "jobs: cycle done"
   sleep "$INTERVAL"
 done
