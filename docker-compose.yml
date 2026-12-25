@@ -21,6 +21,8 @@ services:
         condition: service_healthy
     environment:
       PGHOST: db
+      # The database listens on POSTGRES_PORT inside the network too.
+      PGPORT: ${POSTGRES_PORT:-5432}
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
       PGDATABASE: ${POSTGRES_DB:-parking}
@@ -41,6 +43,8 @@ services:
         condition: service_healthy
     environment:
       PGHOST: db
+      # The database listens on POSTGRES_PORT inside the network too.
+      PGPORT: ${POSTGRES_PORT:-5432}
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
       PGDATABASE: ${POSTGRES_DB:-parking}
