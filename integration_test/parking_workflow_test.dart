@@ -284,6 +284,36 @@ void main() {
     ]);
   });
 
+  testWidgets('only an admin closes a stay as exempt', (tester) async {
+    final (app, operator) = await start(tester);
+    final l10n = operator.l10n;
+    const stay = Duration(minutes: 30);
+    final session = app.backend.seedCarInside('ABC123', ago: stay);
+    await operator.signIn(operatorAna);
+    await operator.startCharging(session);
+    await operator.scrollTo(l10n.checkoutAdminOnlyNoPass);
+    await operator.tap(l10n.paymentExempt);
+    await operator.confirmCharge();
+    await operator.see(l10n.receiptDoneTitle);
+
+    expect(app.backend.sessions.single['payment_method'], 'cash');
+  });
+
+  testWidgets('an admin still closes a stay as exempt', (tester) async {
+    final (app, admin) = await start(tester);
+    final l10n = admin.l10n;
+    const stay = Duration(minutes: 30);
+    final session = app.backend.seedCarInside('ABC123', ago: stay);
+    await admin.signIn(adminLuis);
+    await admin.startCharging(session);
+    await admin.seeNo(const Key('checkout_admin_only_hint'));
+    await admin.tap(l10n.paymentExempt);
+    await admin.confirmCharge();
+    await admin.see(l10n.receiptDoneTitle);
+
+    expect(app.backend.sessions.single['payment_method'], 'exempt');
+  });
+
   testWidgets('an operator cannot reach an admin page', (tester) async {
     final (app, operator) = await start(tester);
     app.backend.seedUnpaidPass('MES001', amount: 120000);

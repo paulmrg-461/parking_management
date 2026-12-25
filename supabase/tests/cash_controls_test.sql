@@ -175,4 +175,121 @@ begin
         refused || '100');
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 2. Exempt and pass-less monthly_pass (0192)
+-- ---------------------------------------------------------------------------
+create function pg_temp.close_as(p_session integer, p_method text, p_more text default '')
+returns text language sql as $$
+    select pg_temp.error_of(format(
+        'select public.check_out(p_session_id => %s, p_payment_method => %L %s)',
+        p_session, p_method, p_more))
+$$;
+create function pg_temp.method_of(p_session integer) returns text language sql as $$
+    select payment_method from public.parking_sessions where id = p_session
+$$;
+
+do $$
+declare
+    refused constant text := 'AdminRequiredError|ExitMethodAdminError|';
+    s integer;
+    first jsonb;
+begin
+    -- Security: an operator, also one who administers another lot, also with a
+    -- lost ticket or a zero fare to hide it.
+    perform pg_temp.act('ana');
+    s := pg_temp.stay('CCX001');
+    perform pg_temp.eq('operator exempt', pg_temp.close_as(s, 'exempt'), refused);
+    perform pg_temp.eq('operator pass without a pass', pg_temp.close_as(s, 'monthly_pass'), refused);
+    perform pg_temp.eq('operator exempt lost ticket', pg_temp.close_as(s, 'exempt',
+        $q$, p_lost_ticket => true, p_lost_ticket_reason => 'x'$q$), refused);
+    perform pg_temp.act('beto');
+    perform pg_temp.eq('admin of another lot', pg_temp.close_as(s, 'exempt'), refused);
+    perform pg_temp.act('beto', 'CC2');
+    perform pg_temp.eq('the lot of the stay decides, not the header', pg_temp.close_as(s, 'exempt',
+        format(', p_lot_id => %s', pg_temp.lot('CC1'))), refused);
+    perform pg_temp.eq('the stay is still open', pg_temp.is_open(s), true);
+
+    -- A refused offline entry is not stored: the car can be closed another way,
+    -- and an admin may close it as it was meant.
+    perform pg_temp.act('ana');
+    perform pg_temp.eq('refused with a key', pg_temp.close_as(s, 'exempt',
+        $q$, p_idempotency_key => 'cc-ex-1', p_client_exit_time => now() - interval '5 minutes'$q$), refused);
+    perform pg_temp.eq('the refused key is not kept',
+        (select count(*)::integer from public.idempotency_keys where key = 'cc-ex-1'), 0);
+    perform pg_temp.act('admin');
+    perform public.check_out(s, p_payment_method => 'exempt');
+    perform pg_temp.eq('admin exempt', pg_temp.method_of(s), 'exempt');
+    s := pg_temp.stay('CCX002');
+    perform public.check_out(s, p_payment_method => 'monthly_pass');
+    perform pg_temp.eq('admin pass without a pass', pg_temp.method_of(s), 'monthly_pass');
+    perform pg_temp.act('owner');
+    s := pg_temp.stay('CCX003');
+    perform public.check_out(s, p_payment_method => 'exempt');
+    perform pg_temp.eq('platform admin exempt', pg_temp.method_of(s), 'exempt');
+
+    -- A valid pass: whatever the operator sends, as today.
+    perform pg_temp.act('ana');
+    s := pg_temp.stay('CCX004');
+    perform pg_temp.pass_for('CCX004', current_date - 5, current_date + 5);
+    perform public.check_out(s, p_payment_method => 'monthly_pass');
+    perform pg_temp.eq('valid pass', pg_temp.method_of(s), 'monthly_pass');
+    s := pg_temp.stay('CCX005');
+    perform pg_temp.pass_for('CCX005', current_date - 5, current_date + 5);
+    perform public.check_out(s, p_payment_method => 'exempt');
+    perform pg_temp.eq('valid pass sent as exempt', pg_temp.method_of(s), 'monthly_pass');
+    s := pg_temp.stay('CCX006');
+    perform pg_temp.pass_for('CCX006', current_date - 5, current_date + 5);
+    perform public.check_out(s);
+    perform pg_temp.eq('valid pass sent as cash', pg_temp.method_of(s), 'monthly_pass');
+
+    -- Paid online: the server stores `online`, the desk chose nothing.
+    s := pg_temp.stay('CCX007');
+    update public.parking_sessions
+       set online_paid_amount = 10000, online_paid_at = now() - interval '2 minutes' where id = s;
+    perform public.check_out(s, p_payment_method => 'exempt');
+    perform pg_temp.eq('paid online', pg_temp.method_of(s), 'online');
+
+    -- A 100 % validation leaves nothing to pay and keeps the method.
+    s := pg_temp.stay('CCX008');
+    insert into public.merchants (lot_id, name, benefit_kind, benefit_value)
+    values (pg_temp.lot('CC1'), 'CC shop', 'percentage', 100);
+    perform public.add_merchant_validation(
+        (select id from public.merchants where name = 'CC shop'), s);
+    first := public.check_out(s);
+    perform pg_temp.eq('full validation is free', (first ->> 'amount_charged')::integer, 0);
+    perform pg_temp.eq('full validation closes as cash', first ->> 'payment_method', 'cash');
+
+    -- A receipt stored before this rule still replays for the operator.
+    perform pg_temp.act('admin');
+    s := pg_temp.stay('CCX009');
+    first := public.check_out(s, p_payment_method => 'exempt', p_idempotency_key => 'cc-ex-old');
+    update public.idempotency_keys set user_id = pg_temp.uid('ana') where key = 'cc-ex-old';
+    perform pg_temp.act('ana');
+    perform pg_temp.eq('the old receipt replays', public.check_out(s, p_payment_method => 'exempt',
+        p_idempotency_key => 'cc-ex-old', p_client_exit_time => now() - interval '40 minutes'), first);
+end $$;
+
+-- The pass is judged at the exit time: it ended yesterday, the car left
+-- yesterday, and the operator records it after midnight.
+do $$
+declare
+    zone text := (select name from pg_catalog.pg_timezone_names
+                   where name ~ '^(Africa|America|Asia|Australia|Pacific)/'
+                     and extract(hour from now() at time zone name) between 1 and 6
+                   order by name limit 1);
+    midnight timestamptz := date_trunc('day', now() at time zone zone) at time zone zone;
+    yesterday date := (now() at time zone zone)::date - 1;
+    s integer;
+begin
+    update public.parking_settings set business_timezone = zone where lot_id = pg_temp.lot('CC1');
+    perform pg_temp.act('ana');
+    s := pg_temp.stay('CCY001', '10 hours');
+    perform pg_temp.pass_for('CCY001', yesterday - 20, yesterday);
+    perform pg_temp.eq('ended pass, exit now', pg_temp.close_as(s, 'monthly_pass'),
+        'AdminRequiredError|ExitMethodAdminError|');
+    perform public.check_out(s, midnight - interval '10 minutes', null, 'monthly_pass');
+    perform pg_temp.eq('ended pass, exit yesterday', pg_temp.method_of(s), 'monthly_pass');
+    delete from public.notifications where lot_id = pg_temp.lot('CC1');
+end $$;
+
 rollback;

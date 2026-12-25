@@ -312,6 +312,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
       exitPhotosEnabled: ready.online,
       capture: widget.capture,
       initialMethod: ready.initialMethod,
+      adminOnly: ready.adminOnly,
     );
     if (choice == null) {
       flow.cancel();

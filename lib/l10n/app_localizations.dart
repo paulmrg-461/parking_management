@@ -12568,6 +12568,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'El retiro supera el efectivo del turno. Disponible: {amount}.'**
   String errorWithdrawalExceedsCash(String amount);
+
+  /// No description provided for @errorExitMethodAdmin.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo un administrador puede cerrar como exento, o como mensualidad sin una vigente. Elige otro medio de pago o pide ayuda a un administrador.'**
+  String get errorExitMethodAdmin;
+
+  /// No description provided for @checkoutAdminOnlyExempt.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo un administrador puede cerrar como exento.'**
+  String get checkoutAdminOnlyExempt;
+
+  /// No description provided for @checkoutAdminOnlyNoPass.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo un administrador puede cerrar como exento o como mensualidad: no consta una vigente. Si el vehículo la tiene, se aplicará al registrar la salida.'**
+  String get checkoutAdminOnlyNoPass;
+
+  /// No description provided for @syncExitNeedsAdmin.
+  ///
+  /// In es, this message translates to:
+  /// **'La salida no se registró y el vehículo sigue abierto: solo un administrador puede cerrarla como exenta, o como mensualidad sin una vigente. Pide a un administrador que la cierre en Salida y descarta este aviso. Si el cliente pagó, descártalo y regístrala de nuevo con el medio de pago que usó.'**
+  String get syncExitNeedsAdmin;
 }
 
 class _AppLocalizationsDelegate

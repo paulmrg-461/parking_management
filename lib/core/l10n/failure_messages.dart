@@ -57,6 +57,7 @@ extension FailureMessages on AppLocalizations {
     'MinVersionRequiredError' => errorMinVersionRequired,
     'InvalidTokenError' => errorSessionExpired,
     'AdminRequiredError' || 'PermissionDeniedError' => errorForbidden,
+    'ExitMethodAdminError' => errorExitMethodAdmin,
     'PlatformAdminRequiredError' => errorPlatformAdminRequired,
     'VehicleNotFoundError' => errorVehicleNotFound,
     'CategoryNotFoundError' => errorCategoryNotFound,

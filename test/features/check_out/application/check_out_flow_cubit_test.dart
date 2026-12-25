@@ -150,6 +150,7 @@ void main() {
   late CheckOutFlowCubit flow;
   late List<CheckOutFlowState> seen;
   late bool online;
+  late bool admin;
   late int keys;
 
   setUp(() async {
@@ -160,6 +161,7 @@ void main() {
     loyalty = FakeLoyaltyRepository();
     store = FakeKeyValueStore();
     online = true;
+    admin = false;
     keys = 0;
     sessions = CheckOutCubit(CheckOutVehicle(repository), repository);
     final desk = DeskOptionsService(merchants: merchants, loyalty: loyalty);
@@ -176,6 +178,7 @@ void main() {
       fiscalConfig: FiscalConfigLoader(invoicing),
       preferences: CheckOutPreferences(store),
       isOnline: () => online,
+      isLotAdmin: () => admin,
       newKey: () => 'key-${++keys}',
     );
     seen = [];
@@ -260,6 +263,48 @@ void main() {
       await flow.open(_session(1));
 
       expect(ready().initialMethod, PaymentMethod.cash);
+    });
+
+    test('Security: an operator does not inherit an exempt choice', () async {
+      store.values['preferences/last_payment_method'] = 'exempt';
+
+      await flow.open(_session(1));
+      expect(ready().initialMethod, PaymentMethod.cash);
+      expect(ready().adminOnly, {
+        PaymentMethod.exempt,
+        PaymentMethod.monthlyPass,
+      });
+
+      flow.cancel();
+      admin = true;
+      await flow.open(_session(1));
+      expect(ready().initialMethod, PaymentMethod.exempt);
+      expect(ready().adminOnly, isEmpty);
+    });
+
+    test('Success: a valid pass is open to an operator', () async {
+      repository.hasPass = true;
+
+      await flow.open(_session(1));
+
+      expect(ready().adminOnly, {PaymentMethod.exempt});
+    });
+
+    test('Security: offline, the pass is the one the list knew', () async {
+      repository.previewError = const NetworkFailure('offline');
+      OpenSession listed({required bool hasPass}) => OpenSession(
+        id: 1,
+        vehicleId: 1,
+        entryTime: DateTime.utc(2026),
+        hasPass: hasPass,
+      );
+
+      await flow.open(listed(hasPass: true));
+      expect(ready().adminOnly, {PaymentMethod.exempt});
+
+      flow.cancel();
+      await flow.open(listed(hasPass: false));
+      expect(ready().adminOnly, contains(PaymentMethod.monthlyPass));
     });
 
     test('Success: a scanned plate opens its session', () async {

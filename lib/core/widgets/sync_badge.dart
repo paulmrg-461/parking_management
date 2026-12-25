@@ -203,10 +203,27 @@ class _DeadLetterTile extends StatelessWidget {
         null => l10n.syncUnknownError,
         PendingMutation.legacyOwnerUnknown => l10n.syncLegacyOwnerUnknown,
         PendingMutation.deleteUnconfirmed => l10n.syncDeleteUnconfirmed,
+        _ when _needsAdminToClose(mutation) => l10n.syncExitNeedsAdmin,
         // The entry names its lot, so it is the user who lost it.
         'LotRequiredError' when mutation.lot != null => l10n.syncLotUnavailable,
         final error => l10n.failure(ValidationFailure(error, error)),
       };
+
+  /// A free exit the server refused to an operator (0192). An entry parked by
+  /// an older app only has the generic error, so its payload tells.
+  static bool _needsAdminToClose(PendingMutation mutation) {
+    if (mutation.entityType != MutationEntity.checkOut) {
+      return false;
+    }
+    final payload = mutation.decodePayload();
+    return switch (mutation.lastError) {
+      'ExitMethodAdminError' => true,
+      'AdminRequiredError' =>
+        const {'exempt', 'monthly_pass'}.contains(payload['payment_method']) &&
+            (payload['discount_amount'] as num? ?? 0) == 0,
+      _ => false,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {

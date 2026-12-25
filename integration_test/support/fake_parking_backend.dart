@@ -287,6 +287,13 @@ class FakeParkingBackend {
       throw const RuleViolation('InvalidCashReceivedError');
     }
     final method = params['p_payment_method'] as String? ?? 'cash';
+    // No car of this lot has a valid pass, so both need an admin (0192).
+    if (const {'exempt', 'monthly_pass'}.contains(method) && !caller.isAdmin) {
+      throw const RuleViolation(
+        'AdminRequiredError',
+        hint: 'ExitMethodAdminError',
+      );
+    }
     session.addAll({
       'status': 'closed',
       'exit_time': _iso(exit),
