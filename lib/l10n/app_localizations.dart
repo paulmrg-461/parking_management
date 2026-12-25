@@ -10913,6 +10913,12 @@ abstract class AppLocalizations {
   /// **'Último contacto: {when}'**
   String devicesLastSeen(String when);
 
+  /// No description provided for @devicesCameraDown.
+  ///
+  /// In es, this message translates to:
+  /// **'En línea, pero la cámara no da imagen'**
+  String get devicesCameraDown;
+
   /// No description provided for @devicesFirmware.
   ///
   /// In es, this message translates to:

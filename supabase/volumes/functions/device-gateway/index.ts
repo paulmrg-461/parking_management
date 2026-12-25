@@ -82,7 +82,7 @@ export type GatewayDeps = {
   accept: (
     deviceId: number,
     seq: number,
-    sentAt: string,
+    sentAt: string | null,
     firmware: string | null,
   ) => Promise<Record<string, unknown>>
   heartbeat: (
@@ -121,6 +121,29 @@ function refuse(error: string, status: number): Response {
   return json({ message: error }, status)
 }
 
+// The clock of a device may be up to five minutes off. Below this it is only the
+// travel time of the request.
+const CLOCK_TOLERANCE_MS = 5000
+
+function deviceTime(value: string | null): Date | null {
+  if (value === null || value.trim() === '') return null
+  const date = new Date(Number(value) * 1000)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+// Storage answers a duplicate with 400 and the real status in the body.
+export function uploadStatus(status: number, body: string): number {
+  if (status !== 400) return status
+  try {
+    const parsed = JSON.parse(body) as Record<string, unknown>
+    return String(parsed.statusCode) === '409' || parsed.error === 'Duplicate'
+      ? 409
+      : status
+  } catch (_) {
+    return status
+  }
+}
+
 export function createHandler(deps: GatewayDeps) {
   const encoder = new TextEncoder()
   const UUID =
@@ -148,6 +171,18 @@ export function createHandler(deps: GatewayDeps) {
     return refuse(code, status)
   }
 
+  // The capture time in the clock of the server: the votes, the entry time and
+  // the opening of the barrier depend on it. Null when it is not a time.
+  function serverTime(req: Request, capturedAt: string): string | null {
+    const captured = Date.parse(capturedAt)
+    if (Number.isNaN(captured)) return null
+    const sentAt = deviceTime(req.headers.get('X-Device-Timestamp'))
+    const offset = sentAt === null ? 0 : deps.now().getTime() - sentAt.getTime()
+    return Math.abs(offset) <= CLOCK_TOLERANCE_MS
+      ? capturedAt
+      : new Date(captured + offset).toISOString()
+  }
+
   async function reads(req: Request, deviceId: number): Promise<Response> {
     const text = await req.text()
     if (encoder.encode(text).length > 4096) {
@@ -166,8 +201,8 @@ export function createHandler(deps: GatewayDeps) {
     }
     const plate = String(body.plate ?? '')
     const confidence = Number(body.confidence)
-    const capturedAt = String(body.captured_at ?? '')
-    if (plate === '' || !Number.isFinite(confidence) || capturedAt === '') {
+    const capturedAt = serverTime(req, String(body.captured_at ?? ''))
+    if (plate === '' || !Number.isFinite(confidence) || capturedAt === null) {
       return refuse('InvalidDataError', 400)
     }
     const track = body.track_id === undefined || body.track_id === null
@@ -221,8 +256,16 @@ export function createHandler(deps: GatewayDeps) {
     if (upload.status < 200 || upload.status >= 300) {
       return refuse('AiUpstreamError', 502)
     }
+    const attach = () => deps.lpr.attach(deviceId, eventId, path)
+    const refusal = (error: unknown) =>
+      error instanceof Error && /^(Lpr|Invalid|Snapshot)\w+Error$/.test(error.message)
     try {
-      return json(await deps.lpr.attach(deviceId, eventId, path))
+      // Without a clear answer the photo may be attached already: ask again
+      // before deleting it.
+      return json(await attach().catch((error) => {
+        if (refusal(error)) throw error
+        return attach()
+      }))
     } catch (error) {
       const code = error instanceof Error ? error.message : 'ServiceError'
       if (code !== 'SnapshotAlreadyAttachedError') {
@@ -240,8 +283,10 @@ export function createHandler(deps: GatewayDeps) {
   const BARRIER_VERSION = /^\d+\.\d+\.\d+$/
   const polling = new Set<number>()
   // Persisted firmware high-water mark: never sign two commands with the
-  // same or a lower issued second for one device.
-  const lastIssued = new Map<number, number>()
+  // same or a lower issued second for one device. The same command keeps its
+  // second when it is delivered again: with a later one the firmware would
+  // take it for a new command and open twice.
+  const lastIssued = new Map<number, { id: string; issuedAt: number }>()
   const sleep = (ms: number) => deps.barrier.sleep(ms)
 
   function unixSeconds(value: unknown): number {
@@ -314,19 +359,22 @@ export function createHandler(deps: GatewayDeps) {
           const config = await deps.barrier.config(deviceId)
           let issuedAt = unixSeconds(command.issued_at)
           const expiresAt = unixSeconds(command.expires_at)
-          const previous = lastIssued.get(deviceId) ?? 0
-          if (issuedAt <= previous) {
-            issuedAt = previous + 1
+          const id = String(command.id)
+          const previous = lastIssued.get(deviceId)
+          if (previous?.id === id) {
+            issuedAt = previous.issuedAt
+          } else if (previous && issuedAt <= previous.issuedAt) {
+            issuedAt = previous.issuedAt + 1
           }
           // A bumped timestamp past the command TTL can never be delivered.
           if (issuedAt >= expiresAt) {
             continue
           }
-          lastIssued.set(deviceId, issuedAt)
+          lastIssued.set(deviceId, { id, issuedAt })
           const holdMs = Number(config.open_hold_ms)
           const maxOpenS = Number(config.max_open_seconds)
           const signature = await signer.sign({
-            id: String(command.id),
+            id,
             device_id: Number(command.device_id),
             issued_at: issuedAt,
             expires_at: expiresAt,
@@ -395,7 +443,7 @@ export function createHandler(deps: GatewayDeps) {
     const clientRef = String(parsed.client_ref ?? '')
     const event = String(parsed.event ?? '')
     const at = String(parsed.at ?? '')
-    if (!UUID.test(clientRef) || event === '' || at === '') {
+    if (!UUID.test(clientRef) || event === '' || Number.isNaN(Date.parse(at))) {
       return refuse('InvalidDataError', 400)
     }
     const detail = typeof parsed.detail === 'object' && parsed.detail !== null
@@ -555,12 +603,12 @@ export function createHandler(deps: GatewayDeps) {
     }
 
     const seq = Number(req.headers.get('X-Device-Seq') ?? '')
-    const sentAt = req.headers.get('X-Device-Timestamp') ?? ''
+    const sentAt = deviceTime(req.headers.get('X-Device-Timestamp'))
     const firmware = req.headers.get('X-Device-Firmware')
     const accepted = await deps.accept(
       lookup.id,
       Number.isSafeInteger(seq) ? seq : NaN,
-      sentAt === '' ? '' : new Date(Number(sentAt) * 1000).toISOString(),
+      sentAt?.toISOString() ?? null,
       firmware,
     )
     if (accepted.ok !== true) {
@@ -726,7 +774,7 @@ function realDeps(): GatewayDeps {
             body: bytes,
           },
         )
-        return { status: response.status }
+        return { status: uploadStatus(response.status, await response.text()) }
       },
       remove: async (path) => {
         await fetch(`${url}/storage/v1/object/evidence/${path}`, {

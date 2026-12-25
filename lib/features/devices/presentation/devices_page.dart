@@ -336,6 +336,17 @@ class _DeviceCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (device.cameraDown)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                child: Text(
+                  l10n.devicesCameraDown,
+                  key: Key('device_camera_down_${device.id}'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             if (device.firmwareVersion != null)
               Text(l10n.devicesFirmware(device.firmwareVersion!)),
             Wrap(

@@ -51,9 +51,16 @@ class GatewayError(Exception):
 class RetryableError(GatewayError):
     """Network error, 5xx, auth or throttle: keep the row queued and back off."""
 
-    def __init__(self, message: str = "", retry_after: float | None = None) -> None:
+    def __init__(
+        self,
+        message: str = "",
+        retry_after: float | None = None,
+        status: int | None = None,
+    ) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+        # None when the gateway did not answer at all.
+        self.status = status
 
 
 class NonRetryableError(GatewayError):
@@ -152,33 +159,39 @@ class GatewayClient:
             "Content-Type": "application/json",
         }
 
+    def _request(
+        self,
+        method: str,
+        path: str,
+        headers: Callable[[], dict[str, str]],
+        body: bytes,
+    ) -> Response:
+        """One request, with one recovery from a replay or a wrong clock."""
+        url = f"{self.config.url}{path}"
+        response = self.transport(method, url, headers(), body)
+        error = _error(response)
+        if response.status >= 300 and error == "DeviceReplayError":
+            self._adopt_last_seq(response.body or {})
+        elif response.status >= 300 and error == "DeviceClockSkewError":
+            self._sync_clock()
+        else:
+            return response
+        return self.transport(method, url, headers(), body)
+
     def post_read(self, payload: dict) -> Response:
         reference = str(payload.get("client_ref", ""))
         body = json.dumps(payload).encode("utf-8")
-        for attempt in (0, 1):
-            response = self.transport(
-                "POST",
-                f"{self.config.url}/v1/lpr/reads",
-                self.headers(reference),
-                body,
-            )
-            if 200 <= response.status < 300:
-                return response
-            error = _error(response)
-            if attempt == 0 and error == "DeviceReplayError":
-                self._adopt_last_seq(response.body or {})
-                continue
-            if attempt == 0 and error == "DeviceClockSkewError":
-                self._sync_clock()
-                continue
-            raise _classify(response, error)
-        raise RetryableError("retry exhausted")
+        response = self._request(
+            "POST", "/v1/lpr/reads", lambda: self.headers(reference), body)
+        if 200 <= response.status < 300:
+            return response
+        raise _classify(response, _error(response))
 
     def put_snapshot(self, event_id: int, jpeg: bytes) -> Response:
-        response = self.transport(
+        response = self._request(
             "PUT",
-            f"{self.config.url}/v1/lpr/events/{event_id}/snapshot",
-            self._signed("image/jpeg"),
+            f"/v1/lpr/events/{event_id}/snapshot",
+            lambda: self._signed("image/jpeg"),
             jpeg,
         )
         if 200 <= response.status < 300:
@@ -189,10 +202,10 @@ class GatewayClient:
         raise _classify(response, error)
 
     def post_heartbeat(self, status: dict) -> Response:
-        response = self.transport(
+        response = self._request(
             "POST",
-            f"{self.config.url}/v1/heartbeat",
-            self._signed("application/json"),
+            "/v1/heartbeat",
+            lambda: self._signed("application/json"),
             json.dumps({"status": status}).encode("utf-8"),
         )
         if 200 <= response.status < 300:
@@ -307,7 +320,8 @@ def _classify(response: Response, error: str) -> GatewayError:
     reason = error or f"HTTP {response.status}"
     if response.status in DROP_STATUSES:
         return NonRetryableError(reason)
-    return RetryableError(reason, retry_after=response.retry_after)
+    return RetryableError(
+        reason, retry_after=response.retry_after, status=response.status)
 
 
 def _error(response: Response) -> str:

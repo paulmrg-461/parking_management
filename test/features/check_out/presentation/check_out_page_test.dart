@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/core/sync/write_attempt.dart';
@@ -81,9 +82,13 @@ class _OfflineConnectivity implements ConnectivityService {
 
 class _FakeCapture implements PlateImageCapture {
   Uint8List bytes = testPng;
+  Object? error;
 
   @override
-  Future<XFile?> capture() async => XFile.fromData(bytes, name: 'exit.png');
+  Future<XFile?> capture() async {
+    if (error case final error?) throw error;
+    return XFile.fromData(bytes, name: 'exit.png');
+  }
 }
 
 class _FakeExitEvidence implements ExitEvidenceRepository {
@@ -1374,6 +1379,28 @@ void main() {
         find.text('No se pudieron guardar las fotos de salida'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Failure: a camera that does not open is explained and the '
+        'charge goes on', (tester) async {
+      await pumpPage(tester, capture: capture);
+      capture.error = PlatformException(code: 'camera_access_denied');
+
+      await tester.tap(find.byKey(const ValueKey('check_out_charge_1')));
+      await tester.pumpAndSettle();
+      final add = find.byKey(const Key('damage_add_exit_photo'));
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No se pudo abrir la cámara. Revisa el permiso.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+      expect(find.text('Ver recibo'), findsOneWidget);
     });
 
     /// `newClientRef()` starts with the microseconds it was created at.

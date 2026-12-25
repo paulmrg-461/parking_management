@@ -50,6 +50,11 @@ def encode_jpeg(image: np.ndarray) -> bytes:
     return buffer.getvalue()
 
 
+def encode_bgr_jpeg(image: np.ndarray) -> bytes:
+    """The camera path: OpenCV frames are BGR, a JPEG is RGB."""
+    return encode_jpeg(image[:, :, ::-1] if image.ndim == 3 else image)
+
+
 def build_service(
     *,
     vlm_url: str,
@@ -75,7 +80,7 @@ def _vlm_client() -> VlmClient:
     return VlmClient(VlmConfig(
         base_url=os.environ.get("LPR_VLM_URL", VlmConfig.base_url),
         model=os.environ.get("LPR_VLM_MODEL", VlmConfig.model),
-    ))
+    ), bgr=True)
 
 
 
@@ -117,7 +122,7 @@ def build_runner(config: Config) -> Runner:
             fold_confusables=config.plate.fold_confusables,
             accept_unmatched=config.plate.accept_unmatched,
         ),
-        outbox=outbox, gateway=client, encoder=encode_jpeg, wall=time.time,
+        outbox=outbox, gateway=client, encoder=encode_bgr_jpeg, wall=time.time,
     )
     return Runner(
         service=service, source=_rtsp_source(config), gateway=client,

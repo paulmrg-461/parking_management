@@ -161,8 +161,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  // LPR snapshots: the RPC deletes the aged events and returns only the
-  // orphan paths (no evidence row references them).
+  // LPR snapshots of the aged events that are not evidence of a session.
   const lpr = await purgeLprSnapshots({
     rpc: async (name, body) => {
       const { response, body: payload } = await rest(`rpc/${name}`, {

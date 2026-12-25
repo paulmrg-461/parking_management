@@ -6282,6 +6282,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get devicesCameraDown => 'En línea, pero la cámara no da imagen';
+
+  @override
   String devicesFirmware(String version) {
     return 'Firmware: $version';
   }

@@ -8,7 +8,7 @@ commands and records what happened.
 
 ## Who may open a barrier
 
-Every path goes through `barrier_issue_command`; nothing else inserts
+Every path goes through `barrier_issue_command`; nothing else queues
 commands.
 
 | Source | When | Rule |
@@ -21,6 +21,19 @@ commands.
 
 Never issued: an exit with an open session, a blacklisted vehicle, a session
 closed more than 15 minutes ago, or a pass holder at the exit.
+
+One LPR event opens once (`0203`): confirming a read whose pass already opened,
+or repeating a confirmation, issues nothing. Late data opens nothing either:
+
+| Data | Limit |
+|---|---|
+| read with a pass | captured 20 s ago |
+| automatic check-in or paid exit from a read | captured 2 minutes ago |
+| check-in or check-out without a read (offline queue) | 15 minutes after its own time |
+
+A skipped read leaves a `cancelled` command with `{"error": "late_read"}`. An
+operator who confirms a late read does open: a person decided it. The capture
+time is corrected with the clock of the request (`X-Device-Timestamp`).
 
 A command stays `queued` → `delivered` (at most three deliveries, at least
 5 s apart) → `executed`/`rejected`, or ages out as `expired` (TTL 10–120 s,
@@ -42,11 +55,12 @@ The timings are inside the signature, so a man-in-the-middle cannot lengthen
 the opening. Generate a pair with
 `sh edge/barrier/tools/gen_command_key.sh`; put the private half in `.env`
 and the public half in the firmware. The firmware also rejects a command that
-is expired, replayed (last 16 ids and a persisted monotonic `issued_at`),
-addressed to another device or badly signed. If two commands for one barrier
-would be signed in the same second, the gateway bumps the second command's
-`issued_at` by one second (dropping it if that passes `expires_at`), so the
-firmware's strict monotonic high-water mark never rejects a fresh command.
+is expired, replayed (a persisted, strictly growing `issued_at`),
+addressed to another device or badly signed. Each
+command of a barrier is stored at least one second after the last one (`0203`),
+so the high-water mark never rejects a fresh command; the gateway also bumps a
+repeated second. A command delivered again keeps its signed `issued_at`: with a
+later one the firmware would open twice.
 
 Rotation: ship firmware with the new public key first (the firmware accepts
 two during the window), then switch the server key. `docker compose restart`

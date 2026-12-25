@@ -40,6 +40,9 @@ take 0.02–0.05 s each. Strong locks, held only for that instant:
 | `0195` | the tables of GoTrue (new trigger on `auth.users`) |
 | `0197` | `parking_sessions` (new column `pricing_delta` and trigger), and the tables of GoTrue and Storage |
 
+`0200`–`0204` were not timed. They replace functions, add two columns to
+`client_error_reports` and one trigger to `parking_sessions`, and rewrite no session.
+
 Each of them still waits for whatever is using those tables: another reason to
 close the site first. Counts, revenue and the expected cash of the open shifts were
 the same before and after.
@@ -118,9 +121,18 @@ docker compose restart api-gw functions supabase-jobs
 systemctl start parking-cron.timer parking-healthcheck.timer parking-backup.timer
 ```
 
-`push-dispatch` changed with `0193` and `admin-users` with `0195`: here the restart
-of `functions` deploys them. On Supabase Cloud deploy them with the CLI
-(`supabase functions deploy push-dispatch admin-users`).
+The restart of `functions` deploys all of them. They must run with the migrations
+of this version: `push-dispatch` and `admin-users` call new functions (`0201`,
+`0202`), and with an old `device-gateway` a camera whose clock is slow stops
+opening the barrier by itself (`0203`). On Supabase Cloud deploy them with the CLI
+right after the migrations (`supabase functions deploy push-dispatch admin-users
+device-gateway evidence-archive damage-compare`).
+
+**`evidence-archive` deletes for the first time.** Before this version it did not
+start from a clean checkout, so nothing was ever deleted. Its first run removes the
+photos past the retention of each lot and the plate reads older than 30 days. Keep a
+backup, look at a dry run first (`dry_run=true`) and only then schedule it. Never use
+the dry run of an older version: it deletes rows.
 
 6. Publish the new web build and Android app. The app that is already installed
    keeps working.
@@ -166,13 +178,15 @@ docker compose up -d
 docker compose restart api-gw functions supabase-jobs
 ```
 
-Publish the previous web build. The database stays at `0198`. What that means for the
+Publish the previous web build. The database stays at the new version. What that means for the
 old code:
 
 - `0195`: the account triggers stay. Deleting an account deactivates its profile, and
   renaming a deactivated user no longer gives the access back. The old
   `admin-users` writes `is_active` itself, so activating a person still works. The
   profiles that `0195` deactivated stay so; their accounts do not exist.
+- `0203`: an old `device-gateway` does not correct the clock of the cameras. One that is
+  over 2 minutes slow (20 seconds for a pass) needs the operator to open the barrier.
 - `0197`: the column `pricing_delta` and its trigger stay. The old code ignores the
   column, and the trigger never stops an exit.
 

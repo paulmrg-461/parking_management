@@ -85,7 +85,9 @@ All routes are camera-only and use the standard device headers.
   gateway builds the path from the authenticated device.
 
 Reads retried after a network error must reuse the same `client_ref` and a new
-sequence; the server answers `replayed` without a second event.
+sequence; the server answers `replayed` without a second event. The edge service
+does the same when only the snapshot failed (at most five times). While the
+gateway does not answer, its whole queue waits for one backoff.
 
 ## Storage and retention
 
@@ -95,8 +97,9 @@ them, members of the lot can read them through `can_read_lpr_snapshot()`
 (the policy never uses `current_lot_id()`, which Storage cannot send). Once an
 entry is confirmed the snapshot is an ordinary evidence photo. The expiry job
 marks stale pending reads `expired` and confirms unpaid exits whose session was
-closed; `evidence-archive` calls `purge_lpr_events(30)` and deletes the orphan
-objects.
+closed; `evidence-archive` deletes the objects of `expired_lpr_snapshots(30)`
+and then the rows with `purge_lpr_events(30)`. If a file cannot be deleted the rows
+stay for the next run. `dry_run=true` deletes nothing.
 
 ## Rollback
 

@@ -28,6 +28,10 @@ sequence and timestamp and the same idempotency key on network errors, 429 or
 The API key is stored as a SHA-256 hash; rotate it from the admin screen if it
 leaks. The gateway derives the lot from the registry, never from a header.
 
+A rejected request leaves at most one `request_rejected` event per device, error
+and 10 minutes (`0204`). The firmware manifest answers `204` when the device has
+the newest released version, and never offers a lower `secure_version`.
+
 ## Automated protocol smoke (no hardware)
 
 `test/integration/device_gateway_test.dart` exercises the real path against a

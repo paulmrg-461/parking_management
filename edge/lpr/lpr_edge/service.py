@@ -29,6 +29,8 @@ from .tracker import Box, Tracker
 
 log = logging.getLogger(__name__)
 MAX_RETRY_DELAY_S = 3600.0
+DRAIN_BUDGET_S = 10.0  # one iteration must end well before WatchdogSec
+MAX_SNAPSHOT_ATTEMPTS = 5
 
 
 @dataclass
@@ -56,6 +58,7 @@ class Service:
     latency: LatencyWindow = field(default_factory=LatencyWindow)
     _previous_gray: np.ndarray | None = field(default=None, init=False)
     _frame_index: int = field(default=0, init=False)
+    _hold_until: float = field(default=0.0, init=False)
     _started: float = field(default_factory=time.monotonic, init=False)
 
     def process(self, frame: Frame, now: float) -> str | None:
@@ -106,10 +109,18 @@ class Service:
     def drain(self, now: float) -> int:
         """Send due rows oldest first; returns how many left the queue.
 
-        ``now`` is WALL time (the outbox stores wall time only).
+        ``now`` is WALL time (the outbox stores wall time only). While the
+        gateway does not answer, the whole queue waits: one attempt per row
+        would block the camera for a full timeout each.
         """
+        # A wall clock that jumped back must not hold the queue for hours.
+        if now < self._hold_until <= now + MAX_RETRY_DELAY_S:
+            return 0
         sent = 0
+        started = self.monotonic()
         for _ in range(20):
+            if self.monotonic() - started > DRAIN_BUDGET_S:
+                break
             row = self.outbox.next_due(now)
             if row is None:
                 break
@@ -128,17 +139,29 @@ class Service:
             self.counters.failed += 1
             return "dropped"
         except RetryableError as error:
-            delay = self.gateway.backoff(row.attempts)
-            hinted = getattr(error, "retry_after", None)
-            if hinted:
-                delay = max(delay, min(float(hinted), MAX_RETRY_DELAY_S))
-            self.outbox.mark_attempt(row.id, next_try_at=now + delay)
-            self.counters.failed += 1
-            return "stop"
-        self._maybe_snapshot(response, row.snapshot)
+            return self._retry_later(row, error, now)
+        try:
+            self._maybe_snapshot(response, row.snapshot)
+        except RetryableError as error:
+            # The same read is answered as `replayed` and still wants the image.
+            if _worth_retrying(error) and row.attempts < MAX_SNAPSHOT_ATTEMPTS:
+                return self._retry_later(row, error, now)
+            log.warning("snapshot given up client_ref=%s: %s", row.client_ref, error)
+        except NonRetryableError as error:
+            log.warning("snapshot refused client_ref=%s: %s", row.client_ref, error)
         self.outbox.delete(row.id)
         self.counters.sent += 1
         return "sent"
+
+    def _retry_later(self, row, error: RetryableError, now: float) -> str:
+        delay = self.gateway.backoff(row.attempts)
+        if error.retry_after:
+            delay = max(delay, min(float(error.retry_after), MAX_RETRY_DELAY_S))
+        self.outbox.mark_attempt(row.id, next_try_at=now + delay)
+        if error.status is None:
+            self._hold_until = now + delay
+        self.counters.failed += 1
+        return "stop"
 
     def heartbeat(self, *, now: float, camera_up: bool, fps: float) -> dict:
         return heartbeat_payload(
@@ -198,11 +221,11 @@ class Service:
         event_id = event.get("id")
         if not isinstance(event_id, int):
             return
-        try:
-            self.gateway.put_snapshot(event_id, snapshot)
-        except (RetryableError, NonRetryableError):
-            # The event keeps its place without the image; the server expires it.
-            pass
+        self.gateway.put_snapshot(event_id, snapshot)
+
+
+def _worth_retrying(error: RetryableError) -> bool:
+    return error.status is None or error.status in (408, 429) or error.status >= 500
 
 
 def _gray(image: np.ndarray) -> np.ndarray:

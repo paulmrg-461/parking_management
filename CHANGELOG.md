@@ -13,6 +13,29 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Fixed** on a phone with large text the search bar and the notices filled the
   check-out page and left no room for the cars. They now scroll away with the list.
 
+### Barrier, plate cameras and devices
+- **Fixed** the barrier opening with no car in front (`0203`): confirming a read
+  whose pass had already opened, repeating a confirmation after a lost answer,
+  and reads, check-ins or check-outs that arrive late from an offline queue.
+- **Fixed** the gateway signing a repeated delivery as a new command: a barrier
+  that lost one answer could open twice.
+- **Fixed** openings that never happened, in silence (`0203`): an overdue command
+  swallowed the next one, and two commands in one second were refused as a replay.
+- **Fixed** one read becoming two stays when two operators confirmed it, and
+  photos left without their evidence row (`0203`).
+- **Fixed** `evidence-archive`: a module was missing from the repository, so after a
+  clean checkout it did not start and no photo or read was ever deleted. Its dry run
+  no longer deletes rows, and the rows wait until their files are deleted.
+- **Fixed** the damage comparison, which failed with photos over about 100 KB.
+- **Fixed** the LPR edge service: colours of the snapshots (red and blue were
+  swapped), frames lost during an outage, watchdog restarts with a slow network,
+  snapshots lost after a network error, and heartbeats that did not recover from a
+  wrong clock. A camera without frames is no longer reported as working.
+- **Fixed** devices (`0204`): one log line per rejected request without limit, older
+  firmware offered to an updated device, and daily alerts of a disabled hub.
+- **Added** a notice in Devices when a connected camera gives no image, and an error
+  when the phone camera cannot open (plate scan, entry and exit photos).
+
 ### Deploy and recovery (rehearsed from `0167` to `0198`)
 - **Fixed** photos after a restore: uploads could fail for minutes because the gateway
   kept the old address of Storage, and old photos and videos lost their type

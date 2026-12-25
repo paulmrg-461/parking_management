@@ -213,14 +213,18 @@ class _FakeCategoryRepository implements CategoryRepository {
 }
 
 class _FakeCapture implements PlateImageCapture {
-  _FakeCapture({this.returnsPhoto = false});
+  _FakeCapture({this.returnsPhoto = false, this.refused = false});
 
   final bool returnsPhoto;
+  final bool refused;
 
   @override
-  Future<XFile?> capture() async => returnsPhoto
-      ? XFile.fromData(testPng, path: 'evidence.png', name: 'evidence.png')
-      : null;
+  Future<XFile?> capture() async {
+    if (refused) throw PlatformException(code: 'camera_access_denied');
+    return returnsPhoto
+        ? XFile.fromData(testPng, path: 'evidence.png', name: 'evidence.png')
+        : null;
+  }
 }
 
 class _FakeScanner implements PlateScanner {
@@ -267,6 +271,7 @@ void main() {
     WidgetTester tester, {
     bool canScan = true,
     bool photos = false,
+    bool cameraRefused = false,
     _FakeScanner? scanner,
     List<CategoryOccupancySnapshot> occupancyCategories = const [],
     CapacitySnapshot space = CapacitySnapshot.empty,
@@ -345,7 +350,7 @@ void main() {
               BlocProvider<LoyaltyStatusCubit>.value(value: loyalty),
           ],
           child: CheckInPage(
-            capture: _FakeCapture(returnsPhoto: photos),
+            capture: _FakeCapture(returnsPhoto: photos, refused: cameraRefused),
             canScan: canScan,
             initialPlate: initialPlate,
             initialSpotId: initialSpotId,
@@ -675,6 +680,22 @@ void main() {
     expect(find.text('Vehículo registrado'), findsOneWidget);
     expect(find.text('Fotos de evidencia (1/5)'), findsOneWidget);
     expect(hapticFired(), isTrue);
+  });
+
+  testWidgets('Failure: a camera that does not open is explained', (
+    tester,
+  ) async {
+    await pumpPage(tester, cameraRefused: true);
+    await enterPlate(tester, 'abc123');
+
+    await tester.tap(find.byTooltip('Agregar foto'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No se pudo abrir la cámara. Revisa el permiso.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(plateField()).controller!.text, 'ABC123');
   });
 
   testWidgets('Failure: unreadable plate keeps the photo and asks to type', (
