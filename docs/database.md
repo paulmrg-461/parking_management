@@ -269,7 +269,10 @@ and is drained by `waitlist_dispatch_all()`. An offer is a normal
 `waitlist_dispatch_all`, `purge_waitlist`. Triggers on session closed, hold
 released, bay back in service and capacity raised call the try-lock dispatch.
 `report_reservations` counts the queue in a `waitlist` block and excludes
-unclaimed offers from the booking counts.
+unclaimed offers from the booking counts. Since `0196` the jobs work group by
+group (`waitlist_expire_group`, internal): group lock, turns, holds, the order of
+`check_in`. An error rolls back only its group and leaves a `WARNING` in the log
+of the job; two overlapping runs do not wait for each other.
 
 **Row versions (offline conflict resolution)**
 `vehicles`, `tariffs`, `categories` and `parking_settings` carry `version`
@@ -294,7 +297,9 @@ timezone), split by `source` (`public`/`app`) and `status`, plus
 
 **Public booking**
 `public_availability(lot_id)` (anon: identity + per-category availability and
-hourly tariff, no plates), `public_create_reservation(lot, plate, category, until, name,
+hourly tariff, no plates), `create_reservation` (staff; one active hold per plate
+since `0196`: message `ReservationLimitError`, hint `ReservationExistsError`),
+`public_create_reservation(lot, plate, category, until, name,
 phone)` (anon: name required, phone must be a Colombian mobile — 10 digits
 starting with 3, optional +57 —, 10-min..24-h window, one active hold per
 plate, two per phone, shared capacity check) and
@@ -461,6 +466,10 @@ internal `create_merchant_validation`, `merchant_hash_token`, `merchant_summary`
 `pricing_quote`, `pricing_session_lock`, `public_reservation_pricing`,
 `pricing_simulate`, `report_pricing_impact`,
 `pricing_decorate_availability`; `fare_pricing_step` is now the real hook.
+`parking_sessions.pricing_delta` (`0197`) is the gross amount minus the plain
+tariff, stored at the exit by `trg_store_pricing_delta` (never blocks it) and read
+by `report_pricing_impact`. Exits before `0197` have none: `pricing_base_of`
+(internal) undoes their own locked rule, exact up to `round_to`.
 
 **Loyalty rewards (`0122`–`0123`)**
 `loyalty_norm_plate` (pure), `loyalty_settings_json` (internal);
@@ -521,7 +530,8 @@ photos.
 `device_heartbeat` (service role); `notify_offline_devices`,
 `purge_device_events` (jobs). Keys are generated with `gen_random_bytes` and
 stored only as a SHA-256 hash; `lot_devices` has no audit trigger so the hash
-cannot leak into `audit_log`.
+cannot leak into `audit_log`. The `device_offline` and `device_online` notices are
+one per outage and admin (`0198`).
 
 ## 4. Access control (RLS)
 
@@ -529,7 +539,7 @@ cannot leak into `audit_log`.
 |---|---|---|
 | `parking_lots` | any authenticated | via `create_lot` / `update_lot` (platform admin) |
 | `lot_members` | own memberships or platform admin | via `set_lot_member` (platform admin) |
-| `users` | own profile or platform admin | via `admin-users` Edge Function |
+| `users` | own profile or platform admin | via `admin-users` Edge Function; `on_auth_user_deleted` deactivates the profile of a deleted account (`0195`) |
 | `categories`, `tariffs`, `monthly_passes` | active lot | RPC/table writes by lot admins of the active lot |
 | `parking_sessions` | active lot | only through RPCs |
 | `evidence_photos` | active lot | only through RPCs (rows deleted by `evidence-archive`) |
