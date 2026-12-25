@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0198` (applied by
+- Schema owner: `supabase/migrations/0001..0204` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -26,10 +26,14 @@ Last updated: 2026-12-24.
   `0193` back-dated exit notice, `0194` free exits by validation and
   `stored_write_result`, `0195` account access guards,
   `0196` reservation and waitlist races, `0197` report totals and
-  `pricing_delta`, `0198` device alerts.
+  `pricing_delta`, `0198` device alerts, `0203` barrier and LPR guards (one
+  opening per event, none for late data), `0204` device log limit and firmware
+  manifest.
+- `supabase/.gitignore` hides every function file it does not name: a new module
+  needs its own line. `_shared/imports_test.ts` fails in CI when one is missing.
 - Flutter: ~3030 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
-  Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
+  Deno: `public-evidence` 6, `device-gateway` 59 green; `pytest` edge/lpr green.
 - Web release build has been green with:
   `flutter build web --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`.
 - OpenSpec: all software specs archived; only hardware changes active. Backlog

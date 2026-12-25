@@ -535,7 +535,8 @@ photos.
 `device_heartbeat` (service role); `notify_offline_devices`,
 `purge_device_events` (jobs). Keys are generated with `gen_random_bytes` and
 stored only as a SHA-256 hash; `lot_devices` has no audit trigger so the hash
-cannot leak into `audit_log`. The `device_offline` and `device_online` notices are
+cannot leak into `audit_log`. `device_log_rejection` (internal, `0204`) keeps one
+`request_rejected` event per device, error and 10 minutes. The `device_offline` and `device_online` notices are
 one per outage and admin (`0198`).
 
 ## 4. Access control (RLS)
@@ -850,7 +851,8 @@ per camera, read through `get_lpr_settings`); `lpr_events` and `lpr_reads`
 `device_lpr_attach_snapshot`) are service-role only; the operator RPCs are
 `list_lpr_events`, `confirm_lpr_entry` (runs `check_in` as the caller, with
 `p_idempotency_key = 'lpr-confirm:<event>'`), `dismiss_lpr_event` and, for the
-jobs, `expire_lpr_events` / `purge_lpr_events`. Auto entry impersonates the
+jobs, `expire_lpr_events` / `purge_lpr_events` (`expired_lpr_snapshots`, `0203`, lists its
+photos without deleting). Auto entry impersonates the
 lot's system operator by setting the request claims inside the ingest
 transaction and restoring them afterwards. `can_read_lpr_snapshot(path)` backs
 the Storage read policy for snapshots that are not yet evidence.
@@ -868,7 +870,10 @@ TTL); `barrier_events` stores the device-reported events (unique per device and
 `expire_barrier_commands` and `purge_barrier_events(365)` run from the jobs.
 `barrier_issue_command` is the only issuer (check-in, paid exit, recognised
 pass, manual, online-payment hook); it de-duplicates an open command and
-records an `expired` one (with a notification) when the device is offline. The
+records an `expired` one (with a notification) when the device is offline. Since
+`0203` it expires overdue commands first and stores an `issued_at` at least one
+second after the last one; the triggers open once per LPR event and skip late data
+(`docs/barrier-control.md`). The
 three triggers are wrapped so they never roll back check-in/check-out.
 `request_manual_barrier_open` requires a reason, an online and idle barrier and
 allows ten opens per user per hour. Its optional `p_idempotency_key` (`0177`)
