@@ -10,14 +10,21 @@ import '../application/plate_scanning_cubit.dart';
 import '../domain/ports/plate_image_capture.dart';
 
 /// Takes one photo and OCRs it in place (no page change). Returns the photo
-/// so callers can reuse it as evidence, or `null` if the user cancelled.
+/// so callers can reuse it as evidence, or `null` if the user cancelled or the
+/// camera did not open.
 /// The outcome arrives through [PlateScanListener].
 Future<XFile?> captureAndScan(
   PlateScanningCubit cubit,
   PlateImageCapture capture,
 ) async {
   cubit.startCapture();
-  final image = await capture.capture();
+  final XFile? image;
+  try {
+    image = await capture.capture();
+  } catch (_) {
+    cubit.captureFailed();
+    return null;
+  }
   if (image != null) {
     await cubit.scan(image);
   }

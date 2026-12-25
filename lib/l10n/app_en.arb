@@ -3257,6 +3257,7 @@
       }
     }
   },
+  "devicesCameraDown": "Online, but the camera gives no image",
   "devicesFirmware": "Firmware: {version}",
   "@devicesFirmware": {
     "placeholders": {

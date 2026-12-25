@@ -8,6 +8,7 @@ LotDevice sampleDevice({
   DeviceStatus status = DeviceStatus.online,
   String keyPrefix = '3fa94c0b12de',
   String? apiKey,
+  Map<String, dynamic> lastStatus = const {},
 }) => LotDevice(
   id: id,
   kind: DeviceKind.camera,
@@ -15,6 +16,7 @@ LotDevice sampleDevice({
   keyPrefix: keyPrefix,
   status: status,
   apiKey: apiKey,
+  lastStatus: lastStatus,
 );
 
 class FakeDeviceRepository implements DeviceRepository {

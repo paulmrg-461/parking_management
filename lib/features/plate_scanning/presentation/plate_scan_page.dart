@@ -1,3 +1,4 @@
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -32,7 +33,13 @@ class _PlateScanPageState extends State<PlateScanPage> {
   Future<void> _captureAndScan(BuildContext context) async {
     final cubit = context.read<PlateScanningCubit>();
     cubit.startCapture();
-    final image = await widget.capture.capture();
+    final XFile? image;
+    try {
+      image = await widget.capture.capture();
+    } catch (_) {
+      cubit.captureFailed();
+      return;
+    }
     if (image == null) {
       cubit.enterManually();
       return;

@@ -383,13 +383,19 @@ class _CheckInPageState extends State<CheckInPage> {
     if (_photoLimitReached) {
       return;
     }
-    final image = await widget.capture.capture();
-    if (image == null) {
-      return;
-    }
-    final bytes = await image.readAsBytes();
-    if (mounted && !_photoLimitReached) {
-      setState(() => _photos.add(CheckInPhoto(image, bytes)));
+    try {
+      final image = await widget.capture.capture();
+      if (image == null) {
+        return;
+      }
+      final bytes = await image.readAsBytes();
+      if (mounted && !_photoLimitReached) {
+        setState(() => _photos.add(CheckInPhoto(image, bytes)));
+      }
+    } catch (_) {
+      if (mounted) {
+        showErrorSnack(context, context.l10n.scanQrCameraError);
+      }
     }
   }
 

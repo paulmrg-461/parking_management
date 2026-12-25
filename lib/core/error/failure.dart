@@ -96,6 +96,9 @@ abstract final class ClientFailureCodes {
   static const emptyPlate = 'EmptyPlate';
   static const ocrNoText = 'OcrNoText';
   static const scanUnavailable = 'ScanUnavailable';
+
+  /// No permission, or another app has the camera.
+  static const cameraUnavailable = 'CameraUnavailableError';
   static const videoTooLarge = 'VideoTooLargeError';
   static const tooManyPhotos = 'TooManyPhotos';
   static const photoTooLarge = 'PhotoTooLargeError';

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cross_file/cross_file.dart';
@@ -8,6 +9,7 @@ import 'package:parking_management/features/plate_scanning/domain/entities/plate
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/manual_entry_plate_scanner.dart';
+import 'package:parking_management/features/plate_scanning/presentation/inline_plate_scan.dart';
 import 'package:parking_management/features/plate_scanning/presentation/plate_scan_page.dart';
 
 import '../../../helpers/test_app.dart';
@@ -38,6 +40,12 @@ class _FakeCapture implements PlateImageCapture {
 
   @override
   Future<XFile?> capture() async => _file;
+}
+
+class _RefusedCapture implements PlateImageCapture {
+  @override
+  Future<XFile?> capture() async =>
+      throw PlatformException(code: 'camera_access_denied');
 }
 
 Widget _scanPage({
@@ -158,5 +166,49 @@ void main() {
     expect(find.text('Tomar foto de la placa'), findsNothing);
     expect(find.widgetWithText(TextField, 'Placa'), findsOneWidget);
     expect(find.text('Confirmar'), findsOneWidget);
+  });
+
+  testWidgets('a camera that does not start is explained', (tester) async {
+    await tester.pumpWidget(
+      _scanPage(
+        scanner: _FakeScanner.failing(const ValidationFailure('unused')),
+        capture: _RefusedCapture(),
+      ),
+    );
+
+    await tester.tap(find.text('Tomar foto de la placa'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No se pudo abrir la cámara. Revisa el permiso.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the inline scan reports a camera that does not start', (
+    tester,
+  ) async {
+    final cubit = PlateScanningCubit(
+      _FakeScanner.failing(const ValidationFailure('unused')),
+    );
+    addTearDown(cubit.close);
+    String? shown;
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(
+          value: cubit,
+          child: PlateScanListener(
+            onDetected: (_) {},
+            onUnreadable: (message, _) => shown = message,
+            child: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+
+    expect(await captureAndScan(cubit, _RefusedCapture()), isNull);
+    await tester.pump();
+
+    expect(shown, 'No se pudo abrir la cámara. Revisa el permiso.');
   });
 }

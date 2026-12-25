@@ -3726,6 +3726,7 @@
       }
     }
   },
+  "devicesCameraDown": "En línea, pero la cámara no da imagen",
   "devicesFirmware": "Firmware: {version}",
   "@devicesFirmware": {
     "placeholders": {

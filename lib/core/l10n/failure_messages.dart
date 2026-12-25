@@ -249,6 +249,7 @@ extension FailureMessages on AppLocalizations {
     ClientFailureCodes.emptyPlate => errorEmptyPlate,
     ClientFailureCodes.ocrNoText => errorOcrNoText,
     ClientFailureCodes.scanUnavailable => errorScanUnavailable,
+    ClientFailureCodes.cameraUnavailable => scanQrCameraError,
     ClientFailureCodes.tooManyPhotos => errorTooManyPhotos,
     ClientFailureCodes.pendingSyncCheckOut => errorPendingSyncCheckOut,
     ClientFailureCodes.missingPendingPhoto => errorMissingPendingPhoto,
