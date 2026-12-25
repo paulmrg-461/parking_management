@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/error/failure.dart';
 import '../../../core/lot/lot_session.dart';
+import '../../../core/storage/local_copy.dart';
 import '../../../core/pagination/paged_result.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
@@ -22,12 +23,16 @@ class VehicleRepositoryImpl implements VehicleRepository {
 
   @override
   Future<List<Vehicle>> list() async {
+    final lotId = _lots.activeLotId;
     try {
       final vehicles = await _remote.list();
-      await _local.cacheAll(vehicles);
+      // The cache writes to the active lot, which may have changed meanwhile.
+      if (_lots.activeLotId == lotId) {
+        await keepCopy(() => _local.cacheAll(vehicles));
+      }
       return vehicles;
     } on NetworkFailure {
-      return _local.readAll();
+      return await readCopy(_local.readAll) ?? (throw const NetworkFailure());
     }
   }
 
@@ -37,6 +42,7 @@ class VehicleRepositoryImpl implements VehicleRepository {
     int limit = defaultPageSize,
     String? query,
   }) async {
+    final lotId = _lots.activeLotId;
     try {
       final page = await _remote.listPage(
         limit: limit,
@@ -44,11 +50,12 @@ class VehicleRepositoryImpl implements VehicleRepository {
         query: query,
       );
       for (final vehicle in page.items) {
-        await _local.upsert(vehicle);
+        await keepCopy(() => _local.upsert(vehicle, lotId: lotId));
       }
       return page;
     } on NetworkFailure {
-      final cached = await _local.readAll();
+      final cached =
+          await readCopy(_local.readAll) ?? (throw const NetworkFailure());
       final term = query?.trim().toUpperCase() ?? '';
       final filtered = term.isEmpty
           ? cached
@@ -95,7 +102,7 @@ class VehicleRepositoryImpl implements VehicleRepository {
         baseVersion: (base ?? 0) > 0 ? base : null,
         lotId: lotId,
       );
-      await _local.upsert(updated, lotId: lotId);
+      await keepCopy(() => _local.upsert(updated, lotId: lotId));
       return updated;
     } on VersionConflictFailure catch (failure) {
       await _parkConflict(command.id, payload, cached, failure, lotId);
@@ -198,12 +205,12 @@ class VehicleRepositoryImpl implements VehicleRepository {
       ownerName: _mergeOptional(command.ownerName, existing.ownerName),
       version: existing.version,
     );
-    await _local.upsert(merged, lotId: lotId);
+    await keepCopy(() => _local.upsert(merged, lotId: lotId));
     return merged;
   }
 
   Future<Vehicle?> _cachedById(int id) async {
-    for (final vehicle in await _local.readAll()) {
+    for (final vehicle in await readCopy(_local.readAll) ?? const []) {
       if (vehicle.id == id) {
         return vehicle;
       }
@@ -213,7 +220,7 @@ class VehicleRepositoryImpl implements VehicleRepository {
 
   Future<Vehicle?> _searchCache(String plate) async {
     final normalized = _normalize(plate);
-    for (final vehicle in await _local.readAll()) {
+    for (final vehicle in await readCopy(_local.readAll) ?? const []) {
       if (_normalize(vehicle.plate) == normalized) {
         return vehicle;
       }

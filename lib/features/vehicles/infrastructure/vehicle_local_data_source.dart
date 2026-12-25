@@ -29,9 +29,8 @@ class HiveVehicleLocalDataSource implements VehicleLocalDataSource {
 
   static const _boxName = 'vehicles';
 
-  int get _lotId => _lots.activeLotId ?? 1;
-
-  String _key(int id, [int? lotId]) => '${lotId ?? _lotId}_$id';
+  /// Read it before the first `await`: the lot can change while waiting.
+  String _prefix([int? lotId]) => '${lotId ?? _lots.activeLotId ?? 1}_';
 
   /// Opens lazily on first use (returns the already-open box afterwards),
   /// so reads work on a cold start before any write happened.
@@ -39,22 +38,22 @@ class HiveVehicleLocalDataSource implements VehicleLocalDataSource {
 
   @override
   Future<void> cacheAll(List<Vehicle> vehicles) async {
+    final prefix = _prefix();
     final box = await _box();
-    final prefix = '${_lotId}_';
     await box.deleteAll([
       for (final key in box.keys)
         if (key is int || '$key'.startsWith(prefix)) key,
     ]);
     await box.putAll({
       for (final vehicle in vehicles)
-        if (vehicle.id case final int id) _key(id): vehicle,
+        if (vehicle.id case final int id) '$prefix$id': vehicle,
     });
   }
 
   @override
   Future<List<Vehicle>> readAll() async {
+    final prefix = _prefix();
     final box = await _box();
-    final prefix = '${_lotId}_';
     final rows = [
       for (final key in box.keys)
         if (key is int || '$key'.startsWith(prefix)) box.get(key)!,
@@ -68,14 +67,16 @@ class HiveVehicleLocalDataSource implements VehicleLocalDataSource {
     if (id == null) {
       return;
     }
+    final key = '${_prefix(lotId)}$id';
     final box = await _box();
-    await box.put(_key(id, lotId), vehicle);
+    await box.put(key, vehicle);
     await box.delete(id);
   }
 
   @override
   Future<void> remove(int id, {int? lotId}) async {
+    final key = '${_prefix(lotId)}$id';
     final box = await _box();
-    await box.deleteAll([_key(id, lotId), id]);
+    await box.deleteAll([key, id]);
   }
 }

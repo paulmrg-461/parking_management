@@ -1,4 +1,5 @@
 import '../../../core/error/failure.dart';
+import '../../../core/storage/local_copy.dart';
 import '../domain/entities/app_notification.dart';
 import '../domain/repositories/notification_repository.dart';
 import 'notification_local_data_source.dart';
@@ -14,7 +15,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   Future<List<AppNotification>> load({int limit = 100}) async {
     try {
       final notifications = await _remote.list(limit: limit);
-      await _local.write(notifications);
+      await keepCopy(() => _local.write(notifications));
       return notifications;
     } on NetworkFailure {
       return _local.read();

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/error/failure.dart';
 import '../../../core/lot/lot_session.dart';
+import '../../../core/storage/local_copy.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../domain/entities/category.dart';
@@ -19,12 +20,16 @@ class CategoryRepositoryImpl implements CategoryRepository {
 
   @override
   Future<List<Category>> list() async {
+    final lotId = _lots.activeLotId;
     try {
       final categories = await _remote.list();
-      await _local.cacheAll(categories);
+      // The cache writes to the active lot, which may have changed meanwhile.
+      if (_lots.activeLotId == lotId) {
+        await keepCopy(() => _local.cacheAll(categories));
+      }
       return categories;
     } on NetworkFailure {
-      return _local.readAll();
+      return await readCopy(_local.readAll) ?? (throw const NetworkFailure());
     }
   }
 
@@ -57,7 +62,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
         baseVersion: (base ?? 0) > 0 ? base : null,
         lotId: lotId,
       );
-      await _local.upsert(updated, lotId: lotId);
+      await keepCopy(() => _local.upsert(updated, lotId: lotId));
       return updated;
     } on VersionConflictFailure catch (failure) {
       await _parkConflict(id, payload, cached, failure, lotId);
@@ -69,7 +74,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
         capacity: payload['capacity'] as int? ?? cached?.capacity ?? 0,
         version: cached?.version ?? 0,
       );
-      await _local.upsert(optimistic, lotId: lotId);
+      await keepCopy(() => _local.upsert(optimistic, lotId: lotId));
       // Send the whole row so a name edit does not drop the capacity change
       // that was queued before it (and vice versa).
       final full = {'name': optimistic.name, 'capacity': optimistic.capacity};
@@ -138,7 +143,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
   };
 
   Future<Category?> _cachedById(int id) async {
-    for (final category in await _local.readAll()) {
+    for (final category in await readCopy(_local.readAll) ?? const []) {
       if (category.id == id) {
         return category;
       }
@@ -158,12 +163,12 @@ class CategoryRepositoryImpl implements CategoryRepository {
         baseVersion: (base ?? 0) > 0 ? base : null,
         lotId: lotId,
       );
-      await _local.remove(id, lotId: lotId);
+      await keepCopy(() => _local.remove(id, lotId: lotId));
     } on VersionConflictFailure catch (failure) {
       await _parkConflict(id, null, cached, failure, lotId);
       rethrow;
     } on NetworkFailure {
-      await _local.remove(id, lotId: lotId);
+      await keepCopy(() => _local.remove(id, lotId: lotId));
       await _outbox.enqueue(
         PendingMutation(
           entityType: MutationEntity.category,
