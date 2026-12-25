@@ -82,6 +82,16 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   changes were not, and opens its ticket. A pass payment retried with another
   method says the recorded method and amount and offers its invoice. Another
   booth's entry or payment keeps the usual message.
+- **Receipt of a monthly pass payment** (`0200`): collecting a pass shows its
+  receipt, ready to print like the one of a check-out (PDF or thermal), with
+  the plate, owner, period, method, payment number, time and who registered it.
+  "Ver recibo" on each paid pass prints it again, and the notice of a payment
+  that was already stored offers it too. It is no invoice and does not read as
+  one; an online payment that the gateway voided says so in large letters.
+- **Room for the monthly passes on a phone**: the totals take one line each and
+  scroll away with the filters. With a large text the filters wait behind a
+  button that shows how many are in use. "Limpiar filtros" now also empties the
+  search field. Nothing moves on a desktop.
 - **Large text on the operator screens**: at 1.5 and 2.0 times the text size the
   photo guide, the receipts, the monthly passes and the notifications bar no
   longer overflow on a 360x640 phone. The Linux workflows visit sign-in, home,

@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0198` (applied by
+- Schema owner: `supabase/migrations/0001..0198`, `0200` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -26,8 +26,8 @@ Last updated: 2026-12-24.
   `0193` back-dated exit notice, `0194` free exits by validation and
   `stored_write_result`, `0195` account access guards,
   `0196` reservation and waitlist races, `0197` report totals and
-  `pricing_delta`, `0198` device alerts.
-- Flutter: ~3030 tests green, 2 skipped (`test/integration` needs live env);
+  `pricing_delta`, `0198` device alerts, `0200` receipt of a pass payment.
+- Flutter: ~3066 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
 - Web release build has been green with:
@@ -88,6 +88,11 @@ Last updated: 2026-12-24.
   data or photos, and a storage failure never stops a charge.
 - "Already inside" / "already processed" may be this device's own lost write: ask
   `stored_write_result` with the held keys, never resend the first request.
+- A pass has one charge, and a manual renewal moves the dates of that pass: never
+  print its current dates as the period of an old payment
+  (`pass_payment_receipt`). Its `paid_at_local` is a wall clock: do not convert it.
+- Pass receipts share their rows on screen, PDF and thermal paper:
+  `core/receipt/pass_receipt_lines.dart`.
 - Large text is audited on the real app (`integration_test/support/
   large_text_tests.dart`); the font of `flutter test` is too wide for it.
 - Lock order of a parking group: advisory `group:<lot>:<group>`, then
