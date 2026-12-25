@@ -40,7 +40,7 @@ take 0.02–0.05 s each. Strong locks, held only for that instant:
 | `0195` | the tables of GoTrue (new trigger on `auth.users`) |
 | `0197` | `parking_sessions` (new column `pricing_delta` and trigger), and the tables of GoTrue and Storage |
 
-`0200`–`0204` were not timed. They replace functions, add two columns to
+`0200`–`0205` were not timed. They replace functions, add two columns to
 `client_error_reports` and one trigger to `parking_sessions`, and rewrite no session.
 
 Each of them still waits for whatever is using those tables: another reason to
