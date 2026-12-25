@@ -30,6 +30,7 @@ void registerMonthlyPassesModule(GetIt sl) {
       () => MonthlyPassRepositoryImpl(
         sl<MonthlyPassRemoteDataSource>(),
         sl<MonthlyPassLocalDataSource>(),
+        sl<LotSession>(),
       ),
     )
     ..registerLazySingleton<StoredPassPayments>(

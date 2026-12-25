@@ -195,7 +195,7 @@ flutter test -d linux integration_test/app_flow_test.dart
   still fail to store the result and send it again.
 - `test/core/storage/hive_web_test.dart` only runs in a browser:
   `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --no-pub --platform chrome <file>`.
-  CI does not run it.
+  The `flutter` job of CI runs it.
 - Workflows without Xvfb: `dbus-run-session mutter --headless --virtual-monitor
   1280x800 -- flutter test -d linux integration_test/parking_workflow_test.dart`.
 - Cubit writes: use `SingleFlight` (`lib/core/state/single_flight.dart`), not a

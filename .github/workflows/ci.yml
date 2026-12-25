@@ -29,6 +29,10 @@ jobs:
       - run: flutter test --coverage
       # Ratchet: keeps global/layer coverage from regressing (tool/check_coverage.dart).
       - run: dart run tool/check_coverage.dart
+      # IndexedDB behaves unlike the files of the other platforms; the VM run
+      # above skips these.
+      - name: Browser storage tests
+        run: flutter test --platform chrome test/core/storage/hive_web_test.dart
       # Guards F-WEB: no dart:io / mobile-only plugin may leak into the web
       # build (platform adapters are picked via conditional imports).
       - name: Build web (release)

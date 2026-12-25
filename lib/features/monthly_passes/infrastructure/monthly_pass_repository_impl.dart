@@ -1,4 +1,6 @@
 import '../../../core/error/failure.dart';
+import '../../../core/lot/lot_session.dart';
+import '../../../core/storage/local_copy.dart';
 import '../domain/commands/create_monthly_pass_command.dart';
 import '../domain/commands/update_monthly_pass_command.dart';
 import '../domain/entities/monthly_pass.dart';
@@ -9,18 +11,21 @@ import 'monthly_pass_local_data_source.dart';
 import 'monthly_pass_remote_data_source.dart';
 
 class MonthlyPassRepositoryImpl implements MonthlyPassRepository {
-  MonthlyPassRepositoryImpl(this._remote, this._local);
+  MonthlyPassRepositoryImpl(this._remote, this._local, this._lots);
 
   final MonthlyPassRemoteDataSource _remote;
   final MonthlyPassLocalDataSource _local;
+  final LotSession _lots;
 
   @override
   Future<List<MonthlyPass>> list({int? vehicleId}) async {
+    final lotId = _lots.activeLotId;
     try {
       final monthlyPasses = await _remote.list(vehicleId: vehicleId);
-      // `cacheAll` replaces the whole lot, so a filtered read must not use it.
-      if (vehicleId == null) {
-        await _local.cacheAll(monthlyPasses);
+      // `cacheAll` replaces the whole active lot, so a filtered read must not
+      // use it, nor an answer that arrives after a change of lot.
+      if (vehicleId == null && _lots.activeLotId == lotId) {
+        await keepCopy(() => _local.cacheAll(monthlyPasses));
       }
       return monthlyPasses;
     } on NetworkFailure {
@@ -29,7 +34,8 @@ class MonthlyPassRepositoryImpl implements MonthlyPassRepository {
   }
 
   Future<List<MonthlyPass>> _readCached(int? vehicleId) async {
-    final cached = await _local.readAll();
+    final cached =
+        await readCopy(_local.readAll) ?? (throw const NetworkFailure());
     return vehicleId == null
         ? cached
         : cached.where((pass) => pass.vehicleId == vehicleId).toList();

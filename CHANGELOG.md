@@ -88,7 +88,7 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   wrong device clock, a database restart, a disk error or a change of user half way.
   An expired token is renewed once and the request is sent again.
 - **Fixed** photos of a check-in were deleted before the queue had settled it.
-- **Fixed** a failing local copy hid lists and refused saves, and a late answer could be
+- **Fixed** a failing local copy hid lists (monthly passes too) and refused saves, and a late answer could be
   kept as the copy of another lot.
 - **Fixed** saving the settings put back old values over the change of another admin.
 - **Fixed** a stay over the change to winter time could cost 0, and nights with a clock
