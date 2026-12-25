@@ -22,7 +22,7 @@ flowchart TB
     storage[Storage API]
     realtime[Realtime]
     fn[Edge Functions]
-    db[("PostgreSQL 17<br/>volume: pgdata")]
+    db[("PostgreSQL 17<br/>volumes/db/data")]
     files[("Storage volume<br/>evidence + branding")]
   end
 
@@ -86,14 +86,20 @@ Then edit `.env` for production:
 ```ini
 # Public URL clients (and GoTrue redirects) use
 SUPABASE_PUBLIC_URL=https://parking.example.com
-API_EXTERNAL_URL=https://parking.example.com
+API_EXTERNAL_URL=https://parking.example.com/auth/v1
 SITE_URL=https://parking.example.com
 ADDITIONAL_REDIRECT_URLS=https://parking.example.com
 
 # Bind host ports to loopback only: the proxy is the only public entry.
 API_GW_HTTP_PORT=127.0.0.1:8000
-POSTGRES_PORT=127.0.0.1:5432
+# POSTGRES_PORT stays a plain number (5432); its address goes here.
+POSTGRES_BIND_ADDRESS=127.0.0.1
 POOLER_PROXY_PORT_TRANSACTION=127.0.0.1:6543
+# One TLS proxy in front: count login attempts per user, not per proxy.
+ENVOY_XFF_TRUSTED_HOPS=1
+
+# Every address staff open the web app from
+ALLOWED_ORIGINS=https://parking.example.com
 
 # Security
 PASSWORD_MIN_LENGTH=6
@@ -101,7 +107,8 @@ RATE_LIMIT_HEADER=X-Forwarded-For
 DISABLE_SIGNUP=true
 
 # Optional integrations
-FCM_SERVICE_ACCOUNT_JSON=            # one-line Firebase service account
+# one-line Firebase service account (no comment after a value: the scripts read it)
+FCM_SERVICE_ACCOUNT_JSON=
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=mailto:ops@example.com
@@ -116,6 +123,7 @@ chmod 600 .env
 ## 4. Start the stack
 
 ```bash
+sh supabase/preflight.sh                 # fix every FAIL first
 docker compose up -d
 docker compose ps                        # all healthy
 docker compose logs --tail=20 supabase-migrate
@@ -148,21 +156,26 @@ Notes:
 - Realtime uses websockets under `/realtime/v1/`; Caddy/Nginx proxy these
   transparently. For Nginx add `proxy_set_header Upgrade $http_upgrade;` and
   `proxy_set_header Connection "upgrade";`.
-- Allow uploads up to 6 MB (`client_max_body_size 6m;` in Nginx) so evidence
-  photos fit.
+- Allow uploads up to 60 MB (`client_max_body_size 60m;` in Nginx) so evidence
+  videos fit.
 - Android **release** builds must use the HTTPS URL (cleartext is blocked).
 
 ## 6. Backups
 
-`supabase/backup.sh` dumps the database and tars the Storage volume into a
-directory; `supabase/restore.sh` restores it (destructive, guarded by
-`RESTORE_CONFIRM=yes`).
+`supabase/backup.sh` dumps the database and tars the Storage volume into
+`backups/<timestamp>/` of the installation (it takes no destination argument);
+`supabase/restore.sh` restores it (destructive, guarded by `RESTORE_CONFIRM=yes`).
+Set the retention and the offsite copy in `.env`; without `BACKUP_REMOTE` the
+backups are lost with the server:
+
+```ini
+BACKUP_KEEP=14
+BACKUP_REMOTE=remote:parking-backups
+```
 
 ```bash
-# every night at 02:30, keep the last 14 days, copy offsite
-30 2 * * * cd /opt/parking && sh supabase/backup.sh /var/backups/parking >> /var/log/parking-backup.log 2>&1
-0 4 * * * find /var/backups/parking -type d -mtime +14 -exec rm -rf {} +
-15 4 * * * rclone copy /var/backups/parking remote:parking-backups   # or rsync/scp
+# every night at 02:30; run it as root, the photos belong to root
+30 2 * * * cd /opt/parking && sh supabase/backup.sh >> /var/log/parking-backup.log 2>&1
 ```
 
 **Drill the restore monthly** (safe: it restores into a scratch database and
@@ -216,7 +229,8 @@ sh supabase/diagnostics.sh          # support snapshot
 ```
 
 Cron it every 5 minutes with `HEALTHCHECK_WEBHOOK` pointing at your alert
-channel; the script only posts when there is a hard failure. Pair it with an
+channel; the script posts hard failures and, every six hours, an old backup, a
+full disk or scheduled jobs that do not run. Pair it with an
 external uptime check on `https://parking.example.com/auth/v1/health` (it needs
 the `apikey` header) and a daily look at `client_error_reports` from Studio.
 
@@ -287,26 +301,12 @@ cleartext traffic, hence the HTTPS requirement.
 
 ## 11. Upgrades
 
-```bash
-cd /opt/parking
-sh supabase/backup.sh /var/backups/parking/pre-upgrade
-git pull --ff-only
-docker compose pull
-docker compose up -d                    # supabase-migrate applies new migrations
-docker compose logs --tail=20 supabase-migrate
-```
+Follow [`runbook-deploy.md`](runbook-deploy.md): preflight, backup with the site
+closed, migrations, checks and the way back. Do not run
+`supabase/tests/e2e.sh` against production: it charges a made-up car.
 
 Manual API calls must send the active site: `-H "x-lot-id: <lot id>"` (the
 Flutter app and both e2e suites do it for you).
-
-Smoke test after every deploy:
-
-```bash
-sh supabase/tests/e2e.sh          # login → check-in → check-out → report → history
-```
-
-Then in the app: open the shift screen, `/reports` and `/audit`, and confirm the
-dashboard occupancy moved.
 
 ## 12. Hardening checklist
 

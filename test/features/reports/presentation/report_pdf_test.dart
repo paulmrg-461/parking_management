@@ -31,6 +31,29 @@ void main() {
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
   });
 
+  test('Failure: a year of days spans pages instead of never ending', () async {
+    final start = DateTime(2025);
+    final bytes = await buildRevenueReportPdf(
+      l10n: await AppLocalizations.delegate.load(defaultLocale),
+      headline: 'Reportes',
+      revenue: RevenueReport(
+        startDate: start,
+        endDate: DateTime(2025, 12, 31),
+        total: 365,
+        byDay: [
+          for (var i = 0; i < 365; i++)
+            DailyRevenue(date: DateTime(2025, 1, 1 + i), amount: 1),
+        ],
+        byCategory: const [],
+      ),
+    );
+
+    final pages = RegExp(r'/Type\s*/Page\b')
+        .allMatches(String.fromCharCodes(bytes))
+        .length;
+    expect(pages, inInclusiveRange(5, 15));
+  });
+
   test('Success: the comparison rows carry the variation and total', () async {
     final rows = reportComparisonRows(
       l10n: await AppLocalizations.delegate.load(defaultLocale),

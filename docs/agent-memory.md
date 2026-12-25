@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0194` (applied by
+- Schema owner: `supabase/migrations/0001..0198` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -24,8 +24,10 @@ Last updated: 2026-12-24.
   `0188`-`0190` direct writes, vehicle registration and renewals per lot,
   `0191` withdrawal limit, `0192` free exits need an admin,
   `0193` back-dated exit notice, `0194` free exits by validation and
-  `stored_write_result`.
-- Flutter: ~2964 tests green, 2 skipped (`test/integration` needs live env);
+  `stored_write_result`, `0195` account access guards,
+  `0196` reservation and waitlist races, `0197` report totals and
+  `pricing_delta`, `0198` device alerts.
+- Flutter: ~3030 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
 - Web release build has been green with:
@@ -75,7 +77,8 @@ Last updated: 2026-12-24.
 - `search_vehicles` repeats the scope of `vehicle_in_current_lot`; change both
   together (parity test in `vehicle_scope_test.sql`).
 - A rule added to an RPC that old apps call raises a message they already
-  translate and names the exact rule in the `hint` (`0191`, `0192`);
+  translate and names the exact rule in the `hint` (`0191`, `0192`,
+  `0196`);
   `_byHint` in `supabase_error_mapper.dart` reads it.
 - `check_out`: `exempt`, and `monthly_pass` without a valid pass, need an admin
   of the lot. Check after `claim_idempotent` and the settlement, never before.
@@ -87,7 +90,14 @@ Last updated: 2026-12-24.
   `stored_write_result` with the held keys, never resend the first request.
 - Large text is audited on the real app (`integration_test/support/
   large_text_tests.dart`); the font of `flutter test` is too wide for it.
-- `exit_backdated` and `exit_free_validation` notices grow in place (`created_at` moves forward): the
+- Lock order of a parking group: advisory `group:<lot>:<group>`, then
+  `reservation_waitlist` rows, then `category_reservations` rows (`check_in`,
+  `waitlist_expire_group`). Jobs isolate the error of each lot or group.
+- PDF builders return a flat `List<pw.Widget>` for `MultiPage`; a `Column`
+  around a table or a list cannot break a page and never ends.
+- CSV cells go through `core/utils/csv.dart` (formula guard).
+- `exit_backdated` and `exit_free_validation` notices grow in place
+  (`created_at` moves forward): the
   notifications cubit compares dates, never only ids.
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.
@@ -120,6 +130,8 @@ sh supabase/tests/e2e.sh          # needs stack at SUPABASE_URL
 flutter test -d linux integration_test/app_flow_test.dart
 ```
 
+- Scripts: `sh supabase/tests/ops_scripts.sh` (backup, healthcheck, preflight,
+  generate-env; no Docker) and `sh supabase/tests/migrate_runner.sh`.
 - SQL suite runs against a scratch DB inside a disposable Postgres container;
   never `docker compose down` on the dev stack for tests.
 - Compose container names honor `CONTAINER_PREFIX` (default `supabase`), ports
@@ -129,6 +141,14 @@ flutter test -d linux integration_test/app_flow_test.dart
   docs/comments in English, commits Conventional Commits, push immediately.
 
 ## Known gotchas
+
+- Deploys follow `docs/runbook-deploy.md` (rehearsed `0167` → `0193`). In the
+  `supabase/postgres` image every `drop trigger` / `create policy` by `postgres`
+  also takes ACCESS EXCLUSIVE on all `auth.*` and `storage.*` tables
+  (`supautils`), so a long migration should do it before the slow part or not at
+  all.
+- Restore into a new database and swap names; never `pg_restore --clean` over a
+  newer schema, never `--no-owner`.
 
 - CORS: `payment-intent`, `pass-renewal-intent`, `admin-users` and
   `report-assistant` answer their own CORS (Envoy route

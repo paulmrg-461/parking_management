@@ -87,10 +87,10 @@ void main() {
       await cubit.load(query: 'XYZ');
       repository.reads.release();
 
-      final rows = await exporting;
+      final rows = (await exporting)!.rows;
 
       expect(rows, hasLength(300));
-      expect(rows!.every((row) => row.plate.startsWith('ABC')), isTrue);
+      expect(rows.every((row) => row.plate.startsWith('ABC')), isTrue);
     },
   );
 

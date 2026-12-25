@@ -245,6 +245,7 @@ extension FailureMessages on AppLocalizations {
     'InvalidRoleError' => errorInvalidRole,
     'LotAccessDeniedError' => errorLotAccessDenied,
     'ReservationLimitError' => errorReservationLimit,
+    'ReservationExistsError' => errorReservationExists,
     ClientFailureCodes.emptyPlate => errorEmptyPlate,
     ClientFailureCodes.ocrNoText => errorOcrNoText,
     ClientFailureCodes.scanUnavailable => errorScanUnavailable,

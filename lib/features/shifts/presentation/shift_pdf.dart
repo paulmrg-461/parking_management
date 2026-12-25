@@ -29,13 +29,14 @@ Future<Uint8List> buildShiftPdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       build: (context) => [
-        builder.build([
+        ...builder.build([
           PdfDocumentBuilder.row(
             l10n.shiftOpeningFloat,
             CopFormatter.format(shift.openingFloat),
           ),
-          PdfDocumentBuilder.section(l10n.shiftSales, [
+          ...PdfDocumentBuilder.section(l10n.shiftSales, [
             PdfDocumentBuilder.row(
               l10n.shiftSessionCount,
               '${shift.sessionCount}',
@@ -77,7 +78,7 @@ Future<Uint8List> buildShiftPdf({
                 '-${CopFormatter.format(shift.discounts)}',
               ),
           ]),
-          PdfDocumentBuilder.section(l10n.shiftCashMovements, [
+          ...PdfDocumentBuilder.section(l10n.shiftCashMovements, [
             PdfDocumentBuilder.row(
               l10n.shiftWithdrawals,
               CopFormatter.format(shift.withdrawals),
@@ -87,7 +88,7 @@ Future<Uint8List> buildShiftPdf({
               CopFormatter.format(shift.deposits),
             ),
           ]),
-          PdfDocumentBuilder.section(l10n.shiftReconciliation, [
+          ...PdfDocumentBuilder.section(l10n.shiftReconciliation, [
             PdfDocumentBuilder.row(
               l10n.shiftExpectedCash,
               CopFormatter.format(shift.expectedCash),
@@ -103,7 +104,7 @@ Future<Uint8List> buildShiftPdf({
             ),
           ]),
           if (shift.notes != null && shift.notes!.trim().isNotEmpty)
-            PdfDocumentBuilder.section(l10n.shiftNotesTitle, [
+            ...PdfDocumentBuilder.section(l10n.shiftNotesTitle, [
               pw.Text(shift.notes!),
             ]),
         ]),

@@ -885,6 +885,17 @@
   "recordsExportPdf": "Export PDF",
   "recordsCsvCopied": "CSV copied to the clipboard",
   "recordsExportEmpty": "No records to export",
+  "recordsExportPartial": "Exported the {count} most recent of {total} records. Pick a shorter date range to export them all.",
+  "@recordsExportPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "recordsEntry": "Entry",
   "recordsExit": "Exit",
   "recordsDuration": "Duration",
@@ -3501,6 +3512,7 @@
   "errorLotRequired": "Select a parking lot to continue",
   "errorInvalidRole": "The selected role is not valid",
   "errorLotAccessDenied": "You do not have access to this parking lot",
+  "errorReservationExists": "There is already an active reservation for this plate",
   "errorReservationLimit": "The reservation limit was reached. Try again later",
   "checkInOfflineHint": "Offline: the check-in will be saved and sent when the network returns.",
   "@checkInQueued": {

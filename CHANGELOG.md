@@ -9,6 +9,27 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
+### Deploy and recovery (rehearsed from `0167` to `0193`)
+- **Added** `docs/runbook-deploy.md` (steps, measured downtime, way back) and
+  `supabase/preflight.sh`, a read-only check of `.env` and the host that never
+  prints a value.
+- **Fixed** `restore.sh`: over a database with newer migrations it left a mix of both
+  versions and a stopped stack, and `--no-owner` gave every function to the
+  superuser. It now restores into a new database and swaps the names.
+- **Fixed** `backup.sh`: failed runs pushed good backups out of the retention, photos
+  that could not be read were skipped in silence, and a missing `rclone` was only a
+  warning. Backups are now readable only by their owner.
+- **Fixed** `migrate.sh`: two runs at once failed, a run without a reachable database
+  waited for ever, and any `POSTGRES_PORT` other than 5432 was ignored.
+- **Fixed** `generate-env.sh`: a second run changed the keys and addresses in use, and
+  the public example `SECRET_KEY_BASE` was kept. Run `preflight.sh` to see whether
+  your installation has it.
+- **Changed** `healthcheck.sh` fails on migrations not applied and on a stopped
+  `supabase-jobs`, and its webhook also reports old backups, a full disk and
+  scheduled jobs that fail or stop.
+- **Added** `POSTGRES_BIND_ADDRESS`: the documented `POSTGRES_PORT=127.0.0.1:5432`
+  stopped the stack.
+
 ### Added
 - **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
   without a document in «Pagos sin factura» (`0187`), with the same form and
@@ -69,6 +90,15 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   under 48 dp.
 
 ### Security
+- **A deleted or deactivated account stays out** (`0195`): deleting a user with
+  history left an active profile, so an access token that was still valid kept
+  working and the ghost counted as "another admin". Changing the name or the
+  role of a deactivated user also reactivated it. Existing profiles without an
+  account are deactivated by the migration. A deactivated admin no longer counts
+  as the last admin of a lot, and two demotions at once cannot remove both.
+- **Exports cannot run formulas**: a name typed on the public booking page, such
+  as `=HYPERLINK(...)`, reached the CSV as a live formula. Every CSV export now
+  writes such text with a leading apostrophe; numbers do not change.
 - **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the
   server refuses it for every role, with the expected cash the shift page and
   the close use, and two withdrawals at once cannot both take the same cash. The
@@ -108,6 +138,30 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   user management and the assistant. Empty keeps working from any origin.
 
 ### Fixed
+- **Long PDF exports finish**: a report of 50 days, or a log of 50 records, no
+  longer fit in one page and the export never ended. All the PDFs now flow over
+  as many pages as they need.
+- **An export of records says when it is partial**: it stops at the newest 2,000
+  rows. The app and the PDF now say how many are missing, and a check-in during
+  the export or the scroll no longer repeats a row.
+- **The cash of the day matches the shift** (`0197`): the home card counted as
+  cash the part of a stay that was paid online.
+- **The dynamic pricing report keeps the past** (`0197`): the difference of each
+  exit is stored with the tariffs of that moment, so a new tariff no longer
+  rewrites old months and an inactive one no longer breaks the report. A year of
+  50,000 stays went from 20 s (over the API limit) to 1.3 s. Exits before the
+  migration are derived from their own locked rule, exact up to its rounding.
+- **One desk reservation per plate** (`0196`): a repeated tap or retry held two
+  places for one car. The app says that the plate already has one.
+- **Waitlist offers and entries do not collide** (`0196`): an offer claimed in its
+  last instant could expire after it was confirmed, and an entry could fail with
+  a deadlock while the offer was closed. One lot with an error no longer stops
+  the queue of the others.
+- **The validation limit per stay holds** (`0196`) when two merchants validate at
+  the same time.
+- **Every outage alerts** (`0198`): a camera, barrier or hub only alerted the first
+  time it went offline (and came back). The daily alert of a faulty bay sensor
+  was never sent.
 - **A lost charge gives its receipt back**: when the server had charged but the
   answer was lost, retrying with other choices (another method, or without the
   cash that was typed) only said that the exit was already registered. The desk
