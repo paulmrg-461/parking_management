@@ -267,7 +267,8 @@ class FakeSupabaseClient extends http.BaseClient {
       'vehicles' => backend.vehicles,
       'open_sessions_view' => backend.openSessions.toList(),
       'monthly_passes' => backend.passes,
-      'notifications' || 'pass_renewal_offers' => <Map<String, dynamic>>[],
+      'notifications' => backend.notifications,
+      'pass_renewal_offers' => <Map<String, dynamic>>[],
       'parking_settings' => [_settings],
       _ => null,
     };

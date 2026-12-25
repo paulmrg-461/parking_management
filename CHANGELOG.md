@@ -61,6 +61,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   changes were not, and opens its ticket. A pass payment retried with another
   method says the recorded method and amount and offers its invoice. Another
   booth's entry or payment keeps the usual message.
+- **Large text on the operator screens**: at 1.5 and 2.0 times the text size the
+  photo guide, the receipts, the monthly passes and the notifications bar no
+  longer overflow on a 360x640 phone. The Linux workflows visit sign-in, home,
+  shift, check-in, check-out, receipts, notifications and passes at three text
+  sizes on a phone and a desktop, and fail on an overflow or a touch target
+  under 48 dp.
 
 ### Security
 - **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the

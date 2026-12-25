@@ -72,6 +72,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ('pass_renewal_paid', context.l10n.notifTypePassRenewalPaid),
                   ('overstay', context.l10n.notifTypeOverstay),
                   ('shift_closed', context.l10n.notifTypeShiftClosed),
+                  ('exit_backdated', context.l10n.notifTypeExitBackdated),
+                  (
+                    'exit_free_validation',
+                    context.l10n.notifTypeExitFreeValidation,
+                  ),
                   ('public_reservation', context.l10n.notifTypeReservation),
                   ('waitlist', context.l10n.notifTypeWaitlist),
                   ('cash_anomaly', context.l10n.notifTypeCashAnomaly),
@@ -94,11 +99,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ],
             ),
             BlocBuilder<NotificationsCubit, NotificationsState>(
-              builder: (context, state) => TextButton(
+              builder: (context, state) => _MarkAllButton(
                 onPressed: state.unreadCount == 0
                     ? null
                     : context.read<NotificationsCubit>().markAllRead,
-                child: Text(context.l10n.notificationsMarkAll),
               ),
             ),
             const EmergencyAction(),
@@ -614,4 +618,29 @@ class _NotificationTile extends StatelessWidget {
     'barrier_fault' => Icons.garage_outlined,
     _ => Icons.notifications,
   };
+}
+
+/// Text, or an icon when a large text leaves the bar of a phone without room.
+class _MarkAllButton extends StatelessWidget {
+  const _MarkAllButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  static const _largeText = 1.3;
+  static const _roomyWidth = 600.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.notificationsMarkAll;
+    final cramped =
+        MediaQuery.textScalerOf(context).scale(1) > _largeText &&
+        MediaQuery.sizeOf(context).width < _roomyWidth;
+    return cramped
+        ? IconButton(
+            tooltip: label,
+            onPressed: onPressed,
+            icon: const Icon(Icons.done_all),
+          )
+        : TextButton(onPressed: onPressed, child: Text(label));
+  }
 }

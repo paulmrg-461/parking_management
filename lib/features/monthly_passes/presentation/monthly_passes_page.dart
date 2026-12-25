@@ -88,60 +88,70 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
               previous.plates != current.plates,
           builder: (context, state) => AsyncView<MonthlyPassesLoaded>(
             status: _status(context, state),
-            builder: (loaded) => Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(Space.md),
-                  child: Column(
-                    children: [
-                      _Summary(loaded: loaded),
-                      const SizedBox(height: Space.md),
-                      FilterBar(
-                        summary: context.l10n.monthlyPassesCount(
-                          [
-                            for (final pass in loaded.monthlyPasses)
-                              if (loaded.matchesPass(pass, _query) &&
-                                  (!_onlyActive || _isActive(pass)))
-                                pass,
-                          ].length,
-                        ),
-                        onClear: _query.trim().isEmpty && !_onlyActive
-                            ? null
-                            : _clearFilters,
-                        clearLabel: context.l10n.actionClearFilters,
+            builder: (loaded) => LayoutBuilder(
+              builder: (context, constraints) => Column(
+                children: [
+                  // With a large text the filters scroll and the list stays.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * .6,
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: Column(
                         children: [
-                          SizedBox(
-                            width: 240,
-                            child: SearchField(
-                              label: context.l10n.monthlyPassesSearch,
-                              hint: context.l10n.monthlyPassesSearchHint,
-                              onChanged: (value) =>
-                                  setState(() => _query = value),
+                          _Summary(loaded: loaded),
+                          const SizedBox(height: Space.md),
+                          FilterBar(
+                            summary: context.l10n.monthlyPassesCount(
+                              [
+                                for (final pass in loaded.monthlyPasses)
+                                  if (loaded.matchesPass(pass, _query) &&
+                                      (!_onlyActive || _isActive(pass)))
+                                    pass,
+                              ].length,
                             ),
-                          ),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: Layout.minTouch,
-                            ),
-                            child: FilterChip(
-                              selected: _onlyActive,
-                              showCheckmark: false,
-                              avatar: const Icon(
-                                Icons.verified_outlined,
-                                size: 18,
+                            onClear: _query.trim().isEmpty && !_onlyActive
+                                ? null
+                                : _clearFilters,
+                            clearLabel: context.l10n.actionClearFilters,
+                            children: [
+                              SizedBox(
+                                width: 240,
+                                child: SearchField(
+                                  label: context.l10n.monthlyPassesSearch,
+                                  hint: context.l10n.monthlyPassesSearchHint,
+                                  onChanged: (value) =>
+                                      setState(() => _query = value),
+                                ),
                               ),
-                              label: Text(context.l10n.monthlyPassesOnlyActive),
-                              onSelected: (value) =>
-                                  setState(() => _onlyActive = value),
-                            ),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: Layout.minTouch,
+                                ),
+                                child: FilterChip(
+                                  selected: _onlyActive,
+                                  showCheckmark: false,
+                                  avatar: const Icon(
+                                    Icons.verified_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    context.l10n.monthlyPassesOnlyActive,
+                                  ),
+                                  onSelected: (value) =>
+                                      setState(() => _onlyActive = value),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                Expanded(child: _buildList(context, loaded)),
-              ],
+                  Expanded(child: _buildList(context, loaded)),
+                ],
+              ),
             ),
           ),
         ),
@@ -518,6 +528,10 @@ class _MonthlyPassTile extends StatelessWidget {
       Formatters.date(monthlyPass.startDate),
       Formatters.date(monthlyPass.endDate),
     );
+    // The actions leave no room for a large text next to them.
+    final below =
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 &&
+        MediaQuery.sizeOf(context).width < Layout.railBreakpoint;
     final status = monthlyPassStatus(monthlyPass, DateTime.now());
     final (statusLabel, statusTone) = switch (status) {
       MonthlyPassStatus.active => (
@@ -541,10 +555,12 @@ class _MonthlyPassTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
-        title: Row(
+        title: Wrap(
+          spacing: Space.sm,
+          runSpacing: Space.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             PlateText(plate),
-            const SizedBox(width: Space.sm),
             AnimatedSwitcher(
               duration: Motion.short,
               child: StatusChip(
@@ -553,7 +569,6 @@ class _MonthlyPassTile extends StatelessWidget {
                 tone: statusTone,
               ),
             ),
-            const SizedBox(width: Space.sm),
             if (_offerOf(context) case final offer?)
               if (offer.isPaid)
                 StatusChip(
@@ -590,52 +605,59 @@ class _MonthlyPassTile extends StatelessWidget {
                   label: Text(l10n.monthlyPassRenew),
                 ),
               ),
+            if (below)
+              Align(alignment: Alignment.centerRight, child: _actions(context)),
           ],
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              label: l10n.monthlyPassActiveLabel(plate),
-              child: Switch(
-                value: monthlyPass.active,
-                onChanged: (_) => _toggle(context),
-              ),
-            ),
-            if (monthlyPass.autoRenew)
-              Icon(
-                Icons.autorenew,
-                color: Theme.of(context).colorScheme.primary,
-                semanticLabel: l10n.monthlyPassAutoRenew,
-              ),
-            if (phone != null && monthlyPass.active)
-              AppIconButton(
-                icon: Icons.chat_outlined,
-                tooltip: l10n.monthlyPassWhatsapp,
-                onPressed: () => _notify(context),
-              ),
-            if (phone != null &&
-                monthlyPass.active &&
-                passRenewalLinksEnabled(context) &&
-                _offerOf(context)?.isPaid != true)
-              AppIconButton(
-                icon: Icons.link,
-                tooltip: l10n.passRenewalSendLink,
-                onPressed: () => unawaited(_sendRenewalLink(context)),
-              ),
-            AppIconButton(
-              icon: Icons.edit_outlined,
-              tooltip: l10n.monthlyPassEditTooltip(plate),
-              onPressed: () => _edit(context),
-            ),
-            AppIconButton(
-              icon: Icons.delete_outline,
-              tooltip: l10n.monthlyPassDeleteTooltip(plate),
-              onPressed: () => _confirmDelete(context),
-            ),
-          ],
-        ),
+        trailing: below ? null : _actions(context),
       ),
+    );
+  }
+
+  Widget _actions(BuildContext context) {
+    final l10n = context.l10n;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          label: l10n.monthlyPassActiveLabel(plate),
+          child: Switch(
+            value: monthlyPass.active,
+            onChanged: (_) => _toggle(context),
+          ),
+        ),
+        if (monthlyPass.autoRenew)
+          Icon(
+            Icons.autorenew,
+            color: Theme.of(context).colorScheme.primary,
+            semanticLabel: l10n.monthlyPassAutoRenew,
+          ),
+        if (phone != null && monthlyPass.active)
+          AppIconButton(
+            icon: Icons.chat_outlined,
+            tooltip: l10n.monthlyPassWhatsapp,
+            onPressed: () => _notify(context),
+          ),
+        if (phone != null &&
+            monthlyPass.active &&
+            passRenewalLinksEnabled(context) &&
+            _offerOf(context)?.isPaid != true)
+          AppIconButton(
+            icon: Icons.link,
+            tooltip: l10n.passRenewalSendLink,
+            onPressed: () => unawaited(_sendRenewalLink(context)),
+          ),
+        AppIconButton(
+          icon: Icons.edit_outlined,
+          tooltip: l10n.monthlyPassEditTooltip(plate),
+          onPressed: () => _edit(context),
+        ),
+        AppIconButton(
+          icon: Icons.delete_outline,
+          tooltip: l10n.monthlyPassDeleteTooltip(plate),
+          onPressed: () => _confirmDelete(context),
+        ),
+      ],
     );
   }
 

@@ -74,6 +74,7 @@ class FakeParkingBackend {
   final List<Map<String, dynamic>> shifts = [];
   final List<Map<String, dynamic>> passes = [];
   final List<Map<String, dynamic>> passPayments = [];
+  final List<Map<String, dynamic>> notifications = [];
 
   DateTime get _now => _clock().toUtc();
 
@@ -98,6 +99,19 @@ class FakeParkingBackend {
     });
     return session['id'] as int;
   }
+
+  /// A grouped notice, the longest kind there is.
+  void seedNotice() => notifications.add({
+    'id': notifications.length + 1,
+    'type': 'exit_free_validation',
+    'title': 'Salidas sin cobro por validación',
+    'body':
+        'ana registró 2 salidas sin cobro con validaciones que aplicó: '
+        r'ABC123 (Restaurante La Esquina, $12.000), XYZ789 (Café, $6.000).',
+    'data': {'plate': 'ABC123'},
+    'created_at': _iso(_now),
+    'read_at': null,
+  });
 
   /// A monthly pass whose current period still has to be paid.
   void seedUnpaidPass(String plate, {required int amount}) {

@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0193` (applied by
+- Schema owner: `supabase/migrations/0001..0194` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -23,7 +23,8 @@ Last updated: 2026-12-24.
   `0186` invoice requests, `0187` uninvoiced pass payments,
   `0188`-`0190` direct writes, vehicle registration and renewals per lot,
   `0191` withdrawal limit, `0192` free exits need an admin,
-  `0193` back-dated exit notice.
+  `0193` back-dated exit notice, `0194` free exits by validation and
+  `stored_write_result`.
 - Flutter: ~2964 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
@@ -78,7 +79,15 @@ Last updated: 2026-12-24.
   `_byHint` in `supabase_error_mapper.dart` reads it.
 - `check_out`: `exempt`, and `monthly_pass` without a valid pass, need an admin
   of the lot. Check after `claim_idempotent` and the settlement, never before.
-- `exit_backdated` notices grow in place (`created_at` moves forward): the
+- `held_charges` (encrypted, per user and lot, 24 h: under the 48 h purge of
+  `idempotency_keys`) keeps charges without an answer. Resend one only after the
+  server says the stay is closed, never through the outbox; it holds no buyer
+  data or photos, and a storage failure never stops a charge.
+- "Already inside" / "already processed" may be this device's own lost write: ask
+  `stored_write_result` with the held keys, never resend the first request.
+- Large text is audited on the real app (`integration_test/support/
+  large_text_tests.dart`); the font of `flutter test` is too wide for it.
+- `exit_backdated` and `exit_free_validation` notices grow in place (`created_at` moves forward): the
   notifications cubit compares dates, never only ids.
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:parking_management/core/receipt/payment_method.dart';
 
+import 'support/large_text_tests.dart';
 import 'support/operator_robot.dart';
 import 'support/workflow_harness.dart';
 
@@ -454,4 +455,6 @@ void main() {
     await operator.see(operator.l10n.homeShift);
     expect(find.text(operator.l10n.monthlyPassCharge), findsNothing);
   });
+
+  largeTextTests(binding);
 }
