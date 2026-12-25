@@ -78,6 +78,31 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   offered a place (with a WhatsApp) when it left. The check-in closes the turn.
 - Deploy the migrations first, then `push-dispatch` and `admin-users`.
 
+### Offline queue, storage and desk
+- **Fixed** the app did not start, or could not queue, when the encryption key of the
+  device was lost or its keystore was locked. The queue goes on in a second box; the
+  old one stays on disk and the admin is told.
+- **Fixed** on the web, encrypted boxes failed to open now and then, and two tabs could
+  write over each other's queued work.
+- **Fixed** queued work was refused or stopped by an expired session without network, a
+  wrong device clock, a database restart, a disk error or a change of user half way.
+  An expired token is renewed once and the request is sent again.
+- **Fixed** photos of a check-in were deleted before the queue had settled it.
+- **Fixed** a failing local copy hid lists and refused saves, and a late answer could be
+  kept as the copy of another lot.
+- **Fixed** saving the settings put back old values over the change of another admin.
+- **Fixed** a stay over the change to winter time could cost 0, and nights with a clock
+  change split their hours wrongly (`0205`). Zones without a clock change, such as
+  Bogotá, are charged the same as before.
+- **Added** closing a shift sends the queued charges first and warns when some stay
+  behind; tariffs that are active but not charged, because an older one of the same
+  type is active, are marked in the list and announced in the form.
+- **Fixed** receipts: long values were cut on 80 mm paper, accents came out as other
+  symbols on Bluetooth printers (they now print the plain letter), and a print or scan
+  that could not start said nothing.
+- **Fixed** the home showed old numbers as current after a failed refresh, and the list
+  of lot members loaded for ever when it failed.
+
 ### Added
 - **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
   without a document in «Pagos sin factura» (`0187`), with the same form and

@@ -121,6 +121,21 @@ void main() {
     expect(await outbox.listPending(), isEmpty);
   });
 
+  test('Failure: an entry that cannot be read is kept and reported', () async {
+    final reported = <Object>[];
+    final outbox = HiveSyncOutbox(onUnreadable: reported.add);
+    await outbox.enqueue(_mutation(1));
+    final box = Hive.box<String>('sync_outbox');
+    await box.put(9, '{"plate":"ABC123"');
+
+    expect((await outbox.snapshot()).pending, hasLength(1));
+    await outbox.snapshot();
+
+    expect(reported, hasLength(1));
+    expect('${reported.single}', isNot(contains('ABC123')));
+    expect(box.containsKey(9), isTrue);
+  });
+
   test('Success: snapshot partitions the queue in one pass', () async {
     final outbox = HiveSyncOutbox();
     await outbox.enqueue(_mutation(1));

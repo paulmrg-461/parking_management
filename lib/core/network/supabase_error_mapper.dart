@@ -148,6 +148,13 @@ Failure mapSupabaseError(Object error) {
   if (error is sb.PostgrestException) {
     return _postgrest(error);
   }
+  // The token expired and could not be renewed for lack of a server. The
+  // session is still good: this has to queue the write like any other cut.
+  if (error is sb.AuthRetryableFetchException) {
+    return error.statusCode == null
+        ? const NetworkFailure('Unable to reach the server')
+        : ServerFailure(error.message);
+  }
   if (error is sb.AuthException) {
     final status = int.tryParse(error.statusCode ?? '');
     if (status == 429) {
@@ -207,9 +214,26 @@ bool _currentSessionExists() {
   }
 }
 
-/// SQLSTATEs that mean "try again later": serialization failure, deadlock,
-/// statement timeout and too many connections.
-const _transientCodes = {'40001', '40P01', '57014', '53300'};
+/// Codes that mean "try again later". A queued write that meets one of them
+/// must stay queued: the database restarts, the write is fine.
+const _transientCodes = {
+  '40001', // serialization failure
+  '40P01', // deadlock
+  '55P03', // lock not available
+  '57014', // statement timeout
+  '57P01', '57P02', '57P03', // shutting down, crashed, starting up
+  '25006', // read-only: the server became a replica
+  // PostgREST: no connection, bad connection, schema cache, pool timeout.
+  'PGRST000', 'PGRST001', 'PGRST002', 'PGRST003',
+};
+
+/// SQLSTATE classes: connection lost, and out of disk, memory or connections.
+const _transientClasses = {'08', '53'};
+
+bool _isTransient(String? code) =>
+    code != null &&
+    (_transientCodes.contains(code) ||
+        code.length == 5 && _transientClasses.contains(code.substring(0, 2)));
 
 Failure _postgrest(sb.PostgrestException error) {
   final message = error.message;
@@ -251,7 +275,7 @@ bool _isInvalidToken(sb.PostgrestException error) =>
     error.message == 'InvalidTokenError' || error.hint == 'InvalidTokenError';
 
 Failure? _transient(sb.PostgrestException error) {
-  if (_isHttp5xx(error.code) || _transientCodes.contains(error.code)) {
+  if (_isHttp5xx(error.code) || _isTransient(error.code)) {
     return ServerFailure(error.message);
   }
   return null;

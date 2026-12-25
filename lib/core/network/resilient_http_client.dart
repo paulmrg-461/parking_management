@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import 'network_metrics.dart';
+import 'token_renewal.dart';
 
 /// A read that failed after every retry of [ResilientHttpClient].
 ///
@@ -43,6 +44,8 @@ class ReadTimeoutsExhausted implements TimeoutException, ReadRetriesExhausted {
 /// * idempotent GET/HEAD requests are retried on timeouts, connection errors
 ///   and 502/503/504 with a small linear backoff;
 /// * writes are never retried here — the RPC/outbox layer owns idempotency;
+/// * a call refused because its token expired is sent again with a new token
+///   ([renewToken]); the server did nothing with it, so writes are included;
 /// * counters feed the admin diagnostics panel.
 class ResilientHttpClient extends http.BaseClient {
   ResilientHttpClient(
@@ -60,6 +63,10 @@ class ResilientHttpClient extends http.BaseClient {
   final Duration retryDelay;
   final Duration uploadBaseTimeout;
   final Duration uploadTimeoutPerMb;
+  TokenRenewal? _renewal;
+
+  /// How to get a new access token. Set once the Supabase client exists.
+  set renewToken(TokenRenewer renew) => _renewal = TokenRenewal(renew);
 
   /// Base allowance plus a per-MB allowance for the request body.
   Duration uploadTimeoutFor(int? contentLength) {
@@ -72,6 +79,57 @@ class ResilientHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _sendWithRetries(request);
+    final renewal = _renewal;
+    final token = _bearerOf(request);
+    if (renewal == null || token == null || response.statusCode < 400) {
+      return response;
+    }
+    return _resendIfExpired(renewal, request, token, response);
+  }
+
+  Future<http.StreamedResponse> _resendIfExpired(
+    TokenRenewal renewal,
+    http.BaseRequest request,
+    String token,
+    http.StreamedResponse response,
+  ) async {
+    if (response.statusCode >= 500 || request is! http.Request) {
+      return response;
+    }
+    final answer = await http.Response.fromStream(response);
+    if (TokenRenewal.isExpiredAnswer(answer.statusCode, answer.body)) {
+      final renewed = await renewal.insteadOf(token);
+      if (renewed != null) {
+        final again = _clone(request)
+          ..headers['Authorization'] = 'Bearer $renewed';
+        return _sendWithRetries(again);
+      }
+    }
+    return http.StreamedResponse(
+      Stream.value(answer.bodyBytes),
+      answer.statusCode,
+      contentLength: answer.contentLength,
+      request: response.request,
+      headers: answer.headers,
+      isRedirect: answer.isRedirect,
+      persistentConnection: answer.persistentConnection,
+      reasonPhrase: answer.reasonPhrase,
+    );
+  }
+
+  /// The token of a data call. Sign-in and renewal go to `/auth/v1`.
+  static String? _bearerOf(http.BaseRequest request) {
+    final header = request.headers['Authorization'];
+    final isAuth = request.url.path.contains('/auth/v1/');
+    return isAuth || header == null || !header.startsWith('Bearer ')
+        ? null
+        : header.substring('Bearer '.length);
+  }
+
+  Future<http.StreamedResponse> _sendWithRetries(
+    http.BaseRequest request,
+  ) async {
     final method = request.method.toUpperCase();
     final idempotent = method == 'GET' || method == 'HEAD';
     final upload =
@@ -127,14 +185,17 @@ class ResilientHttpClient extends http.BaseClient {
     }
   }
 
-  /// GET/HEAD have no body, so a fresh request can be built for each attempt
-  /// (the previous one was finalized and cannot be sent twice).
+  /// A fresh request for each attempt: the previous one was finalized and
+  /// cannot be sent twice.
   http.BaseRequest _clone(http.BaseRequest request) {
     final clone = http.Request(request.method, request.url)
       ..headers.addAll(request.headers)
       ..followRedirects = request.followRedirects
       ..maxRedirects = request.maxRedirects
       ..persistentConnection = request.persistentConnection;
+    if (request is http.Request) {
+      clone.bodyBytes = request.bodyBytes;
+    }
     return clone;
   }
 

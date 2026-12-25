@@ -666,7 +666,10 @@ window, lot business timezone) and the hours are distributed by largest
 remainder of each bucket's seconds (`allocate_billable_hours`; ties go to the
 earliest bucket). Each day is charged `day_hours × hourly + night_hours ×
 nightly`, capped by the daily tariff. Only tariffs with `t.lot_id` equal to the
-category's lot are read. Output keys are unchanged.
+category's lot are read. Output keys are unchanged. Since `0205` the borders of the
+buckets are instants, so a night with a clock change has its real length and a stay
+is never billed 0 hours because the local time went back. Of several active tariffs of
+one category and type, the one with the lowest id is charged.
 
 **Category of a stay.** `parking_sessions.category_id` decides the tariff, the
 capacity count and the report line of a stay. `vehicles` is shared by every

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../../../core/error/failure.dart';
 import '../../../core/lot/lot_session.dart';
+import '../../../core/storage/local_copy.dart';
 import '../../../core/sync/pending_mutation.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../domain/entities/parking_settings.dart';
@@ -26,31 +27,50 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
 
   @override
   Future<ParkingSettings> load() async {
+    final lotId = _lots.activeLotId;
     try {
       final settings = await _remote.fetch();
-      await _local.upsert(settings);
+      await _keep(settings, lotId);
       return settings;
     } on NetworkFailure {
-      return await _local.read() ?? ParkingSettings.defaults();
+      return await loadCached() ?? ParkingSettings.defaults();
     }
   }
 
   @override
-  Future<ParkingSettings?> loadCached() => _local.read();
+  Future<ParkingSettings?> loadCached() => readCopy(_local.read);
+
+  /// Under the lot the record belongs to, which may not be the active one by
+  /// the time the server answers.
+  Future<void> _keep(ParkingSettings settings, int? lotId) =>
+      keepCopy(() => _local.upsert(settings, lotId: lotId));
+
+  /// Logos are stored under the active lot only.
+  Future<void> _keepLogo(int version, Uint8List bytes, int? lotId) async {
+    if (_lots.activeLotId == lotId) {
+      await keepCopy(() => _local.putLogo(version, bytes));
+    }
+  }
 
   @override
-  Future<ParkingSettings> save(ParkingSettings settings) async {
-    final cached = await _local.read();
-    final base = cached ?? ParkingSettings.defaults();
+  Future<ParkingSettings> save(
+    ParkingSettings settings, {
+    ParkingSettings? base,
+  }) async {
+    final activeLot = _lots.activeLotId;
+    // What the operator was looking at. The cached row may be newer: a refresh
+    // of the branding brings in the change of another admin, and comparing the
+    // form with it would write the old values back over that change.
+    final known = base ?? await loadCached();
+    base = known ?? ParkingSettings.defaults();
     // Only the fields the operator actually changed are written: a text edit
     // must not clobber a logo someone else uploaded meanwhile.
     final fields = _changedFields(base, settings);
     if (fields.isEmpty) {
       return base;
     }
-    final activeLot = _lots.activeLotId;
-    if (cached != null) {
-      await _guardPendingConflict();
+    if (known != null) {
+      await _guardPendingConflict(activeLot);
     }
     try {
       final saved = await _remote.patch(
@@ -58,14 +78,14 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
         lotId: activeLot,
         baseVersion: base.version > 0 ? base.version : null,
       );
-      await _local.upsert(saved);
+      await _keep(saved, activeLot);
       return saved;
     } on VersionConflictFailure catch (failure) {
-      await _parkConflict(fields, activeLot, cached, failure);
+      await _parkConflict(fields, activeLot, known, failure);
       rethrow;
     } on NetworkFailure {
       // Optimistic: the form is usable offline and the queue replays later.
-      await _local.upsert(settings);
+      await _keep(settings, activeLot);
       await _outbox.enqueue(
         PendingMutation(
           entityType: MutationEntity.settings,
@@ -75,9 +95,7 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
           payloadJson: jsonEncode({...fields, 'lot_id': ?activeLot}),
           enqueuedAt: DateTime.now(),
           baseVersion: base.version > 0 ? base.version : null,
-          baseSnapshotJson: cached == null
-              ? null
-              : jsonEncode(_snapshot(cached)),
+          baseSnapshotJson: known == null ? null : jsonEncode(_snapshot(known)),
         ),
       );
       return settings;
@@ -96,10 +114,12 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
     };
   }
 
-  Future<void> _guardPendingConflict() async {
+  Future<void> _guardPendingConflict(int? lotId) async {
     final conflicts = await _outbox.listConflicts();
     if (conflicts.any(
-      (entry) => entry.value.entityType == MutationEntity.settings,
+      (entry) =>
+          entry.value.entityType == MutationEntity.settings &&
+          (entry.value.lot ?? lotId) == lotId,
     )) {
       throw const ValidationFailure(
         'Conflict pending',
@@ -143,13 +163,14 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
     if (version == 0) {
       return null;
     }
-    final cached = await _local.readLogo(version);
+    final lotId = _lots.activeLotId;
+    final cached = await readCopy(() => _local.readLogo(version));
     if (cached != null) {
       return cached;
     }
     try {
       final bytes = await _remote.fetchLogo();
-      await _local.putLogo(version, bytes);
+      await _keepLogo(version, bytes, lotId);
       return bytes;
     } on NetworkFailure {
       return null;
@@ -164,8 +185,9 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
 
   @override
   Future<ParkingSettings> uploadCover(Uint8List bytes) async {
+    final lotId = _lots.activeLotId;
     final saved = await _remote.uploadCover(bytes);
-    await _local.upsert(saved);
+    await _keep(saved, lotId);
     return saved;
   }
 
@@ -173,9 +195,10 @@ class ParkingSettingsRepositoryImpl implements ParkingSettingsRepository {
   Future<ParkingSettings> uploadLogo(Uint8List bytes) async {
     // Connectivity is required by design: logo bytes are never queued, so a
     // failure here propagates and the cached logo stays untouched.
+    final lotId = _lots.activeLotId;
     final updated = await _remote.uploadLogo(bytes);
-    await _local.upsert(updated);
-    await _local.putLogo(updated.logoVersion, bytes);
+    await _keep(updated, lotId);
+    await _keepLogo(updated.logoVersion, bytes, lotId);
     return updated;
   }
 }

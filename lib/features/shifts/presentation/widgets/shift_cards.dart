@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/money/money_input.dart';
+import '../../../../core/sync/sync_status_cubit.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
@@ -229,8 +230,47 @@ class OpenShiftCard extends StatelessWidget {
     }
   }
 
-  Future<void> _close(BuildContext context) async {
+  /// A queued charge goes to the shift that is open when it is sent. Sends the
+  /// queue first; answers whether to go on when something stays behind.
+  Future<bool> _chargesSent(BuildContext context) async {
+    final queue = _queueOf(context);
+    if (queue == null || queue.state.pendingCharges == 0) {
+      return true;
+    }
+    final shifts = context.read<ShiftCubit>();
+    await queue.syncNow();
+    await shifts.refresh();
+    final left = queue.state.pendingCharges;
+    if (left == 0 || !context.mounted) {
+      return context.mounted;
+    }
     final l10n = context.l10n;
+    return ConfirmDialog.show(
+      context,
+      ConfirmDialog(
+        title: l10n.shiftPendingTitle,
+        body: l10n.shiftPendingBody(left),
+        confirmLabel: l10n.shiftClose,
+        destructive: true,
+      ),
+    );
+  }
+
+  static SyncStatusCubit? _queueOf(BuildContext context) {
+    try {
+      return context.read<SyncStatusCubit>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  Future<void> _close(BuildContext context) async {
+    if (!await _chargesSent(context) || !context.mounted) {
+      return;
+    }
+    final l10n = context.l10n;
+    // Not the one of this widget: sending the queue may have changed it.
+    final shift = context.read<ShiftCubit>().state.current ?? this.shift;
     final result = await showDialog<CloseResult>(
       context: context,
       builder: (_) => CloseShiftDialog(expected: shift.expectedCash),

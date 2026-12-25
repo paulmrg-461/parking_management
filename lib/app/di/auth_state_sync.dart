@@ -11,10 +11,13 @@ import '../../features/auth/infrastructure/auth_local_data_source.dart';
 ///   expired-session banner. A user logout clears the snapshot BEFORE calling
 ///   `signOut`, so it never reaches [_onExpired].
 class AuthStateSync {
-  AuthStateSync(this._local, this._onExpired);
+  AuthStateSync(this._local, this._onExpired, {this._onRenewed});
 
   final AuthLocalDataSource _local;
   final Future<void> Function() _onExpired;
+
+  /// A refused token stops the outbox without a timer: the new one restarts it.
+  final void Function()? _onRenewed;
 
   Future<void> handle(sb.AuthState state) async {
     final current = await _local.readSession();
@@ -29,6 +32,9 @@ class AuthStateSync {
       await _local.saveSession(
         AuthSession(user: current.user, token: session.accessToken),
       );
+      if (state.event == sb.AuthChangeEvent.tokenRefreshed) {
+        _onRenewed?.call();
+      }
     }
   }
 }

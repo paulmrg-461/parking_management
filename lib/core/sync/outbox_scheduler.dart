@@ -23,13 +23,15 @@ enum DrainOutcome {
 /// - [DrainOutcome.completed] → the earliest FUTURE `nextAttemptAt`, or no
 ///   timer when nothing is backing off. Overdue dates are ignored: an entry
 ///   that is due but was not attempted is waiting on an earlier entry of
-///   its aggregate, which carries its own due date.
+///   its aggregate, which carries its own due date. So are dates beyond
+///   [maxBackoff], which only a wrong device clock can write.
 class OutboxScheduler {
   OutboxScheduler([DateTime Function()? clock])
     : _clock = clock ?? DateTime.now;
 
   static const stallBase = Duration(seconds: 15);
   static const maxStallBackoff = Duration(seconds: 60);
+  static const maxBackoff = Duration(minutes: 5);
 
   final DateTime Function() _clock;
   int _stalls = 0;
@@ -58,7 +60,7 @@ class OutboxScheduler {
     Duration? shortest;
     for (final mutation in pending) {
       final wait = mutation.nextAttemptAt?.difference(now);
-      if (wait != null && wait > Duration.zero) {
+      if (wait != null && wait > Duration.zero && wait <= maxBackoff) {
         shortest = shortest == null || wait < shortest ? wait : shortest;
       }
     }

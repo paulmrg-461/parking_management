@@ -92,4 +92,20 @@ void main() {
     expect(cubit.state.printing, isFalse);
     await cubit.close();
   });
+
+  test('Failure: a scan that cannot start says so and can be repeated', () async {
+    final cubit = PrinterCubit(_BluetoothOff());
+    addTearDown(cubit.close);
+
+    cubit.startScan();
+    await pumpEventQueue();
+
+    expect(cubit.state.outcome, PrintOutcome.failed);
+    expect(cubit.state.scanning, isFalse);
+  });
+}
+
+class _BluetoothOff extends _FakeScanner {
+  @override
+  Future<void> startScan() async => throw StateError('Bluetooth is off');
 }

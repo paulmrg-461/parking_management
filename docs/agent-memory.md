@@ -186,6 +186,18 @@ flutter test -d linux integration_test/app_flow_test.dart
   Checkout accepts only the origin of `PAYMENT_REDIRECT_BASE_URL` (or
   `PUBLIC_ALLOWED_ORIGINS`). Envoy template changes need
   `docker compose restart api-gw functions`.
+- Local storage: use `keepCopy`/`readCopy` (`lib/core/storage/local_copy.dart`) for
+  caches; a storage failure must never fail a charge or a list. A new box that can be
+  rebuilt from the server goes in `rebuildableBoxes`; any other one is never deleted.
+  The locked `hive_ce` is 2.22.0; on the web its `boxExists` keeps a connection that
+  blocks deleting the box, so use `emptyStoredBox`.
+- Clean up after a replayed mutation in `afterSettled`, not in `replay`: the queue can
+  still fail to store the result and send it again.
+- `test/core/storage/hive_web_test.dart` only runs in a browser:
+  `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --no-pub --platform chrome <file>`.
+  CI does not run it.
+- Workflows without Xvfb: `dbus-run-session mutter --headless --virtual-monitor
+  1280x800 -- flutter test -d linux integration_test/parking_workflow_test.dart`.
 - Cubit writes: use `SingleFlight` (`lib/core/state/single_flight.dart`), not a
   guard read from the state (a refresh replaces it). After an `await` build on
   `latestOr(captured)`, emit success before the refresh, and keep the refresh

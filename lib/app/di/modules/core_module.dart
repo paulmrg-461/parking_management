@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:get_it/get_it.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/observability/error_reporter.dart';
 import '../../../core/network/connectivity_cubit.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/storage/hive_key_value_store.dart';
@@ -34,7 +37,15 @@ void registerCoreModule(GetIt sl, AppConfig config) {
     ..registerLazySingleton<SyncOutbox>(
       () => NotifyingSyncOutbox(
         UserScopedSyncOutbox(
-          HiveSyncOutbox(),
+          HiveSyncOutbox(
+            onUnreadable: (error) => unawaited(
+              sl<ErrorReporter>().report(
+                error,
+                null,
+                context: {'kind': 'storage', 'box': 'sync_outbox'},
+              ),
+            ),
+          ),
           () async =>
               (await sl<AuthLocalDataSource>().readSession())?.user.username,
         ),

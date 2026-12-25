@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/lots/domain/entities/lot_member.dart';
 import 'package:parking_management/features/lots/presentation/lot_members_dialog.dart';
 
@@ -58,5 +59,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Esta sede no tiene usuarios'), findsOneWidget);
+  });
+
+  testWidgets('Failure: a list that cannot be loaded can be asked again', (
+    tester,
+  ) async {
+    var online = false;
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: LotMembersDialog(
+            lotName: 'Central',
+            loadMembers: () async => online
+                ? const [_operator]
+                : throw const NetworkFailure('offline'),
+            onSetRole: (_, _) async => true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.text('No hay conexión con el servidor'), findsOneWidget);
+
+    online = true;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Op'), findsOneWidget);
   });
 }

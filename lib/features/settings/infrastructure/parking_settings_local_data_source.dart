@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import '../../../core/storage/hive_encryption.dart';
 
 import 'package:hive_ce/hive_ce.dart';
@@ -37,22 +38,33 @@ class HiveParkingSettingsLocalDataSource
   Future<Box<ParkingSettings>> _box() =>
       openEncryptedBox<ParkingSettings>(_boxName);
 
-  Future<Box<Uint8List>> _logoBox() => openEncryptedBox<Uint8List>(_logoBoxName);
+  Future<Box<Uint8List>> _logoBox() =>
+      openEncryptedBox<Uint8List>(_logoBoxName);
 
   @override
-  Future<void> upsert(ParkingSettings settings, {int? lotId}) async =>
-      (await _box()).put(_key(lotId), settings);
+  Future<void> upsert(ParkingSettings settings, {int? lotId}) async {
+    // The key before the first `await`: the lot can change while waiting.
+    final key = _key(lotId);
+    await (await _box()).put(key, settings);
+  }
 
   @override
-  Future<ParkingSettings?> read() async => (await _box()).get(_key());
+  Future<ParkingSettings?> read() async {
+    final key = _key();
+    return (await _box()).get(key);
+  }
 
   /// Keyed by `logo_version`, so a stale byte set can never be mistaken
   /// for the current logo.
   @override
-  Future<Uint8List?> readLogo(int version) async =>
-      (await _logoBox()).get(_logoKey(version));
+  Future<Uint8List?> readLogo(int version) async {
+    final key = _logoKey(version);
+    return (await _logoBox()).get(key);
+  }
 
   @override
-  Future<void> putLogo(int version, Uint8List bytes) async =>
-      (await _logoBox()).put(_logoKey(version), bytes);
+  Future<void> putLogo(int version, Uint8List bytes) async {
+    final key = _logoKey(version);
+    await (await _logoBox()).put(key, bytes);
+  }
 }

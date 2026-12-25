@@ -293,4 +293,22 @@ void main() {
       expect(text, isNot(contains('CUFE')));
     });
   });
+
+  test('Success: only characters every printer has reach the paper', () {
+    final bytes = const EscPosGenerator().build(
+      _checkOut,
+      const ParkingSettings(
+        name: 'Parqueadero Peñón',
+        address: 'Bogotá · Calle 10 “B”',
+        schedule: 'Sábado–Domingo 6am',
+      ),
+    );
+
+    // Printers start in code page 437, where the Latin-1 byte of "ñ" is "±".
+    expect(bytes.where((byte) => byte >= 0x80), isEmpty);
+    final text = _decode(bytes);
+    expect(text, contains('Parqueadero Penon'));
+    expect(text, contains('Bogota - Calle 10 "B"'));
+    expect(text, contains('Sabado-Domingo 6am'));
+  });
 }

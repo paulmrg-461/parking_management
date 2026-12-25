@@ -46,7 +46,9 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
   StreamSubscription<List<BluetoothPrinter>>? _resultsSub;
   StreamSubscription<bool>? _scanningSub;
 
-  void startScan() {
+  void startScan() => unawaited(_startScan());
+
+  Future<void> _startScan() async {
     unawaited(_resultsSub?.cancel());
     unawaited(_scanningSub?.cancel());
     _resultsSub = _scanner.results.listen(
@@ -55,7 +57,16 @@ class PrinterCubit extends ResilientCubit<PrinterState> {
     _scanningSub = _scanner.isScanning.listen(
       (scanning) => emit(state.copyWith(scanning: scanning)),
     );
-    unawaited(_scanner.startScan());
+    try {
+      await _scanner.startScan();
+    } on Object {
+      // Bluetooth off or its permission refused. Through a null outcome, so a
+      // second failure is announced again.
+      emit(PrinterState(printers: state.printers));
+      emit(
+        PrinterState(printers: state.printers, outcome: PrintOutcome.failed),
+      );
+    }
   }
 
   void stopScan() {

@@ -1,4 +1,5 @@
 import '../../../core/error/failure.dart';
+import '../../../core/storage/local_copy.dart';
 import '../domain/entities/vehicle_history.dart';
 import '../domain/repositories/vehicle_history_repository.dart';
 import 'vehicle_history_local_data_source.dart';
@@ -14,7 +15,7 @@ class VehicleHistoryRepositoryImpl implements VehicleHistoryRepository {
   Future<VehicleHistory> lookup(String plate) async {
     try {
       final history = await _remote.lookup(plate);
-      await _local.write(history);
+      await keepCopy(() => _local.write(history));
       return history;
     } on NetworkFailure {
       final cached = await _local.read(plate);

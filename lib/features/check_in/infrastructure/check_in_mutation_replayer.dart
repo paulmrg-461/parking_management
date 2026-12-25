@@ -5,7 +5,8 @@ import '../domain/entities/new_vehicle_info.dart';
 import 'check_in_remote_data_source.dart';
 
 /// Re-submits a queued check-in with its persisted photos, using the queued
-/// `client_ref` as `Idempotency-Key`; cleans the photo folder on success.
+/// `client_ref` as `Idempotency-Key`. The photo folder goes when the entry has
+/// left the queue: an entry replayed again needs its photos.
 class CheckInMutationReplayer extends MutationReplayer {
   CheckInMutationReplayer(this._remote, this._photos);
 
@@ -34,13 +35,17 @@ class CheckInMutationReplayer extends MutationReplayer {
       },
       lotId: (payload['lot_id'] as num?)?.toInt(),
     );
-    await _photos.deleteFor(clientRef);
     // Check-ins are safe by idempotency, not by version: nothing to return.
     return null;
   }
 
   @override
-  Future<void> discard(PendingMutation mutation) async {
+  Future<void> afterSettled(PendingMutation mutation) => _dropPhotos(mutation);
+
+  @override
+  Future<void> discard(PendingMutation mutation) => _dropPhotos(mutation);
+
+  Future<void> _dropPhotos(PendingMutation mutation) async {
     final clientRef = mutation.decodePayload()['client_ref'];
     if (clientRef is String) {
       await _photos.deleteFor(clientRef);

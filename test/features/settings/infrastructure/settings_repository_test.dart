@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -393,6 +394,69 @@ void main() {
     );
   });
 
+  test(
+    'Security: a save never takes back the change of another admin',
+    () async {
+      final remote = _FakeRemote();
+      final repo = repository(remote);
+      final seeded = await repo.load();
+      // Another admin saves; a refresh of the branding caches the new row.
+      remote.settings = const ParkingSettings(
+        name: 'Parqueadero Central',
+        address: 'Moved to Calle 100',
+        phone: '+57 300 111 2233',
+        logoVersion: 1,
+        version: 4,
+      );
+      await repo.load();
+
+      await repo.save(seeded.copyWith(name: 'Parqueadero Sur'), base: seeded);
+
+      expect(remote.lastPatch, {'name': 'Parqueadero Sur'});
+      expect(
+        remote.lastPatchVersion,
+        3,
+        reason: 'the server detects the clash',
+      );
+    },
+  );
+
+  test('Security: a late answer is cached for the lot that asked', () async {
+    final session = LotSession()..select(1);
+    final local = HiveParkingSettingsLocalDataSource(session);
+    final remote = _SlowRemote();
+    final repo = ParkingSettingsRepositoryImpl(remote, local, outbox, session);
+
+    final loading = repo.load();
+    session.select(2);
+    remote.answer.complete(const ParkingSettings(name: 'Lot One'));
+    await loading;
+
+    expect(await local.read(), isNull);
+    session.select(1);
+    expect((await local.read())?.name, 'Lot One');
+  });
+
+  test('Success: a conflict in one lot does not lock the others', () async {
+    final session = LotSession()..select(2);
+    await outbox.enqueue(
+      _settingsMutation('{"name":"X","lot_id":1}')
+          .asConflict(kind: 'edited', serverRow: const {'version': 4}),
+    );
+    final remote = _FakeRemote();
+    final repo = ParkingSettingsRepositoryImpl(
+      remote,
+      HiveParkingSettingsLocalDataSource(session),
+      outbox,
+      session,
+    );
+    final loaded = await repo.load();
+
+    await repo.save(loaded.copyWith(name: 'Lot Two'));
+
+    expect(remote.lastPatch, {'name': 'Lot Two'});
+  });
+
   test('Success: saving with no changes sends nothing', () async {
     final remote = _FakeRemote();
     final repo = repository(remote);
@@ -519,3 +583,10 @@ PendingMutation _settingsMutation(String payload) => PendingMutation(
   payloadJson: payload,
   enqueuedAt: DateTime.utc(2026, 1, 1),
 );
+
+class _SlowRemote extends _FakeRemote {
+  final answer = Completer<ParkingSettings>();
+
+  @override
+  Future<ParkingSettings> fetch() => answer.future;
+}

@@ -102,18 +102,39 @@ class SecureStorageHiveKeyProvider implements HiveKeyProvider {
 
 /// Opens (and migrates) the encrypted boxes. One instance per process,
 /// configured before the first box is opened (see `injection.dart`).
+///
+/// A box that cannot be read stays on disk and the open fails, except for
+/// [rebuildable] names: those hold copies of server data or preferences, so an
+/// unreadable one (new phone restored from a backup, reset keystore) is
+/// emptied instead of failing on every start.
 class HiveVault {
-  HiveVault(this._keys, {void Function(String message)? log})
-    : _log = log ?? _ignoreLog;
+  HiveVault(
+    this._keys, {
+    void Function(String message)? log,
+    this.rebuildable = const {},
+  }) : _log = log ?? _ignoreLog;
 
   final HiveKeyProvider _keys;
   final void Function(String message) _log;
+  final Set<String> rebuildable;
   bool _warnedPlain = false;
+
+  /// Boxes that could not be read, until [reportTo] says who wants to know:
+  /// the first boxes open before the error reporter exists.
+  final _unreported = <HiveEncryptionError>[];
+  void Function(HiveEncryptionError error)? _onUnreadable;
 
   /// Opens in progress. A second caller must join the first: Hive would answer
   /// its probe for a plain box with the encrypted one still opening, and the
   /// migration would then close and delete it under the first caller.
   final _opening = <String, Future<Object>>{};
+
+  /// Sends the unreadable boxes, past and future, to [listener].
+  void reportTo(void Function(HiveEncryptionError error) listener) {
+    _onUnreadable = listener;
+    _unreported.forEach(listener);
+    _unreported.clear();
+  }
 
   Future<Box<T>> open<T>(String name) async {
     if (!_opening.containsKey(name) && Hive.isBoxOpen(name)) {
@@ -126,31 +147,104 @@ class HiveVault {
   }
 
   Future<Box<T>> _open<T>(String name) async {
-    final List<int>? key;
+    final HiveAesCipher cipher;
     try {
-      key = await _keys.key();
+      cipher = HiveAesCipher(await _keys.key());
     } on HiveKeyUnavailable catch (error) {
-      if (!_warnedPlain) {
-        _warnedPlain = true;
-        _log('hive: no key available ($error); boxes stay unencrypted');
-      }
-      return Hive.openBox<T>(name);
+      return _openWithoutKey<T>(name, error);
     }
-    final cipher = HiveAesCipher(key);
+    try {
+      return kIsWeb
+          ? await _openOnWeb<T>(name, cipher)
+          : await _openFile<T>(name, cipher);
+    } on HiveEncryptionError catch (error) {
+      _unreadable(error);
+      if (!rebuildable.contains(name)) {
+        rethrow;
+      }
+      await emptyStoredBox(name);
+      return Hive.openBox<T>(name, encryptionCipher: cipher);
+    }
+  }
+
+  /// The key may be back on the next start: nothing is emptied here.
+  Future<Box<T>> _openWithoutKey<T>(
+    String name,
+    HiveKeyUnavailable reason,
+  ) async {
+    if (!_warnedPlain) {
+      _warnedPlain = true;
+      _log('hive: no key available ($reason); boxes stay unencrypted');
+    }
+    try {
+      return await Hive.openBox<T>(name);
+    } on Object catch (error) {
+      final failure = HiveEncryptionError(name, error);
+      _unreadable(failure);
+      throw failure;
+    }
+  }
+
+  void _unreadable(HiveEncryptionError error) {
+    _log('$error');
+    final listener = _onUnreadable;
+    listener == null ? _unreported.add(error) : listener(error);
+  }
+
+  Future<Box<T>> _openFile<T>(String name, HiveAesCipher cipher) async {
     if (!await Hive.boxExists(name)) {
       return Hive.openBox<T>(name, encryptionCipher: cipher);
     }
+    final Box<T> plain;
     try {
       // A plain box opens without a cipher; an encrypted one throws here.
-      final plain = await Hive.openBox<T>(name);
-      return await _migrate<T>(name, plain, cipher);
+      plain = await Hive.openBox<T>(name);
     } on HiveError {
       try {
         return await Hive.openBox<T>(name, encryptionCipher: cipher);
-      } on HiveError catch (error) {
+      } on Object catch (error) {
         // Wrong key or corrupt file: never delete the data.
         throw HiveEncryptionError(name, error);
       }
+    }
+    return _migrate<T>(name, plain, cipher);
+  }
+
+  /// IndexedDB has no checksum: without the cipher the encrypted bytes are
+  /// decoded as if they were a value, which may throw anything or even
+  /// succeed. So the cipher goes first, and `Hive.boxExists` is never used: it
+  /// leaves a connection open that blocks any later delete of the box.
+  Future<Box<T>> _openOnWeb<T>(String name, HiveAesCipher cipher) async {
+    try {
+      return await Hive.openBox<T>(name, encryptionCipher: cipher);
+    } on Object catch (error) {
+      final plain = await _plainEntries<T>(name);
+      if (plain == null) {
+        throw HiveEncryptionError(name, error);
+      }
+      // Rewritten in one transaction over the same keys: nothing is deleted.
+      // Lazy, because the old values cannot be read with the cipher.
+      final lazy = await Hive.openLazyBox<T>(name, encryptionCipher: cipher);
+      await lazy.putAll(plain);
+      await lazy.close();
+      return Hive.openBox<T>(name, encryptionCipher: cipher);
+    }
+  }
+
+  /// The entries of a box that was never encrypted, or null if it was.
+  Future<Map<dynamic, T>?> _plainEntries<T>(String name) async {
+    final Box<T> plain;
+    try {
+      plain = await Hive.openBox<T>(name);
+    } on Object {
+      return null;
+    }
+    try {
+      return {for (final key in plain.keys) key: plain.get(key)!};
+    } on Object {
+      return null;
+    } finally {
+      await plain.close();
     }
   }
 
@@ -212,6 +306,9 @@ class HiveVault {
 
 HiveVault? _vault;
 
+/// The boxes opened in a browser, to empty them whatever their type.
+final _webBoxes = <String, BoxBase<dynamic>>{};
+
 /// Configures the process vault. Without a vault every box opens plain, which
 /// keeps isolated tests and command-line tooling working.
 void configureHiveVault(HiveVault vault) {
@@ -224,10 +321,29 @@ void resetHiveVault() {
 }
 
 /// Opens [name] through the configured vault (encrypted on a device).
-Future<Box<T>> openEncryptedBox<T>(String name) {
+Future<Box<T>> openEncryptedBox<T>(String name) async {
   final vault = _vault;
-  if (vault == null) {
-    return Hive.openBox<T>(name);
+  final box = vault == null
+      ? await Hive.openBox<T>(name)
+      : await vault.open<T>(name);
+  if (kIsWeb) {
+    _webBoxes[name] = box;
   }
-  return vault.open<T>(name);
+  return box;
+}
+
+/// Leaves nothing stored in [name], open or not.
+///
+/// In a browser the box is emptied, not deleted: deleting an IndexedDB
+/// database waits until every other tab closes it, which may be never.
+Future<void> emptyStoredBox(String name) async {
+  if (!kIsWeb) {
+    return Hive.deleteBoxFromDisk(name);
+  }
+  final opened = _webBoxes.remove(name);
+  final box = opened != null && opened.isOpen
+      ? opened
+      : await Hive.openLazyBox<Object?>(name);
+  await box.clear();
+  await box.close();
 }
