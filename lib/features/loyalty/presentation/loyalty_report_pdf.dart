@@ -28,8 +28,9 @@ Future<Uint8List> buildLoyaltyReportPdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       build: (context) => [
-        builder.build([
+        ...builder.build([
           PdfDocumentBuilder.row(
             l10n.loyaltyReportMembers,
             '${report.members} (${report.activeMembers})',
@@ -42,10 +43,7 @@ Future<Uint8List> buildLoyaltyReportPdf({
             l10n.loyaltyReportSkipped,
             '${report.skipped}',
           ),
-          PdfDocumentBuilder.row(
-            l10n.loyaltyReportEarned,
-            '${report.earned}',
-          ),
+          PdfDocumentBuilder.row(l10n.loyaltyReportEarned, '${report.earned}'),
           PdfDocumentBuilder.row(
             l10n.loyaltyReportRedeemed,
             '${report.redeemed}',
@@ -54,7 +52,7 @@ Future<Uint8List> buildLoyaltyReportPdf({
             l10n.loyaltyReportDiscount,
             Money.format(report.discountGiven),
           ),
-          PdfDocumentBuilder.section(l10n.loyaltyReportTopPlates, [
+          ...PdfDocumentBuilder.section(l10n.loyaltyReportTopPlates, [
             for (final item in report.topPlates)
               PdfDocumentBuilder.row(
                 item.plate,

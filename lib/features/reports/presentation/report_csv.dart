@@ -1,3 +1,4 @@
+import '../../../core/utils/csv.dart';
 import '../domain/entities/hourly_traffic.dart';
 import '../domain/entities/period_comparison.dart';
 import '../domain/entities/revenue_report.dart';
@@ -12,13 +13,6 @@ String reportCsv({
   HourlyTraffic? hourly,
   PeriodComparison? comparison,
 }) {
-  String cell(Object? value) {
-    final text = (value ?? '').toString();
-    return text.contains(RegExp('[",\n]'))
-        ? '"${text.replaceAll('"', '""')}"'
-        : text;
-  }
-
   String day(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
@@ -74,7 +68,7 @@ String reportCsv({
         ['hourly_exits', point.timeLabel, point.exits],
       ],
   ];
-  return rows.map((row) => row.map(cell).join(',')).join('\n');
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }
 
 /// Raw metric keys for the CSV; the order is the one the spreadsheet expects.

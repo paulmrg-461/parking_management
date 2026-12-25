@@ -36,9 +36,10 @@ Future<Uint8List> buildMerchantSettlementPdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       build: (context) => [
-        builder.build([
-          PdfDocumentBuilder.section(l10n.merchantSettlementTitle, [
+        ...builder.build([
+          ...PdfDocumentBuilder.section(l10n.merchantSettlementTitle, [
             for (final row in settlement.rows) merchantRow(row),
             pw.Divider(),
             merchantRow(settlement.totals, bold: true),

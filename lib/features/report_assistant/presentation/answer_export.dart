@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/csv.dart';
 import '../domain/entities/assistant_answer.dart';
 import 'figure_format.dart';
 
@@ -40,20 +41,13 @@ String answerAsText(
 }
 
 String answerFiguresCsv(AssistantAnswer answer) {
-  String cell(Object? value) {
-    final text = (value ?? '').toString();
-    return text.contains(RegExp('[",\n]'))
-        ? '"${text.replaceAll('"', '""')}"'
-        : text;
-  }
-
   final rows = <List<Object?>>[
     ['label', 'unit', 'value', 'rpc', 'path'],
     for (final figure in answer.figures)
       for (final source in figure.sources)
         [figure.label, figure.unit.name, figure.value, source.rpc, source.path],
   ];
-  return rows.map((row) => row.map(cell).join(',')).join('\n');
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }
 
 String _date(DateTime value) =>

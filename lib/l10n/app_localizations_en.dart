@@ -1590,6 +1590,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordsExportEmpty => 'No records to export';
 
   @override
+  String recordsExportPartial(int count, int total) {
+    return 'Exported the $count most recent of $total records. Pick a shorter date range to export them all.';
+  }
+
+  @override
   String get recordsEntry => 'Entry';
 
   @override
@@ -6870,6 +6875,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorLotAccessDenied =>
       'You do not have access to this parking lot';
+
+  @override
+  String get errorReservationExists =>
+      'There is already an active reservation for this plate';
 
   @override
   String get errorReservationLimit =>

@@ -230,7 +230,7 @@ Failure _postgrest(sb.PostgrestException error) {
 }
 
 /// Newer rules raise a message that older apps already translate and name the
-/// exact rule in the hint (0191, 0192).
+/// exact rule in the hint (0191, 0192, 0196).
 Failure? _byHint(sb.PostgrestException error) {
   switch (error.hint) {
     case WithdrawalExceedsCashFailure.serverCode:
@@ -243,7 +243,7 @@ Failure? _byHint(sb.PostgrestException error) {
   }
 }
 
-const _hintCodes = {'ExitMethodAdminError'};
+const _hintCodes = {'ExitMethodAdminError', 'ReservationExistsError'};
 
 bool _isInvalidToken(sb.PostgrestException error) =>
     error.message == 'InvalidTokenError' || error.hint == 'InvalidTokenError';

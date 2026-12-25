@@ -78,6 +78,16 @@ class RecordsState extends Equatable {
   ];
 }
 
+/// The rows of an export, newest first, and how many match the filter.
+class RecordsExport {
+  const RecordsExport(this.rows, this.total);
+
+  final List<SessionRecord> rows;
+  final int total;
+
+  bool get isPartial => rows.length < total;
+}
+
 /// Activity log: latest sessions with a debounced plate filter and paging.
 class RecordsCubit extends ResilientCubit<RecordsState> {
   RecordsCubit(
@@ -145,14 +155,18 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
     await load();
   }
 
-  /// Every row matching the current filter (for CSV/PDF), paging server-side.
-  Future<List<SessionRecord>?> exportAll({int max = 2000}) async {
-    final rows = <SessionRecord>[];
+  /// The newest [max] rows of the current filter (for CSV/PDF), paging
+  /// server-side.
+  Future<RecordsExport?> exportAll({int max = 2000}) async {
+    // By id: a check-in during the export moves every row one place down, and
+    // the next page repeats the last one.
+    final rows = <int, SessionRecord>{};
     // The filter may change on screen while the export is still paging.
     final filter = state;
     var offset = 0;
+    var total = 0;
     try {
-      while (rows.length < max) {
+      while (offset < max) {
         final page = await _repository.list(
           plate: filter.query,
           from: filter.from,
@@ -160,13 +174,17 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
           offset: offset,
           limit: 200,
         );
-        rows.addAll(page.items);
-        if (rows.length >= page.total || page.items.isEmpty) {
-          break;
+        for (final row in page.items) {
+          rows.putIfAbsent(row.id, () => row);
         }
         offset += page.items.length;
+        total = page.total;
+        if (offset >= total || page.items.isEmpty) {
+          total = rows.length;
+          break;
+        }
       }
-      return rows;
+      return RecordsExport(rows.values.toList(), total);
     } on Failure catch (failure) {
       _reportActionFailure(failure, loadingMore: state.loadingMore);
       return null;
@@ -194,7 +212,7 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
       }
       emit(
         state.copyWith(
-          records: [...state.records, ...page.items],
+          records: _append(state.records, page.items),
           total: page.total,
           loadingMore: false,
         ),
@@ -204,6 +222,15 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
         _reportActionFailure(failure, loadingMore: false);
       }
     }
+  }
+
+  /// New entries shift the pages, so a page may repeat rows already listed.
+  static List<SessionRecord> _append(
+    List<SessionRecord> records,
+    List<SessionRecord> page,
+  ) {
+    final known = {for (final record in records) record.id};
+    return [...records, ...page.where((record) => known.add(record.id))];
   }
 
   /// Drops the previous action failure first, so an equal one is a change

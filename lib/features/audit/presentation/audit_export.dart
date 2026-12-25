@@ -5,29 +5,23 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/receipt/pdf_table.dart';
+import '../../../core/utils/csv.dart';
 import '../../../core/utils/formatters.dart';
 import '../domain/entities/audit_entry.dart';
 
 /// CSV of the audit entries (RFC 4180 quoting), ready for a spreadsheet.
 String auditCsv(List<AuditEntry> entries) {
-  String cell(Object? value) {
-    final text = (value ?? '').toString();
-    return text.contains(RegExp('[",\n]'))
-        ? '"${text.replaceAll('"', '""')}"'
-        : text;
-  }
-
   final lines = <String>[
     'created_at,actor,action,table,entity_id,lot,changed_fields',
     for (final entry in entries)
       [
         entry.createdAt.toIso8601String(),
-        cell(entry.actor),
+        csvCell(entry.actor),
         entry.action,
         entry.tableName,
-        cell(entry.entityId),
-        cell(entry.lot),
-        cell(entry.changes.keys.join(' ')),
+        csvCell(entry.entityId),
+        csvCell(entry.lot),
+        csvCell(entry.changes.keys.join(' ')),
       ].join(','),
   ];
   return lines.join('\n');
@@ -48,6 +42,7 @@ Future<Uint8List> buildAuditPdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       footer: (context) => pw.Align(
         alignment: pw.Alignment.centerRight,
         child: pw.Text(
@@ -56,7 +51,7 @@ Future<Uint8List> buildAuditPdf({
         ),
       ),
       build: (context) => [
-        builder.build([
+        ...builder.build([
           for (final entry in entries)
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 6),

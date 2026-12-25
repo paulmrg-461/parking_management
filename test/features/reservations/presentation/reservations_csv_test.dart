@@ -49,6 +49,13 @@ void main() {
     expect(csv, contains('"llega; 8pm"'));
   });
 
+  test('Security: a name typed on the web cannot run as a formula', () {
+    final csv = reservationsCsv([_hold(name: '=1+1', notes: '@SUM(A1)')]);
+
+    expect(csv, contains(",'=1+1,"));
+    expect(csv, contains("'@SUM(A1)"));
+  });
+
   test('Success: the file name is dated', () {
     expect(
       reservationsCsvFileName(DateTime(2026, 11, 9)),

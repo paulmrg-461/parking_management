@@ -53,17 +53,25 @@ class _RecordsPageState extends State<RecordsPage> {
   }
 
   Future<void> _copyCsv(BuildContext context) async {
-    final rows = await context.read<RecordsCubit>().exportAll();
-    if (!context.mounted || rows == null) {
+    final export = await context.read<RecordsCubit>().exportAll();
+    if (!context.mounted || export == null) {
       return;
     }
-    if (rows.isEmpty) {
+    if (export.rows.isEmpty) {
       showInfoSnack(context, context.l10n.recordsExportEmpty);
       return;
     }
-    await Clipboard.setData(ClipboardData(text: recordsCsv(rows)));
+    await Clipboard.setData(ClipboardData(text: recordsCsv(export.rows)));
     if (context.mounted) {
-      showInfoSnack(context, context.l10n.recordsCsvCopied);
+      showInfoSnack(
+        context,
+        export.isPartial
+            ? context.l10n.recordsExportPartial(
+                export.rows.length,
+                export.total,
+              )
+            : context.l10n.recordsCsvCopied,
+      );
     }
   }
 
@@ -71,24 +79,31 @@ class _RecordsPageState extends State<RecordsPage> {
     final cubit = context.read<RecordsCubit>();
     setState(() => _exporting = true);
     try {
-      final rows = await cubit.exportAll();
-      if (!context.mounted || rows == null) {
+      final export = await cubit.exportAll();
+      if (!context.mounted || export == null) {
         return;
       }
-      if (rows.isEmpty) {
+      if (export.rows.isEmpty) {
         showInfoSnack(context, context.l10n.recordsExportEmpty);
         return;
       }
       final state = cubit.state;
       final bytes = await buildRecordsPdf(
         l10n: context.l10n,
-        records: rows,
+        records: export.rows,
+        total: export.total,
         plate: state.query,
         from: state.from,
         to: state.to,
       );
       if (!context.mounted) {
         return;
+      }
+      if (export.isPartial) {
+        showInfoSnack(
+          context,
+          context.l10n.recordsExportPartial(export.rows.length, export.total),
+        );
       }
       final today = DateTime.now();
       await sharePdfBytes(

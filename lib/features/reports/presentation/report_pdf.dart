@@ -38,6 +38,7 @@ Future<Uint8List> buildRevenueReportPdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       footer: (context) => pw.Align(
         alignment: pw.Alignment.centerRight,
         child: pw.Text(
@@ -46,7 +47,7 @@ Future<Uint8List> buildRevenueReportPdf({
         ),
       ),
       build: (context) => [
-        builder.build([
+        ...builder.build([
           PdfDocumentBuilder.row(
             l10n.reportsTotalRevenue,
             CopFormatter.format(revenue.total),
@@ -74,14 +75,14 @@ Future<Uint8List> buildRevenueReportPdf({
               CopFormatter.format(revenue.passRevenue),
             ),
           if (revenue.byLot.isNotEmpty)
-            PdfDocumentBuilder.section(l10n.reportsByLot, [
+            ...PdfDocumentBuilder.section(l10n.reportsByLot, [
               for (final lot in revenue.byLot)
                 PdfDocumentBuilder.row(
                   lot.lotName,
                   CopFormatter.format(lot.amount),
                 ),
             ]),
-          PdfDocumentBuilder.section(l10n.reportsRevenueByDay, [
+          ...PdfDocumentBuilder.section(l10n.reportsRevenueByDay, [
             if (revenue.byDay.isNotEmpty) ...[
               buildRevenueBarChart(revenue.byDay),
               pw.SizedBox(height: 6),
@@ -93,7 +94,7 @@ Future<Uint8List> buildRevenueReportPdf({
               ),
           ]),
           if (comparison != null && comparison.hasData)
-            PdfDocumentBuilder.section(l10n.reportsPeriodTitle, [
+            ...PdfDocumentBuilder.section(l10n.reportsPeriodTitle, [
               buildPeriodBarChart(comparison),
               pw.SizedBox(height: 6),
               for (final row in reportPeriodRows(
@@ -103,7 +104,7 @@ Future<Uint8List> buildRevenueReportPdf({
                 PdfDocumentBuilder.row(row.label, row.value),
             ]),
           if (hourlyRows.isNotEmpty)
-            PdfDocumentBuilder.section(l10n.reportsHourlyTitle, [
+            ...PdfDocumentBuilder.section(l10n.reportsHourlyTitle, [
               if (hourly != null) ...[
                 buildHourlyBarChart(hourly),
                 pw.SizedBox(height: 6),
@@ -111,7 +112,7 @@ Future<Uint8List> buildRevenueReportPdf({
               for (final row in hourlyRows)
                 PdfDocumentBuilder.row(row.label, row.value),
             ]),
-          PdfDocumentBuilder.section(l10n.reportsRevenueByCategory, [
+          ...PdfDocumentBuilder.section(l10n.reportsRevenueByCategory, [
             for (final category in revenue.byCategory)
               PdfDocumentBuilder.row(
                 category.categoryName,
@@ -119,7 +120,7 @@ Future<Uint8List> buildRevenueReportPdf({
               ),
           ]),
           if (revenue.byPayment.isNotEmpty)
-            PdfDocumentBuilder.section(l10n.reportsRevenueByPayment, [
+            ...PdfDocumentBuilder.section(l10n.reportsRevenueByPayment, [
               for (final payment in revenue.byPayment)
                 PdfDocumentBuilder.row(
                   payment.paymentMethod,
@@ -127,7 +128,7 @@ Future<Uint8List> buildRevenueReportPdf({
                 ),
             ]),
           if (revenue.discountAudit.isNotEmpty)
-            PdfDocumentBuilder.section(l10n.reportsDiscountLog, [
+            ...PdfDocumentBuilder.section(l10n.reportsDiscountLog, [
               for (final discount in revenue.discountAudit)
                 PdfDocumentBuilder.row(
                   '${discount.plate} · ${Formatters.date(discount.discountAt)}',

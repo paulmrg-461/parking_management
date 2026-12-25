@@ -2819,6 +2819,12 @@ abstract class AppLocalizations {
   /// **'No hay registros para exportar'**
   String get recordsExportEmpty;
 
+  /// No description provided for @recordsExportPartial.
+  ///
+  /// In es, this message translates to:
+  /// **'Se exportaron los {count} registros más recientes de {total}. Elige un rango de fechas más corto para exportarlos todos.'**
+  String recordsExportPartial(int count, int total);
+
   /// No description provided for @recordsEntry.
   ///
   /// In es, this message translates to:
@@ -12082,6 +12088,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No tienes acceso a este parqueadero'**
   String get errorLotAccessDenied;
+
+  /// No description provided for @errorReservationExists.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay una reserva activa para esta placa'**
+  String get errorReservationExists;
 
   /// No description provided for @errorReservationLimit.
   ///

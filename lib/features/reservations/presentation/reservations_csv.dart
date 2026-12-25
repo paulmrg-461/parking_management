@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../core/utils/csv.dart';
 import '../domain/entities/reservation.dart';
 
 /// CSV of the reservations board: one row per hold with the code the customer
@@ -7,13 +8,6 @@ import '../domain/entities/reservation.dart';
 /// from. Times are ISO-8601 so a spreadsheet can sort them; the phone is kept
 /// as a plain string (Excel would eat the leading zero of a local number).
 String reservationsCsv(Iterable<Reservation> reservations) {
-  String cell(Object? value) {
-    final text = (value ?? '').toString();
-    return text.contains(RegExp('[",\n;]'))
-        ? '"${text.replaceAll('"', '""')}"'
-        : text;
-  }
-
   final rows = <List<Object?>>[
     [
       'code',
@@ -41,7 +35,7 @@ String reservationsCsv(Iterable<Reservation> reservations) {
         hold.notes ?? '',
       ],
   ];
-  return rows.map((row) => row.map(cell).join(',')).join('\n');
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }
 
 /// Same text, ready for a file name (`reservas-2026-11-10.csv`).

@@ -303,4 +303,17 @@ void main() {
     expect(refused(null).code, 'AdminRequiredError');
     expect(refused('Something else').code, 'AdminRequiredError');
   });
+
+  test('Failure: a plate that already holds a place is told apart', () {
+    Failure refused(String? hint) => mapSupabaseError(
+      PostgrestException(
+        message: 'ReservationLimitError',
+        code: 'P0001',
+        hint: hint,
+      ),
+    );
+
+    expect(refused('ReservationExistsError').code, 'ReservationExistsError');
+    expect(refused(null).code, 'ReservationLimitError');
+  });
 }

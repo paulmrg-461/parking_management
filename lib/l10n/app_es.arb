@@ -919,6 +919,17 @@
   "recordsExportPdf": "Exportar PDF",
   "recordsCsvCopied": "CSV copiado al portapapeles",
   "recordsExportEmpty": "No hay registros para exportar",
+  "recordsExportPartial": "Se exportaron los {count} registros más recientes de {total}. Elige un rango de fechas más corto para exportarlos todos.",
+  "@recordsExportPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "recordsEntry": "Ingreso",
   "recordsExit": "Salida",
   "recordsDuration": "Duración",
@@ -4026,6 +4037,7 @@
   "errorLotRequired": "Selecciona un parqueadero para continuar",
   "errorInvalidRole": "El rol indicado no es válido",
   "errorLotAccessDenied": "No tienes acceso a este parqueadero",
+  "errorReservationExists": "Ya hay una reserva activa para esta placa",
   "errorReservationLimit": "Se alcanzó el límite de reservas. Intenta más tarde",
   "checkInOfflineHint": "Sin conexión: la entrada se guardará y se enviará al volver la red.",
   "checkOutOfflineHint": "Sin conexión: el cobro se guardará y se enviará al volver la red.",

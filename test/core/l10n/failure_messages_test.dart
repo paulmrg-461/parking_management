@@ -257,4 +257,12 @@ void main() {
     expect(es.failure(exit), startsWith('Solo un administrador puede cerrar'));
     expect(en.failure(exit), startsWith('Only an admin can close'));
   });
+
+  test('Success: a repeated reservation says that the plate has one', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const failure = ValidationFailure('x', 'ReservationExistsError');
+
+    expect(es.failure(failure), 'Ya hay una reserva activa para esta placa');
+    expect(en.failure(failure), contains('active reservation for this plate'));
+  });
 }
