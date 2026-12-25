@@ -39,23 +39,8 @@ export type HandlerDeps = {
   allowedOrigins?: string
 }
 
-const ALLOW_HEADERS =
-  'authorization, x-client-info, apikey, content-type, x-lot-id'
-// Placeholder; the real origin policy is applied per request in createHandler.
-const CORS = {
-  'Access-Control-Allow-Headers': ALLOW_HEADERS,
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-function withCors(response: Response): Response {
-  for (const [key, value] of Object.entries(CORS)) {
-    response.headers.set(key, value)
-  }
-  return response
-}
-
 function errorResponse(error: AiError): Response {
-  return withCors(json({ message: error.code }, error.status))
+  return json({ message: error.code }, error.status)
 }
 
 function asError(error: unknown): AiError {
@@ -85,10 +70,7 @@ export function createHandler(deps: HandlerDeps) {
   const inner = createInnerHandler(deps)
   return async (req: Request): Promise<Response> => {
     const response = await inner(req)
-    const cors = staffCorsHeaders(req, deps.allowedOrigins ?? '', {
-      allowHeaders: ALLOW_HEADERS,
-    })
-    response.headers.delete('Access-Control-Allow-Origin')
+    const cors = staffCorsHeaders(req, deps.allowedOrigins ?? '')
     for (const [key, value] of Object.entries(cors)) {
       response.headers.set(key, value)
     }
@@ -99,10 +81,10 @@ export function createHandler(deps: HandlerDeps) {
 function createInnerHandler(deps: HandlerDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') {
-      return withCors(new Response(null, { status: 204 }))
+      return new Response(null, { status: 204 })
     }
     if (req.method !== 'POST') {
-      return withCors(json({ message: 'MethodNotAllowed' }, 405))
+      return json({ message: 'MethodNotAllowed' }, 405)
     }
     const startedAt = Date.now()
 
@@ -118,7 +100,7 @@ function createInnerHandler(deps: HandlerDeps) {
     const mode = String(body.mode ?? 'status')
     if (mode === 'status') {
       if (!isConfigured(deps.cfg)) {
-        return withCors(json({ configured: false }))
+        return json({ configured: false })
       }
       let budget: Record<string, unknown> | null = null
       try {
@@ -128,7 +110,7 @@ function createInnerHandler(deps: HandlerDeps) {
           return errorResponse(error)
         }
       }
-      return withCors(json({ configured: true, budget }))
+      return json({ configured: true, budget })
     }
     if (mode !== 'ask') {
       return errorResponse(aiErrors.question())
@@ -175,14 +157,14 @@ function createInnerHandler(deps: HandlerDeps) {
       await deps.record(caller, reservation.requestId, usageOf(outcome))
       const answer = events.find((item) => item.event === 'answer')?.data
       if (answer === undefined) {
-        return errorResponse(
-          new AiError(outcome.errorCode ?? 'AiAnswerInvalidError', 422),
-        )
+        const code = outcome.errorCode ?? 'AiAnswerInvalidError'
+        const status = code === 'InvalidTokenError' ? 401 : 422
+        return errorResponse(new AiError(code, status))
       }
-      return withCors(json({ answer, usage: usageOf(outcome) }))
+      return json({ answer, usage: usageOf(outcome) })
     }
 
-    return withCors(sseResponse(async (emit) => {
+    return sseResponse(async (emit) => {
       emit('started', { request_id: reservation.requestId })
       const outcome = await agent(emit)
       await deps.record(caller, reservation.requestId, usageOf(outcome))
@@ -201,7 +183,7 @@ function createInnerHandler(deps: HandlerDeps) {
         error: outcome.errorCode,
         model: outcome.model,
       })
-    }))
+    })
   }
 }
 

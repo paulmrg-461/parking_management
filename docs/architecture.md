@@ -196,7 +196,7 @@ by version.
 ```mermaid
 sequenceDiagram
   participant U as Operator
-  participant P as CheckOutPage/Cubit
+  participant P as CheckOutPage/FlowCubit
   participant F as rpc/check_out
   participant DB as PostgreSQL
 
@@ -232,12 +232,16 @@ sequenceDiagram
 
   C->>FN: session + plate
   FN->>DB: create_session_payment_intent
-  DB->>DB: session_settlement → fare_breakdown + grace rule
+  DB->>DB: session_settlement → fare_quote + grace rule
   DB-->>FN: reference, frozen amount
   FN-->>C: checkout_url (signed)
   C->>W: pay (card/PSE/Nequi)
   W->>WH: transaction.updated (+ checksum)
-  WH->>WH: verify SHA-256 checksum
+  WH->>WH: verify SHA-256 checksum, age and signed list
+  opt late event or another signed list
+    WH->>W: GET /transactions/{id} (private key)
+    W-->>WH: the transaction as Wompi has it
+  end
   WH->>DB: apply_payment_event (idempotent event row)
   DB->>DB: settle_payment_intent → online_paid_amount/paid_at
   DB-->>O: "online_payment" notification
@@ -253,6 +257,21 @@ the service role, the amount is computed server-side and frozen in
 status) makes a replayed event a no-op. Inside the grace window the session
 charges exactly what was paid; after it the desk collects the difference.
 `online` is written only by the database, never by the client.
+
+A valid checksum is not enough to trust an event: Wompi joins the signed values
+without a separator and the unsigned body says which ones they are, so the same
+characters can be read as other values. `payment-webhook` applies an event
+directly only when it is at most 10 minutes old, signs exactly
+`transaction.id`, `transaction.status`, `transaction.amount_in_cents` in that
+order, and has strict types, which leaves one possible reading. Any other signed
+event up to 48 hours old is a hint: the transaction is read from Wompi by id and
+applied only if id, reference, amount and currency match. No match answers 200
+(`not_confirmed` in the log); no answer from Wompi is a 500, so it retries.
+The reference and the currency are not in the signed list, so on the direct path
+they rely on the event reaching only Wompi and this server.
+
+The grace window starts at `payment_intents.paid_at` (when the customer paid, by
+Wompi's clock); `approved_at` is when it was credited, and the reports use it.
 
 ## 5c. Electronic invoicing (outbox)
 
@@ -281,6 +300,14 @@ sequenceDiagram
   DB-->>APP: number, CUFE, QR (no customer PII)
 ```
 
+If the invoice is not issued, the app keeps the typed customer with
+`request_fiscal_invoice`; without an answer, or when the check-out itself is
+queued, the request waits in the encrypted outbox as its own entry
+(`fiscalRequest`). The server accepts it before or after the check-out. The
+sweeper then issues the invoice with it, never a POS document; a request that
+arrives after the POS document changes nothing and notifies an admin. A database
+without `0186` keeps nothing online, and queued requests wait for the upgrade.
+
 `mode = 'off'` (default) creates nothing; without `FISCAL_PROVIDER_*` the
 function answers `{configured:false}` and documents stay `pending`. Every DIAN
 rule (document type, IVA rate, codes, resolution fields, CUFE/CUDE, QR) is an
@@ -308,10 +335,11 @@ sequenceDiagram
   FN->>FN: resolve figures (call id + path) with integer math
   FN-->>APP: SSE started/tool/answer/done
   APP->>APP: re-verify each figure from its raw sources
-  FN->>DB: ai_usage_record (caller JWT, no content)
+  FN->>DB: ai_usage_close (service role, no content)
 ```
 
-The function never reads the service key; tools execute under the caller's
+The service key is used for one call, closing the function's own reservation
+(`_shared/ai/usage.ts`), so an expired session does not leave it open; tools execute under the caller's
 identity, so a prompt injection cannot reach another lot or a write. Without
 `DEEPSEEK_API_KEY` the function answers `{configured:false}` and reserves
 nothing. Every DIAN-style provider decision is out of scope here; the AI

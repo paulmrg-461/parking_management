@@ -223,3 +223,38 @@ Deno.test('createVision maps an upstream failure to AiUpstreamError', async () =
     globalThis.fetch = original
   }
 })
+
+async function recordedUsage(overrides: Partial<DamageDeps>): Promise<unknown[]> {
+  const records: unknown[] = []
+  const handler = createHandler({
+    ...deps(),
+    ...overrides,
+    record: (_ctx, requestId, usage) => {
+      const { duration_ms: _, ...rest } = usage
+      records.push({ requestId, ...rest })
+      return Promise.resolve()
+    },
+  })
+  await handler(post({ mode: 'run', session_id: 1, locale: 'es' }))
+  return records
+}
+
+Deno.test('damage closes the reservation when the comparison cannot start', async () => {
+  const records = await recordedUsage({
+    begin: () => Promise.reject(new AiError('InsufficientEvidenceError', 422)),
+  })
+  assertEquals(records, [
+    { requestId: 5, status: 'error', error_code: 'InsufficientEvidenceError' },
+  ])
+})
+
+Deno.test('damage records the tokens spent when a later step fails', async () => {
+  const records = await recordedUsage({ store: () => Promise.resolve(false) })
+  assertEquals(records, [{
+    requestId: 5,
+    status: 'error',
+    error_code: 'AiUpstreamError',
+    input_tokens: 100,
+    output_tokens: 20,
+  }])
+})

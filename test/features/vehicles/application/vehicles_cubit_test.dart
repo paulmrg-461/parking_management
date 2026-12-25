@@ -72,14 +72,14 @@ void main() {
   });
 
   test(
-    'Failure: a failed delete keeps the list and reports SubmissionFailed',
+    'Failure: a failed write keeps the list and reports SubmissionFailed',
     () async {
       await cubit.load();
       vehicles.writeError = const ValidationFailure(
         'Vehicle has open sessions',
       );
 
-      await cubit.delete(1);
+      await cubit.update(const UpdateVehicleCommand(id: 1, brand: 'Mazda'));
 
       expect(loaded().vehicles, const [_abc]);
       expect(

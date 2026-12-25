@@ -1,6 +1,6 @@
 # SEC-05: Specific error for "platform admin required"
 
-Priority P2 | Size M | Depends on: none | Status: todo
+Priority P2 | Size M | Depends on: none | Status: done
 
 ## Goal
 A lot admin who calls a platform-only RPC sees "platform administrator
@@ -37,9 +37,9 @@ Out of scope: lot-admin checks (keep `AdminRequiredError`).
    (`grep -rn "AdminRequiredError" lib test supabase`) and update them.
 
 ## Acceptance criteria
-- [ ] New code appears only for platform-only checks.
-- [ ] Message shown in UI is specific in es and en.
-- [ ] SQL suite + Dart tests green.
+- [x] New code appears only for platform-only checks.
+- [x] Message shown in UI is specific in es and en.
+- [x] SQL suite + Dart tests green.
 
 ## Tests to add
 SQL + mapper + failure message tests.

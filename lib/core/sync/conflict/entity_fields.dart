@@ -117,8 +117,10 @@ List<FieldSpec> fieldsFor(MutationEntity entity) => switch (entity) {
     _text('min_app_version', (l10n) => l10n.settingsMinVersion),
     _text('police_phone', (l10n) => l10n.settingsPolicePhone),
   ],
-  // Check-in/check-out are safe by idempotency, never by version.
-  MutationEntity.checkIn || MutationEntity.checkOut => const [],
+  // Safe by idempotency, never by version.
+  MutationEntity.checkIn ||
+  MutationEntity.checkOut ||
+  MutationEntity.fiscalRequest => const [],
 };
 
 /// The [FieldSpec] for [key] in [entity], `null` when the catalog is missing it

@@ -80,40 +80,75 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
 
   final ShiftRepository _repository;
 
+  /// Latest load: older answers are dropped.
+  int _loadToken = 0;
+
+  /// Bumped by every committed write: a current shift read before is outdated.
+  int _writes = 0;
+
+  /// History range asked last; it reaches the state with its answer.
+  ({DateTime? from, DateTime? to}) _range = (from: null, to: null);
+
   Future<void> load({
     bool admin = false,
     DateTime? historyFrom,
     DateTime? historyTo,
     bool clearHistoryRange = false,
   }) async {
+    _range = clearHistoryRange
+        ? (from: null, to: null)
+        : (from: historyFrom ?? _range.from, to: historyTo ?? _range.to);
     emit(state.copyWith(status: ShiftStatus.loading, error: null));
+    await _read(
+      admin: admin,
+      onFailure: (failure) =>
+          emit(state.copyWith(status: ShiftStatus.failure, error: failure)),
+    );
+  }
+
+  /// Re-reads a shift that is already on screen: money can reach it from other
+  /// pages (a pass payment) or devices. A failed read keeps what is shown.
+  Future<void> refresh({bool admin = false}) =>
+      state.status == ShiftStatus.loaded
+      ? _read(admin: admin, onFailure: (_) {})
+      : load(admin: admin);
+
+  Future<void> _read({
+    required bool admin,
+    required void Function(Failure failure) onFailure,
+  }) async {
+    final token = ++_loadToken;
+    final writes = _writes;
+    final range = _range;
     try {
       final results = await Future.wait<Object?>([
         _repository.current(),
         admin
-            ? _repository.history(
-                from: clearHistoryRange
-                    ? null
-                    : (historyFrom ?? state.historyFrom),
-                to: clearHistoryRange ? null : (historyTo ?? state.historyTo),
-              )
+            ? _repository.history(from: range.from, to: range.to)
             : Future.value(const <ShiftSummary>[]),
       ]);
-      final current = results[0] as ShiftSummary?;
-      final history = results[1] as List<ShiftSummary>;
+      if (token != _loadToken) {
+        return;
+      }
+      final shown = writes == _writes
+          ? results[0] as ShiftSummary?
+          : state.current;
       emit(
-        state.copyWith(
-          status: ShiftStatus.loaded,
-          current: current,
-          clearCurrent: current == null,
-          history: history,
-          historyFrom: historyFrom,
-          historyTo: historyTo,
-          clearHistoryRange: clearHistoryRange,
-        ),
+        state
+            .copyWith(clearHistoryRange: true)
+            .copyWith(
+              status: ShiftStatus.loaded,
+              current: shown,
+              clearCurrent: shown == null,
+              history: results[1] as List<ShiftSummary>,
+              historyFrom: range.from,
+              historyTo: range.to,
+            ),
       );
     } on Failure catch (failure) {
-      emit(state.copyWith(status: ShiftStatus.failure, error: failure));
+      if (token == _loadToken) {
+        onFailure(failure);
+      }
     }
   }
 
@@ -143,7 +178,7 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
     required int countedCash,
     required String reason,
   }) async {
-    await _submit(
+    final committed = await _submit(
       (key) => _repository.adjust(
         shiftId: shiftId,
         countedCash: countedCash,
@@ -153,7 +188,13 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
       action: ShiftAction.adjusted,
       attempt: 'adjust|$shiftId|$countedCash|$reason',
     );
-    await load(admin: true);
+    if (committed) {
+      // Best effort: the adjusted shift is already on the list.
+      await _read(
+        admin: true,
+        onFailure: (_) => emit(state.copyWith(status: ShiftStatus.loaded)),
+      );
+    }
   }
 
   Future<void> addMovement({
@@ -189,22 +230,25 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
     return key;
   }
 
-  Future<void> _submit(
+  /// Answers whether the write was committed.
+  Future<bool> _submit(
     Future<ShiftSummary> Function(String? idempotencyKey) perform, {
     required ShiftAction action,
     String? attempt,
     void Function(ShiftSummary)? onSuccess,
   }) async {
     if (state.submission.isInProgress) {
-      return; // A double tap must not start a second write.
+      return false; // A double tap must not start a second write.
     }
     final key = _keyFor(attempt);
     emit(state.copyWith(submission: const SubmissionInProgress(), error: null));
     try {
       final shift = await perform(key);
       if (attempt != null) _pending = null;
+      _writes++;
       _emitSuccess(shift, action);
       onSuccess?.call(shift);
+      return true;
     } on Failure catch (failure) {
       emit(
         state.copyWith(
@@ -212,15 +256,32 @@ class ShiftCubit extends ResilientCubit<ShiftState> {
           error: failure,
         ),
       );
+      return false;
     }
   }
 
-  void _emitSuccess(ShiftSummary shift, ShiftAction action) => emit(
-    state.copyWith(
+  void _emitSuccess(ShiftSummary shift, ShiftAction action) {
+    final succeeded = state.copyWith(
       submission: SubmissionSucceeded(shift),
       lastAction: action,
-      current: shift.isOpen ? shift : null,
-      clearCurrent: !shift.isOpen,
-    ),
-  );
+    );
+    if (action == ShiftAction.adjusted) {
+      // It corrects a shift of the history, not the one that is open now.
+      emit(
+        succeeded.copyWith(
+          history: [
+            for (final item in state.history)
+              item.id == shift.id ? shift : item,
+          ],
+        ),
+      );
+      return;
+    }
+    emit(
+      succeeded.copyWith(
+        current: shift.isOpen ? shift : null,
+        clearCurrent: !shift.isOpen,
+      ),
+    );
+  }
 }

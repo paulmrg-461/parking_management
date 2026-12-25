@@ -18,8 +18,10 @@ import 'package:parking_management/core/sync/sync_service.dart';
 import 'package:parking_management/features/anomalies/application/anomalies_cubit.dart';
 import 'package:parking_management/features/feedback/application/feedback_summary_cubit.dart';
 import 'package:parking_management/features/feedback/application/public_feedback_cubit.dart';
+import 'package:parking_management/features/categories/application/warm_categories.dart';
 import 'package:parking_management/features/check_in/application/check_in_cubit.dart';
 import 'package:parking_management/features/check_out/application/check_out_cubit.dart';
+import 'package:parking_management/features/check_out/application/check_out_flow_cubit.dart';
 import 'package:parking_management/features/online_payments/application/online_payment_cubit.dart';
 import 'package:parking_management/features/pass_renewal/application/pass_renewal_cubit.dart';
 import 'package:parking_management/features/merchants/application/merchant_settlement_cubit.dart';
@@ -42,12 +44,14 @@ import 'package:parking_management/features/pricing/application/pricing_simulati
 import 'package:parking_management/features/pricing/domain/repositories/price_quote_repository.dart';
 import 'package:parking_management/features/pricing/domain/repositories/pricing_repository.dart';
 import 'package:parking_management/features/online_payments/domain/repositories/online_payment_repository.dart';
+import 'package:parking_management/features/lots/application/lots_cubit.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/plate_scanning/domain/ports/plate_image_capture.dart';
 import 'package:parking_management/features/plate_scanning/domain/repositories/plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/manual_entry_plate_scanner.dart';
 import 'package:parking_management/features/plate_scanning/infrastructure/mlkit_plate_scanner.dart';
 import 'package:parking_management/features/reports/application/reports_cubit.dart';
+import 'package:parking_management/features/settings/application/booking_protection_cubit.dart';
 import 'package:parking_management/features/tariffs/application/tariffs_cubit.dart';
 import 'package:parking_management/features/users/application/users_cubit.dart';
 import 'package:parking_management/features/vehicles/application/vehicles_cubit.dart';
@@ -86,6 +90,12 @@ void main() {
       expect(sl<ReportsCubit>(), isA<ReportsCubit>());
       expect(sl<CheckInCubit>(), isA<CheckInCubit>());
       expect(sl<CheckOutCubit>(), isA<CheckOutCubit>());
+      expect(
+        sl<CheckOutFlowCubit>(param1: sl<CheckOutCubit>()),
+        isA<CheckOutFlowCubit>(),
+      );
+      expect(sl<LotsCubit>(), isA<LotsCubit>());
+      expect(sl<WarmCategories>(), isA<WarmCategories>());
       expect(sl<SyncService>(), isA<SyncService>());
     },
   );
@@ -110,6 +120,12 @@ void main() {
     expect(sl<PublicWaitlistRepository>(), isA<PublicWaitlistRepository>());
     expect(sl<WaitlistCubit>(), isA<WaitlistCubit>());
     expect(sl<PublicWaitlistCubit>(), isA<PublicWaitlistCubit>());
+  });
+
+  test('Security: the captcha is only configured with a site key', () {
+    _register(sl);
+
+    expect(sl<BookingProtectionCubit>().captchaConfigured, isFalse);
   });
 
   test('Success: registers the online payments module', () {

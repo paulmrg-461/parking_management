@@ -262,4 +262,41 @@ void main() {
       expect(cubit.state.submission, isA<SubmissionSucceeded>());
     });
   });
+
+  group('refresh', () {
+    test('Success: reads the cash added since the last load', () async {
+      final repository = FakeShiftRepository(currentShift: sampleShift());
+      final cubit = ShiftCubit(repository);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      repository.currentShift = sampleShift(deposits: 120000);
+      await cubit.refresh();
+
+      expect(cubit.state.current?.expectedCash, 135000);
+    });
+
+    test('Failure: an offline refresh keeps the shift on screen', () async {
+      final repository = FakeShiftRepository(currentShift: sampleShift());
+      final cubit = ShiftCubit(repository);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      repository.error = const NetworkFailure();
+      await cubit.refresh();
+
+      expect(cubit.state.status, ShiftStatus.loaded);
+      expect(cubit.state.current, isNotNull);
+    });
+
+    test('Failure: the first read reports its error', () async {
+      final repository = FakeShiftRepository()..error = const NetworkFailure();
+      final cubit = ShiftCubit(repository);
+      addTearDown(cubit.close);
+
+      await cubit.refresh();
+
+      expect(cubit.state.status, ShiftStatus.failure);
+    });
+  });
 }

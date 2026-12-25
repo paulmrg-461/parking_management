@@ -34,6 +34,35 @@ parking session.
 - **WHEN** a user checks in a vehicle that already has an open session
 - **THEN** the system rejects the request with a conflict error
 
+### Requirement: The stay keeps its category
+The system SHALL store on each parking session the category it entered with, a category of the session's lot, and SHALL use it for the fare, the capacity and the reports of that session. A category change made by another lot SHALL NOT affect it. WHEN an admin sets a vehicle's category to one of the lot that hosts its open session, THE SYSTEM SHALL apply it to that session. The system SHALL NOT change the category of a closed session.
+
+#### Scenario: Another lot changes the vehicle
+- **WHEN** a car is parked at lot 1 and an admin of lot 2 changes the category of the same plate
+- **THEN** lot 1 keeps charging, counting and reporting the stay in its own category
+
+#### Scenario: Own correction
+- **WHEN** an admin of lot 1 changes that car to a motorcycle of lot 1
+- **THEN** the open session is charged with the motorcycle tariff
+
+### Requirement: Entry time limits
+The system SHALL reject with `InvalidEntryTimeError` a check-in whose client entry time is more than 5 minutes in the future or more than 7 days in the past.
+
+#### Scenario: Device clock at 1970
+- **WHEN** a check-in arrives with an entry time of 1970
+- **THEN** it is rejected and no session is opened
+
+#### Scenario: Offline for days
+- **WHEN** an offline check-in is replayed with an entry time of six days ago
+- **THEN** the session opens with that entry time
+
+### Requirement: Retries of a running check-in
+WHEN a check-in arrives with the idempotency key of a check-in that is still running, THE SYSTEM SHALL wait for it and return its stored answer.
+
+#### Scenario: Same key in flight
+- **WHEN** the app retries a check-in before the first call has finished
+- **THEN** both calls return the same session and none raises `DuplicateOpenSessionError`
+
 ### Requirement: List open sessions
 An authenticated user SHALL be able to list all currently open parking
 sessions.

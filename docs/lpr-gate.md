@@ -112,3 +112,11 @@ plate and a printed copy can spoof it. Auto mode is an owner decision. Night,
 rain, dirt and unusual plates lower the accuracy; the UI shows the confidence
 and the number of votes so the operator can judge. Nothing here changes billing
 except through the normal `check_in`/`check_out` paths.
+
+## ONNX detector
+
+Point `models.detector.engine` at a YOLO `.onnx` export and pin its SHA-256 in
+`sha256`; install the optional extra (`pip install -e '.[onnx]'`). The edge
+verifies the hash before loading, letterboxes RGB to `input`, applies the
+`score` threshold + NMS and exposes `p95_ms()`. `vlm`/non-`.onnx` engines keep
+the existing reference path.

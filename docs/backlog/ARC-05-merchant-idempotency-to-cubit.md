@@ -1,6 +1,6 @@
 # ARC-05: Merchant idempotency slot belongs to the cubit, not the repository
 
-Priority P2 | Size M | Depends on: ARC-04 | Status: todo
+Priority P2 | Size M | Depends on: ARC-04 | Status: done
 
 ## Goal
 `MerchantRepositoryImpl` becomes stateless; the per-attempt idempotency key for
@@ -31,9 +31,9 @@ tests. Out of scope: SQL (`add_merchant_validation` already takes
 5. Update fakes/mocks in tests; update the impl test.
 
 ## Acceptance criteria
-- [ ] `grep -n "_pendingValidation" lib` has no hit.
-- [ ] The repository impl has no mutable field.
-- [ ] Retry of the same pair reuses the key; different pair uses a new key.
+- [x] `grep -n "_pendingValidation" lib` has no hit.
+- [x] The repository impl has no mutable field.
+- [x] Retry of the same pair reuses the key; different pair uses a new key.
 
 ## Tests to add
 Cubit tests (step 1) and an impl test that the key reaches the RPC params.

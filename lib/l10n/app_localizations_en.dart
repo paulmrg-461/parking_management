@@ -396,6 +396,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get evidenceNoPhotos => 'No photos.';
 
   @override
+  String get publicEvidenceEntry => 'Entry photos';
+
+  @override
+  String get publicEvidenceExit => 'Exit photos';
+
+  @override
   String evidencePhotos(int count) {
     return 'Photos ($count)';
   }
@@ -461,6 +467,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorDuplicatePlate => 'A vehicle with that plate already exists';
 
   @override
+  String get errorVehicleNotInLot =>
+      'That plate is already registered, but not in this lot. It will show here after its first check-in or reservation.';
+
+  @override
+  String get errorVehicleDelete =>
+      'Vehicles are shared between lots and keep their history, so they cannot be deleted. Discard this change.';
+
+  @override
   String get errorDuplicateCategory =>
       'A category with that name already exists';
 
@@ -470,6 +484,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorLostTicketPassMethod =>
       'A lost ticket cannot be paid with a monthly pass; choose another payment method';
+
+  @override
+  String get errorInvalidEntryTime =>
+      'The entry time is too old or in the future; check the date and time of the device and register the entry again';
 
   @override
   String get errorStaleExitTime =>
@@ -515,7 +533,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorAdminRequired => 'Admin required';
 
   @override
+  String get errorPlatformAdminRequired =>
+      'Only a platform administrator can do this';
+
+  @override
   String get errorIdempotency => 'This operation was already sent';
+
+  @override
+  String get errorIdempotencyReused =>
+      'This operation was already recorded with different data. Check the record before trying again';
 
   @override
   String get errorEmptyPlate => 'Enter the plate';
@@ -1168,6 +1194,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncLegacyOwnerUnknown =>
       'This change was queued before owners were tracked. Review it, then retry or discard it.';
+
+  @override
+  String get syncDeleteUnconfirmed =>
+      'The record was not found in the current lot. If you deleted it in another lot, switch to that lot and retry. If it no longer exists, discard this change.';
+
+  @override
+  String get syncLotUnavailable =>
+      'You no longer have access to the lot where this change was made. Ask for access and retry, or discard it.';
 
   @override
   String get syncDiscard => 'Discard change';
@@ -3015,6 +3049,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discountAmount => 'Discount';
 
   @override
+  String discountAboveDue(String amount) {
+    return 'The discount is above what is left to collect at the desk ($amount)';
+  }
+
+  @override
   String get discountReason => 'Discount reason';
 
   @override
@@ -3217,19 +3256,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vehicleAddTooltip => 'Add vehicle';
-
-  @override
-  String vehicleDeleteTooltip(String plate) {
-    return 'Delete vehicle $plate';
-  }
-
-  @override
-  String get vehicleDeleteTitle => 'Delete vehicle?';
-
-  @override
-  String vehicleDeleteBody(String plate) {
-    return 'Vehicle $plate will be deleted. This cannot be undone.';
-  }
 
   @override
   String get tariffsTitle => 'Tariffs';
@@ -5658,6 +5684,102 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fiscalInvalidCustomer => 'Check the customer details';
 
   @override
+  String get fiscalNotIssuedTitle =>
+      'The payment is saved. The electronic invoice was not issued.';
+
+  @override
+  String get fiscalUnconfirmedTitle =>
+      'The payment is saved. We could not confirm whether the electronic invoice was issued.';
+
+  @override
+  String get fiscalQueuedTitle =>
+      'The payment is saved on this device. The electronic invoice was not issued.';
+
+  @override
+  String fiscalCustomerIgnoredTitle(String number) {
+    return 'The payment is saved. Document $number was issued without the customer\'s data.';
+  }
+
+  @override
+  String get fiscalRetryAction => 'Retry invoice';
+
+  @override
+  String get fiscalRetrying => 'Sending the electronic invoice again…';
+
+  @override
+  String get fiscalRetrySafe =>
+      'You can retry here with the same data: it never creates two documents.';
+
+  @override
+  String get fiscalLaterSession =>
+      'You can also issue it later: search the plate in History and tap \"Issue electronic invoice\".';
+
+  @override
+  String get fiscalLaterQueued =>
+      'Once the payment syncs, search the plate in History and tap \"Issue electronic invoice\".';
+
+  @override
+  String get fiscalLaterPass =>
+      'You can also issue it later in Monthly passes, under \"Payments without an invoice\".';
+
+  @override
+  String get fiscalServerPos =>
+      'About 10 minutes after the payment, if there is no invoice, the system creates a POS document. From then on, invoicing with the customer\'s data needs a credit note.';
+
+  @override
+  String get fiscalServerPosOnly =>
+      'If you do not issue it, the system creates the POS document about 10 minutes after the payment.';
+
+  @override
+  String get fiscalIgnoredSession =>
+      'This payment already had that document. Ask an administrator for a credit note in Invoicing; then search the plate in History and tap \"Issue electronic invoice\".';
+
+  @override
+  String get fiscalIgnoredPass =>
+      'This payment already had that document. Ask an admin for a credit note in Invoicing; then issue the invoice in Monthly passes, under \"Payments without an invoice\".';
+
+  @override
+  String fiscalCustomerData(String data) {
+    return 'Customer data: $data';
+  }
+
+  @override
+  String get fiscalServerPosUnlessSent =>
+      'If the connection is not back in about 10 minutes, the system may first create a POS document without this data. An admin will get a notice.';
+
+  @override
+  String get fiscalKeptServer =>
+      'The customer\'s data was saved. The system will try to issue the invoice with it for 30 days and will tell an admin if it fails.';
+
+  @override
+  String get fiscalKeptDevice =>
+      'The customer\'s data was saved on this device. It will be sent with your user when there is a connection, and the system will issue the invoice with it.';
+
+  @override
+  String get fiscalNoticeTitle => 'Electronic invoice';
+
+  @override
+  String get fiscalUninvoicedTitle => 'Payments without an invoice';
+
+  @override
+  String fiscalUninvoicedPaid(String date) {
+    return 'Paid on $date';
+  }
+
+  @override
+  String get fiscalUninvoicedRequested => 'Customer data saved';
+
+  @override
+  String get fiscalConfigUnavailable =>
+      'Invoicing is not available. Check the connection and try again.';
+
+  @override
+  String get entityFiscalRequest => 'Invoice data';
+
+  @override
+  String get fiscalPassNoticeTitle => 'Monthly pass invoice';
+
+  @override
   String get receiptFiscalPending => 'Electronic document in process';
 
   @override
@@ -5784,6 +5906,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantThinking => 'Checking your reports…';
+
+  @override
+  String get assistantStop => 'Stop answer';
+
+  @override
+  String get assistantStopped => 'You stopped this answer.';
 
   @override
   String assistantToolRunning(String report) {
@@ -6375,6 +6503,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get barrierOpened => 'Barrier opened';
+
+  @override
+  String barrierAlreadyOpened(String time) {
+    return 'This opening was already done at $time. To open again, press Open barrier once more.';
+  }
 
   @override
   String barrierOpenFailed(String reason) {
@@ -6974,4 +7107,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorInvalidTimezone => 'Invalid time zone.';
+
+  @override
+  String get settingsBookingProtection => 'Web booking protection';
+
+  @override
+  String get settingsBookingCaptcha => 'Require a captcha to book';
+
+  @override
+  String get settingsBookingCaptchaHint =>
+      'The customer completes a Cloudflare Turnstile check before booking online.';
+
+  @override
+  String get settingsBookingCaptchaMissingKey =>
+      'It cannot be turned on: this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY), so nobody could book online.';
+
+  @override
+  String get settingsBookingCaptchaBlocked =>
+      'The captcha is on, but this version of the app has no Turnstile site key (TURNSTILE_SITE_KEY). Customers may be unable to book online: turn it off or ask for the key to be configured.';
+
+  @override
+  String get settingsBookingSecretMissing =>
+      'It cannot be turned on: the server has no Turnstile secret key (TURNSTILE_SECRET_KEY), so it would refuse every web booking of this site. Ask for it to be configured and open Settings again.';
+
+  @override
+  String get settingsBookingSecretBlocked =>
+      'The captcha is on, but the server has no Turnstile secret key (TURNSTILE_SECRET_KEY) and refuses every web booking of this site. Turn it off or ask for the key to be configured.';
+
+  @override
+  String get settingsBookingLimit => 'Web bookings per hour';
+
+  @override
+  String get settingsBookingLimitHint =>
+      'Most online bookings the site accepts within one hour (1 to 1000).';
+
+  @override
+  String get settingsBookingLimitInvalid => 'Enter a number between 1 and 1000';
+
+  @override
+  String get settingsBookingSave => 'Save protection';
+
+  @override
+  String get settingsBookingSaved => 'Booking protection saved';
+
+  @override
+  String get settingsBookingEmpty =>
+      'This site has no web booking settings yet.';
+
+  @override
+  String get settingsBookingConfirmTitle => 'Turn on the captcha?';
+
+  @override
+  String get settingsBookingConfirmBody =>
+      'The app cannot check whether the server has the Turnstile secret key (TURNSTILE_SECRET_KEY). If it is missing or wrong, every online booking for this site will be blocked. Make a test booking after turning it on; you can turn it off here at any time.';
+
+  @override
+  String get settingsBookingConfirm => 'Turn on captcha';
 }

@@ -73,7 +73,7 @@ WHEN an authenticated user of the lot calls `issue_fiscal_document` for a closed
 - **THEN** the system raises `FiscalSourceNotFoundError`
 
 ### Requirement: Customer fiscal data is optional and validated
-The system SHALL accept optional customer data (document type in CC, NIT, CE, PP, TI, RC, TE, DIE; document number of 3 to 20 letters or digits; name of 2 to 120 characters; optional email) at check-out and when issuing from the history. IF any value is invalid, THEN the system SHALL raise `InvalidFiscalCustomerError`. The system SHALL NOT expose customer data to operators and SHALL NOT require it to close a session. WHILE the device is offline, THE SYSTEM SHALL hide the fiscal section and SHALL NOT queue fiscal data.
+The system SHALL accept optional customer data (document type in CC, NIT, CE, PP, TI, RC, TE, DIE; document number of 3 to 20 letters or digits; name of 2 to 120 characters; optional email) at check-out and when issuing from the history. IF any value is invalid, THEN the system SHALL raise `InvalidFiscalCustomerError`. The system SHALL NOT expose customer data to operators and SHALL NOT require it to close a session. WHILE the device is offline, THE SYSTEM SHALL hide the fiscal section.
 
 #### Scenario: Invalid number
 - **WHEN** the document number has two characters
@@ -144,12 +144,42 @@ The system SHALL reject any change to the type, number, prefix, lot, source, amo
 - **WHEN** a statement changes the customer name of an accepted document
 - **THEN** the system raises `FiscalDocumentImmutableError`
 
+### Requirement: A typed customer survives a failed issuance
+IF an invoice with valid customer data is not issued after its payment was saved, or the payment is waiting in the offline queue, THEN THE SYSTEM SHALL keep the customer with `request_fiscal_invoice`, or in the device's offline queue until the server answers, and SHALL tell the operator where it was kept. The system SHALL keep one customer per source, the last one received, SHALL accept it before or after the check-out arrives, and SHALL answer the existing document when the source has one. The scheduled issuance SHALL issue the `invoice` with it in `on_request` and `always` mode. The system SHALL delete the customer when the source gets a document, or 30 days after it was last received, and SHALL NOT let any client read it. Keeping a customer SHALL NOT block or change a payment.
+
+#### Scenario: Issuance refused
+- **WHEN** an invoice fails because there is no invoice resolution and an admin adds one later
+- **THEN** the job issues the `invoice` with the typed customer and no `pos` document was created meanwhile
+
+#### Scenario: Request before its check-out
+- **WHEN** the offline queue delivers the customer before the check-out
+- **THEN** nothing is issued until the session is closed, and then the job issues the `invoice`
+
+#### Scenario: Too late
+- **WHEN** the source already has a `pos` document
+- **THEN** that document stays, the customer is not kept and lot admins are notified once
+
+#### Scenario: Other lot or invalid customer
+- **WHEN** the source belongs to a lot the caller did not select or the customer is invalid
+- **THEN** the system raises `FiscalSourceNotFoundError` or `InvalidFiscalCustomerError` and keeps nothing
+
+### Requirement: Paid pass charges can be issued later
+THE SYSTEM SHALL list, in Mensualidades, the paid charges of the lot with an amount greater than zero, paid after invoicing started and without a live document, and SHALL let the user issue their document with optional customer data. WHILE invoicing is off, THE SYSTEM SHALL list nothing.
+
+#### Scenario: Issue later
+- **WHEN** an admin issues from «Pagos sin factura»
+- **THEN** the document is created and the charge leaves the list
+
 ### Requirement: Credit notes correct accepted documents
-WHEN a lot admin calls `request_credit_note` with a reason of 3 to 200 characters for an accepted, non-voided document without a live credit note, THE SYSTEM SHALL create a `credit_note` document with its own number, the same amounts and customer, and a reference to the original. WHEN the credit note is accepted, THE SYSTEM SHALL mark the original voided and SHALL allow a new document for the same source. IF the original is not accepted, THEN the system SHALL raise `FiscalDocumentNotAcceptedError`. IF a live credit note exists, THEN the system SHALL raise `FiscalDocumentAlreadyCreditedError`.
+WHEN a lot admin calls `request_credit_note` with a reason of 3 to 200 characters for an accepted, non-voided document without a live credit note, THE SYSTEM SHALL create a `credit_note` document with its own number, the same amounts and customer, and a reference to the original. WHEN the credit note is accepted, THE SYSTEM SHALL mark the original voided and SHALL allow a person to issue a new document for the same source with `issue_fiscal_document`. The scheduled issuance SHALL NOT issue for a source that ever had a `pos` or `invoice` document, unless a person left a customer for it afterwards. IF the original is not accepted, THEN the system SHALL raise `FiscalDocumentNotAcceptedError`. IF a live credit note exists, THEN the system SHALL raise `FiscalDocumentAlreadyCreditedError`.
 
 #### Scenario: Credit and reissue
 - **WHEN** an admin credits an accepted invoice and the credit note is accepted
 - **THEN** the original is voided and an `invoice` with the correct customer can be issued for the same session
+
+#### Scenario: The schedule does not reissue
+- **WHEN** a credit note voided a document and the scheduled issuance runs in `always` mode
+- **THEN** no new document is created for that source
 
 #### Scenario: Pending original
 - **WHEN** an admin requests a credit note for a pending document
@@ -198,7 +228,11 @@ The system SHALL let only lot admins list fiscal documents, settings and resolut
 - **THEN** the screen shows the empty state with a call to action to configure a resolution
 
 ### Requirement: Scheduled issuance for always mode
-WHILE a lot is in `always` mode with an active resolution, THE SYSTEM SHALL issue a `pos` document through `enqueue_pending_fiscal_documents` for every paid session and paid pass charge that has no live document 10 minutes after it was closed or paid and that happened after invoicing started. The job SHALL skip lots without an active resolution and SHALL NOT use another lot's settings.
+WHILE a lot is in `always` mode with an active resolution, THE SYSTEM SHALL issue a `pos` document through `enqueue_pending_fiscal_documents` for every paid session and paid pass charge that has no `pos` or `invoice` document, live or voided, 10 minutes after it was closed or paid and that happened after invoicing started. The job SHALL skip lots without an active resolution and SHALL NOT use another lot's settings. IF a source fails, THEN the job SHALL continue with the others and SHALL notify lot admins at most once a day per source (numbering errors: per lot and document type), without customer data or the database message.
+
+#### Scenario: One source fails
+- **WHEN** a source raises an unexpected error
+- **THEN** the next source gets its document and admins get one `fiscal_document_failed` notification
 
 #### Scenario: Offline check-out
 - **WHEN** an offline check-out replays and 10 minutes pass

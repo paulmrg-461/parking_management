@@ -37,6 +37,15 @@ final class AuditLoaded extends AuditState {
   final String? actor;
   final String? search;
 
+  AuditLoaded withEntries(List<AuditEntry> entries) => AuditLoaded(
+    entries,
+    from: from,
+    to: to,
+    table: table,
+    actor: actor,
+    search: search,
+  );
+
   /// Distinct actors in the current page, for the filter dropdown.
   List<String> get actors {
     final names = {
@@ -67,6 +76,12 @@ class AuditCubit extends ResilientCubit<AuditState> {
 
   final AuditRepository _repository;
 
+  /// Filters asked last; they reach the state with their answer.
+  AuditLoaded _filters = const AuditLoaded([]);
+
+  /// Latest request: older answers are dropped.
+  int _token = 0;
+
   Future<void> load({
     DateTime? from,
     DateTime? to,
@@ -75,35 +90,37 @@ class AuditCubit extends ResilientCubit<AuditState> {
     String? search,
     bool clearFilters = false,
   }) async {
-    final current = state;
-    final previous = current is AuditLoaded ? current : null;
-    final nextFrom = clearFilters ? null : (from ?? previous?.from);
-    final nextTo = clearFilters ? null : (to ?? previous?.to);
-    final nextTable = clearFilters ? null : (table ?? previous?.table);
-    final nextActor = clearFilters ? null : (actor ?? previous?.actor);
-    final nextSearch = clearFilters ? null : (search ?? previous?.search);
+    final previous = _filters;
+    final filters = AuditLoaded(
+      const [],
+      from: clearFilters ? null : (from ?? previous.from),
+      to: clearFilters ? null : (to ?? previous.to),
+      table: clearFilters ? null : (table ?? previous.table),
+      actor: clearFilters ? null : (actor ?? previous.actor),
+      search: clearFilters ? null : (search ?? previous.search),
+    );
+    _filters = filters;
+    await _read(filters);
+  }
 
+  Future<void> _read(AuditLoaded filters) async {
+    final token = ++_token;
     emit(const AuditLoading());
     try {
       final entries = await _repository.list(
-        from: nextFrom,
-        to: nextTo,
-        table: nextTable,
-        actor: nextActor,
-        search: nextSearch,
+        from: filters.from,
+        to: filters.to,
+        table: filters.table,
+        actor: filters.actor,
+        search: filters.search,
       );
-      emit(
-        AuditLoaded(
-          entries,
-          from: nextFrom,
-          to: nextTo,
-          table: nextTable,
-          actor: nextActor,
-          search: nextSearch,
-        ),
-      );
+      if (token == _token) {
+        emit(filters.withEntries(entries));
+      }
     } on Failure catch (failure) {
-      emit(AuditFailure.of(failure));
+      if (token == _token) {
+        emit(AuditFailure.of(failure));
+      }
     }
   }
 }

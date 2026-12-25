@@ -1,4 +1,5 @@
 import '../../../core/error/failure.dart';
+import '../../../core/sync/write_attempt.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../domain/repositories/check_out_repository.dart';
 
@@ -12,6 +13,7 @@ class CheckOutVehicle {
 
   Future<CheckOutReceipt> call(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -30,6 +32,7 @@ class CheckOutVehicle {
     }
     return _repository.checkOut(
       sessionId,
+      attempt: attempt,
       paymentMethod: paymentMethod,
       discountAmount: discountAmount,
       discountReason: discountReason,

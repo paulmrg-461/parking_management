@@ -1,6 +1,6 @@
 # EDG-05: Server re-issue for the same-second barrier command collision
 
-Priority P3 | Size M | Depends on: none | Status: todo
+Priority P3 | Size M | Depends on: none | Status: done
 
 ## Goal
 Two barrier commands signed in the same second do not lose the second one.
@@ -36,8 +36,8 @@ Out of scope: firmware.
 4. Update `docs/barrier-control.md` (remove the "server must re-issue" TODO).
 
 ## Acceptance criteria
-- [ ] Serving order test passes; existing Deno tests green.
-- [ ] Docs updated.
+- [x] Serving order test passes; existing Deno tests green.
+- [x] Docs updated.
 
 ## Tests to add
 As in step 2.

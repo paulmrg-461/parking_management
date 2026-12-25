@@ -16,6 +16,18 @@ extension FailureMessages on AppLocalizations {
   String errorText(String message, Failure? failure) =>
       failure == null ? message : this.failure(failure);
 
+  /// [failure] for pages without a login (booking, waitlist, evidence payment,
+  /// renewal, merchant, feedback). A rejected token there is ours to fix: the
+  /// visitor has neither a session that expired nor a PIN that was wrong.
+  String publicFailure(Failure failure) =>
+      failure is AuthenticationFailure || failure.code == 'InvalidTokenError'
+      ? errorServer
+      : this.failure(failure);
+
+  /// [errorText] for the same pages.
+  String publicErrorText(String message, Failure? failure) =>
+      failure == null ? message : publicFailure(failure);
+
   String? _rateLimited(Failure failure) {
     if (failure is! RateLimitedFailure) {
       return null;
@@ -37,6 +49,7 @@ extension FailureMessages on AppLocalizations {
     'MinVersionRequiredError' => errorMinVersionRequired,
     'InvalidTokenError' => errorSessionExpired,
     'AdminRequiredError' || 'PermissionDeniedError' => errorForbidden,
+    'PlatformAdminRequiredError' => errorPlatformAdminRequired,
     'VehicleNotFoundError' => errorVehicleNotFound,
     'CategoryNotFoundError' => errorCategoryNotFound,
     'CategoryFullError' => errorCategoryFull,
@@ -49,6 +62,7 @@ extension FailureMessages on AppLocalizations {
     'InvalidCountedCashError' => errorInvalidCountedCash,
     'LostTicketReasonRequired' => lostTicketReasonRequired,
     'LostTicketPassMethodError' => errorLostTicketPassMethod,
+    'InvalidEntryTimeError' => errorInvalidEntryTime,
     'StaleExitTimeError' => errorStaleExitTime,
     'EvidenceNotFoundError' => errorEvidenceNotFound,
     'EvidenceAlreadyUsedError' => errorEvidenceAlreadyUsed,
@@ -76,6 +90,7 @@ extension FailureMessages on AppLocalizations {
     'SessionAlreadyClosedError' => errorSessionAlreadyClosed,
     'IdempotencyKeyInUseError' ||
     'IdempotencyKeyMismatchError' => errorIdempotency,
+    'IdempotencyKeyReusedError' => errorIdempotencyReused,
     'ConflictError' => errorConflict,
     'VehicleNotRegisteredError' => errorVehicleNotRegistered,
     'InvalidPlateError' => errorInvalidPlate,
@@ -226,6 +241,8 @@ extension FailureMessages on AppLocalizations {
     ClientFailureCodes.tooManyPhotos => errorTooManyPhotos,
     ClientFailureCodes.pendingSyncCheckOut => errorPendingSyncCheckOut,
     ClientFailureCodes.missingPendingPhoto => errorMissingPendingPhoto,
+    ClientFailureCodes.vehicleNotInLot => errorVehicleNotInLot,
+    ClientFailureCodes.vehicleDeleteUnsupported => errorVehicleDelete,
     ClientFailureCodes.unexpected => errorUnknown,
     _ => null,
   };

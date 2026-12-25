@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../domain/entities/pass_renewal_checkout.dart';
 import '../domain/entities/pass_renewal_offer.dart';
@@ -62,7 +63,8 @@ final class PassRenewalFailure extends PassRenewalState {
 
 /// Drives the token-keyed renewal page: load, start the payment and poll until
 /// the webhook marks the offer as paid.
-class PassRenewalCubit extends ResilientCubit<PassRenewalState> {
+class PassRenewalCubit extends ResilientCubit<PassRenewalState>
+    with SingleFlight<PassRenewalState> {
   PassRenewalCubit(
     this._repository, {
     this.pollInterval = const Duration(seconds: 3),
@@ -100,16 +102,22 @@ class PassRenewalCubit extends ResilientCubit<PassRenewalState> {
     if (current is! PassRenewalReady) {
       return;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      final checkout = await _repository.startPayment(token);
-      emit(
-        current.copyWith(
-          submission: SubmissionSucceeded<PassRenewalCheckout>(checkout),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+    await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final checkout = await _repository.startPayment(token);
+        _emitSubmission(SubmissionSucceeded<PassRenewalCheckout>(checkout));
+      } on Failure catch (failure) {
+        _emitSubmission(SubmissionFailed.of(failure));
+      }
+    });
+  }
+
+  /// Keeps the offer that a poll brought while the payment was starting.
+  void _emitSubmission(Submission submission) {
+    final latest = state;
+    if (latest is PassRenewalReady) {
+      emit(latest.copyWith(submission: submission));
     }
   }
 
@@ -150,17 +158,23 @@ class PassRenewalCubit extends ResilientCubit<PassRenewalState> {
       if (current is PassRenewalReady) {
         emit(current.copyWith(offer: offer));
         if (offer.status.isPaid) {
-          _cancel();
+          _finishTracking();
         }
         return;
       }
       if (current is PassRenewalUnavailable && offer.status.isPaid) {
         emit(PassRenewalReady(offer));
-        _cancel();
+        _finishTracking();
       }
     } on Failure {
       // Best effort: the next tick retries; the page keeps the last state.
     }
+  }
+
+  /// Paid is final: a slower poll must not show the offer as open again.
+  void _finishTracking() {
+    _cancel();
+    _trackedToken = null;
   }
 
   void _cancel() {

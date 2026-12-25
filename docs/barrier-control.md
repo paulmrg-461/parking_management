@@ -43,7 +43,10 @@ the opening. Generate a pair with
 `sh edge/barrier/tools/gen_command_key.sh`; put the private half in `.env`
 and the public half in the firmware. The firmware also rejects a command that
 is expired, replayed (last 16 ids and a persisted monotonic `issued_at`),
-addressed to another device or badly signed.
+addressed to another device or badly signed. If two commands for one barrier
+would be signed in the same second, the gateway bumps the second command's
+`issued_at` by one second (dropping it if that passes `expires_at`), so the
+firmware's strict monotonic high-water mark never rejects a fresh command.
 
 Rotation: ship firmware with the new public key first (the firmware accepts
 two during the window), then switch the server key. `docker compose restart`
@@ -72,6 +75,33 @@ offline barrier disables the button. The history sheet lists the commands with
 their source, status and operator. Admins additionally get the configuration
 sheet: direction, check-in and paid-exit rules (`never`/`camera only`/
 `always`), the pass opt-in (with the spoofing warning) and the timings.
+
+### Retrying a manual opening (`0177`)
+
+`BarrierCubit` sends an idempotency key per barrier and reason, created before
+the first attempt and held until the operator learns the outcome:
+
+| Situation | Same request again |
+|---|---|
+| The answer was lost, or tracking failed | replays the first command: no second opening, notification or use of the hourly limit |
+| The replay is still pending | the app tracks that command |
+| The replay is already executed | the banner says when it opened and that pressing again opens anew |
+| The replay is expired or rejected | the banner says it did not open |
+| The outcome was shown | a new key, so a new command |
+
+After an unconfirmed opening the dialog offers the same reason; another reason
+is another opening. The key lives in memory while `/barrier` is open: leaving
+the page forgets it, and then only the in-progress check and the history protect
+against a repeat. Openings are never queued offline or resent automatically. A
+client that sends no key works as before.
+
+Manual requests for one barrier run one at a time (advisory lock
+`barrier_manual_open` + device, held until commit): of two operators asking at
+once, the second gets `BarrierBusyError`. Automatic openings do not take this
+lock, so a check-in or check-out never waits for an operator; they keep their
+own rule in `barrier_issue_command`, which returns a pending command it can see
+instead of adding another. An automatic and a manual opening issued at the same
+instant can therefore still be two commands.
 
 ## Retention and operations
 

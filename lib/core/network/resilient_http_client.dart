@@ -4,6 +4,37 @@ import 'package:http/http.dart' as http;
 
 import 'network_metrics.dart';
 
+/// A read that failed after every retry of [ResilientHttpClient].
+///
+/// postgrest retries failed reads again on top of the transport (1 s, 2 s and
+/// 4 s) and `SupabaseClient.from` ignores `PostgrestClientOptions.retryEnabled`,
+/// so an offline read took 12 s to reach the local cache. It only stops at a
+/// [http.RequestAbortedException], hence the interface.
+class ReadRetriesExhausted extends http.ClientException
+    implements http.RequestAbortedException {
+  ReadRetriesExhausted(http.ClientException cause)
+    : super(cause.message, cause.uri);
+}
+
+/// [ReadRetriesExhausted] for a read that timed out every time.
+class ReadTimeoutsExhausted implements TimeoutException, ReadRetriesExhausted {
+  ReadTimeoutsExhausted(TimeoutException cause, this.uri)
+    : message = cause.message ?? 'Request timed out',
+      duration = cause.duration;
+
+  @override
+  final String message;
+
+  @override
+  final Duration? duration;
+
+  @override
+  final Uri? uri;
+
+  @override
+  String toString() => 'TimeoutException after $duration: $message';
+}
+
 /// HTTP client used by Supabase.
 ///
 /// * every request gets a timeout; storage uploads get a generous one that
@@ -52,7 +83,9 @@ class ResilientHttpClient extends http.BaseClient {
       try {
         final outgoing = idempotent ? _clone(request) : request;
         final responseFuture = _inner.send(outgoing);
-        final limit = upload ? uploadTimeoutFor(request.contentLength) : timeout;
+        final limit = upload
+            ? uploadTimeoutFor(request.contentLength)
+            : timeout;
         final response = await responseFuture.timeout(limit);
 
         if (idempotent &&
@@ -68,18 +101,25 @@ class ResilientHttpClient extends http.BaseClient {
           NetworkMetrics.failed++;
         }
         return response;
-      } on TimeoutException {
+      } on TimeoutException catch (error) {
         NetworkMetrics.timeouts++;
-        if (!idempotent || attempt >= maxRetries) {
+        if (!idempotent) {
           NetworkMetrics.failed++;
           rethrow;
         }
+        if (attempt >= maxRetries) {
+          NetworkMetrics.failed++;
+          throw ReadTimeoutsExhausted(error, request.url);
+        }
         attempt++;
         await Future<void>.delayed(retryDelay * attempt);
-      } on http.ClientException {
+      } on http.ClientException catch (error) {
         NetworkMetrics.failed++;
-        if (!idempotent || attempt >= maxRetries) {
+        if (!idempotent) {
           rethrow;
+        }
+        if (attempt >= maxRetries) {
+          throw ReadRetriesExhausted(error);
         }
         attempt++;
         await Future<void>.delayed(retryDelay * attempt);

@@ -1,4 +1,5 @@
 import * as jose from 'jsr:@panva/jose@6'
+import { withFunctionCors } from '../_shared/function_cors.ts'
 
 console.log('main function started')
 
@@ -281,7 +282,7 @@ async function isValidHybridJWT(jwt: string): Promise<AuthFailure | null> {
   }
 }
 
-Deno.serve(async (req: Request) => {
+async function route(req: Request): Promise<Response> {
   if (req.method !== 'OPTIONS' && VERIFY_JWT) {
     try {
       const token = getAuthToken(req)
@@ -393,4 +394,6 @@ Deno.serve(async (req: Request) => {
   }
 
   return await callWorker(req)
-})
+}
+
+Deno.serve(async (req: Request) => withFunctionCors(req, await route(req)))

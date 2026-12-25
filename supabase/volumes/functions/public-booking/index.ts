@@ -22,7 +22,11 @@
 // `action` (top level, optional) selects the operation: absent or `book`
 // creates a hold, `waitlist_join` joins the booking waitlist through
 // `rpc/public_join_waitlist_verified` (again service-role only) with the same
-// captcha rule. Anything else is `InvalidDataError`.
+// captcha rule. `captcha_status` answers `{"captcha_configured": <bool>}`, so
+// the settings page does not require a captcha this server cannot verify; it
+// never returns the key and calls nothing. Anything else is
+// `InvalidDataError`, which is also what an older version answers to
+// `captcha_status`.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -52,9 +56,11 @@ type Booking = {
   captcha_token?: unknown
 }
 
-type Action = 'book' | 'waitlist_join'
+type BookingAction = 'book' | 'waitlist_join'
 
-const ACTIONS: readonly Action[] = ['book', 'waitlist_join']
+type Action = BookingAction | 'captcha_status'
+
+const ACTIONS: readonly Action[] = ['book', 'waitlist_join', 'captcha_status']
 
 type Verdict = 'ok' | 'expired' | 'failed' | 'unavailable'
 
@@ -72,8 +78,12 @@ function clientIp(req: Request): string {
 
 // Tokens are single use and live five minutes; Cloudflare answers
 // `timeout-or-duplicate` for both, which the page treats as "solve it again".
-async function verify(token: string, ip: string): Promise<Verdict> {
-  const form = new URLSearchParams({ secret: SECRET, response: token })
+async function verify(
+  secret: string,
+  token: string,
+  ip: string,
+): Promise<Verdict> {
+  const form = new URLSearchParams({ secret, response: token })
   if (ip) form.set('remoteip', ip)
   try {
     const response = await fetch(VERIFY_URL, {
@@ -99,7 +109,7 @@ async function verify(token: string, ip: string): Promise<Verdict> {
 
 // Each action names the RPC and the parameters it takes; nothing else about
 // the request changes.
-function call(action: Action, booking: Booking) {
+function call(action: BookingAction, booking: Booking) {
   const common = {
     p_lot_id: booking.lot_id,
     p_plate: booking.plate,
@@ -163,7 +173,7 @@ function refusal(status: number, body: unknown) {
   return { message: 'BookingUnavailableError', status: status >= 500 ? 503 : 400 }
 }
 
-Deno.serve(async (req) => {
+export async function handle(req: Request, secret = SECRET): Promise<Response> {
   const started = Date.now()
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
@@ -176,8 +186,10 @@ Deno.serve(async (req) => {
       ms: Date.now() - started,
       lot,
       action,
-      captcha: SECRET !== '',
-      outcome: status === 200 ? 'booked' : body.message,
+      captcha: secret !== '',
+      outcome: status === 200
+        ? (action === 'captcha_status' ? 'status' : 'booked')
+        : body.message,
     }))
     return json(body, status)
   }
@@ -194,18 +206,21 @@ Deno.serve(async (req) => {
     return done({ message: 'InvalidDataError' }, 400)
   }
   action = requested as Action
+  if (action === 'captcha_status') {
+    return done({ captcha_configured: secret !== '' })
+  }
   const target = call(action, booking)
 
   let rpc = target.anonymous
   let key = ANON_KEY
-  if (SECRET) {
+  if (secret) {
     const token = typeof booking.captcha_token === 'string'
       ? booking.captcha_token.trim()
       : ''
     if (!token || token.length > MAX_TOKEN_LENGTH) {
       return done({ message: 'CaptchaRequiredError' }, 400)
     }
-    const verdict = await verify(token, clientIp(req))
+    const verdict = await verify(secret, token, clientIp(req))
     if (verdict === 'expired') return done({ message: 'CaptchaExpiredError' }, 400)
     if (verdict === 'failed') return done({ message: 'CaptchaFailedError' }, 403)
     if (verdict === 'unavailable') {
@@ -221,4 +236,8 @@ Deno.serve(async (req) => {
     return done({ message }, status)
   }
   return done(result.body as Record<string, unknown>)
-})
+}
+
+if (import.meta.main) {
+  Deno.serve((req) => handle(req))
+}

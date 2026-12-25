@@ -31,6 +31,7 @@ class _FakeRemote implements CategoryRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     if (error != null) {
       throw error!;
@@ -47,7 +48,7 @@ class _FakeRemote implements CategoryRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
     sentBaseVersion = baseVersion;
     deletedId = id;
   }
@@ -61,9 +62,11 @@ class _FakeRemote implements CategoryRemoteDataSource {
 
 class _FakeLocal implements CategoryLocalDataSource {
   final List<Category> upserted = [];
+  final List<int> removed = [];
 
   @override
-  Future<void> upsert(Category category) async => upserted.add(category);
+  Future<void> upsert(Category category, {int? lotId}) async =>
+      upserted.add(category);
 
   @override
   Future<void> cacheAll(List<Category> categories) async {}
@@ -72,7 +75,7 @@ class _FakeLocal implements CategoryLocalDataSource {
   Future<List<Category>> readAll() async => const [];
 
   @override
-  Future<void> remove(int id) async {}
+  Future<void> remove(int id, {int? lotId}) async => removed.add(id);
 }
 
 PendingMutation _mutation(
@@ -135,22 +138,26 @@ void main() {
   test('Success: adopting the server row refreshes the cache', () async {
     final local = _FakeLocal();
 
-    await CategoryMutationReplayer(
-      _FakeRemote(),
-      local,
-    ).adoptServer({'id': 7, 'name': 'moto', 'capacity': 3, 'version': 9});
+    await CategoryMutationReplayer(_FakeRemote(), local).adoptServer(
+      _mutation(MutationOperation.update, null),
+      {'id': 7, 'name': 'moto', 'capacity': 3, 'version': 9},
+    );
 
     expect(local.upserted.single.id, 7);
     expect(local.upserted.single.name, 'moto');
     expect(local.upserted.single.version, 9);
   });
 
-  test('Security: adopting a missing server row is a no-op', () async {
+  test('Success: adopting a deletion removes the cached row', () async {
     final local = _FakeLocal();
 
-    await CategoryMutationReplayer(_FakeRemote(), local).adoptServer(null);
+    await CategoryMutationReplayer(
+      _FakeRemote(),
+      local,
+    ).adoptServer(_mutation(MutationOperation.update, null), null);
 
     expect(local.upserted, isEmpty);
+    expect(local.removed, [2]);
   });
 
   test('Failure: remote failures propagate', () async {

@@ -1,7 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../error/failure.dart';
+import '../l10n/failure_messages.dart';
 import '../l10n/l10n.dart';
 import '../sync/pending_mutation.dart';
 import '../theme/tokens.dart';
@@ -102,10 +105,7 @@ class _SyncDetailsSheetState extends State<_SyncDetailsSheet> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
           children: [
-            DialogHeader(
-              icon: Icons.sync,
-              title: context.l10n.syncSheetTitle,
-            ),
+            DialogHeader(icon: Icons.sync, title: context.l10n.syncSheetTitle),
             const SizedBox(height: Space.md),
             if (status.pendingCount > 0)
               Align(
@@ -195,12 +195,18 @@ class _DeadLetterTile extends StatelessWidget {
         MutationEntity.checkIn => l10n.entityCheckIn,
         MutationEntity.checkOut => l10n.entityCheckOut,
         MutationEntity.settings => l10n.entitySettings,
+        MutationEntity.fiscalRequest => l10n.entityFiscalRequest,
       };
 
-  static String _reason(AppLocalizations l10n, String? error) =>
-      error == PendingMutation.legacyOwnerUnknown
-      ? l10n.syncLegacyOwnerUnknown
-      : error ?? l10n.syncUnknownError;
+  static String _reason(AppLocalizations l10n, PendingMutation mutation) =>
+      switch (mutation.lastError) {
+        null => l10n.syncUnknownError,
+        PendingMutation.legacyOwnerUnknown => l10n.syncLegacyOwnerUnknown,
+        PendingMutation.deleteUnconfirmed => l10n.syncDeleteUnconfirmed,
+        // The entry names its lot, so it is the user who lost it.
+        'LotRequiredError' when mutation.lot != null => l10n.syncLotUnavailable,
+        final error => l10n.failure(ValidationFailure(error, error)),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +219,7 @@ class _DeadLetterTile extends StatelessWidget {
         color: Theme.of(context).colorScheme.error,
       ),
       title: Text('${_label(context.l10n, mutation.entityType)}$id'),
-      subtitle: Text(_reason(context.l10n, mutation.lastError)),
+      subtitle: Text(_reason(context.l10n, mutation)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../fare/fare_adjustment.dart';
@@ -12,18 +13,47 @@ import '../utils/formatters.dart';
 
 export '../receipt/receipt_data.dart';
 
+/// A receipt that can change while it is on screen. [notice] is for the person
+/// in front of it: it is not part of [data], so it never reaches a printer.
+class LiveReceipt {
+  const LiveReceipt({
+    required this.changes,
+    required this.data,
+    required this.notice,
+  });
+
+  final Listenable changes;
+  final ReceiptData Function() data;
+  final Widget? Function() notice;
+}
+
 /// Shows [data] as a polished receipt dialog (the "generar recibo" target).
 /// [onPrint], when provided, adds an "Imprimir" action (e.g. the print sheet).
+/// [live], when provided, replaces [data] on every change.
 Future<void> showReceipt(
   BuildContext context,
   ReceiptData data, {
   Future<void> Function()? onPrint,
+  LiveReceipt? live,
 }) {
   return showDialog<void>(
     context: context,
-    builder: (dialogContext) => _ReceiptDialog(data: data, onPrint: onPrint),
+    // A stray tap must not close a notice the operator has to act on.
+    barrierDismissible: live?.notice() == null,
+    builder: (_) => _follow(
+      live,
+      () => _ReceiptDialog(
+        data: live?.data() ?? data,
+        notice: live?.notice(),
+        onPrint: onPrint,
+      ),
+    ),
   );
 }
+
+Widget _follow(LiveReceipt? live, Widget Function() build) => live == null
+    ? build()
+    : ListenableBuilder(listenable: live.changes, builder: (_, _) => build());
 
 /// Shows a compact, formatted summary with a "Generar recibo" action that
 /// opens the full receipt via [showReceipt].
@@ -33,15 +63,20 @@ Future<void> showReceiptSummary(
   Future<void> Function()? onPrint,
   String? nextActionLabel,
   VoidCallback? onNextAction,
+  LiveReceipt? live,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => ReceiptSummaryDialog(
-      data: data,
-      onPrint: onPrint,
-      nextActionLabel: nextActionLabel,
-      onNextAction: onNextAction,
+    builder: (_) => _follow(
+      live,
+      () => ReceiptSummaryDialog(
+        data: live?.data() ?? data,
+        onPrint: onPrint,
+        nextActionLabel: nextActionLabel,
+        onNextAction: onNextAction,
+        live: live,
+      ),
     ),
   );
 }
@@ -55,6 +90,7 @@ class ReceiptSummaryDialog extends StatelessWidget {
     this.onPrint,
     this.nextActionLabel,
     this.onNextAction,
+    this.live,
   });
 
   final ReceiptData data;
@@ -64,6 +100,9 @@ class ReceiptSummaryDialog extends StatelessWidget {
   /// summary first, then runs [onNextAction].
   final String? nextActionLabel;
   final VoidCallback? onNextAction;
+
+  /// Shows its notice here and follows the full receipt opened from here.
+  final LiveReceipt? live;
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +248,10 @@ class ReceiptSummaryDialog extends StatelessWidget {
                   value: '',
                 ),
               if (data.pendingSync)
-                _PendingNotice(message: l10n.receiptQueued, status: status)
+                _PendingNotice(
+                  message: _queuedMessage(l10n, data),
+                  status: status,
+                )
               else if (data.isCheckOut && data.amountCharged != null)
                 _AmountBlock(
                   amount: data.amountCharged!,
@@ -263,6 +305,10 @@ class ReceiptSummaryDialog extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (live?.notice() case final notice?) ...[
+                const SizedBox(height: Space.md),
+                notice,
+              ],
               const SizedBox(height: Space.lg),
               Wrap(
                 alignment: WrapAlignment.end,
@@ -320,7 +366,7 @@ class ReceiptSummaryDialog extends StatelessWidget {
 
   void _openReceipt(BuildContext context) {
     Navigator.of(context).pop();
-    unawaited(showReceipt(context, data, onPrint: onPrint));
+    unawaited(showReceipt(context, data, onPrint: onPrint, live: live));
   }
 }
 
@@ -331,9 +377,10 @@ void _closeThenPrint(BuildContext context, Future<void> Function() onPrint) {
 }
 
 class _ReceiptDialog extends StatelessWidget {
-  const _ReceiptDialog({required this.data, this.onPrint});
+  const _ReceiptDialog({required this.data, this.notice, this.onPrint});
 
   final ReceiptData data;
+  final Widget? notice;
   final Future<void> Function()? onPrint;
 
   @override
@@ -361,6 +408,10 @@ class _ReceiptDialog extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (notice case final notice?) ...[
+                    notice,
+                    const SizedBox(height: Space.lg),
+                  ],
                   ReceiptCard(data: data),
                   const SizedBox(height: Space.lg),
                   if (onPrint != null) ...[
@@ -446,7 +497,9 @@ class ReceiptCard extends StatelessWidget {
                 : '${data.pricingDelta > 0 ? '+' : '-'}'
                       '${Formatters.money(data.pricingDelta.abs())}',
           ),
-        if (data.isCheckOut && !data.pendingSync && data.grossAmount != null) ...[
+        if (data.isCheckOut &&
+            !data.pendingSync &&
+            data.grossAmount != null) ...[
           ReceiptRow(
             label: l10n.fareGross,
             value: Formatters.money(data.grossAmount!),
@@ -454,8 +507,8 @@ class ReceiptCard extends StatelessWidget {
           for (final line in data.adjustments)
             ReceiptRow(
               label: line.type == FareAdjustmentType.reward
-                          ? l10n.loyaltyRewardLine
-                          : l10n.fareAdjustmentMerchant(line.label),
+                  ? l10n.loyaltyRewardLine
+                  : l10n.fareAdjustmentMerchant(line.label),
               value: '-${Formatters.money(line.amount)}',
             ),
         ],
@@ -470,7 +523,7 @@ class ReceiptCard extends StatelessWidget {
             value: '',
           ),
         if (data.pendingSync)
-          _PendingNotice(message: l10n.receiptQueued, status: status)
+          _PendingNotice(message: _queuedMessage(l10n, data), status: status)
         else if (data.isCheckOut && data.amountCharged != null)
           _AmountBlock(amount: data.amountCharged!, label: l10n.receiptAmount),
         if (data.isCheckOut && !data.pendingSync && data.discountAmount > 0)
@@ -784,6 +837,9 @@ class _AmountBlock extends StatelessWidget {
     );
   }
 }
+
+String _queuedMessage(AppLocalizations l10n, ReceiptData data) =>
+    data.isCheckOut ? l10n.receiptQueued : l10n.checkInQueued(data.plate);
 
 class _PendingNotice extends StatelessWidget {
   const _PendingNotice({required this.message, required this.status});

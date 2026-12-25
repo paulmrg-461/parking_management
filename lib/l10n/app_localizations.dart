@@ -761,6 +761,18 @@ abstract class AppLocalizations {
   /// **'Sin fotos.'**
   String get evidenceNoPhotos;
 
+  /// No description provided for @publicEvidenceEntry.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos de entrada'**
+  String get publicEvidenceEntry;
+
+  /// No description provided for @publicEvidenceExit.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos de salida'**
+  String get publicEvidenceExit;
+
   /// No description provided for @evidencePhotos.
   ///
   /// In es, this message translates to:
@@ -875,6 +887,18 @@ abstract class AppLocalizations {
   /// **'Ya existe un vehículo con esa placa'**
   String get errorDuplicatePlate;
 
+  /// No description provided for @errorVehicleNotInLot.
+  ///
+  /// In es, this message translates to:
+  /// **'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.'**
+  String get errorVehicleNotInLot;
+
+  /// No description provided for @errorVehicleDelete.
+  ///
+  /// In es, this message translates to:
+  /// **'Los vehículos se comparten entre parqueaderos y conservan su historial, por eso no se eliminan. Descarta este cambio.'**
+  String get errorVehicleDelete;
+
   /// No description provided for @errorDuplicateCategory.
   ///
   /// In es, this message translates to:
@@ -892,6 +916,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago'**
   String get errorLostTicketPassMethod;
+
+  /// No description provided for @errorInvalidEntryTime.
+  ///
+  /// In es, this message translates to:
+  /// **'La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo'**
+  String get errorInvalidEntryTime;
 
   /// No description provided for @errorStaleExitTime.
   ///
@@ -971,11 +1001,23 @@ abstract class AppLocalizations {
   /// **'Solo un administrador puede hacer esto'**
   String get errorAdminRequired;
 
+  /// No description provided for @errorPlatformAdminRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo un administrador de la plataforma puede hacer esto'**
+  String get errorPlatformAdminRequired;
+
   /// No description provided for @errorIdempotency.
   ///
   /// In es, this message translates to:
   /// **'Esta operación ya se había enviado'**
   String get errorIdempotency;
+
+  /// No description provided for @errorIdempotencyReused.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo'**
+  String get errorIdempotencyReused;
 
   /// No description provided for @errorEmptyPlate.
   ///
@@ -2050,6 +2092,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.'**
   String get syncLegacyOwnerUnknown;
+
+  /// No description provided for @syncDeleteUnconfirmed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se encontró el registro en el parqueadero actual. Si lo eliminaste en otro parqueadero, cámbiate a ese y reintenta. Si ya no existe, descarta este cambio.'**
+  String get syncDeleteUnconfirmed;
+
+  /// No description provided for @syncLotUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya no tienes acceso al parqueadero donde se hizo este cambio. Pide acceso y reintenta, o descártalo.'**
+  String get syncLotUnavailable;
 
   /// No description provided for @syncDiscard.
   ///
@@ -5363,6 +5417,12 @@ abstract class AppLocalizations {
   /// **'Descuento'**
   String get discountAmount;
 
+  /// No description provided for @discountAboveDue.
+  ///
+  /// In es, this message translates to:
+  /// **'El descuento supera lo que falta cobrar en caja ({amount})'**
+  String discountAboveDue(String amount);
+
   /// No description provided for @discountReason.
   ///
   /// In es, this message translates to:
@@ -5716,24 +5776,6 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Agregar vehículo'**
   String get vehicleAddTooltip;
-
-  /// No description provided for @vehicleDeleteTooltip.
-  ///
-  /// In es, this message translates to:
-  /// **'Eliminar vehículo {plate}'**
-  String vehicleDeleteTooltip(String plate);
-
-  /// No description provided for @vehicleDeleteTitle.
-  ///
-  /// In es, this message translates to:
-  /// **'¿Eliminar vehículo?'**
-  String get vehicleDeleteTitle;
-
-  /// No description provided for @vehicleDeleteBody.
-  ///
-  /// In es, this message translates to:
-  /// **'Se eliminará el vehículo {plate}. Esta acción no se puede deshacer.'**
-  String vehicleDeleteBody(String plate);
 
   /// No description provided for @tariffsTitle.
   ///
@@ -9941,6 +9983,156 @@ abstract class AppLocalizations {
   /// **'Revisa los datos del cliente'**
   String get fiscalInvalidCustomer;
 
+  /// No description provided for @fiscalNotIssuedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. La factura electrónica no se emitió.'**
+  String get fiscalNotIssuedTitle;
+
+  /// No description provided for @fiscalUnconfirmedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.'**
+  String get fiscalUnconfirmedTitle;
+
+  /// No description provided for @fiscalQueuedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado en este dispositivo. La factura electrónica no se emitió.'**
+  String get fiscalQueuedTitle;
+
+  /// No description provided for @fiscalCustomerIgnoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El cobro está guardado. El documento {number} salió sin los datos del cliente.'**
+  String fiscalCustomerIgnoredTitle(String number);
+
+  /// No description provided for @fiscalRetryAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar factura'**
+  String get fiscalRetryAction;
+
+  /// No description provided for @fiscalRetrying.
+  ///
+  /// In es, this message translates to:
+  /// **'Enviando de nuevo la factura electrónica…'**
+  String get fiscalRetrying;
+
+  /// No description provided for @fiscalRetrySafe.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes reintentar aquí con los mismos datos: no se crean dos documentos.'**
+  String get fiscalRetrySafe;
+
+  /// No description provided for @fiscalLaterSession.
+  ///
+  /// In es, this message translates to:
+  /// **'También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalLaterSession;
+
+  /// No description provided for @fiscalLaterQueued.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalLaterQueued;
+
+  /// No description provided for @fiscalLaterPass.
+  ///
+  /// In es, this message translates to:
+  /// **'También puedes emitirla después en Mensualidades, en «Pagos sin factura».'**
+  String get fiscalLaterPass;
+
+  /// No description provided for @fiscalServerPos.
+  ///
+  /// In es, this message translates to:
+  /// **'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento, para facturar con los datos del cliente hace falta una nota crédito.'**
+  String get fiscalServerPos;
+
+  /// No description provided for @fiscalServerPosOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.'**
+  String get fiscalServerPosOnly;
+
+  /// No description provided for @fiscalIgnoredSession.
+  ///
+  /// In es, this message translates to:
+  /// **'Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».'**
+  String get fiscalIgnoredSession;
+
+  /// No description provided for @fiscalIgnoredPass.
+  ///
+  /// In es, this message translates to:
+  /// **'Este pago ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, emite la factura en Mensualidades, en «Pagos sin factura».'**
+  String get fiscalIgnoredPass;
+
+  /// No description provided for @fiscalCustomerData.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos del cliente: {data}'**
+  String fiscalCustomerData(String data);
+
+  /// No description provided for @fiscalServerPosUnlessSent.
+  ///
+  /// In es, this message translates to:
+  /// **'Si la conexión no vuelve en unos 10 minutos, el sistema puede generar antes un documento POS sin estos datos. Un administrador recibirá un aviso.'**
+  String get fiscalServerPosUnlessSent;
+
+  /// No description provided for @fiscalKeptServer.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente quedaron guardados. El sistema intentará emitir la factura con ellos durante 30 días y avisará a un administrador si falla.'**
+  String get fiscalKeptServer;
+
+  /// No description provided for @fiscalKeptDevice.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente quedaron guardados en este dispositivo. Se enviarán con tu usuario cuando haya conexión y el sistema emitirá la factura con ellos.'**
+  String get fiscalKeptDevice;
+
+  /// No description provided for @fiscalNoticeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Factura electrónica'**
+  String get fiscalNoticeTitle;
+
+  /// No description provided for @fiscalUninvoicedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Pagos sin factura'**
+  String get fiscalUninvoicedTitle;
+
+  /// No description provided for @fiscalUninvoicedPaid.
+  ///
+  /// In es, this message translates to:
+  /// **'Pagado el {date}'**
+  String fiscalUninvoicedPaid(String date);
+
+  /// No description provided for @fiscalUninvoicedRequested.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos del cliente guardados'**
+  String get fiscalUninvoicedRequested;
+
+  /// No description provided for @fiscalConfigUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'La facturación no está disponible. Revisa la conexión e inténtalo de nuevo.'**
+  String get fiscalConfigUnavailable;
+
+  /// No description provided for @entityFiscalRequest.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos para factura'**
+  String get entityFiscalRequest;
+
+  /// No description provided for @fiscalPassNoticeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Factura de la mensualidad'**
+  String get fiscalPassNoticeTitle;
+
   /// No description provided for @receiptFiscalPending.
   ///
   /// In es, this message translates to:
@@ -10162,6 +10354,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Consultando tus reportes…'**
   String get assistantThinking;
+
+  /// No description provided for @assistantStop.
+  ///
+  /// In es, this message translates to:
+  /// **'Detener respuesta'**
+  String get assistantStop;
+
+  /// No description provided for @assistantStopped.
+  ///
+  /// In es, this message translates to:
+  /// **'Detuviste esta respuesta.'**
+  String get assistantStopped;
 
   /// No description provided for @assistantToolRunning.
   ///
@@ -11206,6 +11410,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Barrera abierta'**
   String get barrierOpened;
+
+  /// No description provided for @barrierAlreadyOpened.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta apertura ya se hizo a las {time}. Para abrir de nuevo, pulsa otra vez Abrir barrera.'**
+  String barrierAlreadyOpened(String time);
 
   /// No description provided for @barrierOpenFailed.
   ///
@@ -12256,6 +12466,102 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Zona horaria no válida.'**
   String get errorInvalidTimezone;
+
+  /// No description provided for @settingsBookingProtection.
+  ///
+  /// In es, this message translates to:
+  /// **'Protección de reservas web'**
+  String get settingsBookingProtection;
+
+  /// No description provided for @settingsBookingCaptcha.
+  ///
+  /// In es, this message translates to:
+  /// **'Exigir captcha al reservar'**
+  String get settingsBookingCaptcha;
+
+  /// No description provided for @settingsBookingCaptchaHint.
+  ///
+  /// In es, this message translates to:
+  /// **'El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.'**
+  String get settingsBookingCaptchaHint;
+
+  /// No description provided for @settingsBookingCaptchaMissingKey.
+  ///
+  /// In es, this message translates to:
+  /// **'No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.'**
+  String get settingsBookingCaptchaMissingKey;
+
+  /// No description provided for @settingsBookingCaptchaBlocked.
+  ///
+  /// In es, this message translates to:
+  /// **'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.'**
+  String get settingsBookingCaptchaBlocked;
+
+  /// No description provided for @settingsBookingSecretMissing.
+  ///
+  /// In es, this message translates to:
+  /// **'No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.'**
+  String get settingsBookingSecretMissing;
+
+  /// No description provided for @settingsBookingSecretBlocked.
+  ///
+  /// In es, this message translates to:
+  /// **'El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.'**
+  String get settingsBookingSecretBlocked;
+
+  /// No description provided for @settingsBookingLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Reservas web por hora'**
+  String get settingsBookingLimit;
+
+  /// No description provided for @settingsBookingLimitHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).'**
+  String get settingsBookingLimitHint;
+
+  /// No description provided for @settingsBookingLimitInvalid.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe un número entre 1 y 1000'**
+  String get settingsBookingLimitInvalid;
+
+  /// No description provided for @settingsBookingSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar protección'**
+  String get settingsBookingSave;
+
+  /// No description provided for @settingsBookingSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Protección de reservas guardada'**
+  String get settingsBookingSaved;
+
+  /// No description provided for @settingsBookingEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta sede todavía no tiene ajustes de reservas web.'**
+  String get settingsBookingEmpty;
+
+  /// No description provided for @settingsBookingConfirmTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Activar el captcha?'**
+  String get settingsBookingConfirmTitle;
+
+  /// No description provided for @settingsBookingConfirmBody.
+  ///
+  /// In es, this message translates to:
+  /// **'La app no puede comprobar si el servidor tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY). Si falta o es incorrecta, se bloquearán todas las reservas en línea de esta sede. Haz una reserva de prueba después de activarlo; puedes desactivarlo aquí en cualquier momento.'**
+  String get settingsBookingConfirmBody;
+
+  /// No description provided for @settingsBookingConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Activar captcha'**
+  String get settingsBookingConfirm;
 }
 
 class _AppLocalizationsDelegate

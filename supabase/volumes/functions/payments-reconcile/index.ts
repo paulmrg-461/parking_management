@@ -1,9 +1,10 @@
 // Reconciliation job: a lost webhook must not leave a paid customer unpaid.
 // Service-role only (the job posts with the service key); it asks the gateway
-// for every pending intent older than 10 minutes and feeds the answer through
+// for every unpaid intent of the last 24 hours that is older than 10 minutes
+// (pending, expired, declined or error) and feeds the answer through
 // the same `apply_payment_event`, so the idempotency lives in one place.
 
-import type { PaymentGateway } from '../_shared/payment_gateway.ts'
+import type { GatewayEvent, PaymentGateway } from '../_shared/payment_gateway.ts'
 import {
   errorName,
   json,
@@ -30,6 +31,27 @@ function defaultDeps(): ReconcileDeps {
 }
 
 type PendingIntent = { id: number; reference: string; gateway: string; amount: number }
+
+// The customer can retry a failed payment with the same reference, so several
+// attempts come back. The approved one decides; a failed one says nothing while
+// another attempt is approved or still running.
+export function decisiveEvents(
+  events: GatewayEvent[],
+  reference: string,
+): GatewayEvent[] {
+  const own = events.filter((event) => event.reference === reference)
+  const isOpen = own.some((event) =>
+    event.status === 'APPROVED' || event.status === 'PENDING'
+  )
+  return own
+    .filter((event) =>
+      event.status !== 'PENDING' &&
+      !(isOpen && (event.status === 'DECLINED' || event.status === 'ERROR'))
+    )
+    .sort((a, b) =>
+      Number(b.status === 'APPROVED') - Number(a.status === 'APPROVED')
+    )
+}
 
 export async function handle(
   req: Request,
@@ -65,15 +87,16 @@ export async function handle(
 
   const intents = Array.isArray(listed.body) ? listed.body as PendingIntent[] : []
   let applied = 0
+  let failed = 0
   for (const intent of intents) {
-    let events = []
+    let events: GatewayEvent[] = []
     try {
       events = await deps.gateway.findByReference(intent.reference)
     } catch (_) {
+      failed += 1
       continue
     }
-    for (const event of events) {
-      if (event.status === 'PENDING') continue
+    for (const event of decisiveEvents(events, intent.reference)) {
       const result = await deps.rpc('apply_payment_event', {
         p_gateway: deps.gateway.name,
         p_event: {
@@ -94,7 +117,7 @@ export async function handle(
     }
   }
 
-  return done({ configured: true, checked: intents.length, applied })
+  return done({ configured: true, checked: intents.length, applied, failed })
 }
 
 if (import.meta.main) Deno.serve((req) => handle(req))

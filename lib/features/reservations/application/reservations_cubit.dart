@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../../categories/domain/entities/category.dart';
 import '../../categories/domain/repositories/category_repository.dart';
@@ -65,14 +66,19 @@ final class ReservationsFailure extends ReservationsState {
   List<Object?> get props => [message];
 }
 
-class ReservationsCubit extends ResilientCubit<ReservationsState> {
+class ReservationsCubit extends ResilientCubit<ReservationsState>
+    with SingleFlight<ReservationsState> {
   ReservationsCubit(this._repository, this._categories)
     : super(const ReservationsInitial());
 
   final ReservationRepository _repository;
   final CategoryRepository _categories;
 
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
+
   Future<void> load() async {
+    final token = ++_listToken;
     if (state is! ReservationsLoaded) {
       emit(const ReservationsLoading());
     }
@@ -81,6 +87,9 @@ class ReservationsCubit extends ResilientCubit<ReservationsState> {
         _repository.listActive(),
         _categories.list(),
       ]);
+      if (token != _listToken) {
+        return;
+      }
       emit(
         ReservationsLoaded(
           results[0] as List<Reservation>,
@@ -88,7 +97,9 @@ class ReservationsCubit extends ResilientCubit<ReservationsState> {
         ),
       );
     } on Failure catch (failure) {
-      emit(ReservationsFailure(failure.message));
+      if (token == _listToken) {
+        emit(ReservationsFailure(failure.message));
+      }
     }
   }
 
@@ -107,41 +118,59 @@ class ReservationsCubit extends ResilientCubit<ReservationsState> {
     ReservationsAction.created,
   );
 
-  Future<void> cancel(int id) =>
-      _submit(() => _repository.cancel(id), ReservationsAction.cancelled);
+  Future<void> cancel(int id) => _submit(
+    () => _repository.cancel(id),
+    ReservationsAction.cancelled,
+    apply: (loaded) => loaded.copyWith(
+      reservations: [
+        for (final reservation in loaded.reservations)
+          if (reservation.id != id) reservation,
+      ],
+    ),
+  );
 
-  /// Reports success as soon as the mutation is committed; the list refresh
-  /// is separate so its failure keeps the previous list instead of turning
-  /// a saved change into an error.
+  /// Reports success as soon as the mutation is committed ([apply] reflects
+  /// it on the list); the list refresh is separate so its failure keeps the
+  /// previous list instead of turning a saved change into an error.
   Future<void> _submit(
     Future<Object?> Function() perform,
-    ReservationsAction action,
-  ) async {
+    ReservationsAction action, {
+    ReservationsLoaded Function(ReservationsLoaded loaded)? apply,
+  }) async {
     final current = state;
     if (current is! ReservationsLoaded) {
       return;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    try {
-      await perform();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-      return;
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        await perform();
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+      final latest = latestOr(current);
+      emit(
+        (apply?.call(latest) ?? latest).copyWith(
+          submission: const SubmissionSucceeded<Object?>(null),
+          lastAction: action,
+        ),
+      );
+      return true;
+    });
+    if (committed ?? false) {
+      await _refresh();
     }
-    emit(
-      current.copyWith(
-        submission: const SubmissionSucceeded<Object?>(null),
-        lastAction: action,
-      ),
-    );
-    await _refresh();
   }
 
   Future<void> _refresh() async {
+    final token = ++_listToken;
     try {
       final reservations = await _repository.listActive();
       final latest = state;
-      if (latest is ReservationsLoaded) {
+      if (token == _listToken && latest is ReservationsLoaded) {
         emit(latest.copyWith(reservations: reservations));
       }
     } on Failure {

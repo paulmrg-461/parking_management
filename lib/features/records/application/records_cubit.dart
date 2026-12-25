@@ -19,6 +19,7 @@ class RecordsState extends Equatable {
     this.to,
     this.loadingMore = false,
     this.failure,
+    this.actionFailure,
   });
 
   final RecordsStatus status;
@@ -30,10 +31,16 @@ class RecordsState extends Equatable {
   final DateTime? from;
   final DateTime? to;
   final bool loadingMore;
+
+  /// Why the list itself could not be loaded ([RecordsStatus.failure]).
   final Failure? failure;
+
+  /// Why the last page or export failed; the list on screen stays.
+  final Failure? actionFailure;
 
   bool get hasMore => records.length < total;
 
+  /// Both failures belong to one attempt: they are dropped unless given.
   RecordsState copyWith({
     RecordsStatus? status,
     List<SessionRecord>? records,
@@ -44,6 +51,7 @@ class RecordsState extends Equatable {
     bool clearRange = false,
     bool? loadingMore,
     Failure? failure,
+    Failure? actionFailure,
   }) => RecordsState(
     status: status ?? this.status,
     records: records ?? this.records,
@@ -52,7 +60,8 @@ class RecordsState extends Equatable {
     from: clearRange ? null : (from ?? this.from),
     to: clearRange ? null : (to ?? this.to),
     loadingMore: loadingMore ?? this.loadingMore,
-    failure: failure ?? this.failure,
+    failure: failure,
+    actionFailure: actionFailure,
   );
 
   @override
@@ -65,6 +74,7 @@ class RecordsState extends Equatable {
     to,
     loadingMore,
     failure,
+    actionFailure,
   ];
 }
 
@@ -86,7 +96,11 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
     final term = query ?? state.query;
     final token = ++_token;
     emit(
-      state.copyWith(status: RecordsStatus.loading, query: term, failure: null),
+      state.copyWith(
+        status: RecordsStatus.loading,
+        query: term,
+        loadingMore: false,
+      ),
     );
     try {
       final page = await _repository.list(
@@ -124,9 +138,9 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
   /// `null` clears the range; otherwise both ends are inclusive.
   Future<void> setRange(DateTime? from, DateTime? to) async {
     if (from == null || to == null) {
-      emit(state.copyWith(clearRange: true, failure: null));
+      emit(state.copyWith(status: RecordsStatus.loading, clearRange: true));
     } else {
-      emit(state.copyWith(from: from, to: to, failure: null));
+      emit(state.copyWith(status: RecordsStatus.loading, from: from, to: to));
     }
     await load();
   }
@@ -134,13 +148,15 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
   /// Every row matching the current filter (for CSV/PDF), paging server-side.
   Future<List<SessionRecord>?> exportAll({int max = 2000}) async {
     final rows = <SessionRecord>[];
+    // The filter may change on screen while the export is still paging.
+    final filter = state;
     var offset = 0;
     try {
       while (rows.length < max) {
         final page = await _repository.list(
-          plate: state.query,
-          from: state.from,
-          to: state.to,
+          plate: filter.query,
+          from: filter.from,
+          to: filter.to,
           offset: offset,
           limit: 200,
         );
@@ -152,9 +168,7 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
       }
       return rows;
     } on Failure catch (failure) {
-      if (!isClosed) {
-        emit(state.copyWith(failure: failure));
-      }
+      _reportActionFailure(failure, loadingMore: state.loadingMore);
       return null;
     }
   }
@@ -165,6 +179,7 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
         !state.hasMore) {
       return;
     }
+    final token = _token;
     emit(state.copyWith(loadingMore: true));
     try {
       final page = await _repository.list(
@@ -174,7 +189,7 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
         offset: state.records.length,
         limit: pageSize,
       );
-      if (isClosed) {
+      if (isClosed || token != _token) {
         return;
       }
       emit(
@@ -185,10 +200,21 @@ class RecordsCubit extends ResilientCubit<RecordsState> {
         ),
       );
     } on Failure catch (failure) {
-      if (!isClosed) {
-        emit(state.copyWith(loadingMore: false, failure: failure));
+      if (!isClosed && token == _token) {
+        _reportActionFailure(failure, loadingMore: false);
       }
     }
+  }
+
+  /// Drops the previous action failure first, so an equal one is a change
+  /// again and gets announced.
+  void _reportActionFailure(Failure failure, {required bool loadingMore}) {
+    final cleared = state.copyWith(
+      loadingMore: loadingMore,
+      failure: state.failure,
+    );
+    emit(cleared);
+    emit(cleared.copyWith(failure: state.failure, actionFailure: failure));
   }
 
   @override

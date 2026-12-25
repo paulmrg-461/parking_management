@@ -74,11 +74,53 @@ it; `docker compose down -v` deletes it.
 | Auth | `DISABLE_SIGNUP`, `PASSWORD_MIN_LENGTH`, `RATE_LIMIT_HEADER` | PINs are 6 digits. |
 | Functions | `FUNCTIONS_VERIFY_JWT` | Keep the default; functions verify the caller themselves. |
 | Push | `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*` | Optional; in-app works without them. |
-| Staff CORS | `ALLOWED_ORIGINS` | Comma-separated origins allowed to call `admin-users` and `report-assistant`. Empty keeps `*` (logged once). |
+| Staff CORS | `ALLOWED_ORIGINS` | Comma-separated origins of the web app allowed to call `admin-users` and `report-assistant` from a browser. Empty keeps `*` (logged once). When set, list every address staff use: from any other one, user management and the assistant fail with a connection error. |
+| Checkout CORS | `PUBLIC_ALLOWED_ORIGINS`, `PAYMENT_REDIRECT_BASE_URL` | Comma-separated origins whose pages may start a payment (`payment-intent`, `pass-renewal-intent`). Empty = the origin of `PAYMENT_REDIRECT_BASE_URL`; when set it replaces that origin. See below. |
 | Storage | `GLOBAL_S3_BUCKET`, keys, `FILE_SIZE_LIMIT` | Local filesystem driver by default. |
 
 Flutter build-time configuration is **not** read from `.env`; pass
 `--dart-define=SUPABASE_URL` / `SUPABASE_ANON_KEY` (plus optional push keys).
+
+### Checkout origins
+
+The browser pages that start a payment are `/evidence` (`payment-intent`) and
+`/renew` (`pass-renewal-intent`), both in the Flutter web build. A page on any
+other origin gets no `Access-Control-Allow-Origin` and its POST is refused with
+403 `OriginNotAllowedError` before any RPC or gateway call. The browser hides
+that body, so the customer sees a connection error: look for the outcome in
+`docker compose logs functions`.
+
+- The value must match the address bar: scheme, host and port
+  (`https://parking.example.com` and `https://www.parking.example.com` differ).
+  Paths and trailing slashes are ignored.
+- `*` and other invalid entries are ignored and logged. If no valid origin is
+  left, every browser is refused.
+- Requests without an `Origin` header (native app, `curl`) keep working. CORS is
+  not authentication: the link token, the throttle and the Wompi signatures are
+  what protect these endpoints.
+- With both variables empty, payments are off: the functions always answer a 503
+  that any page can read.
+
+### CORS behind the gateway
+
+Envoy's virtual host echoes every origin and answers preflights itself, which
+would override `ALLOWED_ORIGINS` and `PUBLIC_ALLOWED_ORIGINS`. The
+`functions-v1-own-cors` route in `lds.template.yaml` turns that off for
+`payment-intent`, `pass-renewal-intent`, `admin-users` and `report-assistant`.
+
+- Keep the route when refreshing the template, and its list equal to
+  `functions/_shared/function_cors.ts` (a Deno test checks both).
+- `functions/main` adds the same headers when it answers for a function that did
+  not run or crashed (invalid JWT, boot error, timeout), so an expired session
+  still reads as a 401. Keep the `withFunctionCors` call when refreshing it.
+- Errors produced by Envoy itself (runtime down, unknown `sb_` key) carry no CORS
+  headers on these four routes: a browser shows them as a connection error.
+- A header added to every request of the web client must also be added to
+  `_shared/cors.ts`, or the preflight fails.
+- The unused `kong.yml` has no equivalent: its `cors` plugin would answer `*`.
+- After changing the template or these functions, run
+  `docker compose restart api-gw functions`. A changed variable needs
+  `docker compose up -d functions`.
 
 ## 5. Operations
 
@@ -186,3 +228,11 @@ Recommended crons:
    `supabase/tests/e2e.sh` (API-level: login → check-in → check-out → report →
    history) and then the Flutter e2e (`test/integration/supabase_flow_test.dart`,
    pure-Dart client) against the same server.
+
+## Second stack
+
+Compose container names use `${CONTAINER_PREFIX:-supabase}` and the gateway,
+Studio, Postgres and pooler host ports are overridable (`API_GW_HTTP_PORT`,
+`STUDIO_PORT`, `POSTGRES_PORT`, `POOLER_PROXY_PORT_TRANSACTION`). Set
+`CONTAINER_PREFIX=e2e COMPOSE_PROJECT_NAME=e2e` plus different ports to run an isolated e2e stack;
+the `realtime-dev.supabase-realtime` network alias stays stable for Envoy/Kong.

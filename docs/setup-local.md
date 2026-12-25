@@ -131,6 +131,26 @@ debugging port changes (rerun `adb connect` only to reinstall). Use
 tunnel, which lives and dies with the adb connection. Android release builds
 require HTTPS (see [`setup-cloud.md`](setup-cloud.md)).
 
+**Online payments in development.** `/evidence` and `/renew` may start a payment
+only from an allowed origin. With `tool/dev-up.sh` the web, the Chrome dev app
+and the gateway are three different origins:
+
+| Where the page is open | Origin | What to set in `.env` |
+|---|---|---|
+| Public web host | `http://<LAN IP>:8080` | `PAYMENT_REDIRECT_BASE_URL=http://<LAN IP>:8080` |
+| Chrome dev app | `http://localhost:<random port>` | A fixed port, plus the override below |
+
+```dotenv
+PUBLIC_ALLOWED_ORIGINS=http://<LAN IP>:8080,http://localhost:5173
+```
+
+`dev-up.sh` does not fix the Chrome port: start that app yourself with
+`flutter run -d chrome --web-port 5173` and the same dart-defines. Do not use the
+gateway address (`:8000`/`:8017`) in either variable, although `APP_URL` does:
+the gateway redirects to port 8080, so it is never the page's origin. Apply the
+change with `docker compose up -d functions`. With both variables empty, the
+pages only report that payments are not configured.
+
 Optional dart-defines: `APP_NAME`, `FCM_ENABLED` + `FIREBASE_*`,
 `FCM_VAPID_KEY`, `WEB_PUSH_VAPID_PUBLIC_KEY`.
 
@@ -172,6 +192,21 @@ flutter test test/integration
 
 Both create a unique `E2E…` plate per run; delete test rows from the database
 if you care about a clean local dataset.
+
+To run a second stack beside the development one (container names and host
+ports are parameterized):
+
+```bash
+STACK=e2e
+CONTAINER_PREFIX=$STACK COMPOSE_PROJECT_NAME=$STACK \
+  API_GW_HTTP_PORT=18000 \
+  POSTGRES_PORT=15432 \
+  POOLER_PROXY_PORT_TRANSACTION=16543 \
+  STUDIO_PORT=13000 \
+  SUPABASE_PUBLIC_URL=http://localhost:18000 \
+  docker compose up -d
+SUPABASE_URL=http://localhost:18000 sh supabase/tests/e2e.sh
+```
 
 ## 7. Day-to-day commands
 

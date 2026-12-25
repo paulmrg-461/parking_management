@@ -26,7 +26,6 @@ import {
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
-const ALLOWED_ORIGINS = Deno.env.get('ALLOWED_ORIGINS') ?? ''
 
 function json(
   body: unknown,
@@ -417,12 +416,10 @@ async function updateUser(payload: Record<string, unknown>, caller: Caller) {
   return await profile(authUserId)
 }
 
-Deno.serve(async (req) => {
+export async function handle(req: Request): Promise<Response> {
   const started = Date.now()
   let action = 'unknown'
-  const cors = staffCorsHeaders(req, ALLOWED_ORIGINS, {
-    allowHeaders: 'authorization, x-client-info, apikey, content-type',
-  })
+  const cors = staffCorsHeaders(req, Deno.env.get('ALLOWED_ORIGINS') ?? '')
   // One structured line per request: greppable in `docker compose logs
   // functions` and free of user data.
   const done = (body: unknown, status = 200) => {
@@ -469,4 +466,6 @@ Deno.serve(async (req) => {
       : 400
     return done({ message }, status)
   }
-})
+}
+
+if (import.meta.main) Deno.serve((req) => handle(req))

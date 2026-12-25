@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/action_result.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
-import '../../../core/sync/client_ref.dart';
+import '../../../core/sync/attempt_key.dart';
 import '../../customer_messages/domain/repositories/customer_message_repository.dart';
 import '../../invoicing/application/issue_fiscal_document.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
+import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
+import '../../invoicing/domain/entities/uninvoiced_payment.dart';
 import '../../invoicing/domain/repositories/invoicing_repository.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
 import '../../vehicles/domain/repositories/vehicle_repository.dart';
@@ -47,6 +52,7 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
     this.vehicles = const [],
     this.plates = const {},
     this.pendingPayments = const [],
+    this.uninvoiced = const [],
     this.tariffs = const [],
     this.offers = const {},
     this.submission = const SubmissionIdle(),
@@ -59,6 +65,9 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
   final Submission submission;
   final MonthlyPassAction? lastAction;
   final List<MonthlyPassPayment> pendingPayments;
+
+  /// Paid charges that can still be invoiced (online only).
+  final List<UninvoicedPassPayment> uninvoiced;
 
   /// Price catalog; the pass dialog prefills the monthly amount from here.
   final List<Tariff> tariffs;
@@ -94,17 +103,20 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
 
   /// Same search for a pending charge (it only carries the plate, so the
   /// owner data is resolved through the loaded vehicles).
-  bool matchesPayment(MonthlyPassPayment payment, String query) {
+  bool matchesPayment(MonthlyPassPayment payment, String query) =>
+      matchesPlate(payment.plate, query);
+
+  bool matchesPlate(String plate, String query) {
     String? name;
     String? phone;
     for (final vehicle in vehicles) {
-      if (vehicle.plate == payment.plate) {
+      if (vehicle.plate == plate) {
         name = vehicle.ownerName;
         phone = vehicle.ownerPhone;
         break;
       }
     }
-    return _matchesText(payment.plate, name, phone, query);
+    return _matchesText(plate, name, phone, query);
   }
 
   static bool _matchesText(
@@ -144,7 +156,10 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
 
   MonthlyPassesLoaded copyWith({
     List<MonthlyPass>? monthlyPasses,
+    List<Vehicle>? vehicles,
+    Map<int, String>? plates,
     List<MonthlyPassPayment>? pendingPayments,
+    List<UninvoicedPassPayment>? uninvoiced,
     List<Tariff>? tariffs,
     Map<int, PassRenewalOfferSummary>? offers,
     Submission? submission,
@@ -152,10 +167,11 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
   }) => MonthlyPassesLoaded(
     monthlyPasses: monthlyPasses ?? this.monthlyPasses,
     pendingPayments: pendingPayments ?? this.pendingPayments,
+    uninvoiced: uninvoiced ?? this.uninvoiced,
     tariffs: tariffs ?? this.tariffs,
     offers: offers ?? this.offers,
-    vehicles: vehicles,
-    plates: plates,
+    vehicles: vehicles ?? this.vehicles,
+    plates: plates ?? this.plates,
     submission: submission ?? this.submission,
     lastAction: lastAction ?? this.lastAction,
   );
@@ -166,6 +182,7 @@ final class MonthlyPassesLoaded extends MonthlyPassesState {
     vehicles,
     plates,
     pendingPayments,
+    uninvoiced,
     tariffs,
     offers,
     submission,
@@ -187,7 +204,52 @@ final class MonthlyPassesFailure extends MonthlyPassesState {
   List<Object?> get props => [message, failure?.code];
 }
 
-class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
+/// One read of the page. A null list is an optional read that failed: the
+/// state it is applied to keeps what it had.
+class _PassLists {
+  const _PassLists({
+    required this.passes,
+    required this.pending,
+    this.uninvoiced,
+    this.vehicles,
+    this.tariffs,
+    this.offers,
+  });
+
+  final List<MonthlyPass> passes;
+  final List<MonthlyPassPayment> pending;
+  final List<UninvoicedPassPayment>? uninvoiced;
+  final List<Vehicle>? vehicles;
+  final List<Tariff>? tariffs;
+  final List<PassRenewalOfferSummary>? offers;
+
+  MonthlyPassesLoaded applyTo(MonthlyPassesLoaded base) => base.copyWith(
+    monthlyPasses: sortMonthlyPasses(passes),
+    pendingPayments: pending,
+    uninvoiced: uninvoiced,
+    vehicles: vehicles,
+    plates: _platesOf(vehicles),
+    tariffs: tariffs,
+    offers: _offersByPass(offers),
+  );
+
+  static Map<int, String>? _platesOf(List<Vehicle>? vehicles) =>
+      vehicles == null
+      ? null
+      : {
+          for (final vehicle in vehicles)
+            if (vehicle.id != null) vehicle.id!: vehicle.plate,
+        };
+
+  static Map<int, PassRenewalOfferSummary>? _offersByPass(
+    List<PassRenewalOfferSummary>? offers,
+  ) => offers == null
+      ? null
+      : {for (final offer in offers) offer.monthlyPassId: offer};
+}
+
+class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
+    with SingleFlight<MonthlyPassesState> {
   MonthlyPassesCubit(
     this._repository,
     this._vehicles, {
@@ -207,6 +269,12 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
   final CustomerMessageRepository? _customerMessages;
   final InvoicingRepository? _invoicing;
   final IssueFiscalDocument? _issueFiscal;
+
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
+
+  /// Vehicle filter of the last [load]; a refresh keeps the same scope.
+  int? _vehicleId;
 
   /// Queues the pass expiry reminder for the WhatsApp dispatcher. Offline or
   /// without the messaging port it reports unavailable and changes nothing.
@@ -246,58 +314,48 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     }
   }
 
-  /// Best effort: the payment is already registered; fiscal issuance never
-  /// throws into the money flow.
-  Future<void> issuePaymentFiscal(
+  /// The payment is already registered: it never throws, and the outcome says
+  /// what the operator has to know about the invoice.
+  Future<FiscalOutcome> issuePaymentFiscal(
     int paymentId, {
     FiscalConfig? config,
     FiscalCustomer? customer,
     required bool online,
-  }) async {
-    final issue = _issueFiscal;
-    if (issue == null || config == null) {
-      return;
-    }
-    await issue.forPassPayment(
-      paymentId,
-      config: config,
-      customer: customer,
-      online: online,
-    );
+  }) async =>
+      await _issueFiscal?.forPassPayment(
+        paymentId,
+        config: config,
+        customer: customer,
+        online: online,
+        onUnexpected: reportUnexpected,
+      ) ??
+      const FiscalNotApplicable();
+
+  /// Issues the document of an earlier payment and refreshes the lists.
+  Future<FiscalOutcome> issueFiscalLater(FiscalRequest request) async {
+    final outcome = await retryPaymentFiscal(request);
+    unawaited(_refreshLists());
+    return outcome;
   }
 
+  /// Sends the document of a collected payment again, with the same data.
+  Future<FiscalOutcome> retryPaymentFiscal(FiscalRequest request) async =>
+      await _issueFiscal?.retry(request, onUnexpected: reportUnexpected) ??
+      const FiscalNotApplicable();
+
   Future<void> load({int? vehicleId}) async {
+    final token = ++_listToken;
+    _vehicleId = vehicleId;
     emit(const MonthlyPassesLoading());
     try {
-      final results = await Future.wait<Object>([
-        _repository.list(vehicleId: vehicleId),
-        _repository.pendingPayments(),
-        _loadVehicles(),
-        _loadTariffs(),
-        _loadOffers(),
-      ]);
-      final passes = results[0] as List<MonthlyPass>;
-      final pending = results[1] as List<MonthlyPassPayment>;
-      final loadedVehicles = results[2] as List<Vehicle>;
-      final loadedTariffs = results[3] as List<Tariff>;
-      final loadedOffers = results[4] as List<PassRenewalOfferSummary>;
-      emit(
-        MonthlyPassesLoaded(
-          monthlyPasses: sortMonthlyPasses(passes),
-          pendingPayments: pending,
-          tariffs: loadedTariffs,
-          offers: {
-            for (final offer in loadedOffers) offer.monthlyPassId: offer,
-          },
-          vehicles: loadedVehicles,
-          plates: {
-            for (final vehicle in loadedVehicles)
-              if (vehicle.id != null) vehicle.id!: vehicle.plate,
-          },
-        ),
-      );
+      final lists = await _fetchLists();
+      if (token == _listToken) {
+        emit(lists.applyTo(const MonthlyPassesLoaded(monthlyPasses: [])));
+      }
     } on Failure catch (failure) {
-      emit(MonthlyPassesFailure.of(failure));
+      if (token == _listToken) {
+        emit(MonthlyPassesFailure.of(failure));
+      }
     }
   }
 
@@ -329,41 +387,47 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     );
   }
 
-  Future<void> delete(int id) =>
-      _submit(() => _repository.delete(id), action: MonthlyPassAction.deleted);
+  Future<void> delete(int id) => _submit(
+    () => _repository.delete(id),
+    action: MonthlyPassAction.deleted,
+    apply: (loaded) => loaded.copyWith(
+      monthlyPasses: [
+        for (final pass in loaded.monthlyPasses)
+          if (pass.id != id) pass,
+      ],
+    ),
+  );
 
   /// Desk collection of a pending charge. A double tap is dropped while the
   /// first call is in flight, and a retry of the same charge + method after
   /// an error/timeout reuses its idempotency key, so a lost response never
-  /// registers the money twice.
-  Future<void> registerPayment(int id, String method) async {
-    final current = state;
-    if (current is MonthlyPassesLoaded && current.submission.isInProgress) {
-      return;
+  /// registers the money twice. Answers whether the money was registered.
+  Future<bool> registerPayment(int id, String method) async {
+    if (isWriting) {
+      return false;
     }
     final attempt = 'payment|$id|$method';
-    final key = _paymentKeyFor(attempt);
+    final key = _paymentKeys.keyFor(attempt);
     final committed = await _submit(
       () => _repository.registerPayment(id, method, idempotencyKey: key),
       action: MonthlyPassAction.payment,
+      apply: (loaded) => loaded.copyWith(
+        pendingPayments: [
+          for (final payment in loaded.pendingPayments)
+            if (payment.id != id) payment,
+        ],
+      ),
     );
     if (committed) {
-      _pendingPayment = null;
+      _paymentKeys.release(attempt);
     }
+    return committed;
   }
 
-  /// The pending desk collection and its key (one per logical attempt).
-  ({String attempt, String key})? _pendingPayment;
-
-  String _paymentKeyFor(String attempt) {
-    final pending = _pendingPayment;
-    if (pending != null && pending.attempt == attempt) {
-      return pending.key;
-    }
-    final key = newClientRef();
-    _pendingPayment = (attempt: attempt, key: key);
-    return key;
-  }
+  /// Keys of the collections without a known outcome: others can be collected
+  /// before one of them is retried. A payment is collected once, so a kept key
+  /// can only be answered with that same collection.
+  final _paymentKeys = AttemptKeys();
 
   /// Queues the token-keyed renewal link for [pass]. Online only: offline the
   /// submission fails with the localized `NetworkFailure` and nothing is
@@ -379,86 +443,112 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState> {
     );
   }
 
-  /// Reports the outcome as soon as the mutation is committed; the list
-  /// refresh is separate so its failure can never turn a saved change into
-  /// an error (the previous lists stay on screen). Answers whether the
-  /// mutation was committed.
+  /// Reports the outcome as soon as the mutation is committed ([apply]
+  /// reflects it on the lists); the list refresh is separate so its failure
+  /// can never turn a saved change into an error (the previous lists stay on
+  /// screen). Answers whether the mutation was committed.
+  ///
+  /// Single flight: a double tap must not run the same mutation twice (a
+  /// second "renew" would extend the period again).
   Future<bool> _submit(
     Future<Object?> Function() perform, {
     MonthlyPassAction? action,
+    MonthlyPassesLoaded Function(MonthlyPassesLoaded loaded)? apply,
   }) async {
     final current = state;
     if (current is! MonthlyPassesLoaded) {
       return false;
     }
-    // Single flight: a double tap must not run the same mutation twice
-    // (a second "renew" would extend the period again).
-    if (current.submission.isInProgress) {
-      return false;
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      final Object? result;
+      try {
+        result = await perform();
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      } catch (error, stackTrace) {
+        reportUnexpected(error, stackTrace);
+        emit(
+          latestOr(current).copyWith(
+            submission: SubmissionFailed.of(
+              const ValidationFailure('', ClientFailureCodes.unexpected),
+            ),
+          ),
+        );
+        return false;
+      }
+      final latest = latestOr(current);
+      emit(
+        (apply?.call(latest) ?? latest).copyWith(
+          submission: action == null
+              ? const SubmissionIdle()
+              : SubmissionSucceeded<Object?>(result),
+          lastAction: action,
+        ),
+      );
+      return true;
+    });
+    if (committed ?? false) {
+      await _refreshLists();
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
-    final Object? result;
-    try {
-      result = await perform();
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
-      return false;
-    }
-    emit(
-      current.copyWith(
-        submission: action == null
-            ? const SubmissionIdle()
-            : SubmissionSucceeded<Object?>(result),
-        lastAction: action,
-      ),
-    );
-    await _refreshLists();
-    return true;
+    return committed ?? false;
   }
 
   Future<void> _refreshLists() async {
+    final token = ++_listToken;
     try {
-      final passes = await _repository.list();
-      final pending = await _repository.pendingPayments();
-      final offers = await _repository.renewalOffers();
+      final lists = await _fetchLists();
       final latest = state;
-      if (latest is MonthlyPassesLoaded) {
-        emit(
-          latest.copyWith(
-            monthlyPasses: passes,
-            pendingPayments: pending,
-            offers: {for (final offer in offers) offer.monthlyPassId: offer},
-          ),
-        );
+      if (token == _listToken && latest is MonthlyPassesLoaded) {
+        emit(lists.applyTo(latest));
       }
-    } on Failure {
+    } catch (error, stackTrace) {
       // Keep the previous lists; the next load refreshes them.
+      reportUnexpected(error, stackTrace);
     }
   }
 
-  /// Best-effort: the offers are a convenience (chips/action).
-  Future<List<PassRenewalOfferSummary>> _loadOffers() async {
-    try {
-      return await _repository.renewalOffers();
-    } on Failure {
-      return const [];
-    }
+  /// Everything the page shows, in the scope of the last [load].
+  Future<_PassLists> _fetchLists() async {
+    final passes = _repository.list(vehicleId: _vehicleId);
+    final pending = _repository.pendingPayments();
+    final vehicles = _optional(_vehicles.list);
+    final tariffs = _optional<Tariff>(
+      () async => await _tariffs?.list() ?? const [],
+    );
+    final offers = _optional(_repository.renewalOffers);
+    final uninvoiced = _optional<UninvoicedPassPayment>(
+      () async => await _invoicing?.uninvoicedPassPayments() ?? const [],
+    );
+    await Future.wait<Object?>([
+      passes,
+      pending,
+      vehicles,
+      tariffs,
+      offers,
+      uninvoiced,
+    ]);
+    return _PassLists(
+      passes: await passes,
+      pending: await pending,
+      vehicles: await vehicles,
+      tariffs: await tariffs,
+      offers: await offers,
+      uninvoiced: await uninvoiced,
+    );
   }
 
-  /// Best-effort: without vehicles rows fall back to `Vehicle <id>`.
-  Future<List<Tariff>> _loadTariffs() async {
+  /// Best effort: null when the read fails. Without vehicles the rows fall
+  /// back to `Vehicle <id>`; tariffs and offers are a convenience.
+  Future<List<T>?> _optional<T>(Future<List<T>> Function() read) async {
     try {
-      return await _tariffs?.list() ?? const [];
-    } on Failure {
-      return const [];
-    }
-  }
-
-  Future<List<Vehicle>> _loadVehicles() async {
-    try {
-      return await _vehicles.list();
-    } on Failure {
-      return const [];
+      return await read();
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
+      return null;
     }
   }
 }

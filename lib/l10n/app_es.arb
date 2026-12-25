@@ -203,6 +203,8 @@
   },
   "evidenceEmpty": "Este ingreso no tiene fotos ni videos.",
   "evidenceNoPhotos": "Sin fotos.",
+  "publicEvidenceEntry": "Fotos de entrada",
+  "publicEvidenceExit": "Fotos de salida",
   "evidencePhotos": "Fotos ({count})",
   "@evidencePhotos": {
     "placeholders": {
@@ -243,9 +245,12 @@
   "errorMissingHourlyTariff": "La categoría no tiene tarifa por hora configurada",
   "errorDuplicateOpenSession": "Este vehículo ya está dentro del parqueadero",
   "errorDuplicatePlate": "Ya existe un vehículo con esa placa",
+  "errorVehicleNotInLot": "Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.",
+  "errorVehicleDelete": "Los vehículos se comparten entre parqueaderos y conservan su historial, por eso no se eliminan. Descarta este cambio.",
   "errorDuplicateCategory": "Ya existe una categoría con ese nombre",
   "errorDuplicateUsername": "Ese nombre de usuario ya existe",
   "errorLostTicketPassMethod": "Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago",
+  "errorInvalidEntryTime": "La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo",
   "errorStaleExitTime": "Esta salida se registró sin conexión hace más de 12 horas y no se puede sincronizar; regístrala de nuevo",
   "errorEvidenceNotFound": "No se encontraron las fotos de evidencia; tómalas de nuevo",
   "errorEvidenceAlreadyUsed": "Estas fotos de evidencia ya se usaron en otra entrada; tómalas de nuevo",
@@ -259,7 +264,9 @@
   "errorPhotoTooLarge": "Cada foto debe pesar 5 MB o menos",
   "errorTooManyPhotos": "Superaste el máximo de fotos por entrada",
   "errorAdminRequired": "Solo un administrador puede hacer esto",
+  "errorPlatformAdminRequired": "Solo un administrador de la plataforma puede hacer esto",
   "errorIdempotency": "Esta operación ya se había enviado",
+  "errorIdempotencyReused": "Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo",
   "errorEmptyPlate": "Ingresa la placa",
   "errorOcrNoText": "No se pudo leer la placa en la foto",
   "errorScanUnavailable": "El escaneo de placas no está disponible aquí",
@@ -681,6 +688,8 @@
   },
   "syncRetry": "Reintentar cambio",
   "syncLegacyOwnerUnknown": "Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.",
+  "syncDeleteUnconfirmed": "No se encontró el registro en el parqueadero actual. Si lo eliminaste en otro parqueadero, cámbiate a ese y reintenta. Si ya no existe, descarta este cambio.",
+  "syncLotUnavailable": "Ya no tienes acceso al parqueadero donde se hizo este cambio. Pide acceso y reintenta, o descártalo.",
   "syncDiscard": "Descartar cambio",
   "syncUnknownError": "Error desconocido",
   "entityVehicle": "Vehículo",
@@ -1804,6 +1813,14 @@
   "lostTicketReason": "Motivo (ticket perdido)",
   "lostTicketReasonRequired": "Indica el motivo del ticket perdido",
   "discountAmount": "Descuento",
+  "discountAboveDue": "El descuento supera lo que falta cobrar en caja ({amount})",
+  "@discountAboveDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "discountReason": "Motivo del descuento",
   "discountReasonRequired": "Indica el motivo del descuento",
   "paymentUnknown": "Otro",
@@ -1960,23 +1977,6 @@
   "vehiclesEmpty": "Aún no hay vehículos registrados",
   "vehicleNew": "Nuevo vehículo",
   "vehicleAddTooltip": "Agregar vehículo",
-  "vehicleDeleteTooltip": "Eliminar vehículo {plate}",
-  "@vehicleDeleteTooltip": {
-    "placeholders": {
-      "plate": {
-        "type": "String"
-      }
-    }
-  },
-  "vehicleDeleteTitle": "¿Eliminar vehículo?",
-  "vehicleDeleteBody": "Se eliminará el vehículo {plate}. Esta acción no se puede deshacer.",
-  "@vehicleDeleteBody": {
-    "placeholders": {
-      "plate": {
-        "type": "String"
-      }
-    }
-  },
   "tariffsTitle": "Tarifas",
   "tariffsEmpty": "Aún no hay tarifas",
   "tariffNew": "Nueva tarifa",
@@ -3460,6 +3460,52 @@
   "fiscalName": "Nombre o razón social",
   "fiscalEmail": "Correo electrónico",
   "fiscalInvalidCustomer": "Revisa los datos del cliente",
+  "fiscalNotIssuedTitle": "El cobro está guardado. La factura electrónica no se emitió.",
+  "fiscalUnconfirmedTitle": "El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.",
+  "fiscalQueuedTitle": "El cobro está guardado en este dispositivo. La factura electrónica no se emitió.",
+  "fiscalCustomerIgnoredTitle": "El cobro está guardado. El documento {number} salió sin los datos del cliente.",
+  "@fiscalCustomerIgnoredTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalRetryAction": "Reintentar factura",
+  "fiscalRetrying": "Enviando de nuevo la factura electrónica…",
+  "fiscalRetrySafe": "Puedes reintentar aquí con los mismos datos: no se crean dos documentos.",
+  "fiscalLaterSession": "También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalLaterQueued": "Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalLaterPass": "También puedes emitirla después en Mensualidades, en «Pagos sin factura».",
+  "fiscalServerPos": "Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento, para facturar con los datos del cliente hace falta una nota crédito.",
+  "fiscalServerPosOnly": "Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.",
+  "fiscalIgnoredSession": "Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».",
+  "fiscalIgnoredPass": "Este pago ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, emite la factura en Mensualidades, en «Pagos sin factura».",
+  "fiscalCustomerData": "Datos del cliente: {data}",
+  "@fiscalCustomerData": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalServerPosUnlessSent": "Si la conexión no vuelve en unos 10 minutos, el sistema puede generar antes un documento POS sin estos datos. Un administrador recibirá un aviso.",
+  "fiscalKeptServer": "Los datos del cliente quedaron guardados. El sistema intentará emitir la factura con ellos durante 30 días y avisará a un administrador si falla.",
+  "fiscalKeptDevice": "Los datos del cliente quedaron guardados en este dispositivo. Se enviarán con tu usuario cuando haya conexión y el sistema emitirá la factura con ellos.",
+  "fiscalNoticeTitle": "Factura electrónica",
+  "fiscalUninvoicedTitle": "Pagos sin factura",
+  "fiscalUninvoicedPaid": "Pagado el {date}",
+  "@fiscalUninvoicedPaid": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fiscalUninvoicedRequested": "Datos del cliente guardados",
+  "fiscalConfigUnavailable": "La facturación no está disponible. Revisa la conexión e inténtalo de nuevo.",
+  "entityFiscalRequest": "Datos para factura",
+  "fiscalPassNoticeTitle": "Factura de la mensualidad",
   "receiptFiscalPending": "Documento electrónico en proceso",
   "notifTypeFiscalFailed": "Documento electrónico con problema",
   "notifTypeFiscalResolutionLow": "Resolución de numeración por agotarse",
@@ -3504,6 +3550,8 @@
     }
   },
   "assistantThinking": "Consultando tus reportes…",
+  "assistantStop": "Detener respuesta",
+  "assistantStopped": "Detuviste esta respuesta.",
   "assistantToolRunning": "Consultando {report}…",
   "@assistantToolRunning": {
     "placeholders": {
@@ -3786,6 +3834,14 @@
   "barrierOpenConfirm": "Se registrará quién la abrió y por qué, y los administradores serán avisados.",
   "barrierOpening": "Abriendo…",
   "barrierOpened": "Barrera abierta",
+  "barrierAlreadyOpened": "Esta apertura ya se hizo a las {time}. Para abrir de nuevo, pulsa otra vez Abrir barrera.",
+  "@barrierAlreadyOpened": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "barrierOpenFailed": "No se pudo abrir: {reason}",
   "@barrierOpenFailed": {
     "placeholders": {
@@ -4127,5 +4183,21 @@
   "settingsTimezone": "Zona horaria",
   "settingsTimezoneHint": "Define a qué día pertenece cada movimiento en reportes, tarifas nocturnas y mensualidades.",
   "settingsSensitiveTimezone": "Cambiar la zona horaria mueve la hora de corte del día: los reportes y las tarifas nocturnas se calcularán con la nueva zona.",
-  "errorInvalidTimezone": "Zona horaria no válida."
+  "errorInvalidTimezone": "Zona horaria no válida.",
+  "settingsBookingProtection": "Protección de reservas web",
+  "settingsBookingCaptcha": "Exigir captcha al reservar",
+  "settingsBookingCaptchaHint": "El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.",
+  "settingsBookingCaptchaMissingKey": "No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.",
+  "settingsBookingCaptchaBlocked": "El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.",
+  "settingsBookingSecretMissing": "No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.",
+  "settingsBookingSecretBlocked": "El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.",
+  "settingsBookingLimit": "Reservas web por hora",
+  "settingsBookingLimitHint": "Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).",
+  "settingsBookingLimitInvalid": "Escribe un número entre 1 y 1000",
+  "settingsBookingSave": "Guardar protección",
+  "settingsBookingSaved": "Protección de reservas guardada",
+  "settingsBookingEmpty": "Esta sede todavía no tiene ajustes de reservas web.",
+  "settingsBookingConfirmTitle": "¿Activar el captcha?",
+  "settingsBookingConfirmBody": "La app no puede comprobar si el servidor tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY). Si falta o es incorrecta, se bloquearán todas las reservas en línea de esta sede. Haz una reserva de prueba después de activarlo; puedes desactivarlo aquí en cualquier momento.",
+  "settingsBookingConfirm": "Activar captcha"
 }

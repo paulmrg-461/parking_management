@@ -29,6 +29,9 @@ class FakeMerchantRepository implements MerchantRepository {
   final List<int> deleted = [];
   final List<int> resetIds = [];
   final List<int> applied = [];
+  final List<String> validationKeys = [];
+  Failure? validationError;
+  Future<void>? validationGate;
   final List<({int id, String reason})> revoked = [];
   int policySaves = 0;
 
@@ -115,7 +118,14 @@ class FakeMerchantRepository implements MerchantRepository {
   Future<FareQuote> addValidation({
     required int merchantId,
     required int sessionId,
+    required String idempotencyKey,
   }) async {
+    validationKeys.add(idempotencyKey);
+    final error = validationError;
+    await validationGate;
+    if (error != null) {
+      throw error;
+    }
     applied.add(merchantId);
     return const FareQuote(
       sessionId: 1,

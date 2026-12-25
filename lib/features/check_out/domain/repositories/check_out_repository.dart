@@ -1,4 +1,5 @@
 import '../../../../core/pagination/paged_result.dart';
+import '../../../../core/sync/write_attempt.dart';
 import '../entities/capacity_snapshot.dart';
 import '../entities/check_out_preview.dart';
 import '../entities/check_out_receipt.dart';
@@ -8,6 +9,7 @@ import '../entities/occupancy_forecast.dart';
 import '../entities/occupancy_snapshot.dart';
 import '../entities/slot_board.dart';
 import '../entities/open_session.dart';
+import '../entities/submitted_charge.dart';
 import '../entities/today_summary.dart';
 
 abstract class CheckOutRepository {
@@ -22,8 +24,12 @@ abstract class CheckOutRepository {
   /// is queued as `client_exit_time` and replayed by
   /// `CheckOutMutationReplayer`. [plate] and [entryTime] (from the open
   /// session) only fill the pending receipt returned while offline.
+  ///
+  /// [attempt] belongs to the caller: a retry of the same charge must pass the
+  /// same one, so a charge whose answer was lost returns its first receipt.
   Future<CheckOutReceipt> checkOut(
     int sessionId, {
+    required WriteAttempt attempt,
     String paymentMethod = 'cash',
     int discountAmount = 0,
     String? discountReason,
@@ -58,4 +64,9 @@ abstract class CheckOutRepository {
 
   /// "Will it be full at 6 pm?" for the next [horizon] hours.
   Future<OccupancyForecast> occupancyForecast({int horizon = 12});
+
+  /// Sends [charge] again as it was. Only for a session the server already
+  /// reported closed: it answers with the receipt stored for that key or
+  /// refuses it, so nothing is charged, and it is never queued.
+  Future<CheckOutReceipt> storedReceipt(SubmittedCharge charge);
 }

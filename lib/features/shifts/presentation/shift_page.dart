@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -33,10 +34,7 @@ class _ShiftPageState extends State<ShiftPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final cubit = context.read<ShiftCubit>();
-      if (cubit.state.status == ShiftStatus.initial) {
-        unawaited(cubit.load(admin: widget.isAdmin));
-      }
+      unawaited(context.read<ShiftCubit>().refresh(admin: widget.isAdmin));
     });
   }
 

@@ -15,9 +15,10 @@ import '../../../../core/widgets/submission_feedback.dart';
 import '../../../feedback/application/feedback_link_resolver.dart';
 import '../../../feedback/presentation/receipt_feedback_url.dart';
 import '../../../invoicing/domain/entities/fiscal_document.dart';
+import '../../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../../invoicing/domain/entities/fiscal_resolution.dart';
 import '../../../invoicing/domain/entities/fiscal_settings.dart';
-import '../../../invoicing/presentation/widgets/fiscal_customer_form.dart';
+import '../../../invoicing/presentation/issue_fiscal_later.dart';
 import '../../../settings/application/whatsapp_mode.dart';
 import '../../../settings/domain/whatsapp_url.dart';
 import '../../../../core/widgets/money_text.dart';
@@ -112,10 +113,7 @@ class HistorySessionTile extends StatelessWidget {
     await openWhatsapp(context, url);
   }
 
-  void _showQueued(
-    BuildContext context,
-    HistoryActionResult<void> result,
-  ) {
+  void _showQueued(BuildContext context, HistoryActionResult<void> result) {
     switch (result) {
       case HistoryResultOk():
         showInfoSnack(context, context.l10n.whatsappQueued);
@@ -169,11 +167,8 @@ class HistorySessionTile extends StatelessWidget {
     await showReceiptSummary(
       context,
       data,
-      onPrint: () => showReceiptPrintSheet(
-        context,
-        data,
-        printing: receiptPrinting,
-      ),
+      onPrint: () =>
+          showReceiptPrintSheet(context, data, printing: receiptPrinting),
     );
   }
 
@@ -196,25 +191,15 @@ class HistorySessionTile extends StatelessWidget {
         }
         config = value;
     }
-    final customer = await showFiscalCustomerDialog(context, config: config);
-    if (!context.mounted) {
-      return;
-    }
-    final result = await cubit.issueFiscalDocument(
-      session.id,
-      customer: customer,
+    await issueFiscalLater(
+      context,
+      request: FiscalRequest(
+        source: FiscalSource.session,
+        sourceId: session.id,
+        config: config,
+      ),
+      send: cubit.issueFiscal,
     );
-    if (!context.mounted) {
-      return;
-    }
-    switch (result) {
-      case HistoryResultOk(:final value):
-        showInfoSnack(context, context.l10n.invoicingIssued(value.fullNumber));
-      case HistoryResultFailure(:final failure):
-        showErrorSnack(context, context.l10n.failure(failure));
-      case HistoryResultUnavailable():
-        break;
-    }
   }
 
   /// Amount, method and ticket number; wraps on a narrow phone instead of
@@ -293,7 +278,8 @@ class HistorySessionTile extends StatelessWidget {
   /// fit beside the date and chips on a phone.
   Widget _actions(BuildContext context) {
     final l10n = context.l10n;
-    final canInvoice = !session.isOpen && context.read<VehicleHistoryCubit>().canInvoice;
+    final canInvoice =
+        !session.isOpen && context.read<VehicleHistoryCubit>().canInvoice;
     final actions = [
       if (!session.isOpen && session.ticketNumber != null)
         AppIconButton(

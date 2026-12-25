@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/failure_messages.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/tokens.dart';
-import '../../../../core/receipt/payment_method.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/search_field.dart';
@@ -24,8 +23,6 @@ import 'session_tile.dart';
 class SessionsList extends StatelessWidget {
   const SessionsList({
     super.key,
-    required this.rememberedMethod,
-    required this.onMethodChosen,
     required this.onCheckOut,
     required this.canReprint,
     this.openingSessionId,
@@ -34,19 +31,12 @@ class SessionsList extends StatelessWidget {
     this.receiptPrinting,
   });
 
-  final PaymentMethod? rememberedMethod;
-  final ValueChanged<PaymentMethod> onMethodChosen;
   final bool canReprint;
   final EvidenceLauncher? onOpenEvidence;
   final EvidenceLinkResolver? evidenceLinks;
   final ReceiptPrinting? receiptPrinting;
   final int? openingSessionId;
-  final Future<void> Function(
-    BuildContext context,
-    OpenSession session,
-    String plate,
-  )
-  onCheckOut;
+  final ValueChanged<OpenSession> onCheckOut;
 
   static const _loadMoreThreshold = 200.0;
 
@@ -124,7 +114,7 @@ class SessionsList extends StatelessWidget {
       onOpenEvidence: onOpenEvidence,
       evidenceLinks: evidenceLinks,
       receiptPrinting: receiptPrinting,
-      onCharge: () => onCheckOut(context, session, plate),
+      onCharge: () => onCheckOut(session),
     );
   }
 }

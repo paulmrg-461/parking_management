@@ -146,9 +146,11 @@ in `docker-compose.yml` and repeat the `alter user` for that role.
 - **Events secret**: change it in `.env` **and** in the Wompi dashboard at the
   same time, then restart `functions`. While they disagree every webhook is
   `401 InvalidSignatureError`; the reconcile job recovers those payments once
-  the secrets match again (`payments-reconcile` asks the API for pending
-  intents older than 10 minutes).
-- **Private/public key**: new merchant keys → `.env` → restart. Public keys are
+  the secrets match again (`payments-reconcile` asks the API for unpaid
+  intents between 10 minutes and 24 hours old).
+- **Private/public key**: new merchant keys → `.env` → restart. The private key
+  also confirms late webhooks: with a wrong one they answer 500
+  (`PaymentLookupError`). Public keys are
   safe to expose (only `WOMPI_PUBLIC_KEY` reaches the URL); the private key and
   both secrets must never appear in the client, a log line or a `--dart-define`.
 - After any rotation: `select public.expire_payment_intents();` and check

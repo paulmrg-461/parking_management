@@ -185,10 +185,15 @@ Deployment: [`setup-cloud.md`](setup-cloud.md) (single VM + TLS proxy) and
   hold per plate, two per phone, capacity and a per-lot ceiling of public
   holds per hour (default 20). The Cloudflare Turnstile check only protects a
   lot when the operator provides the keys (`TURNSTILE_SECRET_KEY`,
-  `--dart-define=TURNSTILE_SITE_KEY`) **and** turns the requirement on for
-  that lot (`set_public_booking_protection(true, null)`; there is no toggle in
-  Ajustes yet). Without that, a caller who rotates plates and phones is
-  stopped only by the hourly ceiling. There is no per-IP limit.
+  `--dart-define=TURNSTILE_SITE_KEY`) **and** a lot admin turns the
+  requirement on for that lot (Ajustes, "Protección de reservas web", which
+  also sets the hourly ceiling; online only). The app refuses to enable it in a
+  build without the site key or when the server says it has no secret
+  (`public-booking`, action `captcha_status`, a boolean only), and asks for
+  confirmation when the server gives no answer. It cannot tell a wrong secret
+  from a good one, so make a test booking after turning it on. Without the
+  captcha, a caller who rotates plates and phones is stopped only by the hourly
+  ceiling. There is no per-IP limit.
 - **Beta Flutter SDK pinned**; analyzer output is limited to SDK deprecation
   infos until the pin moves to stable.
 
@@ -372,7 +377,8 @@ enabled" and no reservation or outbound call happens.
 A separate call after check-out (or the cron sweeper in `always` mode) creates
 a numbered fiscal document: a POS equivalent for a final consumer, an invoice
 when the operator captures the optional customer data, or a credit note when an
-admin reverses an accepted document. Numbering is gap-free under the
+admin reverses an accepted document. A customer whose
+invoice failed is kept for the sweeper (`request_fiscal_invoice`). Numbering is gap-free under the
 resolution's row lock, documents are immutable once numbered, and every
 provider rule sits behind `fiscal-dispatch`'s `FiscalProvider` port with one
 generic REST adapter. The app never talks to the DIAN or holds the provider

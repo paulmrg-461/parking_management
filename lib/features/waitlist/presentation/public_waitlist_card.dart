@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -110,7 +111,7 @@ class _PublicWaitlistCardState extends State<PublicWaitlistCard> {
         PublicWaitlistLoading() => const _Skeleton(),
         PublicWaitlistUnavailable() => const SizedBox.shrink(),
         PublicWaitlistFailure(:final failure) => ErrorState(
-          message: context.l10n.failure(failure),
+          message: context.l10n.publicFailure(failure),
           onRetry: () => context.read<PublicWaitlistCubit>().load(widget.lotId),
         ),
         final PublicWaitlistReady ready => _card(context, ready),
@@ -149,7 +150,7 @@ class _PublicWaitlistCardState extends State<PublicWaitlistCard> {
           const SizedBox(height: Space.sm),
           if (ready.actionFailure case final failure?) ...[
             Text(
-              context.l10n.failure(failure),
+              context.l10n.publicFailure(failure),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
             const SizedBox(height: Space.sm),

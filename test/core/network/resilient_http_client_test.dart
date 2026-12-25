@@ -4,8 +4,11 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/network/network_metrics.dart';
 import 'package:parking_management/core/network/resilient_http_client.dart';
+import 'package:parking_management/core/network/supabase_error_mapper.dart';
+import 'package:supabase/supabase.dart';
 
 void main() {
   setUp(NetworkMetrics.reset);
@@ -88,11 +91,13 @@ void main() {
       Object? error;
       unawaited(
         client
-            .post(Uri.parse('https://example.test/storage/v1/object/evidence/a'))
+            .post(
+              Uri.parse('https://example.test/storage/v1/object/evidence/a'),
+            )
             .catchError((Object e) {
-          error = e;
-          return http.Response('', 500);
-        }),
+              error = e;
+              return http.Response('', 500);
+            }),
       );
       async.elapse(const Duration(seconds: 11));
       expect(error, isA<TimeoutException>());
@@ -100,11 +105,58 @@ void main() {
   });
 
   test('Success: upload timeout grows with the body size', () {
-    final client = ResilientHttpClient(MockClient((_) async => http.Response('', 200)));
+    final client = ResilientHttpClient(
+      MockClient((_) async => http.Response('', 200)),
+    );
     expect(client.uploadTimeoutFor(null), const Duration(seconds: 120));
     expect(
       client.uploadTimeoutFor(10 * 1024 * 1024),
       const Duration(seconds: 170),
     );
+  });
+
+  /// Reads a table through the SDK; answers what reached the wire.
+  Future<({int requests, Object? error})> readTableWith(
+    Future<http.Response> Function(http.Request) answer,
+  ) async {
+    var requests = 0;
+    final client = SupabaseClient(
+      'https://example.test',
+      'anon',
+      httpClient: ResilientHttpClient(
+        MockClient((request) {
+          requests++;
+          return answer(request);
+        }),
+        timeout: const Duration(milliseconds: 5),
+        retryDelay: Duration.zero,
+      ),
+    );
+    addTearDown(client.dispose);
+    Object? error;
+    try {
+      await client.from('vehicles').select();
+    } on Object catch (caught) {
+      error = caught;
+    }
+    return (requests: requests, error: error);
+  }
+
+  test('Failure: the SDK does not retry an offline read again', () async {
+    final read = await readTableWith(
+      (request) =>
+          throw http.ClientException('Network is unreachable', request.url),
+    );
+
+    expect(read.requests, 3);
+    expect(mapSupabaseError(read.error!), isA<NetworkFailure>());
+  });
+
+  test('Failure: the SDK does not retry a timed out read again', () async {
+    final read = await readTableWith((_) => Completer<http.Response>().future);
+
+    expect(read.requests, 3);
+    expect(read.error, isA<TimeoutException>());
+    expect(mapSupabaseError(read.error!), isA<NetworkFailure>());
   });
 }

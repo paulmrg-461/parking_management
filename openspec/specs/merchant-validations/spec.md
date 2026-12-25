@@ -96,7 +96,7 @@ An operator SHALL be able to register a merchant validation for an open session 
 - **THEN** the system raises `LotRequiredError`, and a merchant of another lot raises `MerchantNotFoundError`
 
 ### Requirement: Single source of the amount owed
-The system SHALL compose the amount a session owes in one internal function (`fare_quote`), used by check-out, the check-out preview, the public session page and the history reprint, following the normative composition in `design.md`: base fare, the dynamic-pricing hook, merchant lines oldest first, the loyalty hook, the manual admin discount last, never below zero. The function SHALL NOT be executable by API roles and SHALL expose two replaceable no-op hooks (`fare_pricing_step`, `fare_reward_step`).
+The system SHALL compose the amount a session owes in one internal function (`fare_quote`), used by check-out, the check-out preview, the online payment, the public session page and the history reprint, following the normative composition in `design.md`: base fare, the dynamic-pricing hook, merchant lines oldest first, the loyalty hook, the manual admin discount last, never below zero. The system SHALL cap each merchant line at the running amount minus what the customer already paid online. The function SHALL NOT be executable by API roles and SHALL expose two replaceable no-op hooks (`fare_pricing_step`, `fare_reward_step`).
 
 #### Scenario: Percentage
 - **WHEN** a 09:00 to 11:30 stay of base 9000 has a 50% merchant validation
@@ -109,6 +109,10 @@ The system SHALL compose the amount a session owes in one internal function (`fa
 #### Scenario: Cap per validation
 - **WHEN** a base of 20000 gets a 50% benefit with `max_amount` 8000
 - **THEN** the adjustment is 8000
+
+#### Scenario: Validated after paying online
+- **WHEN** a customer paid 6000 online of a 10000 stay and a 100% validation is added afterwards
+- **THEN** the merchant line is 4000 and nothing is due; with the 10000 already paid there is no line and the validation is forfeited
 
 #### Scenario: Two merchants, oldest first
 - **WHEN** a fixed 2000 validation created first and a 50% validation created second apply to a base of 9000
@@ -167,6 +171,10 @@ A lot admin SHALL be able to revoke a pending validation with a reason of 3 to 2
 #### Scenario: Revoke after close
 - **WHEN** an admin tries to revoke a validation whose session is closed
 - **THEN** the system raises `ValidationNotRevocableError`
+
+#### Scenario: Revoke during a check-out
+- **WHEN** an admin revokes a validation while a check-out of its session is being saved
+- **THEN** the revocation waits, raises `ValidationNotRevocableError` and the validation stays `applied`
 
 #### Scenario: Reason required
 - **WHEN** the reason has fewer than 3 or more than 200 characters

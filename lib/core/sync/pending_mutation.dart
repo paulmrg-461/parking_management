@@ -2,9 +2,21 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 
+import '../error/failure.dart';
+
 /// Which aggregate a queued mutation targets. Persisted as `.name`, which is
 /// byte-identical to the legacy string values, so old queues still parse.
-enum MutationEntity { vehicle, tariff, category, checkIn, checkOut, settings }
+enum MutationEntity {
+  vehicle,
+  tariff,
+  category,
+  checkIn,
+  checkOut,
+  settings,
+
+  /// Customer data for an invoice. An older build skips these entries.
+  fiscalRequest,
+}
 
 /// What to do with the entity. Persisted as `.name` (legacy compatible).
 enum MutationOperation { create, update, delete, close }
@@ -35,6 +47,7 @@ class PendingMutation extends Equatable {
     this.conflictKind,
     this.serverJson,
     this.userKey,
+    this.lotId,
   });
 
   final MutationEntity entityType;
@@ -77,6 +90,20 @@ class PendingMutation extends Equatable {
   /// written by builds older than the per-user outbox (see
   /// `UserScopedSyncOutbox`).
   final String? userKey;
+
+  /// The lot the change was made in; the replay sends it even after a lot
+  /// switch. A field of the entry and not of the payload: a delete has no
+  /// payload, a merge rewrites it, and the vehicle RPC refuses unknown keys.
+  /// `null` for entries of older builds (see [lot]).
+  final int? lotId;
+
+  /// [lotId], or the `lot_id` that settings, check-ins and check-outs keep in
+  /// their payload.
+  int? get lot => lotId ?? (decodePayload()['lot_id'] as num?)?.toInt();
+
+  /// Marker stored in [lastError] when a delete matched no row and nothing
+  /// says which lot it was made in.
+  static const deleteUnconfirmed = ClientFailureCodes.deleteUnconfirmed;
 
   /// Stamps the owner unless one is already recorded.
   PendingMutation ownedBy(String user) =>
@@ -152,6 +179,8 @@ class PendingMutation extends Equatable {
     baseVersion: baseVersion,
     baseSnapshotJson: baseSnapshotJson,
     userKey: userKey,
+    // The merged payload may have dropped the `lot_id` of a settings edit.
+    lotId: lot,
   );
 
   /// The decoded payload map (empty for payload-less mutations).
@@ -208,6 +237,7 @@ class PendingMutation extends Equatable {
     conflictKind: conflictKind ?? this.conflictKind,
     serverJson: serverJson ?? this.serverJson,
     userKey: userKey,
+    lotId: lotId,
   );
 
   PendingMutation _copyWithOwner(String owner) =>
@@ -231,6 +261,7 @@ class PendingMutation extends Equatable {
     'conflictKind': conflictKind,
     'serverJson': serverJson,
     'userKey': userKey,
+    'lotId': lotId,
   };
 
   factory PendingMutation.fromJson(Map<String, dynamic> json) =>
@@ -254,6 +285,7 @@ class PendingMutation extends Equatable {
         conflictKind: json['conflictKind'] as String?,
         serverJson: json['serverJson'] as String?,
         userKey: json['userKey'] as String?,
+        lotId: json['lotId'] as int?,
       );
 
   static T _parse<T extends Enum>(List<T> values, Object? raw) {
@@ -284,5 +316,6 @@ class PendingMutation extends Equatable {
     conflictKind,
     serverJson,
     userKey,
+    lotId,
   ];
 }

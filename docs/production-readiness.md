@@ -130,6 +130,8 @@ operational assumption changes.
    `/auth/v1/health`, `/rest/v1/`, `/storage/v1/health`.
 6. Smoke: login → check-in → check-out → receipt → shift close → reports →
    `/policies` → `/about`; verify `/diagnostics` has no new alerts.
+   With online payments on, run `docs/backlog/OPS-04-smoke-wompi-sandbox.md`
+   in the Wompi sandbox first.
 7. Keep the previous image/APK for rollback; restore uses
    `RESTORE_CONFIRM=yes sh supabase/restore.sh <dir>`.
 8. Tag the build once the smoke passes.
@@ -138,9 +140,18 @@ operational assumption changes.
 
 - Single region and self-managed Postgres unless a managed provider is chosen;
   PITR only with that provider.
-- The Linux desktop target and its integration suite are not wired yet (AGENTS
-  asks for them); CI currently covers web/Android plus the SQL and live-stack
-  e2e suites.
+- The Linux desktop target is only a test platform: CI runs the operator
+  workflows on it (`linux-workflows`, against an in-memory server) but builds no
+  desktop release. The real SQL is covered by the SQL and live-stack e2e suites.
+- Categories are cached in the background after sign-in and after a site
+  switch. A device that loses the network before that first read finishes cannot
+  register an unknown plate until it is back online.
+- The receipt of a charge whose answer was lost is recovered while the operator
+  stays on the check-out page: the original request is only kept in its memory.
+- A check-in whose answer was lost and is retried with changed data (plate kept,
+  other photos, bay or keys) answers "already inside", and a pass payment
+  retried with another method "already processed". Nothing is duplicated, but
+  the first ticket or payment has to be looked up.
 - Coverage is measured by `flutter test --coverage` and gated in CI with
   `tool/check_coverage.dart`: global ≥ 78 %, application ≥ 90 %, domain ≥ 47 %,
   infrastructure ≥ 38 %. The layer floors are a ratchet, not the final target

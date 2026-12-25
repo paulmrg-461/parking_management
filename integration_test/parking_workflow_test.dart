@@ -1,0 +1,277 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:integration_test/integration_test.dart';
+
+import 'support/operator_robot.dart';
+import 'support/workflow_harness.dart';
+
+/// Operator workflows (AGENTS section 4B) on the real app: widgets, router,
+/// cubits, repositories, Hive, outbox and sync. Only the network edge is fake,
+/// see `support/`.
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<(WorkflowHarness, OperatorRobot)> start(WidgetTester tester) async {
+    await binding.setSurfaceSize(const Size(1280, 900));
+    final harness = await WorkflowHarness.start(tester);
+    addTearDown(harness.stop);
+    return (harness, OperatorRobot(tester));
+  }
+
+  testWidgets('sign-in refuses a wrong PIN and accepts the right one', (
+    tester,
+  ) async {
+    final (_, operator) = await start(tester);
+    final l10n = operator.l10n;
+
+    await operator.type(l10n.loginUsername, operatorAna.username);
+    await operator.type(l10n.loginPin, '000000');
+    await operator.press(l10n.loginSubmit);
+    await operator.see(l10n.errorAuth);
+
+    await operator.signIn(operatorAna);
+    await operator.see(l10n.homeShift);
+  });
+
+  testWidgets('a full cash shift: open, entry, paid exit, reconciliation', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final l10n = operator.l10n;
+    await operator.signIn(operatorAna);
+    await operator.openShift('50000');
+    await operator.see(r'$50.000');
+
+    await operator.checkInNewCar('ABC123');
+    await operator.see(l10n.checkInReceiptTitle.toUpperCase());
+    await operator.closeReceipt();
+
+    app.backend.letTimePass(const Duration(minutes: 90));
+    await operator.startCharging(1);
+    await operator.receiveCash('10000');
+    await operator.see(l10n.checkoutChargeAmount(r'$6.000'));
+    await operator.see(r'$4.000');
+    final feedback = Stopwatch()..start();
+    await operator.confirmCharge();
+    await operator.see(l10n.receiptDoneTitle);
+    // Reported, not asserted: a debug build with software rendering on a
+    // shared runner cannot judge the 250 ms budget.
+    debugPrint('Charge to receipt: ${feedback.elapsedMilliseconds} ms');
+    await operator.see('TCK-CENTRO-000001');
+    await operator.closeReceipt();
+
+    await operator.goToShift();
+    await operator.see(r'$56.000');
+    await operator.closeShift(counted: '55000');
+    await operator.see(l10n.shiftDifferenceConfirmTitle);
+    await operator.confirmMismatch();
+    await operator.see(l10n.shiftClosedDone);
+    await operator.see('${l10n.shiftDifference} · ${l10n.shiftShortfall}');
+    await operator.see(r'-$1.000');
+  });
+
+  testWidgets('an exit another booth already charged is refused', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final session = app.backend.seedCarInside(
+      'ABC123',
+      ago: const Duration(minutes: 30),
+    );
+    await operator.signIn(operatorAna);
+    await operator.startCharging(session);
+
+    app.backend.write('check_out', {'p_session_id': session}, adminLuis);
+    await operator.confirmCharge();
+
+    await operator.see(operator.l10n.errorSessionAlreadyClosed);
+    expect(app.backend.committed, hasLength(1));
+  });
+
+  testWidgets('a cash pass payment needs an open shift and lands in it', (
+    tester,
+  ) async {
+    final (app, admin) = await start(tester);
+    final l10n = admin.l10n;
+    app.backend.seedUnpaidPass('MES001', amount: 120000);
+    await admin.signIn(adminLuis);
+
+    await admin.goTo('/monthly-passes');
+    await admin.payPendingPass();
+    await admin.see(l10n.errorNoOpenShift);
+
+    await admin.openShift('0');
+    await admin.goTo('/monthly-passes');
+    await admin.payPendingPass();
+    await admin.see(l10n.monthlyPassPaymentDone);
+    await admin.seeNo(l10n.monthlyPassCharge);
+
+    await admin.goToShift();
+    await admin.see(r'$120.000');
+    expect(app.committedRpcs, ['open_shift', 'register_pass_payment']);
+  });
+
+  testWidgets('offline entry and exit queue and sync exactly once', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final l10n = operator.l10n;
+    await operator.signIn(operatorAna);
+    await operator.checkInNewCar('OLD111');
+    await operator.see(l10n.checkInReceiptTitle.toUpperCase());
+    await operator.closeReceipt();
+    app.backend.letTimePass(const Duration(minutes: 30));
+    await operator.goTo('/check-out');
+    await operator.see(const ValueKey('check_out_charge_1'));
+
+    app.goOffline();
+    await operator.see(l10n.offlineBanner);
+    await operator.tap(const ValueKey('check_out_charge_1'));
+    await operator.scrollTo(const Key('checkout_offline_hint'));
+    await operator.confirmCharge();
+    await operator.scrollTo(l10n.receiptQueued);
+    await operator.closeReceipt();
+
+    await operator.checkInNewCar('NEW222');
+    await operator.scrollTo(l10n.checkInQueued('NEW222'));
+    await operator.closeReceipt();
+    await operator.see(find.byTooltip(l10n.syncPendingTooltip(2)));
+    expect(app.committedRpcs, ['check_in']);
+
+    app.goOnline();
+    await operator.seeSynced();
+    await operator.goTo('/check-out');
+    await operator.see('NEW222');
+    await operator.seeNo('OLD111');
+    expect(app.committedRpcs, ['check_in', 'check_out', 'check_in']);
+    expect(app.backend.replayed, isEmpty);
+  });
+
+  testWidgets('a queued entry whose answer is lost is not registered twice', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final l10n = operator.l10n;
+    await operator.signIn(operatorAna);
+    await app.settle();
+    // No new plate was looked up before: the form works from the cache.
+    app.goOffline();
+    await operator.checkInNewCar('NEW222');
+    await operator.scrollTo(l10n.checkInQueued('NEW222'));
+    await operator.closeReceipt();
+
+    app.server.loseNextResponseOf('check_in');
+    app.goOnline();
+    await operator.waitUntil(
+      () => app.backend.committed.length == 1,
+      'the server to commit the entry',
+    );
+    await operator.see(find.byTooltip(l10n.syncPendingTooltip(1)));
+
+    app
+      ..goOffline()
+      ..goOnline();
+    await operator.seeSynced();
+    expect(app.backend.sessions, hasLength(1));
+    expect(app.backend.replayed, hasLength(1));
+  });
+
+  testWidgets('a charge whose answer is lost settles by itself, once', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final session = app.backend.seedCarInside(
+      'ABC123',
+      ago: const Duration(minutes: 30),
+    );
+    await operator.signIn(operatorAna);
+    await operator.openShift('0');
+    await operator.startCharging(session);
+    app.server.loseNextResponseOf('check_out');
+    await operator.confirmCharge();
+    await operator.scrollTo(operator.l10n.receiptQueued);
+    await operator.closeReceipt();
+    await operator.seeSynced();
+
+    await operator.goToShift();
+    await operator.see(r'$3.000');
+    expect(app.committedRpcs, ['open_shift', 'check_out']);
+    expect(app.backend.replayed, hasLength(1));
+  });
+
+  testWidgets('retrying a charge that did commit shows its receipt', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final session = app.backend.seedCarInside(
+      'ABC123',
+      ago: const Duration(minutes: 30),
+    );
+    await operator.signIn(operatorAna);
+    await operator.openShift('0');
+    await operator.startCharging(session);
+    await operator.receiveCash('10000');
+    app.server.garbleNextResponseOf('check_out');
+    await operator.confirmCharge();
+    await operator.see(find.byType(SnackBar));
+    expect(app.committedRpcs, ['open_shift', 'check_out']);
+
+    // Nothing left to settle: the receipt comes with what was really paid.
+    await operator.tap(ValueKey('check_out_charge_$session'));
+    await operator.see(operator.l10n.receiptDoneTitle);
+    await operator.scrollTo('TCK-CENTRO-000001');
+    await operator.press(operator.l10n.receiptView);
+    await operator.scrollTo(r'$7.000');
+    await operator.closeReceipt();
+
+    await operator.goToShift();
+    await operator.see(r'$3.000');
+    expect(app.committedRpcs, ['open_shift', 'check_out']);
+    expect(app.backend.replayed, hasLength(1));
+  });
+
+  testWidgets('cash actions are blocked while offline', (tester) async {
+    final (app, admin) = await start(tester);
+    final l10n = admin.l10n;
+    app.backend.seedUnpaidPass('MES001', amount: 120000);
+    await admin.signIn(adminLuis);
+    await admin.goToShift();
+    app.goOffline();
+    await admin.see(l10n.shiftOffline);
+    admin.expectDisabled(l10n.shiftOpen);
+
+    app.goOnline();
+    await admin.openShift('0');
+    await admin.goTo('/monthly-passes');
+    await admin.see(l10n.monthlyPassCharge);
+    app.goOffline();
+    await admin.see(l10n.offlineBanner);
+    admin.expectDisabled(l10n.monthlyPassCharge);
+    await admin.goToShift();
+    await admin.see(l10n.shiftOffline);
+    admin
+      ..expectDisabled(l10n.shiftWithdraw)
+      ..expectDisabled(l10n.shiftDeposit)
+      ..expectDisabled(l10n.shiftClose);
+    expect(app.committedRpcs, ['open_shift']);
+  });
+
+  testWidgets('an operator cannot reach an admin page', (tester) async {
+    final (app, operator) = await start(tester);
+    app.backend.seedUnpaidPass('MES001', amount: 120000);
+    await operator.signIn(operatorAna);
+    await operator.see(operator.l10n.homeShift);
+    expect(
+      find.byKey(const ValueKey('sidebar_item_/monthly-passes')),
+      findsNothing,
+    );
+
+    await operator.goTo('/check-out');
+    await operator.see(operator.l10n.checkOutTitle);
+    GoRouter.of(tester.element(find.byType(Scaffold).last))
+        .go('/monthly-passes');
+    await operator.see(operator.l10n.homeShift);
+    expect(find.text(operator.l10n.monthlyPassCharge), findsNothing);
+  });
+}

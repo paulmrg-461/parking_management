@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/state/single_flight.dart';
 import '../../../core/state/submission.dart';
 import '../../categories/domain/entities/category.dart';
 import '../../categories/domain/repositories/category_repository.dart';
@@ -68,19 +69,27 @@ final class TariffsFailure extends TariffsState {
   List<Object?> get props => [message, failure?.code];
 }
 
-class TariffsCubit extends ResilientCubit<TariffsState> {
+class TariffsCubit extends ResilientCubit<TariffsState>
+    with SingleFlight<TariffsState> {
   TariffsCubit(this._repository, this._categories)
     : super(const TariffsInitial());
 
   final TariffRepository _repository;
   final CategoryRepository _categories;
 
+  /// Latest list request: older answers are dropped.
+  int _listToken = 0;
+
   Future<void> load() async {
+    final token = ++_listToken;
     emit(const TariffsLoading());
     final categories = _loadCategories();
     try {
       final tariffs = await _repository.list();
       final loadedCategories = await categories;
+      if (token != _listToken) {
+        return;
+      }
       emit(
         TariffsLoaded(
           tariffs: tariffs,
@@ -93,34 +102,82 @@ class TariffsCubit extends ResilientCubit<TariffsState> {
       );
     } on Failure catch (failure) {
       categories.ignore();
-      emit(TariffsFailure.of(failure));
+      if (token == _listToken) {
+        emit(TariffsFailure.of(failure));
+      }
     }
   }
 
   Future<void> create(CreateTariffCommand command) =>
-      _submit(() => _repository.create(command));
+      _submit(() => _repository.create(command), (loaded, _) => loaded);
 
-  Future<void> update(UpdateTariffCommand command) =>
-      _submit(() => _repository.update(command));
+  Future<void> update(UpdateTariffCommand command) => _submit(
+    () => _repository.update(command),
+    (loaded, updated) => loaded.copyWith(
+      tariffs: [
+        for (final tariff in loaded.tariffs)
+          tariff.id == updated.id ? updated : tariff,
+      ],
+    ),
+  );
 
-  Future<void> delete(int id) => _submit(() => _repository.delete(id));
+  Future<void> delete(int id) => _submit(
+    () async {
+      await _repository.delete(id);
+      return id;
+    },
+    (loaded, id) => loaded.copyWith(
+      tariffs: [
+        for (final tariff in loaded.tariffs)
+          if (tariff.id != id) tariff,
+      ],
+    ),
+  );
 
-  Future<void> _submit(Future<Object?> Function() action) async {
+  /// Keeps the list on screen while [write] runs and reports the outcome as
+  /// soon as it is committed ([apply] reflects its answer). The refresh is
+  /// best effort: its failure never turns a saved change into an error.
+  Future<void> _submit<T extends Object>(
+    Future<T> Function() write,
+    TariffsLoaded Function(TariffsLoaded loaded, T result) apply,
+  ) async {
     final current = state;
     if (current is! TariffsLoaded) {
       return;
     }
-    emit(current.copyWith(submission: const SubmissionInProgress()));
+    final committed = await singleFlight(() async {
+      emit(current.copyWith(submission: const SubmissionInProgress()));
+      try {
+        final result = await write();
+        emit(
+          apply(
+            latestOr(current),
+            result,
+          ).copyWith(submission: const SubmissionIdle()),
+        );
+        return true;
+      } on Failure catch (failure) {
+        emit(
+          latestOr(current).copyWith(submission: SubmissionFailed.of(failure)),
+        );
+        return false;
+      }
+    });
+    if (committed ?? false) {
+      await _refresh();
+    }
+  }
+
+  Future<void> _refresh() async {
+    final token = ++_listToken;
     try {
-      await action();
-      emit(
-        current.copyWith(
-          tariffs: await _repository.list(),
-          submission: const SubmissionIdle(),
-        ),
-      );
-    } on Failure catch (failure) {
-      emit(current.copyWith(submission: SubmissionFailed.of(failure)));
+      final tariffs = await _repository.list();
+      final latest = state;
+      if (token == _listToken && latest is TariffsLoaded) {
+        emit(latest.copyWith(tariffs: tariffs));
+      }
+    } on Failure {
+      // Keep the list on screen; the next load refreshes it.
     }
   }
 

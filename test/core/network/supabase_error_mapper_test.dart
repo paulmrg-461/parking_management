@@ -56,6 +56,64 @@ void main() {
     );
   });
 
+  test('Security: a function 401 for an expired session keeps its code', () {
+    final failure = mapSupabaseError(
+      const FunctionException(
+        status: 401,
+        details: {'message': 'InvalidTokenError'},
+      ),
+    );
+
+    expect(
+      failure,
+      const AuthenticationFailure('InvalidTokenError', 'InvalidTokenError'),
+    );
+  });
+
+  test('Security: any other function 401 stays without a code', () {
+    for (final details in <Object>[
+      {'message': 'AuthenticationError'},
+      {'message': 'Invalid JWT'},
+      'Unauthorized',
+    ]) {
+      final failure = mapSupabaseError(
+        FunctionException(status: 401, details: details),
+      );
+
+      expect(failure, isA<AuthenticationFailure>(), reason: '$details');
+      expect(failure.code, isNull, reason: '$details');
+    }
+  });
+
+  test('Security: a token the functions router rejects is expired', () {
+    for (final code in [
+      'UNAUTHORIZED_LEGACY_JWT',
+      'UNAUTHORIZED_ASYMMETRIC_JWT',
+      'UNAUTHORIZED_INVALID_JWT_FORMAT',
+    ]) {
+      final failure = mapSupabaseError(
+        FunctionException(
+          status: 401,
+          details: {'code': code, 'message': 'Invalid JWT', 'msg': 'x'},
+        ),
+      );
+
+      expect(failure, isA<AuthenticationFailure>(), reason: code);
+      expect(failure.code, 'InvalidTokenError', reason: code);
+    }
+  });
+
+  test('Failure: a router error that is not a 401 is not a session', () {
+    final failure = mapSupabaseError(
+      const FunctionException(
+        status: 503,
+        details: {'code': 'BOOT_ERROR', 'message': 'Function failed'},
+      ),
+    );
+
+    expect(failure, isA<ServerFailure>());
+  });
+
   test('Failure: network errors are offline failures', () {
     expect(mapSupabaseError(ClientException('down')), isA<NetworkFailure>());
     expect(mapSupabaseError(TimeoutException('slow')), isA<NetworkFailure>());
@@ -96,13 +154,19 @@ void main() {
       }
     });
 
-    test('Security: PGRST303 (bad JWT claims) is an auth failure', () {
-      final failure = mapSupabaseError(
-        const PostgrestException(message: 'JWT claims', code: 'PGRST303'),
-      );
+    test(
+      'Security: PGRST301/303 (bad or expired JWT) is an expired session',
+      () {
+        for (final code in ['PGRST301', 'PGRST303']) {
+          final failure = mapSupabaseError(
+            PostgrestException(message: 'JWT expired', code: code),
+          );
 
-      expect(failure, isA<AuthenticationFailure>());
-    });
+          expect(failure, isA<AuthenticationFailure>(), reason: code);
+          expect(failure.code, 'InvalidTokenError', reason: code);
+        }
+      },
+    );
 
     test(
       'Security: InvalidTokenError (message or hint) is an auth failure',
@@ -158,4 +222,41 @@ void main() {
 
     expect(mapSupabaseError(conflict), same(conflict));
   });
+
+  test('Security: platform-only checks keep their specific code', () {
+    final failure = mapSupabaseError(
+      const PostgrestException(
+        message: 'PlatformAdminRequiredError',
+        code: 'P0001',
+      ),
+    );
+
+    expect(
+      failure,
+      const ValidationFailure(
+        'PlatformAdminRequiredError',
+        'PlatformAdminRequiredError',
+      ),
+    );
+  });
+
+  test(
+    'Security: a key reused with another payload is final, not transient',
+    () {
+      const code = 'IdempotencyKeyReusedError';
+
+      expect(
+        mapSupabaseError(
+          const PostgrestException(message: code, code: 'P0001'),
+        ),
+        const ValidationFailure(code, code),
+      );
+      expect(
+        mapSupabaseError(
+          const FunctionException(status: 409, details: {'message': code}),
+        ),
+        const ValidationFailure(code, code),
+      );
+    },
+  );
 }

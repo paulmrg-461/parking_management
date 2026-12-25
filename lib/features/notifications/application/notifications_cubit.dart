@@ -71,45 +71,65 @@ class NotificationsCubit extends ResilientCubit<NotificationsState> {
   }
 
   Future<void> load() async {
+    final known = {for (final item in state.items) item.id};
     emit(state.copyWith(status: NotificationsStatus.loading, error: null));
     try {
       final items = await _repository.load();
       emit(
-        NotificationsState(status: NotificationsStatus.loaded, items: items),
+        NotificationsState(
+          status: NotificationsStatus.loaded,
+          items: _merge(items, known),
+        ),
       );
     } on Failure catch (failure) {
       emit(state.copyWith(status: NotificationsStatus.failure, error: failure));
     }
   }
 
-  Future<void> markRead(int id) async {
-    final previous = state.items;
-    final next = [
-      for (final item in previous)
-        item.id == id ? item.copyWith(isRead: true) : item,
+  /// The [loaded] page plus what happened while it was on its way: live
+  /// arrivals (not [known] when it was asked for) and items already read.
+  List<AppNotification> _merge(List<AppNotification> loaded, Set<int> known) {
+    final ids = {for (final item in loaded) item.id};
+    final read = {
+      for (final item in state.items)
+        if (item.isRead) item.id,
+    };
+    return [
+      for (final item in state.items)
+        if (!known.contains(item.id) && !ids.contains(item.id)) item,
+      for (final item in loaded)
+        read.contains(item.id) ? item.copyWith(isRead: true) : item,
     ];
-    emit(state.copyWith(items: next, actionError: null));
+  }
+
+  Future<void> markRead(int id) =>
+      _markRead((item) => item.id == id, ids: [id]);
+
+  Future<void> markAllRead() => _markRead((_) => true);
+
+  /// Optimistic; a failure only reverts the items that this call changed.
+  Future<void> _markRead(
+    bool Function(AppNotification item) matches, {
+    List<int>? ids,
+  }) async {
+    final changed = {
+      for (final item in state.items)
+        if (!item.isRead && matches(item)) item.id,
+    };
+    emit(state.copyWith(items: _withRead(changed, true), actionError: null));
     try {
-      await _repository.markRead(ids: [id]);
+      await _repository.markRead(ids: ids);
     } on Failure catch (failure) {
-      emit(state.copyWith(items: previous, actionError: failure));
+      emit(
+        state.copyWith(items: _withRead(changed, false), actionError: failure),
+      );
     }
   }
 
-  Future<void> markAllRead() async {
-    final previous = state.items;
-    emit(
-      state.copyWith(
-        items: [for (final item in previous) item.copyWith(isRead: true)],
-        actionError: null,
-      ),
-    );
-    try {
-      await _repository.markRead();
-    } on Failure catch (failure) {
-      emit(state.copyWith(items: previous, actionError: failure));
-    }
-  }
+  List<AppNotification> _withRead(Set<int> ids, bool isRead) => [
+    for (final item in state.items)
+      ids.contains(item.id) ? item.copyWith(isRead: isRead) : item,
+  ];
 
   void clearActionError() => emit(state.copyWith(actionError: null));
 

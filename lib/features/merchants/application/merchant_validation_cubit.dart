@@ -111,7 +111,9 @@ class MerchantValidationCubit extends ResilientCubit<MerchantValidationState> {
   Future<void> submit({required String pin, required String plate}) async {
     final current = state;
     final token = _token;
-    if (current is! MerchantValidationReady || token == null) {
+    if (current is! MerchantValidationReady ||
+        current.submitting ||
+        token == null) {
       return;
     }
     emit(current.copyWith(submitting: true, clearActionFailure: true));
@@ -130,9 +132,7 @@ class MerchantValidationCubit extends ResilientCubit<MerchantValidationState> {
           emit(current.copyWith(submitting: false, lockedUntil: until));
       }
     } on Failure catch (failure) {
-      emit(
-        current.copyWith(submitting: false, actionFailure: failure),
-      );
+      emit(current.copyWith(submitting: false, actionFailure: failure));
     }
   }
 

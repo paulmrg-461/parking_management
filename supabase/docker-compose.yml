@@ -9,10 +9,10 @@
 services:
 
   studio:
-    container_name: supabase-studio
+    container_name: ${CONTAINER_PREFIX:-supabase}-studio
     # Local admin UI only; the API gateway no longer proxies Studio.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${STUDIO_PORT:-3000}:3000"
     image: supabase/studio:2026.10.12-sha-3699278
     restart: unless-stopped
     healthcheck:
@@ -67,7 +67,7 @@ services:
   # Envoy is the default API gateway
   # See: https://github.com/orgs/supabase/discussions/48048
   api-gw:
-    container_name: supabase-envoy
+    container_name: ${CONTAINER_PREFIX:-supabase}-envoy
     image: envoyproxy/envoy:v1.39.1
     restart: unless-stopped
     networks:
@@ -112,7 +112,7 @@ services:
     entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
 
   auth:
-    container_name: supabase-auth
+    container_name: ${CONTAINER_PREFIX:-supabase}-auth
     image: supabase/gotrue:v2.197.0
     restart: unless-stopped
     healthcheck:
@@ -259,7 +259,7 @@ services:
       # GOTRUE_HOOK_SEND_EMAIL_SECRETS: "v1,whsec_VGhpcyBpcyBhbiBleGFtcGxlIG9mIGEgc2hvcnRlciBCYXNlNjQgc3RyaW5n"
 
   rest:
-    container_name: supabase-rest
+    container_name: ${CONTAINER_PREFIX:-supabase}-rest
     image: postgrest/postgrest:v14.18
     restart: unless-stopped
     depends_on:
@@ -294,8 +294,14 @@ services:
       ]
 
   realtime:
-    # This container name looks inconsistent but is correct because realtime constructs tenant id by parsing the subdomain
-    container_name: realtime-dev.supabase-realtime
+    # Realtime derives its tenant id from the subdomain, so Envoy/Kong keep
+    # addressing `realtime-dev.supabase-realtime`; the network alias preserves
+    # that name when CONTAINER_PREFIX changes the container name.
+    container_name: ${CONTAINER_PREFIX:-supabase}-realtime
+    networks:
+      default:
+        aliases:
+          - realtime-dev.supabase-realtime
     image: supabase/realtime:v2.143.3
     restart: unless-stopped
     depends_on:
@@ -341,7 +347,7 @@ services:
 
   # To use S3 backed storage: docker compose -f docker-compose.yml -f docker-compose.s3.yml up
   storage:
-    container_name: supabase-storage
+    container_name: ${CONTAINER_PREFIX:-supabase}-storage
     image: supabase/storage-api:v1.81.0
     restart: unless-stopped
     depends_on:
@@ -404,7 +410,7 @@ services:
       - ./volumes/storage:/var/lib/storage:z
 
   imgproxy:
-    container_name: supabase-imgproxy
+    container_name: ${CONTAINER_PREFIX:-supabase}-imgproxy
     image: darthsim/imgproxy:v3.31.4
     restart: unless-stopped
     volumes:
@@ -427,7 +433,7 @@ services:
       IMGPROXY_MAX_SRC_RESOLUTION: 16.8
 
   meta:
-    container_name: supabase-meta
+    container_name: ${CONTAINER_PREFIX:-supabase}-meta
     image: supabase/postgres-meta:v0.100.0
     restart: unless-stopped
     depends_on:
@@ -444,7 +450,7 @@ services:
       CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
 
   functions:
-    container_name: supabase-edge-functions
+    container_name: ${CONTAINER_PREFIX:-supabase}-edge-functions
     image: supabase/edge-runtime:v1.77.4
     restart: unless-stopped
     # Lets the functions reach a model server on the host (Ollama, llama.cpp)
@@ -489,7 +495,7 @@ services:
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # Staff Edge Functions CORS allowlist (admin-users, report-assistant):
       # comma-separated origins, e.g. "https://app.example.com". Empty keeps
-      # the legacy "*" (logged once); public functions always allow "*".
+      # the legacy "*" (logged once); other public functions always allow "*".
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       # Optional: Web Push (VAPID) keys used by push-dispatch. Empty disables
       # web push; the public key must also be passed to the Flutter web build.
@@ -520,6 +526,9 @@ services:
       WOMPI_API_URL: ${WOMPI_API_URL:-}
       WOMPI_CHECKOUT_URL: ${WOMPI_CHECKOUT_URL:-}
       PAYMENT_REDIRECT_BASE_URL: ${PAYMENT_REDIRECT_BASE_URL:-}
+      # Origins that may start a payment from a browser (payment-intent,
+      # pass-renewal-intent). Empty = the origin of PAYMENT_REDIRECT_BASE_URL.
+      PUBLIC_ALLOWED_ORIGINS: ${PUBLIC_ALLOWED_ORIGINS:-}
       # Optional: fiscal "proveedor tecnologico". Empty keeps fiscal-dispatch
       # inert ({configured:false}); documents stay pending and mode is off.
       FISCAL_PROVIDER_URL: ${FISCAL_PROVIDER_URL:-}
@@ -557,7 +566,7 @@ services:
 
   # Comment out everything below this point if you are using an external Postgres database
   db:
-    container_name: supabase-db
+    container_name: ${CONTAINER_PREFIX:-supabase}-db
     # To upgrade an existing Postgres 15 database in place, see utils/upgrade-pg17.sh.
     image: supabase/postgres:17.6.1.136
     restart: unless-stopped
@@ -612,7 +621,7 @@ services:
 
   # Update the DATABASE_URL if you are using an external Postgres database
   supavisor:
-    container_name: supabase-pooler
+    container_name: ${CONTAINER_PREFIX:-supabase}-pooler
     image: supabase/supavisor:2.9.13
     restart: unless-stopped
     ports:

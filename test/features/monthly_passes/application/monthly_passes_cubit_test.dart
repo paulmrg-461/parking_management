@@ -5,10 +5,12 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/state/action_result.dart';
 import 'package:parking_management/core/state/submission.dart';
 import 'package:parking_management/features/invoicing/application/issue_fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
 import 'package:parking_management/features/monthly_passes/application/monthly_passes_cubit.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/create_monthly_pass_command.dart';
 import 'package:parking_management/features/monthly_passes/domain/commands/update_monthly_pass_command.dart';
+import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass.dart';
 import 'package:parking_management/features/monthly_passes/domain/entities/monthly_pass_payment.dart';
 import 'package:parking_management/features/monthly_passes/domain/entities/pass_renewal_offer_summary.dart';
 import 'package:parking_management/features/vehicles/domain/entities/vehicle.dart';
@@ -16,6 +18,7 @@ import 'package:parking_management/features/vehicles/domain/entities/vehicle.dar
 import '../../../helpers/fake_customer_message_repository.dart';
 import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_monthly_pass_repository.dart';
+import '../../../helpers/cubit_errors.dart';
 import '../../../helpers/fake_vehicle_repository.dart';
 
 final _pass = samplePass;
@@ -107,6 +110,73 @@ void main() {
     expect(loaded().pendingPayments, isEmpty);
   });
 
+  group('after the server saved it', () {
+    late List<Object> errors;
+    late MonthlyPassesCubit cubit;
+
+    setUp(() async {
+      errors = recordCubitErrors();
+      cubit = MonthlyPassesCubit(repository, vehicles);
+      addTearDown(cubit.close);
+      repository.pending = [samplePayment];
+      await cubit.load();
+    });
+
+    MonthlyPassesLoaded loaded() => cubit.state as MonthlyPassesLoaded;
+
+    test('Failure: a broken refresh keeps a sale and a renewal', () async {
+      repository.listError = StateError('corrupt cache');
+
+      await cubit.create(
+        CreateMonthlyPassCommand(
+          vehicleId: 1,
+          startDate: DateTime(2026, 2),
+          endDate: DateTime(2026, 2, 28),
+          amount: 90000,
+        ),
+      );
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().lastAction, MonthlyPassAction.created);
+
+      await cubit.renew(_pass);
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().lastAction, MonthlyPassAction.renewed);
+      expect(loaded().monthlyPasses, isNotEmpty);
+      expect(errors, [isStateError, isStateError]);
+    });
+
+    test('Failure: a broken optional read does not hide the lists', () async {
+      repository.offersError = StateError('corrupt row');
+
+      expect(await cubit.registerPayment(samplePayment.id, 'cash'), isTrue);
+
+      expect(loaded().pendingPayments, isEmpty);
+      expect(errors, [isStateError]);
+    });
+
+    test('Failure: a broken refresh keeps a collected payment', () async {
+      repository.listError = StateError('corrupt cache');
+
+      expect(await cubit.registerPayment(samplePayment.id, 'cash'), isTrue);
+
+      expect(loaded().submission, isA<SubmissionSucceeded<Object?>>());
+      expect(loaded().pendingPayments, isEmpty);
+      expect(errors, [isStateError]);
+    });
+
+    test('Failure: an unexpected write error is not left spinning', () async {
+      repository.writeError = StateError('bad answer');
+
+      expect(await cubit.registerPayment(samplePayment.id, 'cash'), isFalse);
+
+      expect(
+        (loaded().submission as SubmissionFailed).failure?.code,
+        ClientFailureCodes.unexpected,
+      );
+      expect(errors, [isStateError]);
+    });
+  });
+
   test('Success: a retried pass payment reuses its idempotency key', () async {
     repository.pending = [samplePayment];
     await cubit.load();
@@ -121,6 +191,23 @@ void main() {
     expect(repository.paymentKeys.last, repository.paymentKeys.first);
     expect(repository.paid, [samplePayment.id]);
   });
+
+  test(
+    'Success: collecting another payment in between keeps the key',
+    () async {
+      repository.pending = [samplePayment];
+      await cubit.load();
+      repository.writeError = const ValidationFailure('Bad gateway answer');
+      await cubit.registerPayment(samplePayment.id, 'cash');
+      repository.writeError = null;
+
+      await cubit.registerPayment(99, 'cash');
+      await cubit.registerPayment(samplePayment.id, 'cash');
+
+      expect(repository.paymentKeys, hasLength(3));
+      expect(repository.paymentKeys.last, repository.paymentKeys.first);
+    },
+  );
 
   test('Failure: another payment or method is a new attempt', () async {
     final second = MonthlyPassPayment(
@@ -287,6 +374,86 @@ void main() {
     },
   );
 
+  group('refresh after a write', () {
+    MonthlyPass passOf(int id, {int vehicleId = 1, required int endsIn}) {
+      final now = DateTime.now();
+      return MonthlyPass(
+        id: id,
+        vehicleId: vehicleId,
+        startDate: DateTime(now.year, now.month, now.day - 90),
+        endDate: DateTime(now.year, now.month, now.day + endsIn),
+        amount: 1000,
+      );
+    }
+
+    List<int?> ids() => [for (final pass in loaded().monthlyPasses) pass.id];
+
+    Future<void> write() =>
+        cubit.update(const UpdateMonthlyPassCommand(id: 1, amount: 2000));
+
+    test('Success: keeps the order of the first load', () async {
+      repository.passes = [
+        passOf(1, endsIn: -10),
+        passOf(2, endsIn: 20),
+        passOf(3, endsIn: 5),
+      ];
+      await cubit.load();
+      expect(ids(), [3, 2, 1]);
+
+      await write();
+
+      expect(ids(), [3, 2, 1]);
+    });
+
+    test('Security: keeps the vehicle filter of the last load', () async {
+      repository.passes = [
+        passOf(1, endsIn: 20),
+        passOf(2, vehicleId: 2, endsIn: 5),
+      ];
+      await cubit.load(vehicleId: 1);
+      expect(ids(), [1]);
+
+      await write();
+      expect(ids(), [1]);
+
+      await cubit.load();
+      await write();
+      expect(ids(), [2, 1]);
+    });
+
+    test('Success: brings the plates of passes added elsewhere', () async {
+      await cubit.load();
+      final added = passOf(9, vehicleId: 9, endsIn: 5);
+      repository.passes = [added];
+      vehicles.vehicles = const [
+        Vehicle(id: 9, plate: 'NEW999', categoryId: 1),
+      ];
+
+      await write();
+
+      expect(loaded().plateOf(added), 'NEW999');
+    });
+
+    test('Failure: failed optional reads keep what is on screen', () async {
+      repository.offers = const [
+        PassRenewalOfferSummary(monthlyPassId: 1, status: 'pending'),
+      ];
+      await cubit.load();
+      final before = loaded();
+      repository
+        ..offersError = const ServerFailure('boom')
+        ..passes = [passOf(2, endsIn: 5)];
+      vehicles.listError = const NetworkFailure('offline');
+
+      await write();
+
+      expect(ids(), [2]);
+      expect(loaded().plates, before.plates);
+      expect(loaded().vehicles, before.vehicles);
+      expect(loaded().offers, before.offers);
+    });
+  });
+
   test('Failure: a refused renewal link keeps the list', () async {
     await cubit.load();
     repository.linkError = const ValidationFailure(
@@ -449,8 +616,13 @@ void main() {
 
         final config = await passCubit.paymentFiscalConfig();
         expect(config, isNotNull);
-        await passCubit.issuePaymentFiscal(7, config: config, online: true);
+        final outcome = await passCubit.issuePaymentFiscal(
+          7,
+          config: config,
+          online: true,
+        );
 
+        expect(outcome, isA<FiscalIssued>());
         expect(invoicing.issueCalls, 1);
       },
     );
@@ -470,15 +642,21 @@ void main() {
         addTearDown(passCubit.close);
 
         final config = await passCubit.paymentFiscalConfig();
-        await passCubit.issuePaymentFiscal(
+        final outcome = await passCubit.issuePaymentFiscal(
           7,
           config: const FiscalConfig(mode: FiscalMode.onRequest),
           online: true,
         );
 
         expect(config, isNull);
-        // The attempt was swallowed by the fiscal use case.
+        final failed = outcome as FiscalNotIssued;
+        expect(failed.failure.code, 'FiscalError');
         expect(invoicing.issueCalls, 1);
+
+        invoicing.writeError = null;
+        final retried = await passCubit.retryPaymentFiscal(failed.request);
+        expect(retried, isA<FiscalIssued>());
+        expect(invoicing.issueCalls, 2);
       },
     );
 
@@ -492,12 +670,13 @@ void main() {
       );
       addTearDown(passCubit.close);
 
-      await passCubit.issuePaymentFiscal(
+      final outcome = await passCubit.issuePaymentFiscal(
         7,
         config: const FiscalConfig(mode: FiscalMode.onRequest),
         online: false,
       );
 
+      expect(outcome, const FiscalNotApplicable());
       expect(invoicing.issueCalls, 0);
     });
   });

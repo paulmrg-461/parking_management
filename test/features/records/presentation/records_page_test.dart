@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/features/records/application/records_cubit.dart';
+import 'package:parking_management/core/widgets/error_state.dart';
 import 'package:parking_management/features/evidence/application/session_evidence_loader.dart';
+import 'package:parking_management/features/records/domain/entities/session_record.dart';
 import 'package:parking_management/features/records/presentation/records_page.dart';
 
 import 'package:parking_management/features/evidence/domain/repositories/session_evidence_repository.dart';
 
 import '../../../helpers/fake_record_repository.dart';
 import '../../../helpers/fake_session_evidence_repository.dart';
+import '../../../helpers/gate.dart';
 import '../../../helpers/test_app.dart';
 
 Future<RecordsCubit> pumpPage(
@@ -38,6 +44,39 @@ Future<RecordsCubit> pumpPage(
   );
   await tester.pumpAndSettle();
   return cubit;
+}
+
+class _GatedRepository extends FakeRecordRepository {
+  _GatedRepository(super.records);
+
+  final reads = Gate();
+
+  @override
+  Future<SessionRecordPage> list({
+    String plate = '',
+    DateTime? from,
+    DateTime? to,
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    await reads.pass();
+    return super.list(
+      plate: plate,
+      from: from,
+      to: to,
+      offset: offset,
+      limit: limit,
+    );
+  }
+}
+
+/// One error snack is up; once it leaves, no second one was waiting.
+Future<void> expectOneErrorSnack(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsOneWidget);
+  await tester.pump(const Duration(seconds: 15));
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsNothing);
 }
 
 void main() {
@@ -182,5 +221,65 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No hay registros para exportar'), findsOneWidget);
+  });
+
+  group('a failure is announced once per attempt', () {
+    late _GatedRepository repository;
+
+    setUp(() {
+      repository = _GatedRepository([
+        for (var i = 1; i <= 60; i++) sampleRecord(id: i, plate: 'ABC$i'),
+      ]);
+    });
+
+    testWidgets('Failure: exporting twice', (tester) async {
+      final cubit = await pumpPage(tester, repository);
+      repository.error = const NetworkFailure('offline');
+
+      unawaited(cubit.exportAll());
+      await expectOneErrorSnack(tester);
+      unawaited(cubit.exportAll());
+      await expectOneErrorSnack(tester);
+    });
+
+    testWidgets('Failure: loading more twice', (tester) async {
+      final cubit = await pumpPage(tester, repository);
+      repository.error = const NetworkFailure('offline');
+
+      unawaited(cubit.loadMore());
+      await expectOneErrorSnack(tester);
+      unawaited(cubit.loadMore());
+      await expectOneErrorSnack(tester);
+    });
+
+    testWidgets('Failure: an export that fails during a reload', (
+      tester,
+    ) async {
+      final cubit = await pumpPage(tester, repository);
+      repository.reads.hold();
+      unawaited(cubit.exportAll());
+      unawaited(cubit.load());
+      await tester.pump();
+
+      repository.reads.fail(const NetworkFailure('offline'));
+      await tester.pump();
+      await tester.pump();
+      repository.reads.release();
+      await expectOneErrorSnack(tester);
+      expect(find.text('60 registros'), findsOneWidget);
+    });
+
+    testWidgets('Failure: an export while the list itself failed', (
+      tester,
+    ) async {
+      repository.error = const NetworkFailure('offline');
+      final cubit = await pumpPage(tester, repository);
+      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      unawaited(cubit.exportAll());
+      await expectOneErrorSnack(tester);
+      expect(find.byType(ErrorState), findsOneWidget);
+    });
   });
 }

@@ -51,6 +51,22 @@ void main() {
     expect(session.activeLotId, 2);
   });
 
+  test('Success: only a real switch is announced', () async {
+    final switched = <int?>[];
+    final lots = LotsCubit(
+      repository,
+      context,
+      onSwitched: () => switched.add(session.activeLotId),
+    );
+    addTearDown(lots.close);
+    await lots.load();
+
+    await lots.select(1);
+    await lots.select(2);
+
+    expect(switched, [2]);
+  });
+
   test('Success: switching persists and applies the lot', () async {
     await cubit.load();
 

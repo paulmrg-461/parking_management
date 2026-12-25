@@ -2,8 +2,10 @@ import 'package:parking_management/core/error/failure.dart';
 import 'package:parking_management/core/pagination/paged_result.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_customer.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_document.dart';
+import 'package:parking_management/features/invoicing/domain/entities/fiscal_outcome.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_resolution.dart';
 import 'package:parking_management/features/invoicing/domain/entities/fiscal_settings.dart';
+import 'package:parking_management/features/invoicing/domain/entities/uninvoiced_payment.dart';
 import 'package:parking_management/features/invoicing/domain/repositories/invoicing_repository.dart';
 
 final sampleDocument = FiscalDocument(
@@ -26,6 +28,13 @@ final sampleSummary = FiscalDocSummary(
   total: 11900,
   taxAmount: 1900,
   issuedAt: DateTime(2026, 11, 18),
+);
+
+final sampleInvoice = FiscalDocSummary(
+  documentId: 8,
+  docType: FiscalDocType.invoice,
+  fullNumber: 'FE8',
+  status: FiscalStatus.pending,
 );
 
 class FakeInvoicingRepository implements InvoicingRepository {
@@ -63,13 +72,25 @@ class FakeInvoicingRepository implements InvoicingRepository {
   List<FiscalDocument> documentRows;
   int? total;
   Failure? loadError;
-  Failure? writeError;
+  Object? writeError;
   int saveSettingsCalls = 0;
   int saveResolutionCalls = 0;
   int retryCalls = 0;
   int creditCalls = 0;
   int issueCalls = 0;
+
+  /// Answer of an issuance; the sample POS document by default.
+  FiscalDocSummary issued = sampleSummary;
+
+  /// Holds an issuance until completed.
+  Future<void>? issueGate;
   FiscalCustomer? lastCustomer;
+
+  /// Requests received by [keepCustomer] and whether each was for the queue.
+  final List<(FiscalRequest, bool)> kept = [];
+  KeepCustomerResult keepResult = const KeepCustomerResult(KeptCustomer.no);
+  Object? keepError;
+  List<UninvoicedPassPayment> uninvoiced = const [];
   String? lastCreditReason;
   FiscalSettings? lastSavedSettings;
 
@@ -136,7 +157,10 @@ class FakeInvoicingRepository implements InvoicingRepository {
     }
     final rows = status == null
         ? documentRows
-        : [for (final row in documentRows) if (row.status == status) row];
+        : [
+            for (final row in documentRows)
+              if (row.status == status) row,
+          ];
     return PagedResult(rows, total: total ?? rows.length);
   }
 
@@ -168,8 +192,9 @@ class FakeInvoicingRepository implements InvoicingRepository {
   }) async {
     issueCalls++;
     lastCustomer = customer;
+    await issueGate;
     _throwIfWriteFails();
-    return sampleSummary;
+    return issued;
   }
 
   @override
@@ -179,8 +204,9 @@ class FakeInvoicingRepository implements InvoicingRepository {
   }) async {
     issueCalls++;
     lastCustomer = customer;
+    await issueGate;
     _throwIfWriteFails();
-    return sampleSummary;
+    return issued;
   }
 
   @override
@@ -191,4 +217,21 @@ class FakeInvoicingRepository implements InvoicingRepository {
     }
     return sampleSummary;
   }
+
+  @override
+  Future<KeepCustomerResult> keepCustomer(
+    FiscalRequest request, {
+    bool isQueued = false,
+  }) async {
+    kept.add((request, isQueued));
+    final error = keepError;
+    if (error != null) {
+      throw error;
+    }
+    return keepResult;
+  }
+
+  @override
+  Future<List<UninvoicedPassPayment>> uninvoicedPassPayments() async =>
+      uninvoiced;
 }

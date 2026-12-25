@@ -15,6 +15,9 @@ import '../../../helpers/test_app.dart';
 
 const _token = 'abcdef0123456789abcdef0123456789abcdef0123456789';
 
+const _unavailable =
+    'El servidor no está disponible. Intenta de nuevo en un momento';
+
 Future<({List<Uri> opened, PassRenewalCubit cubit})> _pump(
   WidgetTester tester, {
   required FakePassRenewalRepository repository,
@@ -48,7 +51,10 @@ Future<({List<Uri> opened, PassRenewalCubit cubit})> _pump(
 
 void main() {
   testWidgets('Success: shows masked plate, period and amount', (tester) async {
-    await _pump(tester, repository: FakePassRenewalRepository(offer: sampleOffer()));
+    await _pump(
+      tester,
+      repository: FakePassRenewalRepository(offer: sampleOffer()),
+    );
 
     expect(find.text('Renueva tu mensualidad'), findsOneWidget);
     expect(find.text('Parqueadero Central'), findsOneWidget);
@@ -68,20 +74,28 @@ void main() {
     pending.ignore();
   });
 
-  testWidgets('Failure: an unknown token shows the contact hint', (tester) async {
+  testWidgets('Failure: an unknown token shows the contact hint', (
+    tester,
+  ) async {
     await _pump(tester, repository: FakePassRenewalRepository());
     expect(
-      find.text('Este enlace ya no está disponible. Comunícate con el parqueadero.'),
+      find.text(
+        'Este enlace ya no está disponible. Comunícate con el parqueadero.',
+      ),
       findsOneWidget,
     );
   });
 
-  testWidgets('Failure: a malformed token never calls the backend', (tester) async {
+  testWidgets('Failure: a malformed token never calls the backend', (
+    tester,
+  ) async {
     final repository = FakePassRenewalRepository(offer: sampleOffer());
     await _pump(tester, repository: repository, token: 'short');
     expect(repository.loadCalls, 0);
     expect(
-      find.text('Este enlace ya no está disponible. Comunícate con el parqueadero.'),
+      find.text(
+        'Este enlace ya no está disponible. Comunícate con el parqueadero.',
+      ),
       findsOneWidget,
     );
   });
@@ -106,7 +120,10 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('Mensualidad renovada hasta el'), findsOneWidget);
+    expect(
+      find.textContaining('Mensualidad renovada hasta el'),
+      findsOneWidget,
+    );
     expect(find.text('Pagar y renovar'), findsNothing);
   });
 
@@ -132,14 +149,59 @@ void main() {
       ),
     );
     expect(
-      find.text('El pago en línea no está disponible por ahora; renueva en caja.'),
+      find.text(
+        'El pago en línea no está disponible por ahora; renueva en caja.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const Key('pass_renewal_pay')), findsNothing);
   });
 
   testWidgets('A11y: the pay action meets the 48 dp target', (tester) async {
-    await _pump(tester, repository: FakePassRenewalRepository(offer: sampleOffer()));
+    await _pump(
+      tester,
+      repository: FakePassRenewalRepository(offer: sampleOffer()),
+    );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('Security: a customer is never told about a session (load)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakePassRenewalRepository(
+        failure: const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+      ),
+    );
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
+  });
+
+  testWidgets('Security: a customer is never told about a session (pay)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repository: FakePassRenewalRepository(
+        offer: sampleOffer(),
+        paymentFailure: const AuthenticationFailure(
+          'Invalid credentials',
+          'InvalidTokenError',
+        ),
+      ),
+    );
+    await tester.tap(find.text('Pagar y renovar'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text(_unavailable), findsOneWidget);
+    expect(find.textContaining('sesión'), findsNothing);
+    expect(find.textContaining('PIN incorrecto'), findsNothing);
   });
 }

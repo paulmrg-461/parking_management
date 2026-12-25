@@ -24,6 +24,21 @@ void main() {
     expect(es.failure(failure), 'Ingresa la placa');
   });
 
+  test('Success: a plate outside the lot says how to bring it in', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const failure = ValidationFailure('x', ClientFailureCodes.vehicleNotInLot);
+    expect(
+      es.failure(failure),
+      'Esa placa ya está registrada, pero no en este parqueadero. '
+      'Aparecerá aquí con su primer ingreso o reserva.',
+    );
+    expect(
+      en.failure(failure),
+      'That plate is already registered, but not in this lot. '
+      'It will show here after its first check-in or reservation.',
+    );
+  });
+
   test(
     'Success: the conflict codes are localized in Spanish and English',
     () async {
@@ -100,6 +115,15 @@ void main() {
     }
   });
 
+  test('Success: a key reused with other data has its own text', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const reused = ValidationFailure('x', 'IdempotencyKeyReusedError');
+
+    expect(es.failure(reused), es.errorIdempotencyReused);
+    expect(en.failure(reused), en.errorIdempotencyReused);
+    expect(es.failure(reused), isNot(es.errorIdempotency));
+  });
+
   test('Failure: unknown code falls back to the backend detail', () {
     const failure = ValidationFailure('PIN must be 4 to 6 digits', 'Weird');
     expect(es.failure(failure), 'PIN must be 4 to 6 digits');
@@ -119,6 +143,27 @@ void main() {
       es.failure(const AuthenticationFailure('Forbidden')),
       es.errorForbidden,
     );
+  });
+
+  group('pages without a login', () {
+    test('Security: a rejected token never talks about a session or PIN', () {
+      for (final failure in const <Failure>[
+        AuthenticationFailure('Invalid credentials', 'InvalidTokenError'),
+        AuthenticationFailure('Invalid credentials'),
+        ValidationFailure('InvalidTokenError', 'InvalidTokenError'),
+      ]) {
+        expect(es.publicFailure(failure), es.errorServer);
+        expect(es.publicErrorText('raw', failure), es.errorServer);
+      }
+    });
+
+    test('Success: any other failure keeps its text', () {
+      const full = ValidationFailure('x', 'ParkingFullError');
+
+      expect(es.publicFailure(full), es.errorParkingFull);
+      expect(es.publicFailure(const NetworkFailure()), es.errorNetwork);
+      expect(es.publicErrorText('legacy', null), 'legacy');
+    });
   });
 
   test('Rate limited: shows the minutes to wait', () {
@@ -141,6 +186,7 @@ void main() {
 
     const codes = [
       'LostTicketPassMethodError',
+      'InvalidEntryTimeError',
       'StaleExitTimeError',
       'EvidenceNotFoundError',
       'EvidenceAlreadyUsedError',
@@ -154,7 +200,7 @@ void main() {
       }
       expect(
         codes.map((c) => es.failure(ValidationFailure(c, c))).toSet(),
-        hasLength(4),
+        hasLength(codes.length),
       );
     });
 

@@ -3,9 +3,14 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/submission.dart';
+import '../../../core/sync/attempt_key.dart';
+import '../../../core/sync/client_ref.dart';
+import '../../../core/sync/write_attempt.dart';
+import '../domain/check_in_retry.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
 import '../domain/repositories/check_in_repository.dart';
+import 'check_in_attempt.dart';
 import 'create_check_in.dart';
 import '../../../core/state/resilient_cubit.dart';
 
@@ -54,11 +59,28 @@ class CheckInState extends Equatable {
 }
 
 class CheckInCubit extends ResilientCubit<CheckInState> {
-  CheckInCubit(this._createCheckIn, this._repository)
-    : super(const CheckInState());
+  CheckInCubit(
+    this._createCheckIn,
+    this._repository, {
+    required this._activeLot,
+    String Function() newKey = newClientRef,
+    DateTime Function() clock = DateTime.now,
+  }) : _keys = AttemptKeys(
+         newKey: newKey,
+         maxAge: checkInRetryWindow,
+         clock: clock,
+       ),
+       super(const CheckInState());
 
   final CreateCheckIn _createCheckIn;
   final CheckInRepository _repository;
+  final int? Function() _activeLot;
+
+  /// Idempotency keys of the check-ins without a known outcome. The same plate
+  /// can come back later, so unlike a charge the key must not outlive its
+  /// visit: a created or queued session (the outbox entry then holds it), a
+  /// typed rejection or the retry window end it.
+  final AttemptKeys _keys;
 
   Future<void> loadOpenSessions() async {
     emit(state.copyWith(status: SessionsStatus.loading));
@@ -88,8 +110,19 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
   }) async {
     if (state.submission.isInProgress) return;
     emit(state.copyWith(submission: const SubmissionInProgress()));
+    final lotId = _activeLot();
+    final attempt = checkInAttemptOf(
+      lotId: lotId,
+      plate: plate,
+      photos: photos,
+      newVehicle: newVehicle,
+      leftKeys: leftKeys,
+      spotId: spotId,
+      video: video,
+    );
     try {
       final session = await _createCheckIn(
+        attempt: WriteAttempt(clientRef: _keys.keyFor(attempt), lotId: lotId),
         plate: plate,
         photos: photos,
         newVehicle: newVehicle,
@@ -97,6 +130,7 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
         spotId: spotId,
         video: video,
       );
+      _keys.release(attempt);
       emit(
         state.copyWith(
           status: SessionsStatus.loaded,
@@ -105,8 +139,12 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
         ),
       );
     } on Failure catch (failure) {
+      if (_isRejection(failure)) {
+        _keys.release(attempt);
+      }
       emit(state.copyWith(submission: SubmissionFailed.of(failure)));
-    } catch (_) {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       // A non-Failure throw (unreadable photo, Hive write error) used to leave
       // the form spinning forever with no state change.
       emit(
@@ -119,12 +157,20 @@ class CheckInCubit extends ResilientCubit<CheckInState> {
     }
   }
 
-  /// Fresh list from the server; offline, the new (pending) session is
-  /// prepended to what is already on screen.
+  /// The server (or a local rule) refused it with a typed code, so nothing was
+  /// saved under the key. Without a code it may be a gateway answer to a
+  /// check-in that did commit.
+  static bool _isRejection(Failure failure) =>
+      failure is ValidationFailure && failure.code != null;
+
+  /// Fresh list from the server. The car is already registered (or queued), so
+  /// a refresh that fails for any reason only prepends the new session to what
+  /// is on screen.
   Future<List<ParkingSession>> _sessionsAfter(ParkingSession created) async {
     try {
       return await _repository.listOpenSessions();
-    } on Failure {
+    } catch (error, stackTrace) {
+      reportUnexpected(error, stackTrace);
       return [created, ...state.sessions.where((s) => s.id != created.id)];
     }
   }

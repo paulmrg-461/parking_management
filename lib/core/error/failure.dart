@@ -88,5 +88,14 @@ abstract final class ClientFailureCodes {
   static const pendingSyncCheckOut = 'PendingSyncCheckOut';
   static const missingPendingPhoto = 'MissingPendingPhoto';
   static const conflictPending = 'ConflictPendingError';
+
+  /// The plate exists, but this lot has never served it.
+  static const vehicleNotInLot = 'VehicleNotInLotError';
+
+  /// A queued delete matched no row and its lot is unknown.
+  static const deleteUnconfirmed = 'DeleteUnconfirmedError';
+
+  /// Vehicles are shared between lots: they are never deleted.
+  static const vehicleDeleteUnsupported = 'VehicleDeleteUnsupportedError';
   static const unexpected = 'UnexpectedError';
 }

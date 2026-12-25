@@ -41,7 +41,18 @@ Every lot-scoped read or write SHALL resolve the active lot from the
 the caller belongs to that lot and MUST raise `LotRequiredError` otherwise. When
 the header is absent the helper SHALL fall back to the caller's default lot (the
 lowest `lot_members.lot_id`). Client-supplied lot ids inside RPC parameters MUST
-NOT override this resolution for writes.
+NOT override this resolution for writes. An RPC that accepts an explicit lot
+(offline replays, LPR gate) SHALL validate it through `resolve_lot()` with the
+rule of `current_lot_id()`: a member of the lot, or a platform admin when the
+lot exists.
+
+#### Scenario: Platform admin replays into a lot without membership
+- **WHEN** a platform admin sends an explicit lot he is not a member of
+- **THEN** the write lands in that lot
+
+#### Scenario: Explicit lot of a non-member
+- **WHEN** an operator sends an explicit lot he does not belong to
+- **THEN** the request fails with `LotRequiredError`
 
 #### Scenario: Header selects the lot
 - **WHEN** an operator who belongs to lots 1 and 2 sends `x-lot-id: 2` and reads

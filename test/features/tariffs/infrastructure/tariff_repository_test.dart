@@ -48,6 +48,7 @@ class _FakeRemote implements TariffRemoteDataSource {
     int id,
     Map<String, dynamic> payload, {
     int? baseVersion,
+    int? lotId,
   }) async {
     sentBaseVersion = baseVersion;
     final error = conflict;
@@ -68,7 +69,7 @@ class _FakeRemote implements TariffRemoteDataSource {
   }
 
   @override
-  Future<void> delete(int id, {int? baseVersion}) async {
+  Future<void> delete(int id, {int? baseVersion, int? lotId}) async {
     if (failWithNetwork) {
       throw const NetworkFailure('offline');
     }
@@ -99,6 +100,7 @@ void main() {
     remote,
     HiveTariffLocalDataSource(LotSession()),
     outbox,
+    LotSession(),
   );
 
   test('list returns remote tariffs and caches them', () async {
@@ -109,12 +111,18 @@ void main() {
 
   test('list falls back to the local cache on network failure', () async {
     final local = HiveTariffLocalDataSource(LotSession());
-    await TariffRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await TariffRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = TariffRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     expect((await offline.list()).single.amount, 3000);
@@ -131,12 +139,18 @@ void main() {
 
   test('update queues the mutation and returns an optimistic result on network failure', () async {
     final local = HiveTariffLocalDataSource(LotSession());
-    await TariffRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await TariffRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = TariffRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     final result = await offline.update(
@@ -154,12 +168,18 @@ void main() {
 
   test('delete removes the local cache entry and queues the mutation on network failure', () async {
     final local = HiveTariffLocalDataSource(LotSession());
-    await TariffRepositoryImpl(_FakeRemote(), local, outbox).list();
+    await TariffRepositoryImpl(
+      _FakeRemote(),
+      local,
+      outbox,
+      LotSession(),
+    ).list();
 
     final offline = TariffRepositoryImpl(
       _FakeRemote(failWithNetwork: true),
       local,
       outbox,
+      LotSession(),
     );
 
     await offline.delete(1);
@@ -178,6 +198,7 @@ void main() {
         _FakeRemote(failWithNetwork: true),
         HiveTariffLocalDataSource(LotSession()),
         outbox,
+        LotSession(),
       );
 
       await expectLater(
@@ -196,6 +217,7 @@ void main() {
         _FakeRemote(failWithNetwork: true),
         local,
         outbox,
+        LotSession(),
       );
 
       await expectLater(
@@ -211,7 +233,12 @@ void main() {
     () async {
       final local = HiveTariffLocalDataSource(LotSession());
       final remote = _FakeRemote();
-      final repository = TariffRepositoryImpl(remote, local, outbox);
+      final repository = TariffRepositoryImpl(
+        remote,
+        local,
+        outbox,
+        LotSession(),
+      );
       await repository.list();
 
       await repository.update(const UpdateTariffCommand(id: 1, amount: 5000));

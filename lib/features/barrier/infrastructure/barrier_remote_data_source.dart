@@ -13,7 +13,13 @@ typedef BarrierRpc = Future<dynamic> Function(
 abstract class BarrierRemoteDataSource {
   Future<List<Barrier>> list();
 
-  Future<BarrierCommand> open(int deviceId, String reason);
+  /// [idempotencyKey] identifies this opening across its retries: a repeated
+  /// key answers with the first command as it is now, marked as replayed.
+  Future<BarrierCommand> open(
+    int deviceId,
+    String reason, {
+    String? idempotencyKey,
+  });
 
   Future<BarrierCommand> command(String id);
 
@@ -41,14 +47,22 @@ class SupabaseBarrierRemoteDataSource implements BarrierRemoteDataSource {
   }
 
   @override
-  Future<BarrierCommand> open(int deviceId, String reason) async {
+  Future<BarrierCommand> open(
+    int deviceId,
+    String reason, {
+    String? idempotencyKey,
+  }) async {
     try {
       final data = await _rpc('request_manual_barrier_open', {
         'p_device_id': deviceId,
         'p_reason': reason.trim(),
+        'p_idempotency_key': idempotencyKey,
       });
-      final id = (data as Map)['command_id'] as String;
-      return await command(id);
+      final answer = data as Map;
+      return await _read(
+        answer['command_id'] as String,
+        replayed: answer['replayed'] == true,
+      );
     } catch (error) {
       throw mapSupabaseError(error);
     }
@@ -57,11 +71,18 @@ class SupabaseBarrierRemoteDataSource implements BarrierRemoteDataSource {
   @override
   Future<BarrierCommand> command(String id) async {
     try {
-      final data = await _rpc('get_barrier_command', {'p_command_id': id});
-      return BarrierCommand.fromJson(Map<String, dynamic>.from(data as Map));
+      return await _read(id);
     } catch (error) {
       throw mapSupabaseError(error);
     }
+  }
+
+  Future<BarrierCommand> _read(String id, {bool replayed = false}) async {
+    final data = await _rpc('get_barrier_command', {'p_command_id': id});
+    return BarrierCommand.fromJson({
+      ...Map<String, dynamic>.from(data as Map),
+      'replayed': replayed,
+    });
   }
 
   @override
@@ -118,7 +139,11 @@ class BarrierRepositoryImpl implements BarrierRepository {
 
   @override
   Future<BarrierCommand> openManually(OpenBarrierRequest request) =>
-      _remote.open(request.deviceId, request.reason);
+      _remote.open(
+        request.deviceId,
+        request.reason,
+        idempotencyKey: request.idempotencyKey,
+      );
 
   @override
   Future<BarrierCommand> command(String id) => _remote.command(id);

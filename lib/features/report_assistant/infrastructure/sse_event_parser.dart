@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../domain/entities/assistant_answer.dart';
@@ -6,27 +7,36 @@ import '../domain/entities/assistant_progress.dart';
 /// Parses the `report-assistant` event stream. Comments (`: keepalive`) are
 /// ignored, CRLF is accepted, and a malformed JSON event becomes
 /// [AssistantMalformed] so the UI can fail the turn instead of crashing.
-Stream<AssistantEvent> parseAssistantSse(Stream<List<int>> bytes) async* {
+///
+/// Built from transformers on purpose: cancelling an `async*` that waits in an
+/// `await for` only reaches the source at its next event, so the request would
+/// stay open. Decoding is chunked: a character may be split between chunks.
+Stream<AssistantEvent> parseAssistantSse(Stream<List<int>> bytes) {
   var buffer = '';
-  await for (final chunk in bytes) {
-    buffer += utf8.decode(chunk, allowMalformed: true);
-    buffer = buffer.replaceAll('\r\n', '\n');
-    while (buffer.contains('\n\n')) {
-      final index = buffer.indexOf('\n\n');
-      final raw = buffer.substring(0, index);
-      buffer = buffer.substring(index + 2);
-      final event = _parseBlock(raw);
-      if (event != null) {
-        yield event;
-      }
-    }
-  }
-  if (buffer.trim().isNotEmpty) {
-    final event = _parseBlock(buffer);
-    if (event != null) {
-      yield event;
-    }
-  }
+  return const Utf8Decoder(allowMalformed: true)
+      .bind(bytes)
+      .transform(
+        StreamTransformer.fromHandlers(
+          handleData: (chunk, sink) {
+            final blocks = (buffer + chunk)
+                .replaceAll('\r\n', '\n')
+                .split('\n\n');
+            buffer = blocks.removeLast();
+            blocks.map(_parseBlock).nonNulls.forEach(sink.add);
+          },
+          handleError: (error, stack, sink) {
+            buffer = '';
+            sink.addError(error, stack);
+          },
+          handleDone: (sink) {
+            final last = _parseBlock(buffer);
+            if (last != null) {
+              sink.add(last);
+            }
+            sink.close();
+          },
+        ),
+      );
 }
 
 AssistantEvent? _parseBlock(String raw) {

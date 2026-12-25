@@ -398,6 +398,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get evidenceNoPhotos => 'Sin fotos.';
 
   @override
+  String get publicEvidenceEntry => 'Fotos de entrada';
+
+  @override
+  String get publicEvidenceExit => 'Fotos de salida';
+
+  @override
   String evidencePhotos(int count) {
     return 'Fotos ($count)';
   }
@@ -465,6 +471,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorDuplicatePlate => 'Ya existe un vehículo con esa placa';
 
   @override
+  String get errorVehicleNotInLot =>
+      'Esa placa ya está registrada, pero no en este parqueadero. Aparecerá aquí con su primer ingreso o reserva.';
+
+  @override
+  String get errorVehicleDelete =>
+      'Los vehículos se comparten entre parqueaderos y conservan su historial, por eso no se eliminan. Descarta este cambio.';
+
+  @override
   String get errorDuplicateCategory => 'Ya existe una categoría con ese nombre';
 
   @override
@@ -473,6 +487,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get errorLostTicketPassMethod =>
       'Un tiquete perdido no se puede cobrar con mensualidad; elige otro medio de pago';
+
+  @override
+  String get errorInvalidEntryTime =>
+      'La hora de entrada es demasiado antigua o está en el futuro; revisa la fecha y la hora del dispositivo y registra la entrada de nuevo';
 
   @override
   String get errorStaleExitTime =>
@@ -519,7 +537,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorAdminRequired => 'Solo un administrador puede hacer esto';
 
   @override
+  String get errorPlatformAdminRequired =>
+      'Solo un administrador de la plataforma puede hacer esto';
+
+  @override
   String get errorIdempotency => 'Esta operación ya se había enviado';
+
+  @override
+  String get errorIdempotencyReused =>
+      'Esta operación ya se registró con otros datos. Revisa el registro antes de intentarlo de nuevo';
 
   @override
   String get errorEmptyPlate => 'Ingresa la placa';
@@ -1180,6 +1206,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get syncLegacyOwnerUnknown =>
       'Este cambio se encoló antes de registrar a su autor. Revísalo y reinténtalo o descártalo.';
+
+  @override
+  String get syncDeleteUnconfirmed =>
+      'No se encontró el registro en el parqueadero actual. Si lo eliminaste en otro parqueadero, cámbiate a ese y reintenta. Si ya no existe, descarta este cambio.';
+
+  @override
+  String get syncLotUnavailable =>
+      'Ya no tienes acceso al parqueadero donde se hizo este cambio. Pide acceso y reintenta, o descártalo.';
 
   @override
   String get syncDiscard => 'Descartar cambio';
@@ -3038,6 +3072,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discountAmount => 'Descuento';
 
   @override
+  String discountAboveDue(String amount) {
+    return 'El descuento supera lo que falta cobrar en caja ($amount)';
+  }
+
+  @override
   String get discountReason => 'Motivo del descuento';
 
   @override
@@ -3242,19 +3281,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get vehicleAddTooltip => 'Agregar vehículo';
-
-  @override
-  String vehicleDeleteTooltip(String plate) {
-    return 'Eliminar vehículo $plate';
-  }
-
-  @override
-  String get vehicleDeleteTitle => '¿Eliminar vehículo?';
-
-  @override
-  String vehicleDeleteBody(String plate) {
-    return 'Se eliminará el vehículo $plate. Esta acción no se puede deshacer.';
-  }
 
   @override
   String get tariffsTitle => 'Tarifas';
@@ -5704,6 +5730,102 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fiscalInvalidCustomer => 'Revisa los datos del cliente';
 
   @override
+  String get fiscalNotIssuedTitle =>
+      'El cobro está guardado. La factura electrónica no se emitió.';
+
+  @override
+  String get fiscalUnconfirmedTitle =>
+      'El cobro está guardado. No pudimos confirmar si la factura electrónica se emitió.';
+
+  @override
+  String get fiscalQueuedTitle =>
+      'El cobro está guardado en este dispositivo. La factura electrónica no se emitió.';
+
+  @override
+  String fiscalCustomerIgnoredTitle(String number) {
+    return 'El cobro está guardado. El documento $number salió sin los datos del cliente.';
+  }
+
+  @override
+  String get fiscalRetryAction => 'Reintentar factura';
+
+  @override
+  String get fiscalRetrying => 'Enviando de nuevo la factura electrónica…';
+
+  @override
+  String get fiscalRetrySafe =>
+      'Puedes reintentar aquí con los mismos datos: no se crean dos documentos.';
+
+  @override
+  String get fiscalLaterSession =>
+      'También puedes emitirla después: busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalLaterQueued =>
+      'Cuando el cobro se sincronice, busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalLaterPass =>
+      'También puedes emitirla después en Mensualidades, en «Pagos sin factura».';
+
+  @override
+  String get fiscalServerPos =>
+      'Unos 10 minutos después del cobro, si no hay factura, el sistema genera un documento POS. Desde ese momento, para facturar con los datos del cliente hace falta una nota crédito.';
+
+  @override
+  String get fiscalServerPosOnly =>
+      'Si no la emites, el sistema genera el documento POS unos 10 minutos después del cobro.';
+
+  @override
+  String get fiscalIgnoredSession =>
+      'Este cobro ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, busca la placa en Historial y toca «Emitir factura electrónica».';
+
+  @override
+  String get fiscalIgnoredPass =>
+      'Este pago ya tenía ese documento. Pide a un administrador una nota crédito en Facturación; después, emite la factura en Mensualidades, en «Pagos sin factura».';
+
+  @override
+  String fiscalCustomerData(String data) {
+    return 'Datos del cliente: $data';
+  }
+
+  @override
+  String get fiscalServerPosUnlessSent =>
+      'Si la conexión no vuelve en unos 10 minutos, el sistema puede generar antes un documento POS sin estos datos. Un administrador recibirá un aviso.';
+
+  @override
+  String get fiscalKeptServer =>
+      'Los datos del cliente quedaron guardados. El sistema intentará emitir la factura con ellos durante 30 días y avisará a un administrador si falla.';
+
+  @override
+  String get fiscalKeptDevice =>
+      'Los datos del cliente quedaron guardados en este dispositivo. Se enviarán con tu usuario cuando haya conexión y el sistema emitirá la factura con ellos.';
+
+  @override
+  String get fiscalNoticeTitle => 'Factura electrónica';
+
+  @override
+  String get fiscalUninvoicedTitle => 'Pagos sin factura';
+
+  @override
+  String fiscalUninvoicedPaid(String date) {
+    return 'Pagado el $date';
+  }
+
+  @override
+  String get fiscalUninvoicedRequested => 'Datos del cliente guardados';
+
+  @override
+  String get fiscalConfigUnavailable =>
+      'La facturación no está disponible. Revisa la conexión e inténtalo de nuevo.';
+
+  @override
+  String get entityFiscalRequest => 'Datos para factura';
+
+  @override
+  String get fiscalPassNoticeTitle => 'Factura de la mensualidad';
+
+  @override
   String get receiptFiscalPending => 'Documento electrónico en proceso';
 
   @override
@@ -5834,6 +5956,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get assistantThinking => 'Consultando tus reportes…';
+
+  @override
+  String get assistantStop => 'Detener respuesta';
+
+  @override
+  String get assistantStopped => 'Detuviste esta respuesta.';
 
   @override
   String assistantToolRunning(String report) {
@@ -6436,6 +6564,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get barrierOpened => 'Barrera abierta';
 
   @override
+  String barrierAlreadyOpened(String time) {
+    return 'Esta apertura ya se hizo a las $time. Para abrir de nuevo, pulsa otra vez Abrir barrera.';
+  }
+
+  @override
   String barrierOpenFailed(String reason) {
     return 'No se pudo abrir: $reason';
   }
@@ -7034,4 +7167,60 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get errorInvalidTimezone => 'Zona horaria no válida.';
+
+  @override
+  String get settingsBookingProtection => 'Protección de reservas web';
+
+  @override
+  String get settingsBookingCaptcha => 'Exigir captcha al reservar';
+
+  @override
+  String get settingsBookingCaptchaHint =>
+      'El cliente completa una verificación de Cloudflare Turnstile antes de reservar en línea.';
+
+  @override
+  String get settingsBookingCaptchaMissingKey =>
+      'No se puede activar: esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY) y nadie podría reservar en línea.';
+
+  @override
+  String get settingsBookingCaptchaBlocked =>
+      'El captcha está activo, pero esta versión de la app no tiene la clave de sitio de Turnstile (TURNSTILE_SITE_KEY). Es posible que nadie pueda reservar en línea: desactívalo o pide que configuren la clave.';
+
+  @override
+  String get settingsBookingSecretMissing =>
+      'No se puede activar: el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechazaría todas las reservas web de esta sede. Pide que la configuren y vuelve a abrir Ajustes.';
+
+  @override
+  String get settingsBookingSecretBlocked =>
+      'El captcha está activo, pero el servidor no tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY) y rechaza todas las reservas web de esta sede. Desactívalo o pide que configuren la clave.';
+
+  @override
+  String get settingsBookingLimit => 'Reservas web por hora';
+
+  @override
+  String get settingsBookingLimitHint =>
+      'Máximo de reservas en línea que acepta la sede en una hora (1 a 1000).';
+
+  @override
+  String get settingsBookingLimitInvalid => 'Escribe un número entre 1 y 1000';
+
+  @override
+  String get settingsBookingSave => 'Guardar protección';
+
+  @override
+  String get settingsBookingSaved => 'Protección de reservas guardada';
+
+  @override
+  String get settingsBookingEmpty =>
+      'Esta sede todavía no tiene ajustes de reservas web.';
+
+  @override
+  String get settingsBookingConfirmTitle => '¿Activar el captcha?';
+
+  @override
+  String get settingsBookingConfirmBody =>
+      'La app no puede comprobar si el servidor tiene la clave secreta de Turnstile (TURNSTILE_SECRET_KEY). Si falta o es incorrecta, se bloquearán todas las reservas en línea de esta sede. Haz una reserva de prueba después de activarlo; puedes desactivarlo aquí en cualquier momento.';
+
+  @override
+  String get settingsBookingConfirm => 'Activar captcha';
 }

@@ -23,6 +23,4 @@ abstract class VehicleRepository {
   Future<Vehicle> create(CreateVehicleCommand command);
 
   Future<Vehicle> update(UpdateVehicleCommand command);
-
-  Future<void> delete(int id);
 }

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/state/resilient_cubit.dart';
+import '../../../core/state/single_flight.dart';
 import '../../check_out/domain/entities/slot_board.dart';
 import '../domain/entities/parking_spot.dart';
 import '../domain/entities/spot_event.dart';
@@ -46,10 +47,17 @@ class SpotsState extends Equatable {
 }
 
 /// Map editor: the drag & drop layout is saved bay by bay, optimistically.
-class SpotsCubit extends ResilientCubit<SpotsState> {
+class SpotsCubit extends ResilientCubit<SpotsState>
+    with SingleFlight<SpotsState> {
   SpotsCubit(this._repository) : super(const SpotsState());
 
   final SpotRepository _repository;
+
+  /// Bumped by every committed write: a list asked for before is outdated.
+  int _writes = 0;
+
+  /// Latest move per bay: the answer of an older one is dropped.
+  final Map<int, int> _moves = {};
 
   /// Spots configured in Ajustes per group (`0` = no limit); the map may not
   /// differ from this.
@@ -75,10 +83,18 @@ class SpotsCubit extends ResilientCubit<SpotsState> {
 
   Future<void> load() async {
     emit(state.copyWith(status: SpotsStatus.loading, error: null));
+    final writes = _writes;
     try {
       final spots = await _repository.list();
+      if (writes != _writes) {
+        return await load();
+      }
       emit(
-        state.copyWith(status: SpotsStatus.loaded, spots: spots, busy: false),
+        state.copyWith(
+          status: SpotsStatus.loaded,
+          spots: spots,
+          busy: isWriting,
+        ),
       );
     } on Failure catch (failure) {
       emit(state.copyWith(status: SpotsStatus.failure, error: failure));
@@ -141,7 +157,12 @@ class SpotsCubit extends ResilientCubit<SpotsState> {
       );
       return null;
     }
-    final previous = state.spots;
+    final before = state.spots.firstWhere(
+      (item) => item.id == spot.id,
+      orElse: () => spot,
+    );
+    final move = (_moves[spot.id] ?? 0) + 1;
+    _moves[spot.id] = move;
     final moved = spot.copyWith(row: row, col: col);
     emit(state.copyWith(spots: _replace(spot.id, moved), actionError: null));
     try {
@@ -153,10 +174,17 @@ class SpotsCubit extends ResilientCubit<SpotsState> {
         col: col,
         active: moved.active,
       );
-      emit(state.copyWith(spots: _replace(spot.id, saved)));
+      _writes++;
+      if (_moves[spot.id] == move) {
+        emit(state.copyWith(spots: _replace(spot.id, saved)));
+      }
       return saved;
     } on Failure catch (failure) {
-      emit(state.copyWith(spots: previous, actionError: failure));
+      // Only this bay goes back: others may have changed meanwhile.
+      final spots = _moves[spot.id] == move
+          ? _replace(spot.id, before)
+          : state.spots;
+      emit(state.copyWith(spots: spots, actionError: failure));
       return null;
     }
   }
@@ -220,9 +248,15 @@ class SpotsCubit extends ResilientCubit<SpotsState> {
     );
     try {
       await _repository.delete(spot.id);
+      _writes++;
       return true;
     } on Failure catch (failure) {
-      emit(state.copyWith(spots: previous, actionError: failure));
+      emit(
+        state.copyWith(
+          spots: _restore(spot, previous.indexWhere((e) => e.id == spot.id)),
+          actionError: failure,
+        ),
+      );
       return false;
     }
   }
@@ -234,18 +268,29 @@ class SpotsCubit extends ResilientCubit<SpotsState> {
       if (item.id == id) spot else item,
   ];
 
+  /// Puts back a bay whose removal failed, where it was.
+  List<ParkingSpot> _restore(ParkingSpot spot, int index) {
+    if (state.spots.any((item) => item.id == spot.id)) {
+      return state.spots;
+    }
+    final spots = List.of(state.spots);
+    return spots..insert(index.clamp(0, spots.length), spot);
+  }
+
+  /// Single flight: a double tap must not draw the same bay twice.
   Future<ParkingSpot?> _write({
     required Future<ParkingSpot> Function() save,
     required SpotsState Function(ParkingSpot) onSaved,
-  }) async {
+  }) => singleFlight<ParkingSpot?>(() async {
     emit(state.copyWith(busy: true, actionError: null));
     try {
       final saved = await save();
+      _writes++;
       emit(onSaved(saved).copyWith(busy: false));
       return saved;
     } on Failure catch (failure) {
       emit(state.copyWith(busy: false, actionError: failure));
       return null;
     }
-  }
+  });
 }
