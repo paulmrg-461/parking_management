@@ -231,6 +231,80 @@ void main() {
     expect(app.backend.replayed, hasLength(1));
   });
 
+  /// The server charges, a proxy hides the answer and nobody saw a receipt.
+  Future<(WorkflowHarness, OperatorRobot)> loseCharge(
+    WidgetTester tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final session = app.backend.seedCarInside(
+      'ABC123',
+      ago: const Duration(minutes: 30),
+    );
+    await operator.signIn(operatorAna);
+    await operator.startCharging(session);
+    await operator.receiveCash('10000');
+    app.server.garbleNextResponseOf('check_out');
+    await operator.confirmCharge();
+    await operator.see(find.byType(SnackBar));
+    return (app, operator);
+  }
+
+  Future<void> recoverReceipt(OperatorRobot operator) async {
+    await operator.see(operator.l10n.checkOutLostTitle('ABC123'));
+    await operator.tap(const Key('check_out_lost_receipt_recover'));
+    await operator.see(operator.l10n.receiptDoneTitle);
+    await operator.scrollTo('TCK-CENTRO-000001');
+    await operator.press(operator.l10n.receiptView);
+    await operator.scrollTo(r'$7.000');
+    await operator.closeReceipt();
+    await operator.seeNo(const Key('check_out_lost_receipt'));
+  }
+
+  testWidgets('a lost receipt is recovered after leaving the page', (
+    tester,
+  ) async {
+    final (app, operator) = await loseCharge(tester);
+    await operator.goTo('/check-in');
+    await operator.goTo('/check-out');
+    await recoverReceipt(operator);
+
+    expect(app.committedRpcs, ['check_out']);
+    expect(app.backend.replayed, hasLength(1));
+  });
+
+  testWidgets('a lost receipt is recovered after restarting the app', (
+    tester,
+  ) async {
+    final (app, operator) = await loseCharge(tester);
+    await app.restart();
+    await operator.goTo('/check-out');
+    await recoverReceipt(operator);
+
+    expect(app.committedRpcs, ['check_out']);
+    expect(app.backend.replayed, hasLength(1));
+
+    // Solved for good: another start has nothing to offer.
+    await app.restart();
+    await operator.goTo('/check-out');
+    await operator.see(operator.l10n.checkOutTitle);
+    await app.settle();
+    await operator.seeNo(const Key('check_out_lost_receipt'));
+  });
+
+  testWidgets('a lost receipt is never offered to the next user', (
+    tester,
+  ) async {
+    final (app, operator) = await loseCharge(tester);
+    await operator.signOut();
+    await operator.signIn(adminLuis);
+    await operator.goTo('/check-out');
+    await operator.see(operator.l10n.checkOutTitle);
+    await app.settle();
+
+    await operator.seeNo(const Key('check_out_lost_receipt'));
+    expect(app.backend.replayed, isEmpty);
+  });
+
   testWidgets('cash actions are blocked while offline', (tester) async {
     final (app, admin) = await start(tester);
     final l10n = admin.l10n;

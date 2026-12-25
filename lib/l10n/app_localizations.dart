@@ -12604,6 +12604,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Salida sin cobro'**
   String get notifTypeExitFreeValidation;
+
+  /// No description provided for @errorFiscalCustomerLost.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.'**
+  String get errorFiscalCustomerLost;
+
+  /// No description provided for @checkOutLostTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa el cobro de {plate}'**
+  String checkOutLostTitle(String plate);
+
+  /// No description provided for @checkOutLostBody.
+  ///
+  /// In es, this message translates to:
+  /// **'La estadía ya está cerrada, pero su recibo no llegó a este equipo.'**
+  String get checkOutLostBody;
+
+  /// No description provided for @checkOutLostAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Recuperar recibo'**
+  String get checkOutLostAction;
 }
 
 class _AppLocalizationsDelegate

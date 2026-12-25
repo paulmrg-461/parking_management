@@ -146,8 +146,10 @@ operational assumption changes.
 - Categories are cached in the background after sign-in and after a site
   switch. A device that loses the network before that first read finishes cannot
   register an unknown plate until it is back online.
-- The receipt of a charge whose answer was lost is recovered while the operator
-  stays on the check-out page: the original request is only kept in its memory.
+- The receipt of a charge whose answer was lost can be recovered for 24 hours,
+  on the same device and by the same user, until they sign out. The request is
+  kept in an encrypted box without the exit photos or the invoice data: after a
+  restart the invoice has to be issued from the vehicle history.
 - A check-in whose answer was lost and is retried with changed data (plate kept,
   other photos, bay or keys) answers "already inside", and a pass payment
   retried with another method "already processed". Nothing is duplicated, but

@@ -48,6 +48,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   admins get one notice per operator and day with every plate, merchant and
   amount. Nothing is blocked. A validation applied by an admin, by another
   operator or on the merchant's page does not count.
+- **A lost receipt survives leaving the page or restarting the app**: a charge
+  without an answer is kept in an encrypted box, per user and lot, for 24 hours
+  and at most 20. When the server says that the stay is closed, the check-out
+  page shows "Revisa el cobro de {placa}" with a button that recovers the
+  receipt; scanning its ticket does the same. An open stay is never charged
+  again by it, nothing goes to the offline queue, and signing out deletes it. No
+  exit photo or invoice data is stored.
 
 ### Security
 - **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the

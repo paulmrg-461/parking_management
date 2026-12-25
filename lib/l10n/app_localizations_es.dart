@@ -7250,4 +7250,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifTypeExitFreeValidation => 'Salida sin cobro';
+
+  @override
+  String get errorFiscalCustomerLost =>
+      'Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.';
+
+  @override
+  String checkOutLostTitle(String plate) {
+    return 'Revisa el cobro de $plate';
+  }
+
+  @override
+  String get checkOutLostBody =>
+      'La estadía ya está cerrada, pero su recibo no llegó a este equipo.';
+
+  @override
+  String get checkOutLostAction => 'Recuperar recibo';
 }

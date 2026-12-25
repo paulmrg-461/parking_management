@@ -188,6 +188,7 @@ extension FailureMessages on AppLocalizations {
     'FiscalSourceNotFoundError' => errorFiscalSourceNotFound,
     'FiscalSourceNotBillableError' => errorFiscalSourceNotBillable,
     'InvalidFiscalCustomerError' => errorInvalidFiscalCustomer,
+    'FiscalCustomerLostError' => errorFiscalCustomerLost,
     'FiscalDocumentNotFoundError' => errorFiscalDocumentNotFound,
     'FiscalDocumentNotAcceptedError' => errorFiscalDocumentNotAccepted,
     'FiscalDocumentAlreadyCreditedError' => errorFiscalDocumentAlreadyCredited,

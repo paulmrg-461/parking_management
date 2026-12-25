@@ -33,12 +33,14 @@ import '../../notifications/presentation/realtime_activity_listener.dart';
 import '../application/check_out_cubit.dart';
 import '../application/check_out_flow_cubit.dart';
 import '../application/check_out_follow_up.dart';
+import '../application/lost_receipts_cubit.dart';
 import '../domain/entities/check_out_receipt.dart';
 import 'desk_options.dart';
 import 'payment_method_dialog.dart';
 import 'receipt_data_mapper.dart';
 import 'widgets/check_out_helpers.dart';
 import 'widgets/evidence_launcher.dart';
+import 'widgets/lost_receipt_banner.dart';
 import 'widgets/sessions_list.dart';
 import 'widgets/shift_banner.dart';
 import '../../lots/presentation/lot_role_context.dart';
@@ -89,10 +91,14 @@ class CheckOutPage extends StatefulWidget {
 
 class _CheckOutPageState extends State<CheckOutPage> {
   final _searchController = TextEditingController();
+  late final _lostReceipts = LostReceiptsCubit(
+    context.read<CheckOutFlowCubit>(),
+  );
 
   @override
   void initState() {
     super.initState();
+    unawaited(_lostReceipts.load());
     unawaited(context.read<CheckOutCubit>().loadOpenSessions());
     final query = widget.initialQuery?.trim();
     if (query != null && query.isNotEmpty) {
@@ -111,12 +117,14 @@ class _CheckOutPageState extends State<CheckOutPage> {
 
   @override
   void dispose() {
+    unawaited(_lostReceipts.close());
     _searchController.dispose();
     super.dispose();
   }
 
   /// Another device checked a car in/out: the list must not stay stale.
   void _refreshFromActivity() {
+    unawaited(_lostReceipts.load());
     final cubit = context.read<CheckOutCubit>();
     if (cubit.state is CheckOutLoaded) {
       cubit.search(_searchController.text);
@@ -156,6 +164,10 @@ class _CheckOutPageState extends State<CheckOutPage> {
           children: [
             _buildFilterBar(context),
             const ShiftBanner(),
+            BlocProvider.value(
+              value: _lostReceipts,
+              child: const LostReceiptBanner(),
+            ),
             Expanded(child: _buildSessions(context)),
           ],
         ),
@@ -282,6 +294,7 @@ class _CheckOutPageState extends State<CheckOutPage> {
 
   /// A rejected charge is already reported by [_onSubmission].
   void _onFlow(BuildContext context, CheckOutFlowState state) {
+    unawaited(_lostReceipts.load());
     switch (state) {
       case CheckOutFlowReady():
         unawaited(_askPayment(context, state));

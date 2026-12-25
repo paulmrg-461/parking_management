@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/app/shell/app_shell.dart';
 import 'package:parking_management/app/shell/app_sidebar.dart';
 import 'package:parking_management/core/l10n/l10n.dart';
 import 'package:parking_management/core/widgets/plate_input_field.dart';
@@ -108,6 +109,13 @@ class OperatorRobot {
     await type(l10n.loginPin, FakeSupabaseClient.pin);
     await press(l10n.loginSubmit);
     await see(ValueKey('sidebar_item_/check-in'));
+  }
+
+  Future<void> signOut() async {
+    await tap(find.byTooltip(l10n.actionLogout));
+    await see(l10n.loginSubmit);
+    // Faster than any person: the page that is leaving still has the shell.
+    await seeNo(find.byType(AppShell));
   }
 
   Future<void> goTo(String path) async {

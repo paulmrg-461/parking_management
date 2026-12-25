@@ -7190,4 +7190,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifTypeExitFreeValidation => 'Free exit by validation';
+
+  @override
+  String get errorFiscalCustomerLost =>
+      'The customer data typed for the invoice was not kept on this device. Ask for it again.';
+
+  @override
+  String checkOutLostTitle(String plate) {
+    return 'Check the charge of $plate';
+  }
+
+  @override
+  String get checkOutLostBody =>
+      'The stay is already closed, but its receipt never reached this device.';
+
+  @override
+  String get checkOutLostAction => 'Get the receipt';
 }
