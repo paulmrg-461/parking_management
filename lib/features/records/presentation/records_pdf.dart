@@ -10,10 +10,12 @@ import '../../../core/utils/formatters.dart';
 import '../domain/entities/session_record.dart';
 
 /// Shareable PDF of the filtered records: summary plus one row per session.
-/// Pure (no I/O), so it can be unit-tested.
+/// Pure (no I/O), so it can be unit-tested. [total] is how many sessions match
+/// the filter: the document says so when [records] does not hold all of them.
 Future<Uint8List> buildRecordsPdf({
   required AppLocalizations l10n,
   required List<SessionRecord> records,
+  int? total,
   String? plate,
   DateTime? from,
   DateTime? to,
@@ -34,6 +36,9 @@ Future<Uint8List> buildRecordsPdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      // The debug-only guard counts the pages of the one table.
+      maxPages: 200,
       footer: (context) => pw.Align(
         alignment: pw.Alignment.centerRight,
         child: pw.Text(
@@ -42,12 +47,14 @@ Future<Uint8List> buildRecordsPdf({
         ),
       ),
       build: (context) => [
-        builder.build([
+        ...builder.build([
           PdfDocumentBuilder.row(
             l10n.recordsCount(records.length),
             CopFormatter.format(charged),
             bold: true,
           ),
+          if (total != null && total > records.length)
+            pw.Text(l10n.recordsExportPartial(records.length, total)),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
             headers: [

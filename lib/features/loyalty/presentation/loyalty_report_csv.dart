@@ -1,15 +1,9 @@
+import '../../../core/utils/csv.dart';
 import '../domain/entities/loyalty_report.dart';
 
 /// Machine-readable CSV: one row per figure, raw integers (no symbols), so a
 /// spreadsheet can sum them. Columns: `section,label,value`.
 String loyaltyReportCsv(LoyaltyReport report) {
-  String cell(Object? value) {
-    final text = (value ?? '').toString();
-    return text.contains(RegExp('[",\n]'))
-        ? '"${text.replaceAll('"', '""')}"'
-        : text;
-  }
-
   String day(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
@@ -38,5 +32,5 @@ String loyaltyReportCsv(LoyaltyReport report) {
       ['top_plate_discount', item.plate, item.discount],
     ],
   ];
-  return rows.map((row) => row.map(cell).join(',')).join('\n');
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }

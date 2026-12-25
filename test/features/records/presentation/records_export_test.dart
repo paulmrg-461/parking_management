@@ -56,4 +56,19 @@ void main() {
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
   });
+
+  test('Failure: more rows than one page still make a document', () async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('es'));
+
+    final bytes = await buildRecordsPdf(
+      l10n: l10n,
+      records: [for (var i = 1; i <= 2000; i++) sampleRecord(id: i)],
+      total: 2500,
+    );
+
+    final pages = RegExp(r'/Type\s*/Page\b')
+        .allMatches(String.fromCharCodes(bytes))
+        .length;
+    expect(pages, inInclusiveRange(20, 80));
+  });
 }
