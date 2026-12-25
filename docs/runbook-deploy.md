@@ -1,9 +1,10 @@
 # Deploy runbook
 
 How to take an existing installation to a new version, check it, and go back.
-Rehearsed on 2026-12-24 from migration `0167` to `0193` in throwaway containers,
-with made-up data (150,000 and 600,000 sessions). Your server has other hardware
-and other data: read the times as a guide.
+Rehearsed on 2026-12-24 in throwaway containers with made-up data (150,000 and
+600,000 sessions): from migration `0167` to `0193`, and later, on its own, from
+`0193` to `0198`. Your server has other hardware and other data: read the times as
+a guide.
 
 **Close the site while you do this.** Pick a quiet hour and tell the operators.
 The app keeps queueing check-ins and check-outs offline; cash actions, barriers,
@@ -15,6 +16,7 @@ cameras and online payments stop.
 | Backup | 1–2 s, plus the photos | 3 s, plus the photos |
 | Migrations `0168`–`0193` | 11 s | 45 s |
 | of which `0178`, which blocks everything | 7.5–8.3 s | 41 s |
+| Migrations `0194`–`0198` | 0.2 s | 0.2 s |
 | `VACUUM (ANALYZE)` | 0.3 s | 1.7 s |
 | Start | 11 s | same |
 | **Site closed** | **about 35 s** | **about 1 min 15 s** (sum) |
@@ -28,6 +30,19 @@ lock (about 0.07 s per 1,000 sessions here, more on a slow disk). Near its end i
 also locks the tables of GoTrue and Storage, so nobody can sign in or upload. With
 the API open, requests wait up to 8 s and then fail, and PostgREST can answer 503
 for a moment. That is why the API is closed first.
+
+`0194`–`0198` rewrite no session, so their time does not grow with the data. They
+take 0.02–0.05 s each. Strong locks, held only for that instant:
+
+| Migration | Strong locks (`ACCESS EXCLUSIVE`) |
+|---|---|
+| `0194`, `0196`, `0198` | none, only functions |
+| `0195` | the tables of GoTrue (new trigger on `auth.users`) |
+| `0197` | `parking_sessions` (new column `pricing_delta` and trigger), and the tables of GoTrue and Storage |
+
+Each of them still waits for whatever is using those tables: another reason to
+close the site first. Counts, revenue and the expected cash of the open shifts were
+the same before and after.
 
 ## 1. Prepare (site open)
 
@@ -67,7 +82,7 @@ docker compose run --rm supabase-migrate >../parking-deploy.log 2>&1; echo "exit
 grep -E 'NOTICE:  (sessions|passes)|FAILED|ERROR' ../parking-deploy.log
 ```
 
-Go on only with `exit 0`. Read the two notices:
+Go on only with `exit 0`. Read the two notices (`0194`–`0198` have none to act on):
 
 - `0178`: *sessions left with a category of another lot: N (M open ones…)*. The M
   open ones are charged as before the upgrade. Nothing to do.
@@ -81,6 +96,16 @@ Go on only with `exit 0`. Read the two notices:
    where c.lot_id <> p.lot_id;
   ```
 
+`0195` deactivates, without a notice, the profiles whose account was deleted: they
+have history, so the profile stayed and still counted as an active user. Nobody can
+sign in with them. To see them:
+
+```sql
+select id, username, updated_at from users u
+ where not is_active and auth_user_id is not null
+   and not exists (select 1 from auth.users a where a.id = u.auth_user_id);
+```
+
 ```bash
 # 4. 0178 leaves one dead row per session: clean and refresh the statistics.
 docker compose exec -T db psql -U postgres -d parking \
@@ -93,9 +118,9 @@ docker compose restart api-gw functions supabase-jobs
 systemctl start parking-cron.timer parking-healthcheck.timer parking-backup.timer
 ```
 
-`push-dispatch` changed with `0193`: here the restart of `functions` deploys it. On
-Supabase Cloud deploy it with the CLI
-(`supabase functions deploy push-dispatch`).
+`push-dispatch` changed with `0193` and `admin-users` with `0195`: here the restart
+of `functions` deploys them. On Supabase Cloud deploy them with the CLI
+(`supabase functions deploy push-dispatch admin-users`).
 
 6. Publish the new web build and Android app. The app that is already installed
    keeps working.
@@ -132,7 +157,7 @@ state.
 ### Only the code (keeps every sale)
 
 Try this first. No function or table right that the old version uses was removed
-between `0167` and `0193`.
+between `0167` and `0198`.
 
 ```bash
 docker compose stop api-gw functions supabase-jobs
@@ -141,7 +166,15 @@ docker compose up -d
 docker compose restart api-gw functions supabase-jobs
 ```
 
-Publish the previous web build. The database stays at `0193`.
+Publish the previous web build. The database stays at `0198`. What that means for the
+old code:
+
+- `0195`: the account triggers stay. Deleting an account deactivates its profile, and
+  renaming a deactivated user no longer gives the access back. The old
+  `admin-users` writes `is_active` itself, so activating a person still works. The
+  profiles that `0195` deactivated stay so; their accounts do not exist.
+- `0197`: the column `pricing_delta` and its trigger stay. The old code ignores the
+  column, and the trigger never stops an exit.
 
 ### Code and database
 
@@ -157,6 +190,8 @@ docker compose restart api-gw functions supabase-jobs
 ```
 
 Switch the code first: the restore starts the stack, and the new code would apply
-the migrations again. The replaced database stays as `parking_before_<stamp>` until
+the migrations again. The copied script does not need the other scripts of the new
+version. It ends with a photo upload through the API: go on only when it says
+`restore complete`. The replaced database stays as `parking_before_<stamp>` until
 you delete it (the script prints the command). Details in
 [`runbook-restore.md`](runbook-restore.md).

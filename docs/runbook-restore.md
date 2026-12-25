@@ -54,7 +54,7 @@ docker compose ps                    # wait for healthy
 docker compose logs --tail=20 supabase-migrate
 ```
 
-`restore.sh` checks the checksums, stops everything that writes, and restores into
+`restore.sh` checks the checksums, stops the gateway and everything that writes, and restores into
 a **new** database as `supabase_admin` with the original owners. Only when that
 worked it swaps the names. If anything fails before, the current database is
 untouched and the services start again. The replaced data stays as
@@ -62,9 +62,22 @@ untouched and the services start again. The replaced data stays as
 delete it, so the disk needs room for both.
 
 At the end `supabase-migrate` applies the migrations of the checkout that the
-backup does not have (the script prints how many).
+backup does not have (the script prints how many). The script waits for them, uploads
+and deletes a small photo through the API, and only then says `restore complete`.
 
-Rehearsed on 2026-12-24: 25 s for 150,000 sessions, almost without photos.
+Two things a restore must repair, and the script does:
+
+- **Addresses.** The containers come back with other addresses. A gateway that keeps
+  running may send photos to the old address of Storage for minutes (503, and 502
+  for the cameras). If you ever recreate containers by hand and see that:
+  `docker compose restart api-gw`.
+- **Types of the photos.** Storage keeps the type and cache header of each file in
+  extended attributes, which the archive does not have. The script writes them again
+  from the database. Without them every old photo and video is served as
+  `application/octet-stream` and without its cache time.
+
+Rehearsed on 2026-12-24: 32 s for 150,000 sessions, almost without photos, migrations
+and upload check included.
 
 ### Verification checklist
 
@@ -91,12 +104,12 @@ the system is back.
 
 - `RESTORE FAILED`: nothing changed. Read the `pg_restore` line above it, free disk
   space or try another backup.
-- `RESTORE INCOMPLETE`: the database is restored and the photos are not. Follow the
-  message.
+- `RESTORE INCOMPLETE`: the data is restored, but the photos are not, a migration
+  failed or uploads do not work. The message says which. Follow it.
 - To undo a restore that worked, stop the services and swap the names back
   (`alter database … rename to …` as `supabase_admin`, from the `postgres`
   database), and move `storage.before_<stamp>` back.
-- Backups made before 2026-12-24 are fine. The old `restore.sh` is not: over a
+- Backups made before 2026-12-24 are fine, photos included. The old `restore.sh` is not: over a
   database with newer migrations it left a mix of both. Always use the new one.
 - Escalate with: `diagnostics.sh` output, `docker compose logs db`, the
   `manifest.txt` of both backups, and the failing `pg_restore` lines.

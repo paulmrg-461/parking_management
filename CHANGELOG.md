@@ -9,7 +9,13 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
-### Deploy and recovery (rehearsed from `0167` to `0193`)
+### Deploy and recovery (rehearsed from `0167` to `0198`)
+- **Fixed** photos after a restore: uploads could fail for minutes because the gateway
+  kept the old address of Storage, and old photos and videos lost their type
+  (`application/octet-stream`) and cache time. `restore.sh` now restarts the gateway,
+  writes the types again from the database (old backups too), waits for the
+  migrations and fails if a photo cannot be uploaded. The gateway drops an address as
+  soon as it leaves DNS, also outside a restore.
 - **Added** `docs/runbook-deploy.md` (steps, measured downtime, way back) and
   `supabase/preflight.sh`, a read-only check of `.env` and the host that never
   prints a value.
