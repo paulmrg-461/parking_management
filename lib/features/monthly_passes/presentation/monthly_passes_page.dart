@@ -17,11 +17,8 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/filter_bar.dart';
 import '../../../core/widgets/list_page_scaffold.dart';
-import '../../../core/widgets/metric_card.dart';
 import '../../../core/widgets/section_header.dart';
-import '../../../core/widgets/search_field.dart';
 import '../../invoicing/domain/entities/fiscal_customer.dart';
 import '../../invoicing/domain/entities/fiscal_outcome.dart';
 import '../../invoicing/domain/entities/fiscal_settings.dart';
@@ -34,6 +31,7 @@ import '../../../core/widgets/icon_tile.dart';
 import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../core/widgets/plate_text.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../../receipt_printing/application/receipt_printing.dart';
 import '../../settings/application/whatsapp_mode.dart';
 import '../../settings/domain/whatsapp_url.dart';
 import 'customer_message.dart';
@@ -48,24 +46,36 @@ import '../domain/commands/update_monthly_pass_command.dart';
 import '../domain/entities/monthly_pass.dart';
 import '../domain/entities/monthly_pass_payment.dart';
 import 'monthly_pass_dialog.dart';
+import 'pass_receipt.dart';
+import 'widgets/passes_header.dart';
 
 /// Admin-only reference-data CRUD screen for monthly passes. Plates are
 /// resolved once in [MonthlyPassesCubit] (vehicleId → plate map).
 class MonthlyPassesPage extends StatefulWidget {
-  const MonthlyPassesPage({super.key});
+  const MonthlyPassesPage({super.key, this.receiptPrinting});
+
+  /// Printing adapters; null hides the print action of the receipts.
+  final ReceiptPrinting? receiptPrinting;
 
   @override
   State<MonthlyPassesPage> createState() => _MonthlyPassesPageState();
 }
 
 class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
-  String _query = '';
+  final _search = TextEditingController();
   bool _onlyActive = false;
+  bool _filtersOpen = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(context.read<MonthlyPassesCubit>().load());
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -88,189 +98,192 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
               previous.plates != current.plates,
           builder: (context, state) => AsyncView<MonthlyPassesLoaded>(
             status: _status(context, state),
-            builder: (loaded) => LayoutBuilder(
-              builder: (context, constraints) => Column(
-                children: [
-                  // With a large text the filters scroll and the list stays.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: constraints.maxHeight * .6,
-                    ),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(Space.md),
-                      child: Column(
-                        children: [
-                          _Summary(loaded: loaded),
-                          const SizedBox(height: Space.md),
-                          FilterBar(
-                            summary: context.l10n.monthlyPassesCount(
-                              [
-                                for (final pass in loaded.monthlyPasses)
-                                  if (loaded.matchesPass(pass, _query) &&
-                                      (!_onlyActive || _isActive(pass)))
-                                    pass,
-                              ].length,
-                            ),
-                            onClear: _query.trim().isEmpty && !_onlyActive
-                                ? null
-                                : _clearFilters,
-                            clearLabel: context.l10n.actionClearFilters,
-                            children: [
-                              SizedBox(
-                                width: 240,
-                                child: SearchField(
-                                  label: context.l10n.monthlyPassesSearch,
-                                  hint: context.l10n.monthlyPassesSearchHint,
-                                  onChanged: (value) =>
-                                      setState(() => _query = value),
-                                ),
-                              ),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: Layout.minTouch,
-                                ),
-                                child: FilterChip(
-                                  selected: _onlyActive,
-                                  showCheckmark: false,
-                                  avatar: const Icon(
-                                    Icons.verified_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    context.l10n.monthlyPassesOnlyActive,
-                                  ),
-                                  onSelected: (value) =>
-                                      setState(() => _onlyActive = value),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(child: _buildList(context, loaded)),
-                ],
-              ),
-            ),
+            builder: _isPhone(context) ? _phoneBody : _wideBody,
           ),
         ),
       ),
     );
   }
 
-  bool _isActive(MonthlyPass pass) =>
-      pass.active &&
-      monthlyPassStatus(pass, DateTime.now()) == MonthlyPassStatus.active;
+  /// By the size of the screen, not of the page: the keyboard must not change
+  /// the layout while someone types in the search field.
+  static bool _isPhone(BuildContext context) =>
+      MediaQuery.sizeOf(context).shortestSide < Layout.phoneBreakpoint;
+
+  PassFilters get _filters => PassFilters(
+    search: _search,
+    onSearch: (_) => setState(() {}),
+    onlyActive: _onlyActive,
+    onOnlyActive: (value) => setState(() => _onlyActive = value),
+    onClear: _clearFilters,
+  );
+
+  /// The filters stay in place and the list scrolls under them.
+  Widget _wideBody(MonthlyPassesLoaded loaded) => LayoutBuilder(
+    builder: (context, constraints) => Column(
+      children: [
+        // With a large text the filters scroll and the list stays.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxHeight * .6),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Space.md),
+            child: PassesHeader(loaded: loaded, filters: _filters),
+          ),
+        ),
+        Expanded(child: _buildList(context, loaded)),
+      ],
+    ),
+  );
+
+  /// The filters scroll away with the list, which gets the whole screen.
+  Widget _phoneBody(MonthlyPassesLoaded loaded) {
+    final sections = _sections(context, loaded);
+    return ListView(
+      key: const Key('passes_phone_list'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: Space.xxl * 2),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(Space.md),
+          child: _phoneHeader(loaded),
+        ),
+        if (sections.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(Space.lg),
+            child: Column(children: _emptyState(context).content(context)),
+          )
+        else
+          ...sections,
+      ],
+    );
+  }
+
+  Widget _phoneHeader(MonthlyPassesLoaded loaded) => PhonePassesHeader(
+    loaded: loaded,
+    filters: _filters,
+    open: _filtersOpen,
+    onToggle: _hasLargeText(context)
+        ? () => setState(() => _filtersOpen = !_filtersOpen)
+        : null,
+  );
 
   void _clearFilters() => setState(() {
-    _query = '';
+    _search.clear();
     _onlyActive = false;
   });
 
   Widget _buildList(BuildContext context, MonthlyPassesLoaded loaded) {
+    final sections = _sections(context, loaded);
+    return sections.isEmpty
+        ? _emptyState(context)
+        : ListView(
+            padding: const EdgeInsets.only(bottom: Space.xxl * 2),
+            children: sections,
+          );
+  }
+
+  EmptyState _emptyState(BuildContext context) {
     final l10n = context.l10n;
+    final query = _search.text.trim();
+    final filtered = _filters.active > 0;
+    return EmptyState(
+      icon: filtered ? Icons.filter_alt_off_outlined : Icons.search_off,
+      title: filtered ? l10n.monthlyPassesFilteredEmpty : null,
+      message: query.isNotEmpty
+          ? l10n.monthlyPassesNoMatch(query)
+          : l10n.monthlyPassesFilteredEmpty,
+      action: filtered
+          ? FilledButton.tonalIcon(
+              onPressed: _clearFilters,
+              icon: const Icon(Icons.filter_alt_off_outlined),
+              label: Text(l10n.actionClearFilters),
+            )
+          : null,
+    );
+  }
+
+  /// Empty when the filters leave nothing.
+  List<Widget> _sections(BuildContext context, MonthlyPassesLoaded loaded) {
+    final l10n = context.l10n;
+    final query = _search.text;
     final payments = [
       for (final payment in loaded.pendingPayments)
-        if (loaded.matchesPayment(payment, _query)) payment,
+        if (loaded.matchesPayment(payment, query)) payment,
     ];
     final uninvoiced = [
       for (final payment in loaded.uninvoiced)
-        if (loaded.matchesPlate(payment.plate, _query)) payment,
+        if (loaded.matchesPlate(payment.plate, query)) payment,
     ];
-    final passes = [
-      for (final pass in loaded.monthlyPasses)
-        if (loaded.matchesPass(pass, _query) &&
-            (!_onlyActive || _isActive(pass)))
-          pass,
-    ];
-    final filtered = _query.trim().isNotEmpty || _onlyActive;
-    if (payments.isEmpty && uninvoiced.isEmpty && passes.isEmpty) {
-      return EmptyState(
-        icon: filtered ? Icons.filter_alt_off_outlined : Icons.search_off,
-        title: filtered ? l10n.monthlyPassesFilteredEmpty : null,
-        message: filtered && _query.trim().isNotEmpty
-            ? l10n.monthlyPassesNoMatch(_query.trim())
-            : l10n.monthlyPassesFilteredEmpty,
-        action: filtered
-            ? FilledButton.tonalIcon(
-                onPressed: _clearFilters,
-                icon: const Icon(Icons.filter_alt_off_outlined),
-                label: Text(l10n.actionClearFilters),
-              )
-            : null,
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: Space.xxl * 2),
-      children: [
-        if (payments.isNotEmpty) ...[
-          SectionHeader(
-            icon: Icons.payments_outlined,
-            title: l10n.monthlyPassPendingTitle,
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.sm,
-              Space.md,
-              Space.sm,
+    final passes = loaded.passesMatching(query, onlyActive: _onlyActive);
+    return [
+      if (payments.isNotEmpty) ...[
+        SectionHeader(
+          icon: Icons.payments_outlined,
+          title: l10n.monthlyPassPendingTitle,
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.sm,
+            Space.md,
+            Space.sm,
+          ),
+          action: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.sm,
+              vertical: Space.xxs,
             ),
-            action: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.sm,
-                vertical: Space.xxs,
-              ),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(Radii.pill),
-              ),
-              child: Text(
-                '${payments.length}',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+            child: Text(
+              '${payments.length}',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),
-          for (final payment in payments) _PendingPaymentTile(payment: payment),
-          const Divider(),
-        ],
-        if (uninvoiced.isNotEmpty) ...[
-          SectionHeader(
-            icon: Icons.receipt_long_outlined,
-            title: l10n.fiscalUninvoicedTitle,
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.sm,
-              Space.md,
-              Space.sm,
-            ),
-          ),
-          for (final payment in uninvoiced)
-            _UninvoicedPaymentTile(payment: payment),
-          const Divider(),
-        ],
-        if (passes.isNotEmpty) ...[
-          SectionHeader(
-            icon: Icons.card_membership,
-            title: l10n.monthlyPassesList,
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.sm,
-              Space.md,
-              Space.sm,
-            ),
-          ),
-          for (final pass in passes)
-            _MonthlyPassTile(
-              monthlyPass: pass,
-              plate: loaded.plateOf(pass),
-              phone: loaded.phoneOf(pass),
-              ownerName: loaded.ownerNameOf(pass),
-            ),
-        ],
+        ),
+        for (final payment in payments) _PendingPaymentTile(payment: payment, printing: widget.receiptPrinting),
+        const Divider(),
       ],
-    );
+      if (uninvoiced.isNotEmpty) ...[
+        SectionHeader(
+          icon: Icons.receipt_long_outlined,
+          title: l10n.fiscalUninvoicedTitle,
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.sm,
+            Space.md,
+            Space.sm,
+          ),
+        ),
+        for (final payment in uninvoiced)
+          _UninvoicedPaymentTile(payment: payment),
+        const Divider(),
+      ],
+      if (passes.isNotEmpty) ...[
+        SectionHeader(
+          icon: Icons.card_membership,
+          title: l10n.monthlyPassesList,
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.sm,
+            Space.md,
+            Space.sm,
+          ),
+        ),
+        for (final pass in passes)
+          _MonthlyPassTile(
+            monthlyPass: pass,
+            plate: loaded.plateOf(pass),
+            phone: loaded.phoneOf(pass),
+            ownerName: loaded.ownerNameOf(pass),
+            paid: !loaded.isPending(pass),
+            printing: widget.receiptPrinting,
+          ),
+      ],
+    ];
   }
 
   AsyncStatus<MonthlyPassesLoaded> _status(
@@ -325,8 +338,8 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
     showInfoSnack(context, message);
   }
 
-  /// The first attempt did collect it: what was saved, and its invoice when
-  /// the lot issues them.
+  /// The first attempt did collect it: what was saved, its receipt, and its
+  /// invoice when the lot issues them.
   Future<void> _showStoredPayment(
     BuildContext context,
     MonthlyPassPayment stored,
@@ -338,7 +351,7 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
     if (!context.mounted) {
       return;
     }
-    final issue = await AlreadyStoredDialog.show(
+    final choice = await AlreadyStoredDialog.show(
       context,
       AlreadyStoredDialog(
         title: l10n.passPaymentStoredTitle,
@@ -349,10 +362,23 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
           ),
         ],
         actionLabel: config == null ? null : l10n.invoicingIssue,
+        receiptLabel: l10n.passReceiptView,
       ),
     );
-    if (issue && context.mounted) {
-      await _issuePassInvoice(context, stored.id, config!);
+    if (!context.mounted) {
+      return;
+    }
+    switch (choice) {
+      case AlreadyStoredChoice.close:
+        break;
+      case AlreadyStoredChoice.open:
+        await _issuePassInvoice(context, stored.id, config!);
+      case AlreadyStoredChoice.receipt:
+        await _showCollected(
+          Navigator.of(context),
+          context.read<MonthlyPassesCubit>(),
+          (paymentId: stored.id, printing: widget.receiptPrinting),
+        );
     }
   }
 
@@ -386,66 +412,24 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
   }
 }
 
-class _Summary extends StatelessWidget {
-  const _Summary({required this.loaded});
-
-  final MonthlyPassesLoaded loaded;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final now = DateTime.now();
-    final active = loaded.monthlyPasses
-        .where(
-          (pass) =>
-              pass.active &&
-              monthlyPassStatus(pass, now) == MonthlyPassStatus.active,
-        )
-        .length;
-    final pending = loaded.pendingPayments.length;
-    final due = loaded.pendingPayments.fold<int>(
-      0,
-      (sum, payment) => sum + payment.amount,
-    );
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: MetricCard(
-              icon: Icons.verified_outlined,
-              label: l10n.monthlyPassesActive,
-              value: '$active',
-            ),
-          ),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: MetricCard(
-              icon: Icons.payments_outlined,
-              label: l10n.monthlyPassPendingTitle,
-              value: '$pending',
-              caption: pending == 0 ? null : Formatters.money(due),
-              tone: pending == 0 ? MetricTone.neutral : MetricTone.warning,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MonthlyPassTile extends StatelessWidget {
   const _MonthlyPassTile({
     required this.monthlyPass,
     required this.plate,
     this.phone,
     this.ownerName,
+    required this.paid,
+    this.printing,
   });
 
   final MonthlyPass monthlyPass;
   final String plate;
   final String? phone;
   final String? ownerName;
+
+  /// Its charge was collected, so there is a receipt.
+  final bool paid;
+  final ReceiptPrinting? printing;
 
   List<Vehicle> _vehicles(BuildContext context) {
     final state = context.read<MonthlyPassesCubit>().state;
@@ -530,7 +514,7 @@ class _MonthlyPassTile extends StatelessWidget {
     );
     // The actions leave no room for a large text next to them.
     final below =
-        MediaQuery.textScalerOf(context).scale(1) > 1.3 &&
+        _hasLargeText(context) &&
         MediaQuery.sizeOf(context).width < Layout.railBreakpoint;
     final status = monthlyPassStatus(monthlyPass, DateTime.now());
     final (statusLabel, statusTone) = switch (status) {
@@ -596,15 +580,28 @@ class _MonthlyPassTile extends StatelessWidget {
                 '${l10n.vehicleOwner}: $ownerName',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-            if (monthlyPass.active && monthlyPass.needsRenewal())
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => _renew(context),
-                  icon: const Icon(Icons.event_repeat, size: 18),
-                  label: Text(l10n.monthlyPassRenew),
-                ),
-              ),
+            Wrap(
+              children: [
+                if (monthlyPass.active && monthlyPass.needsRenewal())
+                  TextButton.icon(
+                    onPressed: () => _renew(context),
+                    icon: const Icon(Icons.event_repeat, size: 18),
+                    label: Text(l10n.monthlyPassRenew),
+                  ),
+                if (paid)
+                  TextButton.icon(
+                    key: Key('pass_receipt_${monthlyPass.id}'),
+                    onPressed: _watchOnline(context)
+                        ? () => _showReceipt(context)
+                        : null,
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    label: Text(
+                      l10n.passReceiptView,
+                      semanticsLabel: l10n.passReceiptViewOf(plate),
+                    ),
+                  ),
+              ],
+            ),
             if (below)
               Align(alignment: Alignment.centerRight, child: _actions(context)),
           ],
@@ -659,6 +656,23 @@ class _MonthlyPassTile extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _showReceipt(BuildContext context) async {
+    final result = await context.read<MonthlyPassesCubit>().paymentReceipt(
+      monthlyPass.id!,
+    );
+    if (!context.mounted) {
+      return;
+    }
+    switch (result) {
+      case ActionOk(:final value):
+        await showPassReceipt(context, value, printing: printing);
+      case ActionFailed(:final failure):
+        showErrorSnack(context, context.l10n.failure(failure));
+      case ActionUnavailable():
+        break;
+    }
   }
 
   void _toggle(BuildContext context) {
@@ -731,6 +745,28 @@ class _MonthlyPassTile extends StatelessWidget {
     if (confirmed) {
       await cubit.delete(monthlyPass.id!);
     }
+  }
+}
+
+bool _hasLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+/// Offers the receipt of a payment this page has just collected.
+Future<void> _showCollected(
+  NavigatorState navigator,
+  MonthlyPassesCubit cubit,
+  ({int paymentId, ReceiptPrinting? printing}) payment,
+) async {
+  final receipt = await cubit.collectedReceipt(
+    payment.paymentId,
+    registeredBy: signedInName(navigator.context),
+  );
+  if (receipt != null && navigator.mounted) {
+    await showPassReceipt(
+      navigator.context,
+      receipt,
+      printing: payment.printing,
+    );
   }
 }
 
@@ -808,9 +844,10 @@ Future<void> _issuePassInvoice(
 );
 
 class _PendingPaymentTile extends StatelessWidget {
-  const _PendingPaymentTile({required this.payment});
+  const _PendingPaymentTile({required this.payment, this.printing});
 
   final MonthlyPassPayment payment;
+  final ReceiptPrinting? printing;
 
   @override
   Widget build(BuildContext context) {
@@ -874,6 +911,10 @@ class _PendingPaymentTile extends StatelessWidget {
     if (invoice.visible && navigator.mounted) {
       await showFiscalNotice(navigator.context, invoice);
     }
+    await _showCollected(navigator, cubit, (
+      paymentId: payment.id,
+      printing: printing,
+    ));
   }
 }
 

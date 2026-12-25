@@ -26,10 +26,10 @@ Last updated: 2026-12-24.
   `0193` back-dated exit notice, `0194` free exits by validation and
   `stored_write_result`, `0195` account access guards,
   `0196` reservation and waitlist races, `0197` report totals and
-  `pricing_delta`, `0198` device alerts, `0201` push queue and error report
-  limits, `0202` last admin of a lot and waitlist turn at check-in (`0199` and
-  `0200` belong to other branches).
-- Flutter: ~3030 tests green, 2 skipped (`test/integration` needs live env);
+  `pricing_delta`, `0198` device alerts, `0200` receipt of a pass payment,
+  `0201` push queue and error report limits, `0202` last admin of a lot and
+  waitlist turn at check-in (`0199` belongs to another branch).
+- Flutter: ~3070 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
 - Web release build has been green with:
@@ -90,6 +90,11 @@ Last updated: 2026-12-24.
   data or photos, and a storage failure never stops a charge.
 - "Already inside" / "already processed" may be this device's own lost write: ask
   `stored_write_result` with the held keys, never resend the first request.
+- A pass has one charge, and a manual renewal moves the dates of that pass: never
+  print its current dates as the period of an old payment
+  (`pass_payment_receipt`). Its `paid_at_local` is a wall clock: do not convert it.
+- Pass receipts share their rows on screen, PDF and thermal paper:
+  `core/receipt/pass_receipt_lines.dart`.
 - Large text is audited on the real app (`integration_test/support/
   large_text_tests.dart`); the font of `flutter test` is too wide for it.
 - Lock order of a parking group: advisory `group:<lot>:<group>`, then

@@ -15,5 +15,6 @@ MonthlyPassPayment compactPassPayment(Map<String, dynamic> row) {
     paymentMethod: row['payment_method'] as String,
     status: row['status'] as String,
     dueDate: now,
+    paidAt: DateTime.tryParse('${row['paid_at']}'),
   );
 }

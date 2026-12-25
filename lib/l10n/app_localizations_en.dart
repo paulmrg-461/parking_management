@@ -7255,4 +7255,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String passPaymentStoredBody(String amount, String method) {
     return 'The first attempt did get saved: $amount, $method.';
   }
+
+  @override
+  String get passReceiptTitle => 'Monthly pass receipt';
+
+  @override
+  String get passReceiptView => 'View receipt';
+
+  @override
+  String passReceiptViewOf(String plate) {
+    return 'View the payment receipt of $plate';
+  }
+
+  @override
+  String get passReceiptPlate => 'Plate';
+
+  @override
+  String get passReceiptHolder => 'Holder';
+
+  @override
+  String get passReceiptPeriod => 'Period';
+
+  @override
+  String get passReceiptCharge => 'Charge date';
+
+  @override
+  String get passReceiptPaidAt => 'Paid on';
+
+  @override
+  String get passReceiptNumber => 'Payment No.';
+
+  @override
+  String get passReceiptRegisteredBy => 'Registered by';
+
+  @override
+  String get passReceiptVoided =>
+      'PAYMENT VOIDED: this receipt proves no payment';
+
+  @override
+  String get errorPassNotPaid => 'This monthly pass has no recorded payment';
+
+  @override
+  String get errorPassReceiptUnavailable =>
+      'The server cannot reprint this receipt yet. Ask for it to be updated.';
+
+  @override
+  String get passFilters => 'Filters';
+
+  @override
+  String passFiltersCount(int count) {
+    return 'Filters ($count)';
+  }
+
+  @override
+  String passFiltersActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Filters, $count active',
+      one: 'Filters, 1 active',
+      zero: 'Filters',
+    );
+    return '$_temp0';
+  }
 }

@@ -155,7 +155,10 @@ operational assumption changes.
   (`stored_write_result`, `0194`). It only knows it while the attempt is held in
   the open page or the offline queue (10 minutes for a check-in); later, or with
   an older database, the answer is "already inside" / "already processed" again.
-  A pass payment has no printable receipt, only its invoice.
+- The receipt of a pass payment (`0200`) knows about a void only when the gateway
+  reports it. Money given back at the desk is not recorded anywhere, so that
+  receipt still reads as paid. With a database older than `0200` the receipt
+  prints right after collecting, but cannot be reprinted later.
 - Coverage is measured by `flutter test --coverage` and gated in CI with
   `tool/check_coverage.dart`: global ≥ 78 %, application ≥ 90 %, domain ≥ 47 %,
   infrastructure ≥ 38 %. The layer floors are a ratchet, not the final target

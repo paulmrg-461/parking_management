@@ -171,6 +171,9 @@ class FakeSupabaseClient extends http.BaseClient {
           backend.storedResult('${call.json['p_key']}', caller),
         ),
         'pending_pass_payments' => _Reply(backend.pendingPassPayments(caller)),
+        'pass_payment_receipt' => _Reply(
+          backend.passReceipt(call.json['p_monthly_pass_id'] as int, caller),
+        ),
         'check_out_preview' => _Reply(
           backend.preview(call.json['p_session_id'] as int),
         ),

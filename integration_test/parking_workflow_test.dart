@@ -106,8 +106,15 @@ void main() {
     await admin.openShift('0');
     await admin.goTo('/monthly-passes');
     await admin.payPendingPass();
+    await admin.see(l10n.passReceiptTitle.toUpperCase());
+    await admin.see(adminLuis.username);
+    await admin.closeReceipt();
     await admin.see(l10n.monthlyPassPaymentDone);
     await admin.seeNo(l10n.monthlyPassCharge);
+
+    await admin.press(l10n.passReceiptView);
+    await admin.see(l10n.passReceiptTitle.toUpperCase());
+    await admin.closeReceipt();
 
     await admin.goToShift();
     await admin.see(r'$120.000');
@@ -349,7 +356,10 @@ void main() {
         PaymentMethod.transfer.label(l10n),
       ),
     );
-    await admin.press(l10n.actionClose);
+    await admin.press(l10n.passReceiptView);
+    await admin.see(l10n.passReceiptTitle.toUpperCase());
+    await admin.see(PaymentMethod.transfer.label(l10n));
+    await admin.closeReceipt();
     await admin.seeNo(l10n.monthlyPassCharge);
 
     expect(app.committedRpcs, ['register_pass_payment']);

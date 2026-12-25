@@ -347,6 +347,13 @@ adjustments keep `for share`.
 **Monthly passes and payments**
 `pending_pass_payments`, `register_pass_payment`, `renew_monthly_passes`,
 `create_pass_payment` (trigger), `notify_expiring_monthly_passes`.
+`pass_payment_receipt(pass)` (`0200`, read-only, lot admins): what the printed
+receipt says, or null while the pass is not paid. `paid_at_local` is a wall clock
+in `business_timezone`. The period is the one that was paid: a manual renewal
+moves the dates of the same pass, so they come from `audit_log`; for a payment
+older than its 365 days they are null unless the pass still starts on the due
+date. `voided` is true when the gateway voided the online payment and no other
+approved one of the same offer covers it. `paid_pass_period` is internal.
 
 **Capacity and reservations**
 `create_reservation`, `cancel_reservation`, `expire_reservations`,

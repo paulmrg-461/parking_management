@@ -79,6 +79,8 @@ extension FailureMessages on AppLocalizations {
     'CannotDeleteSelfError' => errorCannotDeleteSelf,
     'PaymentNotFoundError' => errorPaymentNotFound,
     'PaymentAlreadyProcessedError' => errorPaymentAlreadyProcessed,
+    'PassNotPaidError' => errorPassNotPaid,
+    'PassReceiptUnavailableError' => errorPassReceiptUnavailable,
     'ShiftStillOpenError' => errorShiftStillOpen,
     'ShiftAdjustmentReasonRequired' => errorShiftAdjustReason,
     'InvalidCashMovementType' ||

@@ -1,7 +1,11 @@
 import '../fare/fare_adjustment.dart';
+import 'pass_receipt_details.dart';
 
-/// Whether a receipt describes a vehicle entering or leaving.
-enum ReceiptKind { checkIn, checkOut }
+export 'pass_receipt_details.dart';
+
+/// Whether a receipt describes a vehicle entering or leaving, or the payment
+/// of a monthly pass.
+enum ReceiptKind { checkIn, checkOut, passPayment }
 
 /// Display/print data for a receipt. Pure UI-agnostic model: it is built from
 /// a `CheckOutReceipt` or a `ParkingSession` at the call site and consumed by
@@ -37,10 +41,29 @@ class ReceiptData {
     this.pendingSync = false,
     this.evidenceUrl,
     this.feedbackUrl,
+    this.pass,
   });
+
+  /// [paidAt] is the wall clock of the lot, which nothing converts again.
+  const ReceiptData.passPayment({
+    required String plate,
+    required DateTime paidAt,
+    required int amount,
+    required String method,
+    required PassReceiptDetails pass,
+  }) : this(
+         kind: ReceiptKind.passPayment,
+         plate: plate,
+         entryTime: paidAt,
+         amountCharged: amount,
+         paymentMethod: method,
+         pass: pass,
+       );
 
   final ReceiptKind kind;
   final String plate;
+
+  /// Entry of the stay, or the moment a monthly pass was paid.
   final DateTime entryTime;
   final DateTime? exitTime;
   final int? photoCount;
@@ -93,6 +116,9 @@ class ReceiptData {
 
   /// Public survey page for this visit (check-out receipts only).
   final String? feedbackUrl;
+
+  /// Only for [ReceiptKind.passPayment].
+  final PassReceiptDetails? pass;
 
   bool get isCheckOut => kind == ReceiptKind.checkOut;
 }

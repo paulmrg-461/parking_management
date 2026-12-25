@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/fare/fare_adjustment.dart';
+import '../../../core/receipt/pass_receipt_lines.dart';
 import '../../../core/receipt/receipt_data.dart';
 import '../../../core/receipt/receipt_labels.dart';
 import '../../../core/utils/cop_formatter.dart';
@@ -31,7 +32,9 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
       pw.Page(
         pageFormat: PdfPageFormat.roll80,
         margin: const pw.EdgeInsets.all(8),
-        build: (context) => _build(context, data, settings, logo, labels),
+        build: (context) => data.pass == null
+            ? _build(context, data, settings, logo, labels)
+            : _passPayment(data, settings, logo, labels),
       ),
     );
     await Printing.layoutPdf(
@@ -231,16 +234,68 @@ class SystemDialogReceiptPrinter implements ReceiptPrinter {
             style: const pw.TextStyle(fontSize: 7),
           ),
         ],
-        pw.SizedBox(height: 8),
-        pw.Text(
-          '${labels.generatedOn} ${_dateTime(DateTime.now())}',
-          textAlign: pw.TextAlign.center,
-        ),
-        pw.Text(labels.thanks, textAlign: pw.TextAlign.center),
-        ..._footer(settings),
+        ..._closing(settings, labels),
       ],
     );
   }
+
+  pw.Widget _passPayment(
+    ReceiptData data,
+    ParkingSettings? settings,
+    Uint8List? logo,
+    ReceiptLabels labels,
+  ) {
+    const bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
+    final pass = labels.pass;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        _title(logo, settings),
+        pw.Text(pass.title, textAlign: pw.TextAlign.center),
+        if (data.pass!.voided)
+          pw.Text(pass.voided, textAlign: pw.TextAlign.center, style: bold),
+        pw.Divider(),
+        for (final line in passReceiptLines(data, pass)) _wrappedRow(line),
+        pw.Divider(),
+        _wrappedRow((
+          label: labels.total,
+          value: CopFormatter.format(data.amountCharged!),
+        ), style: bold),
+        pw.Divider(),
+        ..._closing(settings, labels),
+      ],
+    );
+  }
+
+  /// A holder's name can be longer than the paper is wide.
+  pw.Widget _wrappedRow(PassReceiptLine line, {pw.TextStyle? style}) =>
+      pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 2),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(line.label),
+            pw.SizedBox(width: 8),
+            pw.Expanded(
+              child: pw.Text(
+                line.value,
+                textAlign: pw.TextAlign.right,
+                style: style,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  List<pw.Widget> _closing(ParkingSettings? settings, ReceiptLabels labels) => [
+    pw.SizedBox(height: 8),
+    pw.Text(
+      '${labels.generatedOn} ${_dateTime(DateTime.now())}',
+      textAlign: pw.TextAlign.center,
+    ),
+    pw.Text(labels.thanks, textAlign: pw.TextAlign.center),
+    ..._footer(settings),
+  ];
 
   pw.Widget _title(Uint8List? logo, ParkingSettings? settings) {
     const bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
