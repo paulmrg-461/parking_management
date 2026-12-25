@@ -145,7 +145,7 @@ sh supabase/tests/e2e.sh          # needs stack at SUPABASE_URL
 flutter test -d linux integration_test/app_flow_test.dart
 ```
 
-- Scripts: `sh supabase/tests/ops_scripts.sh` (backup, healthcheck, preflight,
+- Scripts: `sh supabase/tests/ops_scripts.sh` (backup, restore, healthcheck, preflight,
   generate-env; no Docker) and `sh supabase/tests/migrate_runner.sh`.
 - SQL suite runs against a scratch DB inside a disposable Postgres container;
   never `docker compose down` on the dev stack for tests.
@@ -157,13 +157,23 @@ flutter test -d linux integration_test/app_flow_test.dart
 
 ## Known gotchas
 
-- Deploys follow `docs/runbook-deploy.md` (rehearsed `0167` → `0193`). In the
+- Deploys follow `docs/runbook-deploy.md` (rehearsed `0167` → `0198`). In the
   `supabase/postgres` image every `drop trigger` / `create policy` by `postgres`
   also takes ACCESS EXCLUSIVE on all `auth.*` and `storage.*` tables
   (`supautils`), so a long migration should do it before the slow part or not at
   all.
 - Restore into a new database and swap names; never `pg_restore --clean` over a
   newer schema, never `--no-owner`.
+- Envoy keeps an address that left DNS while its last health check was good, and
+  checks a cluster without traffic only every 60 s: after a container changed its
+  address, requests failed for minutes (503; 502 from `device-gateway`). Hence
+  `ignore_health_on_host_removal` in `cds.yaml`, and `restore.sh` stops the gateway.
+- Storage keeps content type and cache header in `user.supabase.*` attributes of the
+  files; `tar` (busybox in the images) drops them. `restore.sh` writes them again
+  from `storage.objects.metadata`. `restore.sh` must stay one file.
+- A dump loses the image's own grants on the `graphql` schemas and the fixed
+  `search_path` of `net.http_get/post`. Nothing here uses them; look there first if
+  that changes.
 
 - CORS: `payment-intent`, `pass-renewal-intent`, `admin-users` and
   `report-assistant` answer their own CORS (Envoy route

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests backup.sh, healthcheck.sh, preflight.sh and generate-env.sh in a
+# Tests backup.sh, restore.sh, healthcheck.sh, preflight.sh and generate-env.sh in a
 # made-up installation with a fake `docker` and `curl`: no containers, no
 # network, no real `.env`.
 #
@@ -38,7 +38,13 @@ touch "$work/site/supabase/migrations/0001_a.sql" "$work/site/supabase/migration
 # Fake docker: FAKE_* variables choose what the stack answers.
 cat >"$work/bin/docker" <<'F'
 #!/bin/sh
+echo "$*" | head -1 >>"$FAKE_CALLS"
 case "$*" in
+  *"ps --services --status running"*) printf '%s\n' db api-gw storage rest auth functions ;;
+  "wait "*) echo "${FAKE_MIGRATE:-0}" ;;
+  *json_build_array*) echo '["evidence", "a.jpg", "v1", "image/jpeg", null]'; echo end ;;
+  *"-w /app storage node"*) cat >"$FAKE_TYPES" ;;
+  *"storage node"*) [ -z "${FAKE_UPLOAD:-}" ] || { echo "$FAKE_UPLOAD" >&2; exit 1; } ;;
   *"pg_dump "*)
     case "${FAKE_DUMP:-ok}" in
       ok) echo "PGDMP fake dump" ;;
@@ -72,8 +78,9 @@ case "$*" in
   *) printf 200 ;;
 esac
 F
-chmod +x "$work/bin/docker" "$work/bin/curl"
-export FAKE_HOOK=hook.invalid FAKE_SENT="$work/sent"
+printf '#!/bin/sh\n' >"$work/bin/no-wait"
+chmod +x "$work/bin/docker" "$work/bin/curl" "$work/bin/no-wait"
+export FAKE_HOOK=hook.invalid FAKE_SENT="$work/sent" FAKE_CALLS="$work/calls" FAKE_TYPES="$work/types"
 
 backups() { (cd "$work/site" && find backups -mindepth 1 -maxdepth 1 -printf "%f\n" 2>/dev/null | sort | tr '\n' ' '); }
 old_backup() { # STAMP
@@ -121,6 +128,39 @@ fi
 unset BACKUP_REMOTE
 run supabase/backup.sh /var/backups/parking
 has "an ignored destination is announced" "WARN: the argument is ignored"
+
+echo "== restore.sh"
+latest=$(cd "$work/site" && find backups -maxdepth 1 -name "2*" | sort | tail -1)
+restore() { # [FAKE_VARIABLE=value]
+  : >"$FAKE_CALLS"
+  rm -f "$FAKE_TYPES"
+  if [ $# -gt 0 ]; then export "${1?}"; fi
+  run supabase/restore.sh "$latest"
+  if [ $# -gt 0 ]; then unset "${1%%=*}"; fi
+}
+restore
+check "a restore without RESTORE_CONFIRM does nothing" "$code $(wc -l <"$FAKE_CALLS" | tr -d ' ')" "2 0"
+export RESTORE_CONFIRM=yes
+mv "$work/bin/no-wait" "$work/bin/sleep"
+restore
+check "a restore" "$code" 0
+has "a restore" "restore complete"
+check "the gateway forgets the old addresses" "$(grep -c '^compose stop .*api-gw' "$FAKE_CALLS")" 1
+check "the photos get their type back" "$(cat "$FAKE_TYPES")" \
+  "$(printf '["evidence", "a.jpg", "v1", "image/jpeg", null]\nend')"
+restore "FAKE_UPLOAD=POST answered 503 upstream connect error"
+check "a restore without uploads is a failure" "$code" 1
+has "a restore without uploads says why" "POST answered 503"
+has "a restore without uploads" "photos cannot be uploaded"
+lacks "a restore without uploads" "restore complete"
+restore FAKE_MIGRATE=3
+check "a failed migration is a failure" "$code" 1
+has "a failed migration" "a migration failed"
+echo changed >>"$work/site/$latest/parking.dump"
+restore
+check "a damaged backup is refused before anything stops" "$code $(wc -l <"$FAKE_CALLS" | tr -d ' ')" "1 0"
+rm "$work/bin/sleep"
+unset RESTORE_CONFIRM
 
 echo "== healthcheck.sh"
 export HEALTHCHECK_WEBHOOK="https://$FAKE_HOOK/x"

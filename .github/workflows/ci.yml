@@ -171,13 +171,14 @@ jobs:
       # sudo: the photos belong to root, as in production.
       - name: Backup, restore drill and a real restore
         run: |
+          sh supabase/tests/photo_check.sh keep
           sudo sh supabase/restore-drill.sh
           # What a newer migration leaves: a restore must remove it.
           docker compose exec -T db psql -U postgres -d parking -v ON_ERROR_STOP=1 \
             -c 'create table public.newer (id int references public.users(id))'
           latest=$(sudo find backups -maxdepth 1 -name '2*' | sort | tail -1)
           sudo env RESTORE_CONFIRM=yes sh supabase/restore.sh "$latest"
-          docker wait "$(docker compose ps -aq supabase-migrate)"
+          sh supabase/tests/photo_check.sh kept
           gone=$(docker compose exec -T db psql -U postgres -d parking -tAc \
             "select to_regclass('public.newer') is null and count(*) > 0 from public.users")
           [ "$gone" = t ]
