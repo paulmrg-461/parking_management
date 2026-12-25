@@ -12694,6 +12694,102 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'El primer intento sí se guardó: {amount}, {method}.'**
   String passPaymentStoredBody(String amount, String method);
+
+  /// No description provided for @passReceiptTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Recibo de mensualidad'**
+  String get passReceiptTitle;
+
+  /// No description provided for @passReceiptView.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver recibo'**
+  String get passReceiptView;
+
+  /// No description provided for @passReceiptViewOf.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver el recibo de pago de {plate}'**
+  String passReceiptViewOf(String plate);
+
+  /// No description provided for @passReceiptPlate.
+  ///
+  /// In es, this message translates to:
+  /// **'Placa'**
+  String get passReceiptPlate;
+
+  /// No description provided for @passReceiptHolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Titular'**
+  String get passReceiptHolder;
+
+  /// No description provided for @passReceiptPeriod.
+  ///
+  /// In es, this message translates to:
+  /// **'Periodo'**
+  String get passReceiptPeriod;
+
+  /// No description provided for @passReceiptCharge.
+  ///
+  /// In es, this message translates to:
+  /// **'Fecha del cobro'**
+  String get passReceiptCharge;
+
+  /// No description provided for @passReceiptPaidAt.
+  ///
+  /// In es, this message translates to:
+  /// **'Fecha de pago'**
+  String get passReceiptPaidAt;
+
+  /// No description provided for @passReceiptNumber.
+  ///
+  /// In es, this message translates to:
+  /// **'Pago No.'**
+  String get passReceiptNumber;
+
+  /// No description provided for @passReceiptRegisteredBy.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrado por'**
+  String get passReceiptRegisteredBy;
+
+  /// No description provided for @passReceiptVoided.
+  ///
+  /// In es, this message translates to:
+  /// **'PAGO ANULADO: este recibo no prueba un pago'**
+  String get passReceiptVoided;
+
+  /// No description provided for @errorPassNotPaid.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta mensualidad no tiene un pago registrado'**
+  String get errorPassNotPaid;
+
+  /// No description provided for @errorPassReceiptUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El servidor aún no permite reimprimir este recibo. Pide que lo actualicen.'**
+  String get errorPassReceiptUnavailable;
+
+  /// No description provided for @passFilters.
+  ///
+  /// In es, this message translates to:
+  /// **'Filtros'**
+  String get passFilters;
+
+  /// No description provided for @passFiltersCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Filtros ({count})'**
+  String passFiltersCount(int count);
+
+  /// No description provided for @passFiltersActive.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =0{Filtros} one{Filtros, 1 activo} other{Filtros, {count} activos}}'**
+  String passFiltersActive(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -1,3 +1,5 @@
+import 'pass_receipt_lines.dart';
+
 /// Labels used by the printed receipts (PDF and thermal), which cannot reach
 /// the Flutter localization delegates. The on-screen receipt already renders
 /// `context.l10n`; the paper one follows the same app language.
@@ -34,6 +36,7 @@ class ReceiptLabels {
     required this.fiscalPos,
     required this.cufeLabel,
     required this.fiscalPendingLabel,
+    required this.pass,
   });
 
   final String checkInTitle;
@@ -89,6 +92,9 @@ class ReceiptLabels {
   final String cufeLabel;
   final String fiscalPendingLabel;
 
+  /// Receipt of a monthly pass payment.
+  final PassReceiptLabels pass;
+
   /// Localizes a wire value (`cash`, `card`, `transfer`, `monthly_pass`,
   /// `exempt`, `online`) plus the optional card type (`debit`/`credit`).
   final String Function(String method, String? cardType) paymentMethod;
@@ -125,6 +131,19 @@ class ReceiptLabels {
     fiscalPos: 'DOCUMENTO EQUIVALENTE POS',
     cufeLabel: 'CUFE',
     fiscalPendingLabel: 'Documento electronico en proceso',
+    pass: PassReceiptLabels(
+      title: 'RECIBO DE MENSUALIDAD',
+      plate: 'Placa',
+      holder: 'Titular',
+      period: 'Periodo',
+      charge: 'Fecha del cobro',
+      paidAt: 'Fecha de pago',
+      method: 'Pago',
+      number: 'Pago No.',
+      registeredBy: 'Registrado por',
+      voided: 'PAGO ANULADO: este recibo no prueba un pago',
+      paymentMethod: _passPaymentEs,
+    ),
     paymentMethod: _paymentEs,
   );
 
@@ -159,12 +178,29 @@ class ReceiptLabels {
     fiscalPos: 'POS EQUIVALENT DOCUMENT',
     cufeLabel: 'CUFE',
     fiscalPendingLabel: 'Electronic document in process',
+    pass: PassReceiptLabels(
+      title: 'MONTHLY PASS RECEIPT',
+      plate: 'Plate',
+      holder: 'Holder',
+      period: 'Period',
+      charge: 'Charge date',
+      paidAt: 'Paid on',
+      method: 'Payment',
+      number: 'Payment No.',
+      registeredBy: 'Registered by',
+      voided: 'PAYMENT VOIDED: this receipt proves no payment',
+      paymentMethod: _passPaymentEn,
+    ),
     paymentMethod: _paymentEn,
   );
 
   /// Falls back to Spanish for any other locale.
   factory ReceiptLabels.forLanguage(String languageCode) =>
       languageCode == 'en' ? english : spanish;
+
+  static String _passPaymentEs(String method) => _paymentEs(method, null);
+
+  static String _passPaymentEn(String method) => _paymentEn(method, null);
 
   static String _paymentEs(String method, String? cardType) => switch (method) {
     'card' when cardType == 'debit' => 'Tarjeta debito',

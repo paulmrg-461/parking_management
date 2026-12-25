@@ -630,4 +630,63 @@ void main() {
       expect(find.textContaining('CUFE'), findsNothing);
     });
   });
+
+  group('a monthly pass payment', () {
+    Future<void> pump(WidgetTester tester, {bool voided = false}) =>
+        tester.pumpWidget(
+          testApp(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: ReceiptCard(
+                  data: ReceiptData.passPayment(
+                    plate: 'ABC123',
+                    paidAt: DateTime.utc(2026, 1, 2, 22, 30),
+                    amount: 100000,
+                    method: 'cash',
+                    pass: PassReceiptDetails(
+                      paymentNumber: 7,
+                      period: (
+                        start: DateTime(2026, 1, 1),
+                        end: DateTime(2026, 1, 31),
+                      ),
+                      registeredBy: 'Luis',
+                      voided: voided,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    testWidgets('Success: shows the period, the number and the amount', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text('RECIBO DE MENSUALIDAD'), findsOneWidget);
+      expect(find.text('01/01/2026 - 31/01/2026'), findsOneWidget);
+      expect(find.text('02/01/2026 22:30:00'), findsOneWidget);
+      expect(find.text('Efectivo'), findsOneWidget);
+      expect(find.text('Luis'), findsOneWidget);
+      expect(find.text(r'$100.000'), findsOneWidget);
+      expect(find.byKey(const Key('pass_receipt_voided')), findsNothing);
+    });
+
+    testWidgets('Failure: a voided payment says it', (tester) async {
+      await pump(tester, voided: true);
+
+      expect(
+        find.text('PAGO ANULADO: este recibo no prueba un pago'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Security: it carries no entry code', (tester) async {
+      await pump(tester);
+
+      expect(find.byType(QrCode), findsNothing);
+      expect(find.text('Entrada'), findsNothing);
+    });
+  });
 }
