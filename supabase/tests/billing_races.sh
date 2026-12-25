@@ -1,7 +1,8 @@
 #!/bin/sh
 # Races of check_in, check_out and revoke_merchant_validation (0180), of the
-# withdrawals (0191) and of the back-dated exit notice (0193), each with two real
-# connections. The first one keeps its transaction open until the
+# withdrawals (0191), of the back-dated exit notice (0193), of the last admin
+# (0195) and of reservations, waitlist and merchant limits (0196), each with two
+# real connections. The first one keeps its transaction open until the
 # second is blocked on a lock, so the order is fixed and nothing depends on
 # timing. Commits its fixtures: run it last, on the throwaway test database.
 set -eu
@@ -46,11 +47,12 @@ wait_until() {
 end \$\$;"
 }
 
-# race <first statement> <second statement>: outputs in $WORK/first, $WORK/second
+# race <first statement> <second statement> [<first, once the second waits>]:
+# outputs in $WORK/first, $WORK/second
 race() {
   printf '%s\n' "$LOGIN" "begin;" "$1;" "set application_name = 'race_first_done';" \
     "$(wait_until "a.application_name = 'race_second' and a.wait_event_type = 'Lock'")" \
-    "commit;" | $PSQL >"$WORK/first" 2>&1 &
+    "${3:-select};" "commit;" | $PSQL >"$WORK/first" 2>&1 &
   printf '%s\n' "$LOGIN" "$(wait_until "a.application_name = 'race_first_done'")" \
     "set application_name = 'race_second';" "$2;" | $PSQL >"$WORK/second" 2>&1 || true
   wait $! || { echo "FAIL first session:"; cat "$WORK/first"; FAILED=1; }
@@ -134,5 +136,78 @@ LOGIN=$ADMIN_LOGIN
 expect "one notice with both" "$($PSQL -c "select string_agg((data ->> 'count') || ' ' ||
   (data ->> 'max_minutes'), ',') from public.notifications
   where type = 'exit_backdated' and lot_id = $LOT")" "2 30"
+
+echo "race: the same desk reservation twice"
+RESERVE="select public.create_reservation('RACEHOLD', $CATEGORY, now() + interval '1 hour') ->> 'plate'"
+race "$RESERVE" "$RESERVE"
+expect "the second one is refused" \
+  "$(grep -c 'HINT: *ReservationExistsError' "$WORK/second" || true)" "1"
+expect "the car holds one place" "$($PSQL -c "select count(*) from public.category_reservations
+  where lot_id = $LOT and plate = 'RACEHOLD' and status = 'active'")" "1"
+
+echo "race: two merchants validate the last allowed time"
+S=$(stay RACEMAX)
+MERCHANT2=$($PSQL -c "insert into public.merchants (lot_id, name, benefit_kind, benefit_value)
+  values ($LOT, 'Race shop 2', 'percentage', 10) returning id")
+MERCHANT3=$($PSQL -c "insert into public.merchants (lot_id, name, benefit_kind, benefit_value)
+  values ($LOT, 'Race shop 3', 'percentage', 10) returning id")
+$PSQL -c "update public.parking_settings set merchant_max_per_session = 2 where lot_id = $LOT"
+race "select public.add_merchant_validation($MERCHANT2, $S) is not null" \
+  "select public.add_merchant_validation($MERCHANT3, $S) is not null"
+expect "the limit of the stay holds" "$($PSQL -c "select count(*)
+  from public.merchant_validations where session_id = $S")" "2"
+
+# offer <plate> <seconds left>: a waitlist turn with an offer
+offer() {
+  $PSQL -c "with hold as (
+      insert into public.category_reservations (plate, category_id, reserved_until, lot_id,
+        customer_name, customer_phone, source, reserved_from)
+      values ('$1', $CATEGORY, now() + interval '$2 seconds', $LOT, 'Ana', '3001234567', 'waitlist',
+        now() - interval '1 hour')
+      returning *)
+    insert into public.reservation_waitlist (lot_id, category_id, group_name, plate,
+        customer_name, customer_phone, wait_until, status, offered_at, offer_until, reservation_id)
+    select lot_id, category_id, 'car', plate, 'Ana', '3001234567', now() + interval '1 hour',
+           'offered', now(), reserved_until, id from hold returning id"
+}
+turn() {
+  $PSQL -c "select w.status || ' ' || r.status from public.reservation_waitlist w
+    join public.category_reservations r on r.id = w.reservation_id where w.id = $1"
+}
+
+echo "race: an offer claimed in its last instant"
+E=$(offer RACECLAIM 5)
+race "select public.desk_claim_waitlist($E) ->> 'status'; select pg_sleep(5.2)" \
+  "select public.waitlist_expire()"
+expect "the confirmed offer stays" "$(turn "$E")" "claimed active"
+
+echo "race: a customer enters while the ended offer is closed"
+$PSQL -c "update public.parking_settings set reservation_grace_minutes = 15 where lot_id = $LOT"
+E=$(offer RACEENTER -60)
+# The lock is the first one that check_in takes.
+race "select pg_advisory_xact_lock(hashtext('group:$LOT:car'))" \
+  "select public.waitlist_expire() is not null" \
+  "select public.check_in('RACEENTER', $CATEGORY) ->> 'status'"
+expect "no deadlock" "$(cat "$WORK/first" "$WORK/second" | grep -c deadlock || true)" "0"
+expect "the turn is served" "$(turn "$E")" "claimed used"
+
+echo "race: the last two admins of a lot demoted at once"
+$PSQL >/dev/null <<SQL
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000000c3', 'race-owner@parking.local',
+     '{"role": "admin", "platform_admin": true}');
+insert into public.parking_lots (code, name) values ('RACE2', 'Races 2');
+insert into public.lot_members (lot_id, user_id, role)
+select l.id, u.id, 'admin' from public.parking_lots l, public.users u
+ where l.code = 'RACE2' and u.username in ('race', 'race-op');
+SQL
+LOGIN=$(echo "$LOGIN" | sed 's/0000000000c1/0000000000c3/')
+demote() {
+  echo "select public.set_lot_member((select id from public.users where username = '$1'),
+    (select id from public.parking_lots where code = 'RACE2'), 'operator') is not null"
+}
+race "$(demote race)" "$(demote race-op)"
+LOGIN=$ADMIN_LOGIN
+expect "the second one is refused" "$(grep -c LastAdminError "$WORK/second" || true)" "1"
 
 exit "$FAILED"
