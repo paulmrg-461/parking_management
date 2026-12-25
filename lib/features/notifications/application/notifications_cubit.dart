@@ -90,16 +90,23 @@ class NotificationsCubit extends ResilientCubit<NotificationsState> {
   /// arrivals (not [known] when it was asked for) and items already read.
   List<AppNotification> _merge(List<AppNotification> loaded, Set<int> known) {
     final ids = {for (final item in loaded) item.id};
-    final read = {
-      for (final item in state.items)
-        if (item.isRead) item.id,
-    };
+    final shown = {for (final item in state.items) item.id: item};
     return [
       for (final item in state.items)
         if (!known.contains(item.id) && !ids.contains(item.id)) item,
-      for (final item in loaded)
-        read.contains(item.id) ? item.copyWith(isRead: true) : item,
+      for (final item in loaded) _latest(shown[item.id], item),
     ];
+  }
+
+  /// A grouped notice that grows keeps its id, gets a newer date and is unread
+  /// again: the newer version wins, and only the same version stays read.
+  AppNotification _latest(AppNotification? shown, AppNotification loaded) {
+    if (shown == null || loaded.createdAt.isAfter(shown.createdAt)) {
+      return loaded;
+    }
+    return shown.createdAt.isAfter(loaded.createdAt)
+        ? shown
+        : loaded.copyWith(isRead: loaded.isRead || shown.isRead);
   }
 
   Future<void> markRead(int id) =>
@@ -134,14 +141,22 @@ class NotificationsCubit extends ResilientCubit<NotificationsState> {
   void clearActionError() => emit(state.copyWith(actionError: null));
 
   void _onIncoming(AppNotification notification) {
-    if (state.items.any((item) => item.id == notification.id)) {
+    final shown = state.items
+        .where((item) => item.id == notification.id)
+        .firstOrNull;
+    if (shown != null && !notification.createdAt.isAfter(shown.createdAt)) {
       return;
     }
     emit(
       state.copyWith(
         status: NotificationsStatus.loaded,
-        items: [notification, ...state.items],
-        latestArrived: notification,
+        items: [
+          notification,
+          for (final item in state.items)
+            if (item.id != notification.id) item,
+        ],
+        // A notice that grew is not announced again: no banner per exit.
+        latestArrived: shown == null ? notification : null,
       ),
     );
   }

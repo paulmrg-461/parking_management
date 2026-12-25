@@ -12592,6 +12592,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'La salida no se registró y el vehículo sigue abierto: solo un administrador puede cerrarla como exenta, o como mensualidad sin una vigente. Pide a un administrador que la cierre en Salida y descarta este aviso. Si el cliente pagó, descártalo y regístrala de nuevo con el medio de pago que usó.'**
   String get syncExitNeedsAdmin;
+
+  /// No description provided for @notifTypeExitBackdated.
+  ///
+  /// In es, this message translates to:
+  /// **'Salida con hora anterior'**
+  String get notifTypeExitBackdated;
 }
 
 class _AppLocalizationsDelegate

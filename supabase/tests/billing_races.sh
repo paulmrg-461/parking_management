@@ -1,6 +1,6 @@
 #!/bin/sh
-# Races of check_in, check_out and revoke_merchant_validation (0180) and of the
-# withdrawals (0191), each with two real
+# Races of check_in, check_out and revoke_merchant_validation (0180), of the
+# withdrawals (0191) and of the back-dated exit notice (0193), each with two real
 # connections. The first one keeps its transaction open until the
 # second is blocked on a lock, so the order is fixed and nothing depends on
 # timing. Commits its fixtures: run it last, on the throwaway test database.
@@ -116,5 +116,23 @@ S=$(stay RACESALE)
 race "select public.check_out($S, p_discount_amount => 0) ->> 'payment_method'" \
   "select public.add_cash_movement('withdrawal', 6000, 'bank') ->> 'expected_cash'"
 expect "the sale counts" "$(cat "$WORK/second")" "1000"
+
+echo "race: two back-dated exits of one operator"
+S=$(stay RACELATE1)
+S2=$(stay RACELATE2)
+$PSQL >/dev/null <<SQL
+insert into auth.users (id, email, raw_app_meta_data) values
+    ('00000000-0000-0000-0000-0000000000c2', 'race-op@parking.local', '{"role": "operator"}');
+insert into public.lot_members (lot_id, user_id, role)
+select $LOT, id, 'operator' from public.users where username = 'race-op';
+SQL
+ADMIN_LOGIN=$LOGIN
+LOGIN=$(echo "$LOGIN" | sed 's/0000000000c1/0000000000c2/')
+race "select public.check_out($S, now() - interval '20 minutes')" \
+  "select public.check_out($S2, now() - interval '30 minutes')"
+LOGIN=$ADMIN_LOGIN
+expect "one notice with both" "$($PSQL -c "select string_agg((data ->> 'count') || ' ' ||
+  (data ->> 'max_minutes'), ',') from public.notifications
+  where type = 'exit_backdated' and lot_id = $LOT")" "2 30"
 
 exit "$FAILED"

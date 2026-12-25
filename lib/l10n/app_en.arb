@@ -3682,5 +3682,6 @@
   "errorExitMethodAdmin": "Only an admin can close a stay as exempt, or as a monthly pass without a valid one. Choose another payment method or ask an admin for help.",
   "checkoutAdminOnlyExempt": "Only an admin can close a stay as exempt.",
   "checkoutAdminOnlyNoPass": "Only an admin can close a stay as exempt or as a monthly pass: no valid pass is on record. If the vehicle has one, it is applied when the exit is recorded.",
-  "syncExitNeedsAdmin": "The exit was not recorded and the vehicle is still open: only an admin can close it as exempt, or as a monthly pass without a valid one. Ask an admin to close it in Check-out and discard this notice. If the customer paid, discard it and record the exit again with the payment method they used."
+  "syncExitNeedsAdmin": "The exit was not recorded and the vehicle is still open: only an admin can close it as exempt, or as a monthly pass without a valid one. Ask an admin to close it in Check-out and discard this notice. If the customer paid, discard it and record the exit again with the payment method they used.",
+  "notifTypeExitBackdated": "Back-dated exit"
 }

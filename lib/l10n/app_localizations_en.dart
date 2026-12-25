@@ -7184,4 +7184,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncExitNeedsAdmin =>
       'The exit was not recorded and the vehicle is still open: only an admin can close it as exempt, or as a monthly pass without a valid one. Ask an admin to close it in Check-out and discard this notice. If the customer paid, discard it and record the exit again with the payment method they used.';
+
+  @override
+  String get notifTypeExitBackdated => 'Back-dated exit';
 }

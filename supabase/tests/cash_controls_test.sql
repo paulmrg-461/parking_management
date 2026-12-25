@@ -292,4 +292,146 @@ begin
     delete from public.notifications where lot_id = pg_temp.lot('CC1');
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 3. Back-dated exits (0193)
+-- ---------------------------------------------------------------------------
+create function pg_temp.notices(p_admin text default 'admin')
+returns setof public.notifications language sql as $$
+    select * from public.notifications
+     where type = 'exit_backdated' and user_id = pg_temp.uid(p_admin) order by id
+$$;
+
+do $$
+declare
+    s integer;
+    receipt jsonb;
+    n public.notifications%rowtype;
+begin
+    perform pg_temp.act('ana');
+    -- 15 minutes exactly is fine; so are the present, the future and no time.
+    perform public.check_out(pg_temp.stay('CCZ001'), now() - interval '15 minutes');
+    perform public.check_out(pg_temp.stay('CCZ002'));
+    perform public.check_out(pg_temp.stay('CCZ003'), now() + interval '1 minute');
+    perform pg_temp.eq('no notice up to 15 minutes', (select count(*)::integer from pg_temp.notices()), 0);
+    -- An admin, of the lot or of the platform, is not reported.
+    perform pg_temp.act('admin');
+    perform public.check_out(pg_temp.stay('CCZ004'), now() - interval '1 hour');
+    perform pg_temp.act('owner');
+    perform public.check_out(pg_temp.stay('CCZ005'), now() - interval '1 hour');
+    perform pg_temp.eq('no notice about an admin', (select count(*)::integer from pg_temp.notices()), 0);
+
+    -- One exit: not blocked, priced at its own time (45 minutes = 1 hour).
+    perform pg_temp.act('ana');
+    s := pg_temp.stay('CCZ006');
+    receipt := public.check_out(s, now() - interval '45 minutes', 'cc-late-1');
+    perform pg_temp.eq('the price does not change', (receipt ->> 'amount_charged')::integer, 5000);
+    select * into n from pg_temp.notices();
+    perform pg_temp.eq('the notice', n.title || ' / ' || n.body,
+        'Salida con hora anterior / Cc-Ana registró la salida de CCZ006 ($5.000) con una hora '
+        || '45 min anterior al registro. Puede ser una salida sin conexión.');
+    perform pg_temp.eq('the data', n.data - 'exits' - 'day', jsonb_build_object(
+        'operator_id', pg_temp.uid('ana'), 'operator', 'Cc-Ana', 'count', 1,
+        'total', 5000, 'max_minutes', 45, 'plate', 'CCZ006'));
+    perform pg_temp.eq('the lot', n.lot_id, pg_temp.lot('CC1'));
+    -- Security: the lot's admins only.
+    perform pg_temp.eq('who is told', (select array_agg(user_id order by user_id)
+        from public.notifications where type = 'exit_backdated'),
+        (select array_agg(id order by id) from public.users where username in ('cc-admin', 'cc-admin2')));
+
+    -- The same key again counts once and leaves a read notice read.
+    update public.notifications set read_at = now(), pushed_at = now(), push_attempts = 2,
+                                    created_at = now() - interval '1 hour'
+     where type = 'exit_backdated';
+    perform pg_temp.eq('the replay', public.check_out(s, now() - interval '45 minutes', 'cc-late-1'), receipt);
+    select * into n from pg_temp.notices();
+    perform pg_temp.eq('a replay does not count', (n.data ->> 'count')::integer, 1);
+    perform pg_temp.eq('a replay does not reopen it', n.read_at is null, false);
+
+    -- A second exit joins it: unread, on top and to be pushed again.
+    perform public.check_out(pg_temp.stay('CCZ007', '5 hours'), now() - interval '130 minutes');
+    perform pg_temp.eq('one notice per operator and day', (select count(*)::integer from pg_temp.notices()), 1);
+    select * into n from pg_temp.notices();
+    perform pg_temp.eq('unread again', n.read_at is null and n.pushed_at is null
+        and n.push_attempts = 0 and n.created_at = now(), true);
+    perform pg_temp.eq('the group', n.title || ' / ' || n.body,
+        'Salidas con hora anterior: 2 / Cc-Ana registró 2 salidas con hora anterior al registro: '
+        || 'CCZ006 ($5.000), CCZ007 ($15.000). Total: $20.000. Mayor diferencia: 2 h 10 min. '
+        || 'Pueden ser salidas sin conexión.');
+    perform pg_temp.eq('the group has no single plate', n.data ? 'plate', false);
+
+    -- 30 more: none is lost, for any admin.
+    for i in 10..39 loop
+        perform public.check_out(pg_temp.stay('CCZ0' || i), now() - interval '20 minutes');
+    end loop;
+    for n in select * from pg_temp.notices() union all select * from pg_temp.notices('admin2') loop
+        perform pg_temp.eq('count', (n.data ->> 'count')::integer, 32);
+        perform pg_temp.eq('total', (n.data ->> 'total')::integer, 20000 + 30 * 10000);
+        perform pg_temp.eq('largest', (n.data ->> 'max_minutes')::integer, 130);
+        perform pg_temp.eq('every exit', jsonb_array_length(n.data -> 'exits'), 32);
+        perform pg_temp.eq('every plate', n.body like '%CCZ010%' and n.body like '%CCZ039%', true);
+    end loop;
+
+    -- Another operator has another notice.
+    perform pg_temp.act('beto');
+    perform public.check_out(pg_temp.stay('CCZ040'), now() - interval '16 minutes');
+    perform pg_temp.eq('per operator', (select count(*)::integer from pg_temp.notices()), 2);
+
+    -- An operator reads none, not even about themselves.
+    perform pg_temp.eq('operators get none', (select count(*)::integer from public.notifications
+        where type = 'exit_backdated' and user_id in (pg_temp.uid('ana'), pg_temp.uid('beto'))), 0);
+end $$;
+
+-- The day is the lot's: these two zones are 25 hours apart, never the same day.
+do $$
+begin
+    perform pg_temp.act('ana');
+    delete from public.notifications where type = 'exit_backdated';
+    update public.parking_settings set business_timezone = 'Pacific/Kiritimati' where lot_id = pg_temp.lot('CC1');
+    perform public.check_out(pg_temp.stay('CCD001'), now() - interval '20 minutes');
+    update public.parking_settings set business_timezone = 'Pacific/Pago_Pago' where lot_id = pg_temp.lot('CC1');
+    perform public.check_out(pg_temp.stay('CCD002'), now() - interval '20 minutes');
+    perform pg_temp.eq('one notice per local day', (select array_agg(data ->> 'day' order by id) from pg_temp.notices()),
+        array[(now() at time zone 'Pacific/Kiritimati')::date::text,
+              (now() at time zone 'Pacific/Pago_Pago')::date::text]);
+end $$;
+
+-- Failure: a notice that cannot be written never breaks the exit.
+create function pg_temp.broken() returns trigger language plpgsql as $$
+begin
+    raise exception 'broken';
+end $$;
+create trigger cc_broken before insert or update on public.notifications
+    for each row when (new.type = 'exit_backdated') execute function pg_temp.broken();
+do $$
+declare
+    s integer := pg_temp.stay('CCF001');
+begin
+    perform pg_temp.act('ana');
+    perform public.check_out(s, now() - interval '20 minutes', 'cc-late-f');
+    perform pg_temp.eq('the exit is closed', pg_temp.is_open(s), false);
+    perform pg_temp.eq('its receipt is stored',
+        (select count(*)::integer from public.idempotency_keys where key = 'cc-late-f'), 1);
+end $$;
+drop trigger cc_broken on public.notifications;
+
+-- Security: the helper is not callable through the API; the RPCs still are.
+do $$
+declare
+    helper regprocedure := to_regprocedure(
+        'public.notify_backdated_exit(public.parking_sessions,text,integer)');
+    fn text;
+begin
+    perform pg_temp.eq('the helper exists', helper is not null, true);
+    perform pg_temp.eq('the helper is private',
+        has_function_privilege('authenticated', helper, 'execute')
+        or has_function_privilege('anon', helper, 'execute'), false);
+    foreach fn in array array[
+        'public.add_cash_movement(text,integer,text,text)',
+        'public.check_out(integer,timestamptz,text,text,integer,text,boolean,text,integer,text,integer)'
+    ] loop
+        perform pg_temp.eq(fn || ' for operators', has_function_privilege('authenticated', fn, 'execute'), true);
+        perform pg_temp.eq(fn || ' for anon', has_function_privilege('anon', fn, 'execute'), false);
+    end loop;
+end $$;
+
 rollback;

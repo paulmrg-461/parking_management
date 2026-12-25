@@ -7244,4 +7244,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get syncExitNeedsAdmin =>
       'La salida no se registró y el vehículo sigue abierto: solo un administrador puede cerrarla como exenta, o como mensualidad sin una vigente. Pide a un administrador que la cierre en Salida y descarta este aviso. Si el cliente pagó, descártalo y regístrala de nuevo con el medio de pago que usó.';
+
+  @override
+  String get notifTypeExitBackdated => 'Salida con hora anterior';
 }
