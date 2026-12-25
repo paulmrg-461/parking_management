@@ -10,7 +10,7 @@ Last updated: 2026-12-24.
 
 - Flutter (`android`, `web`, `linux`) + self-hosted Supabase only. Never
   reintroduce FastAPI, Alembic, Dio, Redis or `backend/`.
-- Schema owner: `supabase/migrations/0001..0198` (applied by
+- Schema owner: `supabase/migrations/0001..0202` (applied by
   `supabase-migrate`); SQL RPCs own business logic; RLS everywhere.
 - Latest migrations: `0168` WhatsApp dial code trigger, `0169` low-feedback
   alert, `0170` public booking estimate, `0171` business timezone validation,
@@ -26,7 +26,9 @@ Last updated: 2026-12-24.
   `0193` back-dated exit notice, `0194` free exits by validation and
   `stored_write_result`, `0195` account access guards,
   `0196` reservation and waitlist races, `0197` report totals and
-  `pricing_delta`, `0198` device alerts.
+  `pricing_delta`, `0198` device alerts, `0201` push queue and error report
+  limits, `0202` last admin of a lot and waitlist turn at check-in (`0199` and
+  `0200` belong to other branches).
 - Flutter: ~3030 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
@@ -92,7 +94,15 @@ Last updated: 2026-12-24.
   large_text_tests.dart`); the font of `flutter test` is too wide for it.
 - Lock order of a parking group: advisory `group:<lot>:<group>`, then
   `reservation_waitlist` rows, then `category_reservations` rows (`check_in`,
-  `waitlist_expire_group`). Jobs isolate the error of each lot or group.
+  `waitlist_expire_group`). Jobs isolate the error of each lot or group. The
+  check-in trigger on turns (`0202`) runs after the holds: it must never wait for
+  a turn (`skip locked`), the job finishes what it skips.
+- Push: `take_push_batch` (`0201`) decides what is sent. `device_tokens` and
+  `web_push_subscriptions.created_at` mean "since it belongs to this user".
+- Access, role or lot of a user change only through `admin_update_user` or
+  `set_lot_member` (last-admin rule under a lock), never with plain writes.
+- `anon` reads no row of `parking_settings` (its policy depends on
+  `parking_lots`). Restrict the columns before repairing that policy.
 - PDF builders return a flat `List<pw.Widget>` for `MultiPage`; a `Column`
   around a table or a list cannot break a page and never ends.
 - CSV cells go through `core/utils/csv.dart` (formula guard).

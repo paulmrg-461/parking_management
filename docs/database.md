@@ -128,7 +128,7 @@ erDiagram
 | `web_push_subscriptions` | Browser push endpoints (endpoint + p256dh + auth). | no |
 | `whatsapp_messages` | Queue of customer WhatsApp templates (`pending`/`sent`/`failed`, attempts, error, lot). | yes |
 | `audit_log` | Admin audit trail: actor, action, table, entity, lot, changed columns (before/after). | via row |
-| `client_error_reports` | Uncaught app errors (platform, message, stack, context) for support; admin-readable. | no |
+| `client_error_reports` | Uncaught app errors (platform, message, stack, context) for support, `repeats` / `last_seen_at` for the same error (`0201`); platform admins read them. | no |
 | `idempotency_keys` | Replay cache for write RPCs keyed by `Idempotency-Key`. `request_hash` binds the key to the payload of its first call (null = written before `0174`, not checked). | — |
 | `schema_migrations` | Applied migration files. | — |
 
@@ -272,7 +272,11 @@ released, bay back in service and capacity raised call the try-lock dispatch.
 unclaimed offers from the booking counts. Since `0196` the jobs work group by
 group (`waitlist_expire_group`, internal): group lock, turns, holds, the order of
 `check_in`. An error rolls back only its group and leaves a `WARNING` in the log
-of the job; two overlapping runs do not wait for each other.
+of the job; two overlapping runs do not wait for each other. Since `0202` a
+check-in closes the turn of its plate in that lot (trigger
+`trg_waitlist_session_opened`): `offered` becomes `claimed`, `waiting` becomes
+`left`. The trigger never waits for a turn (`skip locked`), because `check_in`
+already has the holds; `waitlist_expire_group` closes what it skipped.
 
 **Row versions (offline conflict resolution)**
 `vehicles`, `tariffs`, `categories` and `parking_settings` carry `version`
@@ -543,14 +547,14 @@ one per outage and admin (`0198`).
 | Table | Read | Write |
 |---|---|---|
 | `parking_lots` | any authenticated | via `create_lot` / `update_lot` (platform admin) |
-| `lot_members` | own memberships or platform admin | via `set_lot_member` (platform admin) |
-| `users` | own profile or platform admin | via `admin-users` Edge Function; `on_auth_user_deleted` deactivates the profile of a deleted account (`0195`) |
+| `lot_members` | own memberships or platform admin | via `set_lot_member` (platform admin) or `admin-users` |
+| `users` | own profile or platform admin | via `admin-users` Edge Function (`admin_update_user`, `0202`); `on_auth_user_deleted` deactivates the profile of a deleted account (`0195`) |
 | `categories`, `tariffs`, `monthly_passes` | active lot | RPC/table writes by lot admins of the active lot |
 | `parking_sessions` | active lot | only through RPCs |
 | `evidence_photos` | active lot | only through RPCs (rows deleted by `evidence-archive`) |
 | `shifts`, `cash_movements`, `shift_adjustments` | own shift or lot admin, active lot | RPCs |
 | `monthly_pass_payments`, `category_reservations` | active lot | RPCs |
-| `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | active lot; anonymous only the first lot (login branding) | lot admins |
+| `parking_settings` (`car_capacity`, `moto_capacity`, `key_capacity`) | active lot; anonymous gets no row: the policy for the first lot reads `parking_lots`, which has no policy for `anon` | lot admins |
 | `whatsapp_messages` | admins | `enqueue_whatsapp_message` / `queue_whatsapp_message` + the dispatcher |
 | `session_feedback` | active lot | only the public RPCs (no client write grant) |
 | `payment_intents` | lot admins of the active lot | service RPCs only (Edge Functions) |
@@ -945,3 +949,26 @@ select u.username, lm.role, a.raw_app_meta_data ->> 'initial_lot_id' as created_
    and lm.created_at = u.created_at
    and coalesce(a.raw_app_meta_data ->> 'initial_lot_id', '1') <> '1';
 ```
+
+**Push queue (`0201`).** `take_push_batch(p_fcm, p_web, p_limit)` (service role)
+gives `push-dispatch` the oldest pending notices that a configured channel can
+deliver. A device receives the notices created since it belongs to its user
+(`created_at`, renewed when a token or a browser changes hands), so registering
+one later sends nothing old. The rest is closed with `pushed_at` and no failed
+attempt, 1000 per run, and stays unread in the app. After three failed attempts
+`pushed_at` stays empty: `push_attempts >= 3 and pushed_at is null` counts the
+notices that could not be delivered. There is no age limit for a late push.
+
+**Error reports (`0201`).** `report_client_error` (signed-in users only) keeps
+one row per user, platform, version, message and stack in 24 hours and counts the
+repeats. Limits per 24 hours: 30 rows per user and 500 in total, where a user
+without reports still gets one. Over the limit it answers `stored: false`. Sizes:
+message 2000, stack 8000, context 4000 bytes (then its first 1000 characters).
+
+**Last admin (`0154`, `0195`, `0202`).** A lot never loses its last active
+admin: `set_lot_member` and `admin_update_user` (service role, used by
+`admin-users` to change the role, the access or the lot of a user, and before
+deleting one) raise `LastAdminError`. Both lock the admin rows of the lot. The
+way out: a platform admin gives the lot another admin in Sites, then repeats the
+change. `admin-users` stores the change before it asks GoTrue; if GoTrue refuses
+(4xx) it puts it back, and without a clear answer the change stays.
