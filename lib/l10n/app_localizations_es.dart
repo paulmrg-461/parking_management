@@ -1792,7 +1792,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorShiftNotFound => 'Turno no encontrado';
 
   @override
-  String get errorLastAdmin => 'No puedes dejar el sistema sin administradores';
+  String get errorLastAdmin =>
+      'Es el último administrador activo de una sede o del sistema. Primero asigna otro administrador a esa sede y repite el cambio.';
 
   @override
   String get errorCannotDeleteSelf => 'No puedes eliminar tu propia cuenta';

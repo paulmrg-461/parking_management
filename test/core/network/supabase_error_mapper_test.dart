@@ -217,6 +217,17 @@ void main() {
     }
   });
 
+  test('Failure: the refusals of admin-users keep their code', () {
+    for (final code in ['LastAdminError', 'CannotDeleteSelfError']) {
+      expect(
+        mapSupabaseError(
+          FunctionException(status: 409, details: {'message': code}),
+        ),
+        ValidationFailure(code, code),
+      );
+    }
+  });
+
   test('Success: an already typed failure keeps its identity', () {
     const conflict = VersionConflictFailure({'id': 1, 'version': 3});
 

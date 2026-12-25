@@ -70,7 +70,7 @@ operational assumption changes.
 - [x] Evidence bucket policy uses `can_read_evidence()` (membership) because
       Storage/Realtime cannot see `x-lot-id`; public evidence requires the
       session + plate through the `public-evidence` function.
-- [x] PIN rotation (`rotate-pin.sh`), last-admin/self-delete guards, audited
+- [x] PIN rotation (`rotate-pin.sh`), last-admin (per lot) and self-delete guards, audited
       user changes.
 - [x] Audit trail covers reference data (actor, changed columns only, secrets
       dropped).
@@ -111,7 +111,8 @@ operational assumption changes.
       error reports, with `rpc/diagnostics_snapshot` and
       `rpc/list_client_error_reports`.
 - [x] Uncaught Flutter errors go to `client_error_reports` through
-      `core/observability` (never throws, never reports expected failures).
+      `core/observability` (never throws, never reports expected failures);
+      the server groups repeats and limits the rows per user and day (`0201`).
 - [x] Edge Functions log one JSON line per request.
 - [x] `supabase/healthcheck.sh` / `diagnostics.sh` for triage; `restore-drill.sh`
       in CI.

@@ -3176,7 +3176,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorLastAdmin.
   ///
   /// In es, this message translates to:
-  /// **'No puedes dejar el sistema sin administradores'**
+  /// **'Es el último administrador activo de una sede o del sistema. Primero asigna otro administrador a esa sede y repite el cambio.'**
   String get errorLastAdmin;
 
   /// No description provided for @errorCannotDeleteSelf.

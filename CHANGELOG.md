@@ -30,6 +30,21 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 - **Added** `POSTGRES_BIND_ADDRESS`: the documented `POSTGRES_PORT=127.0.0.1:5432`
   stopped the stack.
 
+### Server gaps (`0201`, `0202`)
+- **Fixed** push notices for users without a device held places in the queue of
+  `push-dispatch` and delayed the others. They are closed without counting as
+  failures. A device registered later, or that changes hands, gets no old notices.
+- **Fixed** notices that failed three times were stored as sent, so
+  `healthcheck.sh` and the diagnostics page always showed 0.
+- **Added** limits for the error reports of the app: repeats are counted in one
+  report, 30 per user and 500 in total in 24 hours, and a size for the context.
+- **Fixed** `admin-users` could leave a lot without an active admin when it
+  deactivated, deleted or demoted a user, also with two requests at once. The app
+  showed the code `LastAdminError`; it now says how to go on.
+- **Fixed** a car that entered while it was on the waitlist kept its turn, and was
+  offered a place (with a WhatsApp) when it left. The check-in closes the turn.
+- Deploy the migrations first, then `push-dispatch` and `admin-users`.
+
 ### Added
 - **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
   without a document in «Pagos sin factura» (`0187`), with the same form and

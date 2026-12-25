@@ -1778,7 +1778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorLastAdmin =>
-      'You cannot leave the system without administrators';
+      'This is the last active administrator of a site or of the system. First give that site another administrator, then repeat the change.';
 
   @override
   String get errorCannotDeleteSelf => 'You cannot delete your own account';

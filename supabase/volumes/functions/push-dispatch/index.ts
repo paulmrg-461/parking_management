@@ -194,14 +194,12 @@ async function markPushed(id: number) {
   })
 }
 
+// After the third one the notice leaves the queue. `pushed_at` stays empty: that
+// is how healthcheck.sh and /diagnostics count what could not be delivered.
 async function recordFailure(notification: PendingNotification) {
-  const attempts = notification.push_attempts + 1
   await rest(`notifications?id=eq.${notification.id}`, {
     method: 'PATCH',
-    body: JSON.stringify({
-      push_attempts: attempts,
-      pushed_at: attempts >= 3 ? new Date().toISOString() : null,
-    }),
+    body: JSON.stringify({ push_attempts: notification.push_attempts + 1 }),
   })
 }
 
@@ -266,7 +264,7 @@ async function sendWebPush(
   }
 }
 
-Deno.serve(async (req) => {
+export async function handle(req: Request): Promise<Response> {
   const started = Date.now()
   const done = (body: Record<string, unknown>, status = 200) => {
     console.log(
@@ -291,10 +289,16 @@ Deno.serve(async (req) => {
     return done({ configured: false, sent: 0, failed: 0 })
   }
 
-  const { response, body } = await rest(
-    'notifications?pushed_at=is.null&push_attempts=lt.3' +
-      '&select=id,user_id,title,body,data,push_attempts&order=created_at&limit=50',
-  )
+  // The database picks what can be delivered: a notice of a user without a
+  // device takes no place here and never counts as a failure (0201).
+  const { response, body } = await rest('rpc/take_push_batch', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_fcm: Boolean(account),
+      p_web: Boolean(push),
+      p_limit: 50,
+    }),
+  })
   if (!response.ok || !Array.isArray(body)) {
     return done({ configured: true, error: 'Could not read notifications' }, 500)
   }
@@ -309,10 +313,12 @@ Deno.serve(async (req) => {
 
   for (const notification of pending) {
     let delivered = false
+    let attempted = false
 
     if (account && access) {
       const tokens = await deviceTokens(notification.user_id)
       for (const device of tokens) {
+        attempted = true
         const result = await sendToToken(
           access,
           account.project_id,
@@ -334,6 +340,7 @@ Deno.serve(async (req) => {
     if (push) {
       const subscriptions = await webSubscriptions(notification.user_id)
       for (const subscription of subscriptions) {
+        attempted = true
         const result = await sendWebPush(push, subscription, notification)
         if (result.ok) {
           delivered = true
@@ -351,7 +358,7 @@ Deno.serve(async (req) => {
 
     if (delivered) {
       await markPushed(notification.id)
-    } else {
+    } else if (attempted) {
       await recordFailure(notification)
     }
   }
@@ -363,4 +370,6 @@ Deno.serve(async (req) => {
     failed,
     pending: pending.length,
   })
-})
+}
+
+if (import.meta.main) Deno.serve((req) => handle(req))
