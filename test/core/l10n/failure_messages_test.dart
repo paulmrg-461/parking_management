@@ -24,6 +24,21 @@ void main() {
     expect(es.failure(failure), 'Ingresa la placa');
   });
 
+  test('Failure: the last admin of a lot says how to go on', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const failure = ValidationFailure('LastAdminError', 'LastAdminError');
+    expect(
+      es.failure(failure),
+      'Es el último administrador activo de una sede o del sistema. '
+      'Primero asigna otro administrador a esa sede y repite el cambio.',
+    );
+    expect(
+      en.failure(failure),
+      'This is the last active administrator of a site or of the system. '
+      'First give that site another administrator, then repeat the change.',
+    );
+  });
+
   test('Success: a plate outside the lot says how to bring it in', () async {
     final en = await AppLocalizations.delegate.load(const Locale('en'));
     const failure = ValidationFailure('x', ClientFailureCodes.vehicleNotInLot);

@@ -131,6 +131,8 @@ const _domainCodes = {
   'SessionNotFoundError',
   'StaleExitTimeError',
   'UserNotFoundError',
+  'LastAdminError',
+  'CannotDeleteSelfError',
   'VehicleNotFoundError',
   'VehicleNotRegisteredError',
 };

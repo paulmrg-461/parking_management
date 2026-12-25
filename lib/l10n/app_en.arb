@@ -968,7 +968,7 @@
   "errorShiftAlreadyOpen": "You already have an open shift",
   "errorNoOpenShift": "There is no open shift",
   "errorShiftNotFound": "Shift not found",
-  "errorLastAdmin": "You cannot leave the system without administrators",
+  "errorLastAdmin": "This is the last active administrator of a site or of the system. First give that site another administrator, then repeat the change.",
   "errorCannotDeleteSelf": "You cannot delete your own account",
   "errorPaymentNotFound": "Payment not found",
   "errorPaymentAlreadyProcessed": "This payment was already processed",

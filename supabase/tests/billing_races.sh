@@ -1,8 +1,8 @@
 #!/bin/sh
 # Races of check_in, check_out and revoke_merchant_validation (0180), of the
 # withdrawals (0191), of the back-dated exit notice (0193), of the last admin
-# (0195) and of reservations, waitlist and merchant limits (0196), each with two
-# real connections. The first one keeps its transaction open until the
+# (0195, 0202), of reservations, waitlist and merchant limits (0196) and of the
+# turn of a car that enters (0202), each with two real connections. The first one keeps its transaction open until the
 # second is blocked on a lock, so the order is fixed and nothing depends on
 # timing. Commits its fixtures: run it last, on the throwaway test database.
 set -eu
@@ -209,5 +209,82 @@ demote() {
 race "$(demote race)" "$(demote race-op)"
 LOGIN=$ADMIN_LOGIN
 expect "the second one is refused" "$(grep -c LastAdminError "$WORK/second" || true)" "1"
+
+echo "race: the last two admins of a lot deactivated at once"
+$PSQL >/dev/null <<SQL
+update public.lot_members set role = 'admin'
+ where lot_id = (select id from public.parking_lots where code = 'RACE2');
+-- Only RACE2 is at stake: the first lot has another admin.
+insert into public.lot_members (lot_id, user_id, role)
+select $LOT, id, 'admin' from public.users where username = 'race-owner'
+on conflict (user_id, lot_id) do update set role = 'admin';
+SQL
+off() {
+  echo "select public.admin_update_user(
+    (select id from public.users where username = '$1'), null, false, null, null) is not null"
+}
+race "$(off race)" "$(off race-op)"
+expect "the second one is refused" "$(grep -c LastAdminError "$WORK/second" || true)" "1"
+expect "the lot keeps an active admin" "$($PSQL -c "select string_agg(u.username, ',')
+  from public.lot_members lm join public.users u on u.id = lm.user_id and u.is_active
+  join public.parking_lots l on l.id = lm.lot_id where l.code = 'RACE2' and lm.role = 'admin'")" "race-op"
+$PSQL -c "update public.users set is_active = true where username = 'race'"
+
+echo "race: one admin demoted in the lot, the other deactivated"
+OWNER_LOGIN=$(echo "$ADMIN_LOGIN" | sed 's/0000000000c1/0000000000c3/')
+LOGIN=$OWNER_LOGIN
+race "$(demote race)" "$(off race-op)"
+LOGIN=$ADMIN_LOGIN
+expect "the second one is refused" "$(grep -c LastAdminError "$WORK/second" || true)" "1"
+
+# waiting <plate> <group>: a waitlist turn without an offer
+waiting() {
+  $PSQL -c "insert into public.reservation_waitlist (lot_id, category_id, group_name, plate,
+      customer_name, customer_phone, wait_until)
+    select $LOT, id, '$2', '$1', 'Ana', '3001234567', now() + interval '1 hour'
+      from public.categories where lot_id = $LOT and name = '$2' returning id"
+}
+$PSQL >/dev/null <<SQL
+insert into public.categories (name, lot_id) values ('moto', $LOT);
+insert into public.tariffs (category_id, lot_id, type, amount)
+select id, lot_id, 'hourly', 2000 from public.categories where lot_id = $LOT and name = 'moto';
+update public.parking_settings set waitlist_enabled = true where lot_id = $LOT;
+SQL
+
+echo "race: a car enters while the job offers it a place"
+E=$(waiting RACEJOB car)
+race "select public.waitlist_dispatch_all() is not null" \
+  "select public.check_in('RACEJOB', $CATEGORY) ->> 'status'"
+expect "it enters with the offer" "$(cat "$WORK/second") $(turn "$E")" "open claimed used"
+
+# The customer claims (turn, then hold) while check_in has the hold. If the
+# check-in waited for the turn, this would be a deadlock.
+echo "race: a car enters while its offer is being claimed"
+E=$(offer RACEBOTH 600)
+DONE="a.application_name = 'race_second' and (a.wait_event_type = 'Lock' or a.state = 'idle in transaction')"
+printf '%s\n' "$LOGIN" "begin;" \
+  "select 1 from public.reservation_waitlist where id = $E for update;" \
+  "set application_name = 'race_first_done';" "$(wait_until "$DONE")" \
+  "select public.desk_claim_waitlist($E) ->> 'status';" "commit;" | $PSQL >"$WORK/first" 2>&1 &
+{ printf '%s\n' "$LOGIN" "$(wait_until "a.application_name = 'race_first_done'")" \
+    "set application_name = 'race_second';" "begin;" \
+    "select public.check_in('RACEBOTH', $CATEGORY) ->> 'status';"
+  sleep 3; echo "commit;"; } | $PSQL >"$WORK/second" 2>&1 || true
+wait $! || true
+expect "no deadlock" "$(cat "$WORK/first" "$WORK/second" | grep -c deadlock || true)" "0"
+expect "the car is in" "$(cat "$WORK/second")" "open"
+expect "the claim is too late" "$(grep -c OfferNoLongerAvailableError "$WORK/first" || true)" "1"
+$PSQL -c "select public.waitlist_expire()" >/dev/null
+expect "the job closes the turn" "$(turn "$E")" "claimed used"
+
+echo "race: a car enters while the job offers it a place as a motorcycle"
+E=$(waiting RACEOTHER moto)
+race "select public.waitlist_dispatch_all() is not null" \
+  "select public.check_in('RACEOTHER', $CATEGORY) ->> 'status'; begin;
+   select pg_advisory_xact_lock(hashtext('group:$LOT:moto')); commit"
+expect "it does not wait for the turn" "$(head -1 "$WORK/second")" "open"
+expect "the offer is made" "$(turn "$E")" "offered active"
+$PSQL -c "select public.waitlist_expire()" >/dev/null
+expect "the job frees the place" "$(turn "$E")" "claimed used"
 
 exit "$FAILED"

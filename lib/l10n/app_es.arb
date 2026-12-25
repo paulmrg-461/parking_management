@@ -1009,7 +1009,7 @@
   "errorShiftAlreadyOpen": "Ya tienes un turno abierto",
   "errorNoOpenShift": "No hay un turno abierto",
   "errorShiftNotFound": "Turno no encontrado",
-  "errorLastAdmin": "No puedes dejar el sistema sin administradores",
+  "errorLastAdmin": "Es el último administrador activo de una sede o del sistema. Primero asigna otro administrador a esa sede y repite el cambio.",
   "errorCannotDeleteSelf": "No puedes eliminar tu propia cuenta",
   "errorPaymentNotFound": "Pago no encontrado",
   "errorPaymentAlreadyProcessed": "Este pago ya fue procesado",
