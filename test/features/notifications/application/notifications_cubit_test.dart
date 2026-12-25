@@ -106,6 +106,61 @@ void main() {
     expect(cubit.state.status, NotificationsStatus.failure);
     expect(cubit.state.error, isA<NetworkFailure>());
   });
+
+  group('a grouped notice that grows', () {
+    AppNotification grown({bool read = false}) => AppNotification(
+      id: 1,
+      type: 'exit_backdated',
+      title: 'Salidas con hora anterior: 2',
+      body: 'two',
+      createdAt: DateTime.utc(2026, 10, 23, 13),
+      isRead: read,
+    );
+
+    late FakeNotificationRepository repository;
+    late NotificationsCubit cubit;
+
+    setUp(() async {
+      repository = FakeNotificationRepository(
+        items: [_notification(2), _notification(1)],
+      );
+      cubit = NotificationsCubit(repository);
+      await cubit.start(1);
+      await cubit.markAllRead();
+    });
+
+    tearDown(() async {
+      await cubit.close();
+      await repository.dispose();
+    });
+
+    test('Success: a live update puts it first, unread, no banner', () async {
+      repository.incoming.add(grown());
+      await pumpEventQueue();
+
+      expect(cubit.state.items.map((item) => item.id), [1, 2]);
+      expect(cubit.state.items.first.body, 'two');
+      expect(cubit.state.unreadCount, 1);
+      expect(cubit.state.latestArrived, isNull);
+    });
+
+    test('Success: a reload shows it unread though it was read here', () async {
+      repository.items = [grown(), _notification(2, read: true)];
+      await cubit.load();
+
+      expect(cubit.state.items.first.isRead, isFalse);
+      expect(cubit.state.unreadCount, 1);
+    });
+
+    test('Security: an update without a newer date changes nothing', () async {
+      // The row was only marked as pushed.
+      repository.incoming.add(_notification(1));
+      await pumpEventQueue();
+
+      expect(cubit.state.items.map((item) => item.id), [2, 1]);
+      expect(cubit.state.unreadCount, 0);
+    });
+  });
 }
 
 class _FailingMarkRepository extends FakeNotificationRepository {

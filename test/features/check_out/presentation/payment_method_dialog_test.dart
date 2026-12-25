@@ -26,6 +26,7 @@ Future<CheckoutChoice? Function()> pumpDialog(
   WidgetTester tester, {
   CheckOutPreview? preview = _preview,
   PaymentMethod initialMethod = PaymentMethod.cash,
+  Set<PaymentMethod> adminOnly = const {},
   Size size = const Size(800, 1400),
   bool canDiscount = false,
   LoyaltyDeskOptions? loyalty,
@@ -50,6 +51,7 @@ Future<CheckoutChoice? Function()> pumpDialog(
                 canDiscount: canDiscount,
                 preview: preview,
                 initialMethod: initialMethod,
+                adminOnly: adminOnly,
                 loyalty: loyalty,
                 fiscal: fiscal,
                 online: online,
@@ -103,6 +105,7 @@ void main() {
         tester,
         size: size,
         canDiscount: true,
+        adminOnly: const {PaymentMethod.exempt, PaymentMethod.monthlyPass},
         exitPhotosEnabled: true,
         capture: _Camera(),
       );
@@ -651,5 +654,78 @@ void main() {
 
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  group('methods only an admin may use', () {
+    const both = {PaymentMethod.exempt, PaymentMethod.monthlyPass};
+    final hint = find.byKey(const Key('checkout_admin_only_hint'));
+
+    testWidgets('Security: an operator sees why and cannot pick them', (
+      tester,
+    ) async {
+      final result = await pumpDialog(
+        tester,
+        adminOnly: both,
+        initialMethod: PaymentMethod.exempt,
+      );
+
+      expect(hint, findsOneWidget);
+      expect(find.textContaining('no consta una vigente'), findsOneWidget);
+      // A tap on a disabled method explains itself.
+      await tester.tap(find.text('Mensualidad'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('no consta una vigente'), findsNWidgets(2));
+      await tester.tap(find.text('Exento'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+
+      expect(result()?.method, PaymentMethod.cash);
+    });
+
+    testWidgets('Success: with a valid pass only exempt is closed', (
+      tester,
+    ) async {
+      final result = await pumpDialog(
+        tester,
+        adminOnly: const {PaymentMethod.exempt},
+      );
+
+      expect(
+        find.text('Solo un administrador puede cerrar como exento.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Mensualidad'));
+      await tester.pump();
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+
+      expect(result()?.method, PaymentMethod.monthlyPass);
+    });
+
+    testWidgets('Success: an admin may pick them and sees no notice', (
+      tester,
+    ) async {
+      final result = await pumpDialog(tester);
+
+      expect(hint, findsNothing);
+      await tester.tap(find.text('Exento'));
+      await tester.pump();
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+
+      expect(result()?.method, PaymentMethod.exempt);
+    });
+
+    testWidgets('Success: the notice fits a phone with large text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pumpDialog(tester, adminOnly: both, size: const Size(360, 640));
+
+      expect(hint, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

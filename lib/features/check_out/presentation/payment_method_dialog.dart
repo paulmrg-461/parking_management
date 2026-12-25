@@ -34,6 +34,7 @@ Future<CheckoutChoice?> showCheckoutDialog(
   required bool canDiscount,
   CheckOutPreview? preview,
   PaymentMethod initialMethod = PaymentMethod.cash,
+  Set<PaymentMethod> adminOnly = const {},
   MerchantDeskOptions? merchants,
   LoyaltyDeskOptions? loyalty,
   FiscalConfig? fiscal,
@@ -47,6 +48,7 @@ Future<CheckoutChoice?> showCheckoutDialog(
     canDiscount: canDiscount,
     preview: preview,
     initialMethod: initialMethod,
+    adminOnly: adminOnly,
     merchants: merchants,
     loyalty: loyalty,
     fiscal: fiscal,
@@ -73,6 +75,7 @@ class _CheckoutDialog extends StatefulWidget {
     required this.canDiscount,
     this.preview,
     this.initialMethod = PaymentMethod.cash,
+    this.adminOnly = const {},
     this.merchants,
     this.loyalty,
     this.fiscal,
@@ -86,6 +89,9 @@ class _CheckoutDialog extends StatefulWidget {
   final bool canDiscount;
   final CheckOutPreview? preview;
   final PaymentMethod initialMethod;
+
+  /// Methods shown disabled: the server only takes them from an admin.
+  final Set<PaymentMethod> adminOnly;
   final MerchantDeskOptions? merchants;
   final LoyaltyDeskOptions? loyalty;
   final FiscalConfig? fiscal;
@@ -105,7 +111,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   /// How many bill shortcuts to offer above the cash field.
   static const _cashShortcuts = 3;
 
-  late PaymentMethod _selected = widget.initialMethod;
+  late PaymentMethod _selected = widget.adminOnly.contains(widget.initialMethod)
+      ? PaymentMethod.cash
+      : widget.initialMethod;
   late CheckOutPreview? _preview = widget.preview;
   CardType _cardType = CardType.debit;
   final _cashController = TextEditingController();
@@ -486,6 +494,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         PaymentMethodPicker(
           selected: _selected,
           lostTicket: _lostTicket,
+          adminOnly: widget.adminOnly,
           cardType: _cardType,
           onMethod: (method) => setState(() {
             _selected = method;
@@ -496,6 +505,13 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         if (_selected == PaymentMethod.cash && due != null) ...[
           const SizedBox(height: Space.sm),
           _buildCashBox(due),
+        ],
+        if (widget.adminOnly.isNotEmpty) ...[
+          const SizedBox(height: Space.sm),
+          AdminOnlyHint(
+            widget.adminOnly,
+            key: const Key('checkout_admin_only_hint'),
+          ),
         ],
       ],
       const SizedBox(height: Space.sm),

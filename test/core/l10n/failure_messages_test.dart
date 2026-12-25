@@ -243,4 +243,18 @@ void main() {
       'You do not have access to this parking lot',
     );
   });
+
+  test('Success: the cash control refusals say what to do', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const withdrawal = WithdrawalExceedsCashFailure(12500);
+    const exit = ValidationFailure('x', 'ExitMethodAdminError');
+
+    expect(
+      es.failure(withdrawal),
+      r'El retiro supera el efectivo del turno. Disponible: $12.500.',
+    );
+    expect(en.failure(withdrawal), contains(r'Available: $12.500.'));
+    expect(es.failure(exit), startsWith('Solo un administrador puede cerrar'));
+    expect(en.failure(exit), startsWith('Only an admin can close'));
+  });
 }

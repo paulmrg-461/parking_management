@@ -299,4 +299,44 @@ void main() {
       expect(cubit.state.status, ShiftStatus.failure);
     });
   });
+
+  test(
+    'Failure: a withdrawal over the cash refreshes the old figure',
+    () async {
+      final repository = FakeShiftRepository(
+        currentShift: sampleShift(),
+        historyShifts: [sampleShift(closed: true)],
+      );
+      final cubit = ShiftCubit(repository);
+      addTearDown(cubit.close);
+      await cubit.load(admin: true);
+      final before = cubit.state.current!.expectedCash;
+
+      // Another device took cash out since the page was read.
+      repository
+        ..currentShift = sampleShift(withdrawals: 1000)
+        ..nextWriteError = const WithdrawalExceedsCashFailure(1);
+      await cubit.addMovement(type: 'withdrawal', amount: before, reason: 'x');
+
+      final submission = cubit.state.submission as SubmissionFailed;
+      expect(submission.failure, const WithdrawalExceedsCashFailure(1));
+      expect(cubit.state.current!.expectedCash, before - 1000);
+      expect(cubit.state.history, hasLength(1));
+    },
+  );
+
+  test('Failure: other refusals do not read the shift again', () async {
+    final repository = FakeShiftRepository(currentShift: sampleShift());
+    final cubit = ShiftCubit(repository);
+    addTearDown(cubit.close);
+    await cubit.load();
+    final before = cubit.state.current;
+
+    repository
+      ..currentShift = sampleShift(withdrawals: 1000)
+      ..nextWriteError = const ValidationFailure('x', 'NoOpenShiftError');
+    await cubit.addMovement(type: 'withdrawal', amount: 1, reason: 'x');
+
+    expect(cubit.state.current, before);
+  });
 }

@@ -329,6 +329,11 @@ its exports.
 **Shifts and cash**
 `open_shift`, `current_shift`, `close_shift`, `add_cash_movement`,
 `shift_totals`, `list_shifts` (limit + date range), `adjust_shift`.
+Since `0191` a withdrawal above `shift_totals.expected_cash` is refused for every
+role: message `InvalidCashMovementAmount`, hint `WithdrawalExceedsCashError`,
+detail = what is available (minor units, never below 0). It takes the shift row
+`for update`, so it waits for sales and other withdrawals; deposits and
+adjustments keep `for share`.
 
 **Monthly passes and payments**
 `pending_pass_payments`, `register_pass_payment`, `renew_monthly_passes`,
@@ -362,6 +367,7 @@ days).
 
 **Notifications and push**
 `mark_notifications_read`, `notify_session_event` (trigger),
+`notify_backdated_exit` and `backdated_exits_notice` (internal, `0193`),
 `notify_overstays`, `register_device_token`, `unregister_device_token`,
 `save_web_push_subscription`, `delete_web_push_subscription`.
 
@@ -672,6 +678,21 @@ operator pick cash/card/transfer and retries). `check_out_preview` returns:
 `lost_ticket_due` is what the desk collects for a lost ticket after the online
 payment (0 inside the grace window), by the rule `check_out` applies; the app
 derives it when an older server does not send it.
+
+**Free exits (`0192`).** `exempt`, and `monthly_pass` when no pass covers the
+exit date, need `is_lot_admin(lot)`. The check runs after the key is claimed
+(stored answers keep replaying) and after the settlement, so a valid pass or a
+stay fully paid online closes for anyone. It raises `AdminRequiredError`, which
+older apps translate, with the hint `ExitMethodAdminError`, which newer apps
+read first. A 100 % validation, a reward or a zero fare keep the method sent
+(`cash`) and are not affected.
+
+**Back-dated exits (`0193`).** When a caller who is not an admin of the lot
+closes a stay with `closed_recorded_at - exit_time` over 15 minutes, `check_out`
+calls `notify_backdated_exit` (internal). It keeps one `exit_backdated` row per
+admin, operator and business day of the recording: `data.exits` holds every exit,
+and a new one makes the row unread, unpushed and first again. It never raises: a
+failure is a database warning and the exit goes on.
 
 **Entry time.** `p_client_entry_time` must not be later than now + 5 min nor
 older than `max_client_entry_age()` (7 days, `0180`), else

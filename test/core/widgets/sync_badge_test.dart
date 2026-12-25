@@ -150,4 +150,62 @@ void main() {
     expect(resolved.single.$2, isA<KeepMine>());
     expect(await outbox.listConflicts(), isEmpty);
   });
+
+  group('an exit only an admin may close', () {
+    Future<void> pumpParked(
+      WidgetTester tester, {
+      required String error,
+      required String payload,
+    }) async {
+      final outbox = FakeSyncOutbox();
+      await outbox.enqueue(
+        PendingMutation(
+          entityType: MutationEntity.checkOut,
+          operation: MutationOperation.close,
+          entityId: 5,
+          payloadJson: payload,
+          enqueuedAt: DateTime.utc(2026),
+          lastError: error,
+          deadLettered: true,
+        ),
+      );
+      await _pump(tester, outbox);
+      await tester.tap(find.byType(SyncBadge));
+      await tester.pumpAndSettle();
+    }
+
+    final advice = find.textContaining('Pide a un administrador que la cierre');
+
+    for (final (name, error) in [
+      ('by this app', 'ExitMethodAdminError'),
+      ('by an older app', 'AdminRequiredError'),
+    ]) {
+      testWidgets('Failure: parked $name, it says how to close the car', (
+        tester,
+      ) async {
+        await pumpParked(
+          tester,
+          error: error,
+          payload: '{"payment_method":"exempt"}',
+        );
+
+        expect(advice, findsOneWidget);
+        expect(find.text('Salida #5'), findsOneWidget);
+        expect(find.byTooltip('Descartar cambio'), findsOneWidget);
+      });
+    }
+
+    testWidgets('Security: a refused discount keeps its own message', (
+      tester,
+    ) async {
+      await pumpParked(
+        tester,
+        error: 'AdminRequiredError',
+        payload: '{"payment_method":"cash","discount_amount":500}',
+      );
+
+      expect(advice, findsNothing);
+      expect(find.textContaining('No tienes permiso'), findsOneWidget);
+    });
+  });
 }

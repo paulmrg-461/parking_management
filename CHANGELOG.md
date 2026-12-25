@@ -36,7 +36,23 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   report assistant is answering. A stopped question reads as stopped and can be
   retried, and text typed during an answer is kept instead of being cleared.
 
+- **Admins hear about back-dated exits** (`0193`): when an operator records an
+  exit dated more than 15 minutes before, the lot admins get one notice per
+  operator and day that lists every exit (plate, amount, largest difference) and
+  turns unread again when it grows. The exit is not blocked and its price does
+  not change; the text is neutral because an offline exit that syncs late looks
+  the same. A notice that grows now also arrives live, and the push dispatcher
+  shortens a long one to fit the 4 KB of a push.
+
 ### Security
+- **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the
+  server refuses it for every role, with the expected cash the shift page and
+  the close use, and two withdrawals at once cannot both take the same cash. The
+  app shows what is available and refreshes the shift.
+- **Free exits need an admin** (`0192`): only an admin of the lot closes a stay
+  as `exempt`, or as `monthly_pass` without a pass valid at the exit time. The
+  app disables both for operators and says why. An offline exit refused for this
+  is parked with what to do; the vehicle stays open until it is closed again.
 - **A pass no longer exposes another lot's customer** (`0184`): a lot admin
   could sell or re-point a pass to a vehicle id the lot never served, read the
   owner name, phone and notes registered elsewhere, and delete the pass. The

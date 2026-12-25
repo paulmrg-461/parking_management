@@ -77,27 +77,33 @@ class SupabaseNotificationRemoteDataSource
   Stream<AppNotification> watch(int? userId) {
     final controller = StreamController<AppNotification>.broadcast();
     final channel = _client.channel('notifications:${userId ?? 'me'}');
-    channel
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: _table,
-          filter: userId == null
-              ? null
-              : PostgresChangeFilter(
-                  type: PostgresChangeFilterType.eq,
-                  column: 'user_id',
-                  value: userId,
-                ),
-          callback: (payload) {
-            try {
-              controller.add(AppNotification.fromJson(payload.newRecord));
-            } catch (error) {
-              controller.addError(error);
-            }
-          },
-        )
-        .subscribe();
+    // Updates too: a grouped notice grows in place, with a newer date. The
+    // cubit ignores the ones that only mark a row as read or pushed.
+    for (final event in const [
+      PostgresChangeEvent.insert,
+      PostgresChangeEvent.update,
+    ]) {
+      channel.onPostgresChanges(
+        event: event,
+        schema: 'public',
+        table: _table,
+        filter: userId == null
+            ? null
+            : PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'user_id',
+                value: userId,
+              ),
+        callback: (payload) {
+          try {
+            controller.add(AppNotification.fromJson(payload.newRecord));
+          } catch (error) {
+            controller.addError(error);
+          }
+        },
+      );
+    }
+    channel.subscribe();
     controller.onCancel = () async {
       await _client.removeChannel(channel);
       await controller.close();

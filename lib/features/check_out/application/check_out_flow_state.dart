@@ -52,6 +52,7 @@ final class CheckOutFlowReady extends CheckOutFlowState {
     required this.lotId,
     required this.initialMethod,
     required this.online,
+    this.adminOnly = const {},
     this.preview,
     this.merchants = const [],
     this.fiscal,
@@ -63,6 +64,9 @@ final class CheckOutFlowReady extends CheckOutFlowState {
   /// Lot that was active when the settlement was opened.
   final int? lotId;
   final PaymentMethod initialMethod;
+
+  /// Methods this user may not close the session with.
+  final Set<PaymentMethod> adminOnly;
   final bool online;
 
   /// Null when the fare could not be estimated.
@@ -77,6 +81,7 @@ final class CheckOutFlowReady extends CheckOutFlowState {
     session: session,
     lotId: lotId,
     initialMethod: initialMethod,
+    adminOnly: adminOnly,
     online: online,
     preview: preview,
     merchants: merchants,
@@ -92,6 +97,7 @@ final class CheckOutFlowReady extends CheckOutFlowState {
     session,
     lotId,
     initialMethod,
+    adminOnly,
     online,
     preview,
     merchants,

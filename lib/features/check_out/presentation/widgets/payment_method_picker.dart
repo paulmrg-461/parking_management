@@ -14,15 +14,23 @@ class PaymentMethodPicker extends StatelessWidget {
     required this.cardType,
     required this.onMethod,
     required this.onCardType,
+    this.adminOnly = const {},
   });
 
   final PaymentMethod selected;
 
   /// The server rejects a lost ticket paid by monthly pass.
   final bool lostTicket;
+
+  /// The server takes these only from an admin of the lot.
+  final Set<PaymentMethod> adminOnly;
   final CardType cardType;
   final ValueChanged<PaymentMethod> onMethod;
   final ValueChanged<CardType> onCardType;
+
+  bool _isEnabled(PaymentMethod method) =>
+      !adminOnly.contains(method) &&
+      !(lostTicket && method == PaymentMethod.monthlyPass);
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +51,13 @@ class PaymentMethodPicker extends StatelessWidget {
               Builder(
                 builder: (context) {
                   final isSelected = selected == method;
-                  final foreground = isSelected
+                  final enabled = _isEnabled(method);
+                  final foreground = !enabled
+                      ? theme.disabledColor
+                      : isSelected
                       ? scheme.onPrimaryContainer
                       : scheme.onSurface;
-                  return ChoiceChip(
+                  final chip = ChoiceChip(
                     selected: isSelected,
                     showCheckmark: false,
                     selectedColor: scheme.primaryContainer,
@@ -67,10 +78,15 @@ class PaymentMethodPicker extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    onSelected: lostTicket && method == PaymentMethod.monthlyPass
-                        ? null
-                        : (_) => onMethod(method),
+                    onSelected: enabled ? (_) => onMethod(method) : null,
                   );
+                  return adminOnly.contains(method)
+                      ? Tooltip(
+                          message: adminOnlyReason(l10n, adminOnly),
+                          triggerMode: TooltipTriggerMode.tap,
+                          child: chip,
+                        )
+                      : chip;
                 },
               ),
           ],
@@ -93,6 +109,40 @@ class PaymentMethodPicker extends StatelessWidget {
             onSelectionChanged: (selection) => onCardType(selection.first),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Why [methods] are disabled, and what happens with a pass the desk does not
+/// see.
+String adminOnlyReason(AppLocalizations l10n, Set<PaymentMethod> methods) =>
+    methods.contains(PaymentMethod.monthlyPass)
+    ? l10n.checkoutAdminOnlyNoPass
+    : l10n.checkoutAdminOnlyExempt;
+
+/// [adminOnlyReason] in sight. The dialog shows it under the cash box: between
+/// both it pushed the methods out of a short screen.
+class AdminOnlyHint extends StatelessWidget {
+  const AdminOnlyHint(this.methods, {super.key});
+
+  final Set<PaymentMethod> methods;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.lock_outline, size: 18, color: color),
+        const SizedBox(width: Space.sm),
+        Expanded(
+          child: Text(
+            adminOnlyReason(context.l10n, methods),
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+          ),
+        ),
       ],
     );
   }

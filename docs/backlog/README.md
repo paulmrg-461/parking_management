@@ -204,7 +204,7 @@ Status: `todo`, `blocked: <reason>`, `done`.
 | [SEC-06](SEC-06-allowed-origins-public-checkout.md) | `ALLOWED_ORIGINS` for payment/renewal intents | edge fn | S | none | done |
 | [SEC-07](SEC-07-remove-legacy-evidence-path.md) | Remove legacy evidence/feedback id+plate path | sql/edge/flutter | M | retention window | blocked: wait for retention window to expire |
 | [SEC-09](SEC-09-public-tariff-estimate.md) | Booking price estimate from a public tariff RPC | sql/flutter | M | none | done |
-| [SEC-10](SEC-10-server-withdrawal-limit.md) | Server rule: withdrawal <= expected cash | sql | S | none | blocked: needs user decision |
+| [SEC-10](SEC-10-server-withdrawal-limit.md) | Server rule: withdrawal <= expected cash | sql | S | none | done |
 | [OPS-02](OPS-02-smoke-gotrue-lockout-hook.md) | Real smoke: GoTrue lockout hook | ops | S | stack | todo (manual) |
 | [OPS-03](OPS-03-smoke-lpr-rtsp-systemd.md) | Real smoke: LPR `--config` with RTSP camera + systemd | ops | M | hardware | todo (manual) |
 | [OPS-04](OPS-04-smoke-wompi-sandbox.md) | Real smoke: Wompi sandbox events, lookups and retries | ops | S | Wompi sandbox keys | todo (manual) |

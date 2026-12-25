@@ -2,9 +2,13 @@ import 'dart:convert';
 
 /// A domain error the SQL RPCs raise (`raise exception 'NoOpenShiftError'`).
 class RuleViolation implements Exception {
-  const RuleViolation(this.code);
+  const RuleViolation(this.code, {this.hint, this.detail});
 
   final String code;
+
+  /// The exact rule, when [code] is a message older apps already know.
+  final String? hint;
+  final String? detail;
 }
 
 /// A seeded account of the fake lot.
@@ -166,6 +170,7 @@ class FakeParkingBackend {
         'check_out' => _checkOut(params, caller),
         'open_shift' => _openShift(params, caller),
         'close_shift' => _closeShift(params, caller),
+        'add_cash_movement' => _moveCash(params, caller),
         'register_pass_payment' => _payPass(params, caller),
         _ => throw StateError('$rpc is not a write of the fake backend'),
       };
@@ -282,13 +287,24 @@ class FakeParkingBackend {
       throw const RuleViolation('InvalidCashReceivedError');
     }
     final method = params['p_payment_method'] as String? ?? 'cash';
+    // No car of this lot has a valid pass, so both need an admin (0192).
+    if (const {'exempt', 'monthly_pass'}.contains(method) && !caller.isAdmin) {
+      throw const RuleViolation(
+        'AdminRequiredError',
+        hint: 'ExitMethodAdminError',
+      );
+    }
     session.addAll({
       'status': 'closed',
       'exit_time': _iso(exit),
       'amount_charged': fare,
       'payment_method': method,
     });
-    _shiftOf(caller)?.update('${method}_sales', (sum) => (sum as int) + fare);
+    _shiftOf(caller)?.update(
+      '${method}_sales',
+      (sum) => (sum as int) + fare,
+      ifAbsent: () => fare,
+    );
     _shiftOf(caller)?.update('session_count', (count) => (count as int) + 1);
     return _receipt(session, cash);
   }
@@ -347,6 +363,8 @@ class FakeParkingBackend {
         '${method}_sales': 0,
       'pass_cash_sales': 0,
       'pass_payments': 0,
+      'withdrawals': 0,
+      'deposits': 0,
     };
     shifts.add(shift);
     return _withTotals(shift);
@@ -366,12 +384,37 @@ class FakeParkingBackend {
     return _withTotals(shift);
   }
 
+  /// A withdrawal cannot exceed the expected cash (0191).
+  Map<String, dynamic> _moveCash(Map<String, dynamic> params, Staff caller) {
+    final shift = _shiftOf(caller);
+    if (shift == null) {
+      throw const RuleViolation('NoOpenShiftError');
+    }
+    final amount = params['p_amount'] as int;
+    final withdrawal = params['p_type'] == 'withdrawal';
+    final available = _withTotals(shift)['expected_cash'] as int;
+    if (withdrawal && amount > available) {
+      throw RuleViolation(
+        'InvalidCashMovementAmount',
+        hint: 'WithdrawalExceedsCashError',
+        detail: '$available',
+      );
+    }
+    shift.update(
+      withdrawal ? 'withdrawals' : 'deposits',
+      (sum) => (sum as int) + amount,
+    );
+    return _withTotals(shift);
+  }
+
   Map<String, dynamic> _withTotals(Map<String, dynamic> shift) {
     final passCash = shift['pass_cash_sales'] as int;
     final expected =
         (shift['opening_float'] as int) +
         (shift['cash_sales'] as int) +
-        passCash;
+        passCash +
+        (shift['deposits'] as int) -
+        (shift['withdrawals'] as int);
     final counted = shift['counted_cash'] as int?;
     return {
       ...shift,
@@ -379,11 +422,9 @@ class FakeParkingBackend {
       'difference': counted == null ? null : counted - expected,
       'revenue': (shift['cash_sales'] as int) + (shift['card_sales'] as int),
       'pass_sales': passCash,
-      'exempt_sales': 0,
+      'exempt_sales': shift['exempt_sales'] ?? 0,
       'online_sales': 0,
       'discounts': 0,
-      'withdrawals': 0,
-      'deposits': 0,
     };
   }
 

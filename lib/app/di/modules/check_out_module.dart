@@ -7,6 +7,7 @@ import '../../../core/qr/qr_decoder.dart';
 import '../../../core/storage/key_value_store.dart';
 
 import '../../../core/sync/sync_outbox.dart';
+import '../../../features/auth/domain/entities/user.dart';
 import '../../../features/check_out/application/check_out_cubit.dart';
 import '../../../features/check_out/application/check_out_flow_cubit.dart';
 import '../../../features/check_out/application/check_out_follow_up.dart';
@@ -25,6 +26,7 @@ import '../../../features/home/infrastructure/hive_dashboard_cache.dart';
 import '../../../features/invoicing/application/fiscal_config_loader.dart';
 import '../../../features/invoicing/application/issue_fiscal_document.dart';
 import '../../../features/invoicing/domain/repositories/invoicing_repository.dart';
+import '../../../features/lots/application/effective_role_cubit.dart';
 import '../../../features/loyalty/domain/repositories/loyalty_repository.dart';
 import '../../../features/merchants/domain/repositories/merchant_repository.dart';
 
@@ -88,6 +90,7 @@ void _registerCheckOutFlow(GetIt sl) {
         fiscalConfig: FiscalConfigLoader(sl<InvoicingRepository>()),
         preferences: CheckOutPreferences(sl<KeyValueStore>()),
         isOnline: isOnline,
+        isLotAdmin: () => sl<EffectiveRoleCubit>().resolve() == UserRole.admin,
       ),
     );
 }
