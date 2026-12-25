@@ -483,8 +483,42 @@ class FakeParkingBackend {
     if (method == 'cash') {
       _addPassCash(payment['amount'] as int, caller);
     }
-    payment.addAll({'status': 'paid', 'payment_method': method});
-    return {...payment, 'paid_at': _iso(_now)};
+    payment.addAll({
+      'status': 'paid',
+      'payment_method': method,
+      'paid_at': _iso(_now),
+      'paid_by': caller.username,
+    });
+    return {...payment};
+  }
+
+  /// `pass_payment_receipt` (0200), in the zone of the lot (Bogota, UTC-5).
+  Map<String, dynamic>? passReceipt(int passId, Staff caller) {
+    _requireAdmin(caller);
+    final payment = passPayments
+        .where((row) => row['monthly_pass_id'] == passId)
+        .firstOrNull;
+    if (payment == null) {
+      throw const RuleViolation('PaymentNotFoundError');
+    }
+    if (payment['status'] != 'paid') {
+      return null;
+    }
+    final paidAt = _parse(payment['paid_at'])!;
+    return {
+      'payment_id': payment['id'],
+      'plate': payment['plate'],
+      'amount': payment['amount'],
+      'payment_method': payment['payment_method'],
+      'paid_at_local': _iso(
+        paidAt.subtract(const Duration(hours: 5)),
+      ).substring(0, 19),
+      'due_date': payment['due_date'],
+      'period_start': payment['start_date'],
+      'period_end': payment['end_date'],
+      'registered_by': payment['paid_by'],
+      'voided': false,
+    };
   }
 
   void _addPassCash(int amount, Staff caller) {

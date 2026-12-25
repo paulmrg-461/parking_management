@@ -510,14 +510,14 @@ class _CheckInPageState extends State<CheckInPage> {
     BuildContext context,
     ParkingSession stored,
   ) async {
-    final open = await AlreadyStoredDialog.show(
+    final choice = await AlreadyStoredDialog.show(
       context,
       alreadyStoredEntry(context.l10n, stored),
     );
     if (!context.mounted) {
       return;
     }
-    if (open) {
+    if (choice == AlreadyStoredChoice.open) {
       await _showReceipt(context, stored);
     } else {
       _plateFocus.requestFocus();

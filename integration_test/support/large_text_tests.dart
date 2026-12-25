@@ -3,7 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:parking_management/app/shell/app_shell.dart';
+import 'package:parking_management/core/receipt/payment_method.dart';
 import 'package:parking_management/core/widgets/plate_input_field.dart';
+import 'package:parking_management/core/widgets/section_header.dart';
+import 'package:parking_management/features/monthly_passes/presentation/monthly_passes_page.dart';
 
 import 'fake_parking_backend.dart';
 import 'fake_supabase_client.dart';
@@ -146,10 +149,44 @@ class _ShiftTour {
 
   Future<void> _passes() async {
     await _open('/monthly-passes');
+    _expectRoomForTheList();
+    await _passFilters();
     await robot.scrollTo(robot.l10n.monthlyPassCharge);
     await robot.press(robot.l10n.monthlyPassCharge);
     await audit.check('pass payment');
     await _closeTop();
+    await robot.payPendingPass(PaymentMethod.transfer);
+    await robot.see(robot.l10n.passReceiptTitle.toUpperCase());
+    await audit.check('pass receipt');
+    await robot.closeReceipt();
+    await audit.check('passes, all paid');
+  }
+
+  /// At least two fifths of the page before scrolling: with the header alone
+  /// on the screen nobody can tell that there is a list.
+  void _expectRoomForTheList() {
+    final page = robot.tester.getRect(
+      find.descendant(
+        of: find.byType(MonthlyPassesPage),
+        matching: find.byType(RefreshIndicator),
+      ),
+    );
+    final list = robot.tester.getRect(find.byType(SectionHeader).first);
+    final share = (page.bottom - list.top) / page.height;
+    debugPrint('monthly passes: the list gets ${(share * 100).round()} %');
+    expect(share, greaterThanOrEqualTo(.4));
+  }
+
+  /// Only a phone with a large text folds them.
+  Future<void> _passFilters() async {
+    const toggle = Key('passes_filters_toggle');
+    if (find.byKey(toggle).evaluate().isEmpty) {
+      return;
+    }
+    await robot.tap(toggle);
+    await robot.scrollTo(robot.l10n.monthlyPassesOnlyActive);
+    await audit.check('open pass filters');
+    await robot.tap(toggle);
   }
 
   Future<void> _closeTop() async {
