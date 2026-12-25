@@ -86,9 +86,10 @@ if [ "${open_shifts:-0}" -gt 0 ] 2>/dev/null; then
   warn "$open_shifts shift(s) open for more than 12h (forgotten arqueo?)"
 fi
 
-dead_pushes=$(sql "select count(*) from public.notifications where push_attempts >= 3 and pushed_at is null" || true)
+# A user without a device is not here: take_push_batch (0201) closes those.
+dead_pushes=$(sql "select count(*) from public.notifications where push_attempts >= 3 and pushed_at is null and created_at > now() - interval '24 hours'" || true)
 if [ "${dead_pushes:-0}" -gt 0 ] 2>/dev/null; then
-  warn "$dead_pushes notification(s) could not be pushed after 3 attempts"
+  warn "$dead_pushes notification(s) of the last 24h could not be pushed after 3 attempts"
 fi
 
 if [ -n "$(getenv FCM_SERVICE_ACCOUNT_JSON)$(getenv VAPID_PUBLIC_KEY)" ]; then

@@ -43,7 +43,7 @@ select count(*) filter (where pushed_at is null and push_attempts = 0) as pendin
   from public.notifications;
 
 \echo '== client errors (last 7 days, top 10)'
-select count(*) as hits, platform, left(message, 120) as message
+select sum(repeats) as hits, platform, left(message, 120) as message
   from public.client_error_reports
  where created_at > now() - interval '7 days'
  group by platform, left(message, 120)
