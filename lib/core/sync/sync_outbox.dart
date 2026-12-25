@@ -85,7 +85,11 @@ abstract class SyncOutbox {
 /// plain `add` in both gives the same key and one write replaces the other. With
 /// [sharedByTabs] the keys leave random gaps; they still grow (FIFO).
 class HiveSyncOutbox implements SyncOutbox {
-  HiveSyncOutbox({this.sharedByTabs = kIsWeb, Random? random})
+  HiveSyncOutbox({
+    this.sharedByTabs = kIsWeb,
+    this.onUnreadable,
+    Random? random,
+  })
     : _random = random ?? Random();
 
   static const _boxNames = [
@@ -97,6 +101,10 @@ class HiveSyncOutbox implements SyncOutbox {
   static const _maxKey = 0xFFFFFFFF;
 
   final bool sharedByTabs;
+
+  /// Told once about each entry that cannot be read, without its content. The
+  /// entry stays in the box and never blocks the others.
+  final void Function(Object error)? onUnreadable;
   final Random _random;
   final _changes = StreamController<void>.broadcast();
 
@@ -232,11 +240,14 @@ class HiveSyncOutbox implements SyncOutbox {
     final mutation = _decode(raw);
     if (raw != null) {
       _decoded[key] = (raw, mutation);
+      if (mutation == null) {
+        onUnreadable?.call(StateError('Queued entry $key cannot be read'));
+      }
     }
     return mutation;
   }
 
-  /// Corrupt / unknown entries are skipped so they never block the queue.
+  /// Null for a corrupt or unknown entry (see [onUnreadable]).
   PendingMutation? _decode(String? raw) {
     if (raw == null) {
       return null;
