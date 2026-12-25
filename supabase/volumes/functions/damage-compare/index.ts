@@ -55,6 +55,16 @@ function sanitize(value: unknown, max: number): string {
     .slice(0, max)
 }
 
+// In chunks: a photo of more than about 100 KB does not fit in the arguments of
+// one `String.fromCharCode` call (RangeError).
+export function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  }
+  return btoa(binary)
+}
+
 export function normalise(
   raw: unknown,
   entryIds: number[],
@@ -384,7 +394,7 @@ function realDeps(): DamageDeps {
         if (total > maxBytes) {
           throw new AiError('EvidenceUnreadableError', 422)
         }
-        const base64 = btoa(String.fromCharCode(...bytes))
+        const base64 = toBase64(bytes)
         loaded.push({
           label: `${label}${index + 1}`,
           dataUrl: `data:${type};base64,${base64}`,

@@ -14,7 +14,7 @@
 import { join } from 'jsr:@std/path@^1'
 import { loadConfig } from '../../_shared/ai/config.ts'
 import { evalRefusal } from '../../_shared/ai/eval_guard.ts'
-import { createVision, normalise } from '../index.ts'
+import { createVision, normalise, toBase64 } from '../index.ts'
 import { scorePair, scoreSuite, type PairActual, type PairLabels } from './scoring.ts'
 
 const env = Deno.env.toObject()
@@ -50,7 +50,7 @@ function photos(path: string): Array<{ name: string; dataUrl: string }> {
   }
   return names.map((name) => {
     const bytes = Deno.readFileSync(join(path, name))
-    const base64 = btoa(String.fromCharCode(...bytes))
+    const base64 = toBase64(bytes)
     const ext = name.split('.').pop()!.toLowerCase()
     return { name, dataUrl: `data:${MIME[ext] ?? 'image/jpeg'};base64,${base64}` }
   })

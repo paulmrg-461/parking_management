@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@^1'
-import { createHandler, type GatewayDeps } from './index.ts'
+import { createHandler, type GatewayDeps, uploadStatus } from './index.ts'
 
 const KEY = 'pkd_3fa94c0b12de_' + 'a'.repeat(64)
 
@@ -246,4 +246,95 @@ Deno.test('a barrier gets 403 on all three lpr routes', async () => {
     captured_at: '2026-11-10T14:03:21Z',
   }))).status, 403)
   assertEquals((await handler(snapshotRequest('42'))).status, 403)
+})
+
+const readBody = (capturedAt: string) => ({
+  client_ref: '0b6f6d5c-3d4e-4a53-9a0e-2f7d1a2b9c11',
+  plate: 'ABC123',
+  confidence: 0.95,
+  captured_at: capturedAt,
+})
+
+async function capturedWith(timestamp: string, capturedAt: string): Promise<unknown> {
+  let stored: unknown
+  const handler = createHandler(deps({
+    key_hash: await hash(),
+    read: (_device, body) => {
+      stored = body.captured_at
+      return Promise.resolve({ outcome: 'recorded' })
+    },
+  }))
+  const request = readsRequest(readBody(capturedAt))
+  request.headers.set('X-Device-Timestamp', timestamp)
+  assertEquals((await handler(request)).status, 200)
+  return stored
+}
+
+// The server is at 2026-11-18T12:00:00Z.
+const SERVER = Date.parse('2026-11-18T12:00:00Z') / 1000
+
+Deno.test('lpr reads corrects the time of a device with a slow or a fast clock', async () => {
+  assertEquals(await capturedWith(String(SERVER - 180), '2026-11-18T11:56:58Z'),
+    '2026-11-18T11:59:58.000Z')
+  assertEquals(await capturedWith(String(SERVER + 120), '2026-11-18T12:01:59Z'),
+    '2026-11-18T11:59:59.000Z')
+  // A read that waited in the outbox keeps its age.
+  assertEquals(await capturedWith(String(SERVER - 1), '2026-11-18T11:50:00Z'),
+    '2026-11-18T11:50:00Z')
+})
+
+Deno.test('lpr reads refuses a time that is not a time', async () => {
+  const handler = createHandler(deps({ key_hash: await hash() }))
+  const response = await handler(readsRequest(readBody('yesterday')))
+  assertEquals(response.status, 400)
+  assertEquals((await response.json()).message, 'InvalidDataError')
+})
+
+Deno.test('a timestamp that is not a number is a wrong clock, not a crash', async () => {
+  let sent = 'none'
+  const base = deps({ key_hash: await hash() })
+  const handler = createHandler({
+    ...base,
+    accept: (_id, _seq, sentAt) => {
+      sent = String(sentAt)
+      return Promise.resolve({ ok: false, error: 'DeviceClockSkewError' })
+    },
+  })
+  const request = configRequest()
+  request.headers.set('X-Device-Timestamp', 'abc')
+  assertEquals((await handler(request)).status, 400)
+  assertEquals(sent, 'null')
+})
+
+Deno.test('lpr snapshot keeps the photo when the first attach was stored', async () => {
+  const removed: string[] = []
+  const errors = ['ServiceError', 'SnapshotAlreadyAttachedError']
+  const handler = createHandler(deps({
+    key_hash: await hash(),
+    removed,
+    attach: () => Promise.reject(new Error(errors.shift())),
+  }))
+  assertEquals((await handler(snapshotRequest('42'))).status, 409)
+  assertEquals(removed, [])
+})
+
+Deno.test('lpr snapshot retries an attach that got no answer', async () => {
+  const removed: string[] = []
+  let calls = 0
+  const handler = createHandler(deps({
+    key_hash: await hash(),
+    removed,
+    attach: () => ++calls === 1
+      ? Promise.reject(new Error('ServiceError'))
+      : Promise.resolve({ event_id: 42, session_id: 5 }),
+  }))
+  assertEquals((await handler(snapshotRequest('42'))).status, 200)
+  assertEquals(removed, [])
+})
+
+Deno.test('storage reports a duplicate as 400 with a 409 inside', () => {
+  assertEquals(uploadStatus(400, '{"statusCode":"409","error":"Duplicate"}'), 409)
+  assertEquals(uploadStatus(400, '{"statusCode":"400","error":"InvalidKey"}'), 400)
+  assertEquals(uploadStatus(200, '{"Key":"x"}'), 200)
+  assertEquals(uploadStatus(500, '<html>'), 500)
 })

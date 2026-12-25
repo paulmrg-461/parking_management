@@ -411,3 +411,33 @@ Deno.test('barrier next bumps same-second commands per device and drops expired'
   assertEquals(dropped.status, 204)
   assertEquals(signed, [1795003140, 1795003141])
 })
+
+Deno.test('a redelivered command keeps its signed time, so it opens once', async () => {
+  const command = {
+    id: COMMAND_ID,
+    device_id: 7,
+    issued_at: '2026-11-18T11:59:00Z',
+    expires_at: '2026-11-18T11:59:30Z',
+    nonce: 'a',
+    status: 'delivered',
+  }
+  const handler = createHandler(await authorised({
+    next: () => Promise.resolve(command),
+  }))
+  const issued: number[] = []
+  for (let i = 0; i < 3; i++) {
+    const response = await handler(request('/v1/barrier/commands/next?wait=0'))
+    issued.push((await response.json()).command.issued_at)
+  }
+  // The firmware accepts only a later second than the last one it executed.
+  assertEquals(issued, [1795003140, 1795003140, 1795003140])
+})
+
+Deno.test('a barrier event with an impossible time is refused, not retried', async () => {
+  const handler = createHandler(await authorised())
+  const response = await handler(request('/v1/barrier/events', {
+    method: 'POST',
+    body: JSON.stringify({ client_ref: COMMAND_ID, event: 'opened', at: 'soon' }),
+  }))
+  assertEquals(response.status, 400)
+})
