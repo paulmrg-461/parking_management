@@ -7196,4 +7196,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifTypeExitBackdated => 'Back-dated exit';
+
+  @override
+  String get notifTypeExitFreeValidation => 'Free exit by validation';
+
+  @override
+  String get errorFiscalCustomerLost =>
+      'The customer data typed for the invoice was not kept on this device. Ask for it again.';
+
+  @override
+  String checkOutLostTitle(String plate) {
+    return 'Check the charge of $plate';
+  }
+
+  @override
+  String get checkOutLostBody =>
+      'The stay is already closed, but its receipt never reached this device.';
+
+  @override
+  String get checkOutLostAction => 'Get the receipt';
+
+  @override
+  String get alreadyStoredChangesLost =>
+      'What you changed afterwards was not saved.';
+
+  @override
+  String checkInStoredTitle(String plate) {
+    return '$plate was already registered';
+  }
+
+  @override
+  String checkInStoredEntry(String time) {
+    return 'The first attempt did get saved. Entry: $time';
+  }
+
+  @override
+  String checkInStoredSpot(String spot) {
+    return 'Spot: $spot';
+  }
+
+  @override
+  String checkInStoredKeys(String answer) {
+    return 'Left the keys: $answer';
+  }
+
+  @override
+  String checkInStoredPhotos(String count) {
+    return 'Photos saved: $count';
+  }
+
+  @override
+  String get checkInStoredOpen => 'View the ticket';
+
+  @override
+  String get passPaymentStoredTitle => 'The payment was already registered';
+
+  @override
+  String passPaymentStoredBody(String amount, String method) {
+    return 'The first attempt did get saved: $amount, $method.';
+  }
 }

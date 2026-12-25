@@ -18,6 +18,7 @@ import '../../../helpers/fake_customer_message_repository.dart';
 import '../../../helpers/fake_invoicing_repository.dart';
 import '../../../helpers/fake_monthly_pass_repository.dart';
 import '../../../helpers/fake_settings_repository.dart';
+import '../../../helpers/fake_stored_pass_payments.dart';
 import '../../../helpers/fake_tariff_repository.dart';
 import '../../../helpers/fake_vehicle_repository.dart';
 import '../../../helpers/test_app.dart';
@@ -40,6 +41,7 @@ void main() {
     List<PassRenewalOfferSummary> offers = const [],
     FakeCustomerMessageRepository? messages,
     FakeInvoicingRepository? invoicing,
+    FakeStoredPassPayments? stored,
   }) async {
     repository = FakeMonthlyPassRepository()
       ..listError = listError
@@ -86,6 +88,7 @@ void main() {
                     : (FakeTariffRepository()..tariffs = tariffs),
                 customerMessages: messages,
                 invoicing: invoicing,
+                storedPayments: stored,
                 issueFiscalDocument: invoicing == null
                     ? null
                     : IssueFiscalDocument(invoicing),
@@ -354,6 +357,59 @@ void main() {
 
     expect(find.text('Pago de mensualidad registrado'), findsOneWidget);
     expect(repository.paid, [7]);
+  });
+
+  group('a payment that had been collected', () {
+    Future<void> collectAgain(
+      WidgetTester tester, {
+      FakeInvoicingRepository? invoicing,
+    }) async {
+      await pumpPage(
+        tester,
+        pending: [samplePayment],
+        invoicing: invoicing,
+        stored: FakeStoredPassPayments(),
+      );
+      repository.writeError = const ValidationFailure(
+        'paid',
+        'PaymentAlreadyProcessedError',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Cobrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transferencia'));
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Success: tells what was recorded', (tester) async {
+      await collectAgain(tester);
+
+      expect(find.text('El pago ya había quedado registrado'), findsOneWidget);
+      expect(
+        find.text(r'El primer intento sí se guardó: $100.000, Efectivo.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Lo que cambiaste después no se guardó.'),
+        findsOneWidget,
+      );
+      expect(find.text('Pago de mensualidad registrado'), findsNothing);
+      expect(find.text('Este pago ya fue procesado'), findsNothing);
+      expect(find.text('Emitir factura electrónica'), findsNothing);
+    });
+
+    testWidgets('Success: its invoice can be issued from there', (
+      tester,
+    ) async {
+      final invoicing = FakeInvoicingRepository()..issued = sampleInvoice;
+      await collectAgain(tester, invoicing: invoicing);
+      expect(invoicing.issueCalls, 0, reason: 'not without being asked');
+
+      await tester.tap(find.byKey(const Key('already_stored_open')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fiscal_customer_toggle')), findsOneWidget);
+    });
   });
 
   group('the invoice of a collected payment', () {

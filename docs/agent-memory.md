@@ -23,10 +23,11 @@ Last updated: 2026-12-24.
   `0186` invoice requests, `0187` uninvoiced pass payments,
   `0188`-`0190` direct writes, vehicle registration and renewals per lot,
   `0191` withdrawal limit, `0192` free exits need an admin,
-  `0193` back-dated exit notice, `0195` account access guards,
+  `0193` back-dated exit notice, `0194` free exits by validation and
+  `stored_write_result`, `0195` account access guards,
   `0196` reservation and waitlist races, `0197` report totals and
   `pricing_delta`, `0198` device alerts.
-- Flutter: ~2974 tests green, 2 skipped (`test/integration` needs live env);
+- Flutter: ~3030 tests green, 2 skipped (`test/integration` needs live env);
   `flutter analyze` 0 errors/warnings (only pinned SDK deprecation infos).
   Deno: `public-evidence` 6, `device-gateway` 51 green; `pytest` edge/lpr green.
 - Web release build has been green with:
@@ -81,13 +82,22 @@ Last updated: 2026-12-24.
   `_byHint` in `supabase_error_mapper.dart` reads it.
 - `check_out`: `exempt`, and `monthly_pass` without a valid pass, need an admin
   of the lot. Check after `claim_idempotent` and the settlement, never before.
+- `held_charges` (encrypted, per user and lot, 24 h: under the 48 h purge of
+  `idempotency_keys`) keeps charges without an answer. Resend one only after the
+  server says the stay is closed, never through the outbox; it holds no buyer
+  data or photos, and a storage failure never stops a charge.
+- "Already inside" / "already processed" may be this device's own lost write: ask
+  `stored_write_result` with the held keys, never resend the first request.
+- Large text is audited on the real app (`integration_test/support/
+  large_text_tests.dart`); the font of `flutter test` is too wide for it.
 - Lock order of a parking group: advisory `group:<lot>:<group>`, then
   `reservation_waitlist` rows, then `category_reservations` rows (`check_in`,
   `waitlist_expire_group`). Jobs isolate the error of each lot or group.
 - PDF builders return a flat `List<pw.Widget>` for `MultiPage`; a `Column`
   around a table or a list cannot break a page and never ends.
 - CSV cells go through `core/utils/csv.dart` (formula guard).
-- `exit_backdated` notices grow in place (`created_at` moves forward): the
+- `exit_backdated` and `exit_free_validation` notices grow in place
+  (`created_at` moves forward): the
   notifications cubit compares dates, never only ids.
 - Offline: cash/shift actions disabled offline and never queued; check-in/out
   outbox entries carry `userKey`.

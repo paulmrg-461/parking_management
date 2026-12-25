@@ -64,6 +64,30 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   not change; the text is neutral because an offline exit that syncs late looks
   the same. A notice that grows now also arrives live, and the push dispatcher
   shortens a long one to fit the 4 KB of a push.
+- **Admins hear about free exits by validation** (`0194`): when an operator
+  closes a stay in 0 with merchant validations they applied themselves, the lot
+  admins get one notice per operator and day with every plate, merchant and
+  amount. Nothing is blocked. A validation applied by an admin, by another
+  operator or on the merchant's page does not count.
+- **A lost receipt survives leaving the page or restarting the app**: a charge
+  without an answer is kept in an encrypted box, per user and lot, for 24 hours
+  and at most 20. When the server says that the stay is closed, the check-out
+  page shows "Revisa el cobro de {placa}" with a button that recovers the
+  receipt; scanning its ticket does the same. An open stay is never charged
+  again by it, nothing goes to the offline queue, and signing out deletes it. No
+  exit photo or invoice data is stored.
+- **What a first attempt stored is told** (`0194`): when a check-in without an
+  answer is retried with other photos, bay or keys, the page says that the first
+  one was saved, with its entry time, spot, keys and photos, that the later
+  changes were not, and opens its ticket. A pass payment retried with another
+  method says the recorded method and amount and offers its invoice. Another
+  booth's entry or payment keeps the usual message.
+- **Large text on the operator screens**: at 1.5 and 2.0 times the text size the
+  photo guide, the receipts, the monthly passes and the notifications bar no
+  longer overflow on a 360x640 phone. The Linux workflows visit sign-in, home,
+  shift, check-in, check-out, receipts, notifications and passes at three text
+  sizes on a phone and a desktop, and fail on an overflow or a touch target
+  under 48 dp.
 
 ### Security
 - **A deleted or deactivated account stays out** (`0195`): deleting a user with

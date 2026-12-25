@@ -1,6 +1,7 @@
 import 'package:cross_file/cross_file.dart';
 import 'package:equatable/equatable.dart';
 
+import '../../../core/error/failure.dart';
 import '../../../core/receipt/evidence_link.dart';
 import '../../../core/receipt/feedback_link.dart';
 import '../../damage_comparison/application/attach_exit_evidence.dart';
@@ -79,17 +80,20 @@ class CheckOutFollowUp {
     ExitPhotos? photos,
     FiscalConfig? fiscal,
     FiscalCustomer? customer,
+    bool customerLost = false,
     UnexpectedErrorSink? onUnexpected,
   }) async {
     final exitPhotos = await _attach(receipt, photos);
-    final document = await issueFiscal?.forSession(
-      receipt.id,
-      config: fiscal,
-      customer: customer,
-      online: isOnline(),
-      paymentQueued: receipt.pendingSync,
-      onUnexpected: onUnexpected,
-    );
+    final document = customerLost && (fiscal?.enabled ?? false)
+        ? _withoutCustomer(receipt.id, fiscal!)
+        : await issueFiscal?.forSession(
+            receipt.id,
+            config: fiscal,
+            customer: customer,
+            online: isOnline(),
+            paymentQueued: receipt.pendingSync,
+            onUnexpected: onUnexpected,
+          );
     return CheckOutOutcome(
       receipt: receipt,
       exitPhotos: exitPhotos,
@@ -99,6 +103,19 @@ class CheckOutFollowUp {
       feedbackUrl: await bestEffort(() => _feedbackUrl(receipt)),
     );
   }
+
+  /// The buyer asked for an invoice and their data is gone: sending nothing
+  /// leaves the operator time to type it again, while a POS document issued
+  /// now could not be replaced.
+  static FiscalNotIssued _withoutCustomer(int sessionId, FiscalConfig config) =>
+      FiscalNotIssued.of(
+        FiscalRequest(
+          source: FiscalSource.session,
+          sourceId: sessionId,
+          config: config,
+        ),
+        const ValidationFailure('', FiscalNotIssued.customerLostCode),
+      );
 
   Future<ExitPhotosOutcome> _attach(
     CheckOutReceipt receipt,

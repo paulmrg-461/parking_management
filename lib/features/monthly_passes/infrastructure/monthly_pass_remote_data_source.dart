@@ -4,6 +4,7 @@ import '../../../core/network/supabase_error_mapper.dart';
 import '../domain/entities/monthly_pass.dart';
 import '../domain/entities/monthly_pass_payment.dart';
 import '../domain/entities/pass_renewal_offer_summary.dart';
+import 'compact_pass_payment.dart';
 import 'models/monthly_pass_dto.dart';
 
 abstract class MonthlyPassRemoteDataSource {
@@ -114,22 +115,7 @@ class SupabaseMonthlyPassRemoteDataSource
           'p_idempotency_key': ?idempotencyKey,
         },
       );
-      // The RPC returns a compact payment row; pendingPayments() has the full
-      // pass/vehicle context, so use a synthetic date-only shape here.
-      final map = Map<String, dynamic>.from(result as Map);
-      final now = DateTime.now();
-      return MonthlyPassPayment(
-        id: (map['id'] as num).toInt(),
-        monthlyPassId: (map['monthly_pass_id'] as num).toInt(),
-        vehicleId: 0,
-        plate: map['plate'] as String? ?? '',
-        startDate: now,
-        endDate: now,
-        amount: (map['amount'] as num).toInt(),
-        paymentMethod: map['payment_method'] as String,
-        status: map['status'] as String,
-        dueDate: now,
-      );
+      return compactPassPayment(Map<String, dynamic>.from(result as Map));
     } catch (error) {
       throw mapSupabaseError(error);
     }
@@ -140,9 +126,7 @@ class SupabaseMonthlyPassRemoteDataSource
     try {
       final rows = await _client
           .from('pass_renewal_offers')
-          .select(
-            'monthly_pass_id, status, reminders_sent, last_reminder_at',
-          )
+          .select('monthly_pass_id, status, reminders_sent, last_reminder_at')
           .order('id', ascending: false);
       return [
         for (final row in rows)

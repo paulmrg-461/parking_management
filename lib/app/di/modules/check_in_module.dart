@@ -12,8 +12,10 @@ import '../../../features/check_in/application/check_in_cubit.dart';
 import '../../../features/check_in/application/create_check_in.dart';
 import '../../../features/check_in/application/vehicle_lookup_cubit.dart';
 import '../../../features/check_in/domain/repositories/check_in_repository.dart';
+import '../../../features/check_in/domain/repositories/stored_check_ins.dart';
 import '../../../features/check_in/infrastructure/check_in_remote_data_source.dart';
 import '../../../features/check_in/infrastructure/check_in_repository_impl.dart';
+import '../../../features/check_in/infrastructure/supabase_stored_check_ins.dart';
 import '../../../features/vehicles/domain/repositories/vehicle_repository.dart';
 
 void registerCheckInModule(GetIt sl) {
@@ -28,6 +30,9 @@ void registerCheckInModule(GetIt sl) {
         sl<PendingPhotoStorage>(),
       ),
     )
+    ..registerLazySingleton<StoredCheckIns>(
+      () => SupabaseStoredCheckIns(sl<SupabaseClient>(), sl<SyncOutbox>()),
+    )
     ..registerLazySingleton<CreateCheckIn>(
       () => CreateCheckIn(sl<CheckInRepository>()),
     )
@@ -36,6 +41,7 @@ void registerCheckInModule(GetIt sl) {
         sl<CreateCheckIn>(),
         sl<CheckInRepository>(),
         activeLot: () => sl<LotSession>().activeLotId,
+        stored: sl<StoredCheckIns>(),
       ),
     )
     ..registerLazySingleton<PlateMemoryService>(

@@ -8,9 +8,11 @@ import '../../../features/invoicing/application/issue_fiscal_document.dart';
 import '../../../features/invoicing/domain/repositories/invoicing_repository.dart';
 import '../../../features/monthly_passes/application/monthly_passes_cubit.dart';
 import '../../../features/monthly_passes/domain/repositories/monthly_pass_repository.dart';
+import '../../../features/monthly_passes/domain/repositories/stored_pass_payments.dart';
 import '../../../features/monthly_passes/infrastructure/monthly_pass_local_data_source.dart';
 import '../../../features/monthly_passes/infrastructure/monthly_pass_remote_data_source.dart';
 import '../../../features/monthly_passes/infrastructure/monthly_pass_repository_impl.dart';
+import '../../../features/monthly_passes/infrastructure/supabase_stored_pass_payments.dart';
 import '../../../features/tariffs/domain/repositories/tariff_repository.dart';
 import '../../../features/vehicles/domain/repositories/vehicle_repository.dart';
 
@@ -28,11 +30,15 @@ void registerMonthlyPassesModule(GetIt sl) {
         sl<MonthlyPassLocalDataSource>(),
       ),
     )
+    ..registerLazySingleton<StoredPassPayments>(
+      () => SupabaseStoredPassPayments(sl<SupabaseClient>()),
+    )
     ..registerFactory<MonthlyPassesCubit>(
       () => MonthlyPassesCubit(
         sl<MonthlyPassRepository>(),
         sl<VehicleRepository>(),
         tariffs: sl<TariffRepository>(),
+        storedPayments: sl<StoredPassPayments>(),
         customerMessages: sl.isRegistered<CustomerMessageRepository>()
             ? sl<CustomerMessageRepository>()
             : null,

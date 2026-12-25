@@ -773,19 +773,12 @@ class ReceiptRow extends StatelessWidget {
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: labelStyle?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(width: Space.md),
-            Text(value, style: effectiveValueStyle),
-          ],
+        child: _LabelAndValue(
+          label: Text(
+            label,
+            style: labelStyle?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          value: Text(value, style: effectiveValueStyle),
         ),
       ),
     );
@@ -811,31 +804,46 @@ class _AmountBlock extends StatelessWidget {
       ),
       child: Semantics(
         label: '$label ${Formatters.money(amount)}',
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label.toUpperCase(),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1,
-                ),
-              ),
+        child: _LabelAndValue(
+          label: Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1,
             ),
-            Text(
-              Formatters.money(amount),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+          ),
+          value: Text(
+            Formatters.money(amount),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Both ends of a line; the value goes below when they do not fit in it.
+class _LabelAndValue extends StatelessWidget {
+  const _LabelAndValue({required this.label, required this.value});
+
+  final Widget label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.md,
+      children: [label, value],
+    ),
+  );
 }
 
 String _queuedMessage(AppLocalizations l10n, ReceiptData data) =>

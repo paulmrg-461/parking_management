@@ -12610,6 +12610,90 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Salida con hora anterior'**
   String get notifTypeExitBackdated;
+
+  /// No description provided for @notifTypeExitFreeValidation.
+  ///
+  /// In es, this message translates to:
+  /// **'Salida sin cobro'**
+  String get notifTypeExitFreeValidation;
+
+  /// No description provided for @errorFiscalCustomerLost.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.'**
+  String get errorFiscalCustomerLost;
+
+  /// No description provided for @checkOutLostTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa el cobro de {plate}'**
+  String checkOutLostTitle(String plate);
+
+  /// No description provided for @checkOutLostBody.
+  ///
+  /// In es, this message translates to:
+  /// **'La estadía ya está cerrada, pero su recibo no llegó a este equipo.'**
+  String get checkOutLostBody;
+
+  /// No description provided for @checkOutLostAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Recuperar recibo'**
+  String get checkOutLostAction;
+
+  /// No description provided for @alreadyStoredChangesLost.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo que cambiaste después no se guardó.'**
+  String get alreadyStoredChangesLost;
+
+  /// No description provided for @checkInStoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'{plate} ya había quedado registrado'**
+  String checkInStoredTitle(String plate);
+
+  /// No description provided for @checkInStoredEntry.
+  ///
+  /// In es, this message translates to:
+  /// **'El primer intento sí se guardó. Entrada: {time}'**
+  String checkInStoredEntry(String time);
+
+  /// No description provided for @checkInStoredSpot.
+  ///
+  /// In es, this message translates to:
+  /// **'Puesto: {spot}'**
+  String checkInStoredSpot(String spot);
+
+  /// No description provided for @checkInStoredKeys.
+  ///
+  /// In es, this message translates to:
+  /// **'Deja las llaves: {answer}'**
+  String checkInStoredKeys(String answer);
+
+  /// No description provided for @checkInStoredPhotos.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos guardadas: {count}'**
+  String checkInStoredPhotos(String count);
+
+  /// No description provided for @checkInStoredOpen.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver el tiquete'**
+  String get checkInStoredOpen;
+
+  /// No description provided for @passPaymentStoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El pago ya había quedado registrado'**
+  String get passPaymentStoredTitle;
+
+  /// No description provided for @passPaymentStoredBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El primer intento sí se guardó: {amount}, {method}.'**
+  String passPaymentStoredBody(String amount, String method);
 }
 
 class _AppLocalizationsDelegate

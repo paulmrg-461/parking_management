@@ -17,6 +17,7 @@ import '../../merchants/domain/entities/merchant.dart';
 import '../domain/entities/check_out_preview.dart';
 import '../domain/entities/check_out_receipt.dart';
 import '../domain/entities/open_session.dart';
+import '../domain/repositories/held_charge_store.dart';
 import 'best_effort.dart';
 import 'check_out_cubit.dart';
 import 'check_out_follow_up.dart';
@@ -28,8 +29,25 @@ import 'unresolved_charges.dart';
 part 'check_out_flow_state.dart';
 
 /// How a charge ended and the choice it was paid with, which is an earlier one
-/// when that was the charge the server had stored.
-typedef _Settlement = ({Submission? outcome, CheckoutChoice choice});
+/// when that was the charge the server had stored. [customerLost]: buyer data
+/// was typed for it and a restart lost it.
+typedef _Settlement = ({
+  Submission? outcome,
+  CheckoutChoice choice,
+  bool customerLost,
+});
+
+/// A closed stay whose charge was sent from here and whose receipt was never
+/// seen. Another booth may have closed it: only asking for the receipt tells.
+class LostReceipt extends Equatable {
+  const LostReceipt(this.target, this.plate);
+
+  final ChargeTarget target;
+  final String plate;
+
+  @override
+  List<Object?> get props => [target, plate];
+}
 
 /// Orchestrates one charge: load the settlement, apply agreements and
 /// rewards, pay (through [CheckOutCubit], which owns the list and reports the
@@ -47,9 +65,13 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     this._isLotAdmin = _neverAdmin,
     String Function() newKey = newClientRef,
     String Function() newPaymentKey = newClientRef,
+    HeldChargeStore? heldCharges,
   }) : _photosKey = AttemptKey(newKey),
        _merchantKey = AttemptKey(newKey),
-       _unresolved = UnresolvedCharges(newPaymentKey),
+       _unresolved = UnresolvedCharges(
+         newKey: newPaymentKey,
+         store: heldCharges,
+       ),
        super(const CheckOutFlowIdle());
 
   final CheckOutCubit _sessions;
@@ -96,17 +118,43 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     }
     emit(const CheckOutFlowLoading());
     final session = await bestEffort(() => _sessions.resolvePlate(plate));
-    if (session == null) {
-      emit(CheckOutFlowNotFound(plate));
-      _deliverFinished();
+    if (session != null) {
+      await _prepare(session);
       return;
     }
-    await _prepare(session);
+    if (!await _recoverPlate(plate)) {
+      emit(CheckOutFlowNotFound(plate));
+      _deliverFinished();
+    }
   }
 
   Future<void> open(OpenSession session) async {
     if (!state.isBusy) {
       await _prepare(session);
+    }
+  }
+
+  /// Stays of the active lot that the server says are closed and whose charge
+  /// was sent from this device without an answer.
+  Future<List<LostReceipt>> lostReceipts() async {
+    final lotId = _activeLot();
+    await _unresolved.restore(lotId);
+    final held = _unresolved.sessionsIn(lotId);
+    final closed = await Future.wait([
+      for (final charge in held)
+        _sessions.isAlreadyClosed(charge.target.sessionId),
+    ]);
+    return [
+      for (final (index, charge) in held.indexed)
+        if (closed[index]) LostReceipt(charge.target, charge.plate),
+    ];
+  }
+
+  /// Shows the receipt of a stay that [lostReceipts] found closed.
+  Future<void> recover(LostReceipt lost) async {
+    final held = _unresolved.of(lost.target);
+    if (!state.isBusy && held.isNotEmpty) {
+      await _showStored(lost.target, held);
     }
   }
 
@@ -138,7 +186,12 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
         final choice = settlement.choice;
         final photos = _photosOf(choice, result.id);
         _confirmPaid(result, choice.method);
-        await _finish(result, fiscal: fiscal, choice: choice, photos: photos);
+        await _finish(
+          result,
+          fiscal: fiscal,
+          settlement: settlement,
+          photos: photos,
+        );
       case SubmissionFailed(:final message, :final failure):
         emit(CheckOutFlowFailed(message, failure: failure));
         _deliverFinished();
@@ -185,6 +238,7 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     // The settlement belongs to the lot it was opened in.
     final lotId = _activeLot();
     emit(CheckOutFlowLoading(sessionId: session.id));
+    await _unresolved.restore(lotId);
     if (await _recoverClosed((sessionId: session.id, lotId: lotId))) {
       return;
     }
@@ -249,8 +303,9 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   ) async {
     final session = ready.session;
     final target = (sessionId: session.id, lotId: ready.lotId);
-    final charge = _unresolved.hold(target, choice);
+    final charge = await _unresolved.hold(target, choice, plate: session.plate);
     var paid = choice;
+    var customerLost = false;
     final outcome = await _sessions.checkOut(
       session.id,
       attempt: charge.attempt,
@@ -269,15 +324,27 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
         ];
         final (receipt, held) = await _storedReceipt(others, refusal);
         paid = _withDeskExtras(held.choice, choice);
+        customerLost = held.customerLost && paid.fiscalCustomer == null;
         return receipt;
       },
     );
     if (outcome case SubmissionSucceeded<CheckOutReceipt>(:final result)) {
-      result.pendingSync
-          ? _unresolved.release(charge)
-          : _unresolved.resolve(target);
+      _settled(charge, result);
     }
-    return (outcome: outcome, choice: paid);
+    return (outcome: outcome, choice: paid, customerLost: customerLost);
+  }
+
+  void _settled(UnresolvedCharge charge, CheckOutReceipt receipt) {
+    if (receipt.pendingSync) {
+      _unresolved.release(charge);
+      return;
+    }
+    if (isClosed) {
+      // The operator left the page: nobody is going to see this receipt now.
+      unawaited(_unresolved.keepUnseen(charge));
+    } else {
+      _unresolved.resolve(charge.target);
+    }
   }
 
   /// A charge whose answer was lost may have closed the session: then there is
@@ -288,20 +355,52 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
     if (held.isEmpty || !await _sessions.isAlreadyClosed(target.sessionId)) {
       return false;
     }
+    await _showStored(target, held);
+    return true;
+  }
+
+  /// A scanned ticket whose stay is no longer open: it may be a charge made
+  /// from here.
+  Future<bool> _recoverPlate(String plate) async {
+    final lotId = _activeLot();
+    await _unresolved.restore(lotId);
+    final wanted = plate.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    for (final charge in _unresolved.sessionsIn(lotId)) {
+      if (charge.plate.toUpperCase() == wanted &&
+          await _recoverClosed(charge.target)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Only for a [target] the server reported closed.
+  Future<void> _showStored(
+    ChargeTarget target,
+    List<UnresolvedCharge> held,
+  ) async {
     emit(CheckOutFlowPaying(target.sessionId));
-    var paid = held.first.choice;
+    var paid = held.first;
     final outcome = await _sessions.settle(target.sessionId, () async {
       final (receipt, charge) = await _storedReceipt(held, _alreadyClosed);
-      paid = charge.choice;
+      paid = charge;
       return receipt;
     });
-    if (outcome is SubmissionSucceeded) {
+    if (outcome is SubmissionSucceeded || _isAlreadyClosed(outcome)) {
       _unresolved.resolve(target);
     }
     final fiscal = await bestEffort(() async => _fiscalConfig?.load());
-    await _deliver((outcome: outcome, choice: paid), fiscal);
-    return true;
+    await _deliver((
+      outcome: outcome,
+      choice: paid.choice,
+      customerLost: paid.customerLost,
+    ), fiscal);
   }
+
+  /// None of the charges closed the stay: somebody else did.
+  static bool _isAlreadyClosed(Submission? outcome) =>
+      outcome is SubmissionFailed &&
+      outcome.failure?.code == _alreadyClosed.code;
 
   static const _alreadyClosed = ValidationFailure(
     'The session is already closed',
@@ -356,14 +455,15 @@ class CheckOutFlowCubit extends ResilientCubit<CheckOutFlowState> {
   Future<void> _finish(
     CheckOutReceipt receipt, {
     required FiscalConfig? fiscal,
-    required CheckoutChoice choice,
+    required _Settlement settlement,
     required ExitPhotos? photos,
   }) async {
     final outcome = await _followUp(
       receipt,
       photos: photos,
       fiscal: fiscal,
-      customer: choice.fiscalCustomer,
+      customer: settlement.choice.fiscalCustomer,
+      customerLost: settlement.customerLost,
       onUnexpected: reportUnexpected,
     );
     _finished.add(outcome);

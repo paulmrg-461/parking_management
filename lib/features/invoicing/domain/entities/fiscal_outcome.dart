@@ -147,6 +147,9 @@ final class FiscalNotIssued extends FiscalOutcome {
   FiscalNotIssued keptAt(KeptCustomer place) =>
       FiscalNotIssued(request, failure, kind, kept: place);
 
+  /// The invoice was never requested: the customer typed for it was lost.
+  static const customerLostCode = 'FiscalCustomerLostError';
+
   /// The customer can still be used by the server later.
   bool get canKeepCustomer =>
       (request.customer?.isValid ?? false) &&
@@ -160,6 +163,7 @@ final class FiscalNotIssued extends FiscalOutcome {
   bool get canRetry =>
       kind != FiscalFailureKind.paymentQueued &&
       !isFinal &&
+      failure.code != customerLostCode &&
       failure.code != 'InvalidFiscalCustomerError';
 
   /// No customer was typed and no document was due: offline, invoicing off, a

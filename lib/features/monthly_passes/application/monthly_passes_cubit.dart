@@ -24,6 +24,7 @@ import '../domain/entities/monthly_pass.dart';
 import '../domain/entities/monthly_pass_payment.dart';
 import '../domain/entities/pass_renewal_offer_summary.dart';
 import '../domain/repositories/monthly_pass_repository.dart';
+import '../domain/repositories/stored_pass_payments.dart';
 import '../../../core/state/resilient_cubit.dart';
 
 sealed class MonthlyPassesState extends Equatable {
@@ -42,7 +43,17 @@ final class MonthlyPassesLoading extends MonthlyPassesState {
 }
 
 /// What the last successful action did, so the page can confirm it.
-enum MonthlyPassAction { created, deleted, payment, renewed, renewalLinkSent }
+enum MonthlyPassAction {
+  created,
+  deleted,
+  payment,
+
+  /// Nothing new: an earlier attempt from this device had collected it, and
+  /// the submission carries that payment.
+  paymentAlreadyStored,
+  renewed,
+  renewalLinkSent,
+}
 
 /// Passes plus the vehicles for the create form and a precomputed
 /// vehicleId → plate map (O(1) per row).
@@ -257,6 +268,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
     CustomerMessageRepository? customerMessages,
     InvoicingRepository? invoicing,
     IssueFiscalDocument? issueFiscalDocument,
+    this._storedPayments,
   }) : _tariffs = tariffs,
        _customerMessages = customerMessages,
        _invoicing = invoicing,
@@ -269,6 +281,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   final CustomerMessageRepository? _customerMessages;
   final InvoicingRepository? _invoicing;
   final IssueFiscalDocument? _issueFiscal;
+  final StoredPassPayments? _storedPayments;
 
   /// Latest list request: older answers are dropped.
   int _listToken = 0;
@@ -401,16 +414,31 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   /// Desk collection of a pending charge. A double tap is dropped while the
   /// first call is in flight, and a retry of the same charge + method after
   /// an error/timeout reuses its idempotency key, so a lost response never
-  /// registers the money twice. Answers whether the money was registered.
+  /// registers the money twice. Answers whether THIS call registered the
+  /// money: false too for [MonthlyPassAction.paymentAlreadyStored].
   Future<bool> registerPayment(int id, String method) async {
     if (isWriting) {
       return false;
     }
     final attempt = 'payment|$id|$method';
-    final key = _paymentKeys.keyFor(attempt);
+    final key = _paymentKeys.keyFor(attempt, about: '$id');
+    MonthlyPassPayment? stored;
     final committed = await _submit(
-      () => _repository.registerPayment(id, method, idempotencyKey: key),
-      action: MonthlyPassAction.payment,
+      () async {
+        try {
+          return await _repository.registerPayment(
+            id,
+            method,
+            idempotencyKey: key,
+          );
+        } on Failure catch (failure) {
+          stored = await _storedPayment(id, failure);
+          return stored ?? (throw failure);
+        }
+      },
+      actionOf: () => stored == null
+          ? MonthlyPassAction.payment
+          : MonthlyPassAction.paymentAlreadyStored,
       apply: (loaded) => loaded.copyWith(
         pendingPayments: [
           for (final payment in loaded.pendingPayments)
@@ -419,9 +447,24 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
       ),
     );
     if (committed) {
-      _paymentKeys.release(attempt);
+      _paymentKeys.releaseAbout('$id');
     }
-    return committed;
+    return committed && stored == null;
+  }
+
+  /// "Already processed" may be this desk's own collection, whose answer was
+  /// lost. Best effort: without an answer the usual message stays.
+  Future<MonthlyPassPayment?> _storedPayment(int id, Failure failure) async {
+    if (failure.code != 'PaymentAlreadyProcessedError') {
+      return null;
+    }
+    try {
+      return await _storedPayments
+          ?.find(id, _paymentKeys.keysAbout('$id'))
+          .timeout(const Duration(seconds: 5));
+    } on Object {
+      return null;
+    }
   }
 
   /// Keys of the collections without a known outcome: others can be collected
@@ -453,6 +496,7 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
   Future<bool> _submit(
     Future<Object?> Function() perform, {
     MonthlyPassAction? action,
+    MonthlyPassAction Function()? actionOf,
     MonthlyPassesLoaded Function(MonthlyPassesLoaded loaded)? apply,
   }) async {
     final current = state;
@@ -481,12 +525,13 @@ class MonthlyPassesCubit extends ResilientCubit<MonthlyPassesState>
         return false;
       }
       final latest = latestOr(current);
+      final done = actionOf?.call() ?? action;
       emit(
         (apply?.call(latest) ?? latest).copyWith(
-          submission: action == null
+          submission: done == null
               ? const SubmissionIdle()
               : SubmissionSucceeded<Object?>(result),
-          lastAction: action,
+          lastAction: done,
         ),
       );
       return true;

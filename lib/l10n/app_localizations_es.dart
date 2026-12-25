@@ -7256,4 +7256,63 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifTypeExitBackdated => 'Salida con hora anterior';
+
+  @override
+  String get notifTypeExitFreeValidation => 'Salida sin cobro';
+
+  @override
+  String get errorFiscalCustomerLost =>
+      'Los datos del cliente escritos para la factura no se guardaron en este equipo. Pídelos de nuevo.';
+
+  @override
+  String checkOutLostTitle(String plate) {
+    return 'Revisa el cobro de $plate';
+  }
+
+  @override
+  String get checkOutLostBody =>
+      'La estadía ya está cerrada, pero su recibo no llegó a este equipo.';
+
+  @override
+  String get checkOutLostAction => 'Recuperar recibo';
+
+  @override
+  String get alreadyStoredChangesLost =>
+      'Lo que cambiaste después no se guardó.';
+
+  @override
+  String checkInStoredTitle(String plate) {
+    return '$plate ya había quedado registrado';
+  }
+
+  @override
+  String checkInStoredEntry(String time) {
+    return 'El primer intento sí se guardó. Entrada: $time';
+  }
+
+  @override
+  String checkInStoredSpot(String spot) {
+    return 'Puesto: $spot';
+  }
+
+  @override
+  String checkInStoredKeys(String answer) {
+    return 'Deja las llaves: $answer';
+  }
+
+  @override
+  String checkInStoredPhotos(String count) {
+    return 'Fotos guardadas: $count';
+  }
+
+  @override
+  String get checkInStoredOpen => 'Ver el tiquete';
+
+  @override
+  String get passPaymentStoredTitle => 'El pago ya había quedado registrado';
+
+  @override
+  String passPaymentStoredBody(String amount, String method) {
+    return 'El primer intento sí se guardó: $amount, $method.';
+  }
 }
