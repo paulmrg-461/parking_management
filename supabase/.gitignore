@@ -1,5 +1,7 @@
 volumes/db/data
 volumes/storage
+volumes/storage.*
+restore-next.sh
 volumes/snippets
 volumes/functions/**
 !volumes/functions/deno.json*

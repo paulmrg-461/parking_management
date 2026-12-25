@@ -625,7 +625,9 @@ services:
     image: supabase/supavisor:2.9.13
     restart: unless-stopped
     ports:
-      - ${POSTGRES_PORT}:5432
+      # POSTGRES_PORT is also the port inside the network, so it must be a plain
+      # number; the address to publish on goes in POSTGRES_BIND_ADDRESS.
+      - ${POSTGRES_BIND_ADDRESS:-0.0.0.0}:${POSTGRES_PORT}:5432
       - ${POOLER_PROXY_PORT_TRANSACTION}:6543
     volumes:
       - ./volumes/pooler/pooler.exs:/etc/pooler/pooler.exs:ro,z

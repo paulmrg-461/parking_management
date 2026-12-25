@@ -9,6 +9,27 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
+### Deploy and recovery (rehearsed from `0167` to `0193`)
+- **Added** `docs/runbook-deploy.md` (steps, measured downtime, way back) and
+  `supabase/preflight.sh`, a read-only check of `.env` and the host that never
+  prints a value.
+- **Fixed** `restore.sh`: over a database with newer migrations it left a mix of both
+  versions and a stopped stack, and `--no-owner` gave every function to the
+  superuser. It now restores into a new database and swaps the names.
+- **Fixed** `backup.sh`: failed runs pushed good backups out of the retention, photos
+  that could not be read were skipped in silence, and a missing `rclone` was only a
+  warning. Backups are now readable only by their owner.
+- **Fixed** `migrate.sh`: two runs at once failed, a run without a reachable database
+  waited for ever, and any `POSTGRES_PORT` other than 5432 was ignored.
+- **Fixed** `generate-env.sh`: a second run changed the keys and addresses in use, and
+  the public example `SECRET_KEY_BASE` was kept. Run `preflight.sh` to see whether
+  your installation has it.
+- **Changed** `healthcheck.sh` fails on migrations not applied and on a stopped
+  `supabase-jobs`, and its webhook also reports old backups, a full disk and
+  scheduled jobs that fail or stop.
+- **Added** `POSTGRES_BIND_ADDRESS`: the documented `POSTGRES_PORT=127.0.0.1:5432`
+  stopped the stack.
+
 ### Added
 - **Invoice a monthly pass payment later**: Mensualidades lists the paid charges
   without a document in «Pagos sin factura» (`0187`), with the same form and

@@ -6,6 +6,9 @@
 #
 # Cron example (every 5 minutes, alert on failure):
 #   */5 * * * * cd /opt/parking && HEALTHCHECK_WEBHOOK=... sh supabase/healthcheck.sh >> /var/log/parking-health.log 2>&1
+#
+# The webhook gets every failure, and at most once every six hours the warnings
+# nobody would notice otherwise: no recent backup, full disk, jobs not running.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -19,13 +22,15 @@ failures=0
 warnings=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 warn() { echo "WARN: $*"; warnings=$((warnings + 1)); }
+silent=""
+alert() { warn "$*"; silent="$silent $*;"; }
 
 sql() {
   docker compose exec -T db psql -U postgres -d "$db" -tAc "$1" 2>/dev/null | tr -d '[:space:]'
 }
 
 echo "== services"
-for service in db auth rest storage realtime functions api-gw; do
+for service in db auth rest storage realtime functions api-gw supabase-jobs; do
   state=$(docker compose ps --format '{{.Service}} {{.State}}' | awk -v s="$service" '$1==s {print $2}')
   if [ "$state" != "running" ]; then
     fail "service $service is ${state:-missing}"
@@ -47,6 +52,29 @@ echo "== database"
 applied=$(sql "select count(*) from public.schema_migrations" || true)
 [ "${applied:-0}" -gt 0 ] 2>/dev/null || fail "schema_migrations is empty (migrations never ran)"
 echo "migrations applied: ${applied:-unknown}"
+
+# `docker compose up -d` ends well even when supabase-migrate failed.
+recorded=$(docker compose exec -T db psql -U postgres -d "$db" -tAc \
+  "select name from public.schema_migrations" 2>/dev/null || true)
+for file in supabase/migrations/*.sql; do
+  name=$(basename "$file")
+  printf '%s\n' "$recorded" | grep -qxF "$name" ||
+    fail "migration $name is not applied (docker compose logs supabase-migrate)"
+done
+
+echo "== scheduled jobs"
+interval=$(getenv JOBS_INTERVAL_SECONDS)
+case "$interval" in '' | *[!0-9]*) interval=300 ;; esac
+window=$((interval * 3))
+[ "$window" -ge 1800 ] || window=1800
+jobs_log=$(docker compose logs --no-log-prefix --since "${window}s" supabase-jobs 2>/dev/null || true)
+if ! printf '%s\n' "$jobs_log" | grep -qE '^jobs: (started|cycle done)'; then
+  alert "supabase-jobs shows no completed run in the last $((window / 60)) minutes"
+fi
+# Twice or more: right after a start the functions may not answer yet.
+failing=$(printf '%s\n' "$jobs_log" | sed -n 's/^jobs: \(.*\) failed.*/\1/p' |
+  sort | uniq -d | tr '\n' ' ')
+[ -z "$failing" ] || alert "scheduled jobs failing: $failing"
 
 stale_sessions=$(sql "select count(*) from public.parking_sessions where status = 'open' and entry_time < now() - interval '48 hours'" || true)
 if [ "${stale_sessions:-0}" -gt 0 ] 2>/dev/null; then
@@ -86,29 +114,42 @@ if [ "${idempotency:-0}" -gt 100000 ] 2>/dev/null; then
 fi
 
 echo "== backups and disk"
-latest=$(ls -1dt backups/*/ 2>/dev/null | head -1 || true)
+latest=$(for dir in backups/[0-9]*T[0-9]*Z; do
+  if [ -s "$dir/parking.dump" ]; then echo "$dir"; fi
+done | sort | tail -1)
 if [ -z "$latest" ]; then
-  warn "no local backup found under backups/ (run supabase/backup.sh)"
+  alert "no local backup found under backups/ (run supabase/backup.sh)"
 else
   age_h=$(( ( $(date +%s) - $(stat -c %Y "$latest" 2>/dev/null || echo 0) ) / 3600 ))
   if [ "$age_h" -gt 26 ]; then
-    warn "latest backup is ${age_h}h old (expected < 26h): $latest"
+    alert "latest backup is ${age_h}h old (expected < 26h): $latest"
   fi
 fi
 disk=$(df -P . 2>/dev/null | awk 'NR == 2 { gsub("%", "", $5); print $5 }')
 if [ -n "${disk:-}" ] && [ "$disk" -ge 90 ] 2>/dev/null; then
-  warn "disk usage is ${disk}% (clean old backups/evidence or grow the volume)"
+  alert "disk usage is ${disk}% (clean old backups/evidence or grow the volume)"
 fi
 
 echo "== summary"
 echo "failures: $failures, warnings: $warnings"
 
-if [ "$failures" -gt 0 ] && [ -n "${HEALTHCHECK_WEBHOOK:-}" ]; then
-  payload=$(printf '{"text":"parking healthcheck: %s failure(s), %s warning(s) on %s"}' \
-    "$failures" "$warnings" "$(hostname)")
-  curl -fsS -X POST "$HEALTHCHECK_WEBHOOK" \
-    -H 'Content-Type: application/json' --data "$payload" >/dev/null || \
+# Warnings repeat at most every six hours; the marker lives with the backups.
+marker=backups/.alerted
+notify=no
+[ "$failures" -eq 0 ] || notify=yes
+if [ -n "$silent" ] && [ -z "$(find "$marker" -mmin -360 2>/dev/null)" ]; then
+  notify=yes
+fi
+if [ "$notify" = yes ] && [ -n "${HEALTHCHECK_WEBHOOK:-}" ]; then
+  detail=$(printf '%s' "$silent" | tr -d '\\"')
+  payload=$(printf '{"text":"parking healthcheck: %s failure(s), %s warning(s) on %s.%s"}' \
+    "$failures" "$warnings" "$(uname -n)" "$detail")
+  if curl -fsS -X POST "$HEALTHCHECK_WEBHOOK" \
+    -H 'Content-Type: application/json' --data "$payload" >/dev/null; then
+    [ -z "$silent" ] || { mkdir -p backups && touch "$marker"; }
+  else
     echo "WARN: could not deliver the alert webhook"
+  fi
 fi
 
 [ "$failures" -eq 0 ]

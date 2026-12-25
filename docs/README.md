@@ -20,6 +20,7 @@ Start here, then open the page you need.
 | [`slot-board.md`](slot-board.md) | **Slot board**: the live bay grid, its states and the operator actions. |
 | [`ui-kit.md`](ui-kit.md) | **Design system**: four screen states, shared widgets, tokens, accessibility and per-module conventions. |
 | [`production-readiness.md`](production-readiness.md) | **Go-live checklist**: SLOs, infrastructure, data/schema guards, security, resilience, observability and the release checklist. |
+| [`runbook-deploy.md`](runbook-deploy.md) | **Deploy**: preflight, steps in order, measured downtime, how to check and how to go back. |
 | [`operations-systemd.md`](operations-systemd.md) | Host timers for the healthcheck, notifications cron and nightly backups (retention/offsite). |
 | [`runbook-restore.md`](runbook-restore.md) | Backup contents, monthly restore drill, production restore and verification checklist. |
 | [`runbook-secrets.md`](runbook-secrets.md) | Secret inventory, quarterly review, PIN/JWT/DB rotation procedures and leak response. |
