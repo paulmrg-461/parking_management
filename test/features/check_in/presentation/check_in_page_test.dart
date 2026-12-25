@@ -25,6 +25,7 @@ import 'package:parking_management/features/check_in/application/vehicle_lookup_
 import 'package:parking_management/features/check_in/domain/entities/new_vehicle_info.dart';
 import 'package:parking_management/features/check_in/domain/entities/parking_session.dart';
 import 'package:parking_management/features/check_in/domain/repositories/check_in_repository.dart';
+import 'package:parking_management/features/check_in/domain/repositories/stored_check_ins.dart';
 import 'package:parking_management/features/check_in/application/check_in_holds.dart';
 import 'package:parking_management/features/check_in/application/known_plates.dart';
 import 'package:parking_management/features/check_in/application/plate_memory_service.dart';
@@ -123,6 +124,20 @@ class _FakeCheckInRepository implements CheckInRepository {
       photoCount: 2,
     ),
   ];
+}
+
+/// What `stored_write_result` answers; null for another booth's entry.
+class _StoredEntry implements StoredCheckIns {
+  _StoredEntry(this._entry);
+
+  final ParkingSession? Function() _entry;
+
+  @override
+  Future<ParkingSession?> find({
+    required String plate,
+    required int? lotId,
+    required List<String> heldKeys,
+  }) async => _entry();
 }
 
 class _FakeVehicleRepository implements VehicleRepository {
@@ -232,6 +247,7 @@ class _FakeScanner implements PlateScanner {
 
 void main() {
   late _FakeCheckInRepository checkIns;
+  ParkingSession? storedEntry;
   late FakeCheckOutRepository occupancy;
   late List<MethodCall> platformCalls;
 
@@ -278,6 +294,7 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    storedEntry = null;
     checkIns = _FakeCheckInRepository()
       ..listError = listError
       ..createPending = pendingResult;
@@ -298,6 +315,7 @@ void main() {
                 CreateCheckIn(checkIns),
                 checkIns,
                 activeLot: () => 1,
+                stored: _StoredEntry(() => storedEntry),
               ),
             ),
             BlocProvider<DashboardCubit>.value(value: dashboard),
@@ -522,6 +540,61 @@ void main() {
       expect(occupancy.occupancyCalls, 1);
     },
   );
+
+  testWidgets('Success: an entry that had been saved is told and its ticket '
+      'opens', (tester) async {
+    await pumpPage(tester);
+    storedEntry = ParkingSession(
+      id: 9,
+      plate: 'ABC123',
+      status: ParkingSessionStatus.open,
+      entryTime: DateTime(2026, 1, 1, 10, 5),
+      photoCount: 1,
+      spotCode: 'A1',
+    );
+    await enterPlate(tester, 'abc123');
+    checkIns.createError = const ValidationFailure(
+      'inside',
+      'DuplicateOpenSessionError',
+    );
+
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text('ABC123 ya había quedado registrado'), findsOneWidget);
+    expect(find.textContaining('Entrada: 1/1/2026 10:05'), findsOneWidget);
+    expect(find.text('Puesto: A1'), findsOneWidget);
+    expect(find.text('Deja las llaves: No'), findsOneWidget);
+    expect(find.text('Fotos guardadas: 1'), findsOneWidget);
+    expect(find.text('Lo que cambiaste después no se guardó.'), findsOneWidget);
+    expect(
+      find.text('Este vehículo ya está dentro del parqueadero'),
+      findsNothing,
+    );
+
+    await tester.tap(find.text('Ver el tiquete'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrCode), findsOneWidget);
+  });
+
+  testWidgets("Failure: another booth's entry keeps the usual message", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await enterPlate(tester, 'abc123');
+    checkIns.createError = const ValidationFailure(
+      'inside',
+      'DuplicateOpenSessionError',
+    );
+
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Este vehículo ya está dentro del parqueadero'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Failure: an empty plate is validated inline, never sent', (
     tester,

@@ -150,10 +150,12 @@ operational assumption changes.
   on the same device and by the same user, until they sign out. The request is
   kept in an encrypted box without the exit photos or the invoice data: after a
   restart the invoice has to be issued from the vehicle history.
-- A check-in whose answer was lost and is retried with changed data (plate kept,
-  other photos, bay or keys) answers "already inside", and a pass payment
-  retried with another method "already processed". Nothing is duplicated, but
-  the first ticket or payment has to be looked up.
+- A check-in or a pass payment whose answer was lost and is retried with changed
+  data is not saved twice, and the app says what the first attempt stored
+  (`stored_write_result`, `0194`). It only knows it while the attempt is held in
+  the open page or the offline queue (10 minutes for a check-in); later, or with
+  an older database, the answer is "already inside" / "already processed" again.
+  A pass payment has no printable receipt, only its invoice.
 - Coverage is measured by `flutter test --coverage` and gated in CI with
   `tool/check_coverage.dart`: global ≥ 78 %, application ≥ 90 %, domain ≥ 47 %,
   infrastructure ≥ 38 %. The layer floors are a ratchet, not the final target

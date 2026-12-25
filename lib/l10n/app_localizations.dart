@@ -12628,6 +12628,60 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Recuperar recibo'**
   String get checkOutLostAction;
+
+  /// No description provided for @alreadyStoredChangesLost.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo que cambiaste después no se guardó.'**
+  String get alreadyStoredChangesLost;
+
+  /// No description provided for @checkInStoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'{plate} ya había quedado registrado'**
+  String checkInStoredTitle(String plate);
+
+  /// No description provided for @checkInStoredEntry.
+  ///
+  /// In es, this message translates to:
+  /// **'El primer intento sí se guardó. Entrada: {time}'**
+  String checkInStoredEntry(String time);
+
+  /// No description provided for @checkInStoredSpot.
+  ///
+  /// In es, this message translates to:
+  /// **'Puesto: {spot}'**
+  String checkInStoredSpot(String spot);
+
+  /// No description provided for @checkInStoredKeys.
+  ///
+  /// In es, this message translates to:
+  /// **'Deja las llaves: {answer}'**
+  String checkInStoredKeys(String answer);
+
+  /// No description provided for @checkInStoredPhotos.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos guardadas: {count}'**
+  String checkInStoredPhotos(String count);
+
+  /// No description provided for @checkInStoredOpen.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver el tiquete'**
+  String get checkInStoredOpen;
+
+  /// No description provided for @passPaymentStoredTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El pago ya había quedado registrado'**
+  String get passPaymentStoredTitle;
+
+  /// No description provided for @passPaymentStoredBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El primer intento sí se guardó: {amount}, {method}.'**
+  String passPaymentStoredBody(String amount, String method);
 }
 
 class _AppLocalizationsDelegate

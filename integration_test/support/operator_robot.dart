@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parking_management/app/shell/app_shell.dart';
 import 'package:parking_management/app/shell/app_sidebar.dart';
 import 'package:parking_management/core/l10n/l10n.dart';
+import 'package:parking_management/core/receipt/payment_method.dart';
 import 'package:parking_management/core/widgets/plate_input_field.dart';
 import 'package:parking_management/core/widgets/sync_badge.dart';
 
@@ -214,9 +215,12 @@ class OperatorRobot {
     ),
   );
 
-  Future<void> payPendingPass() async {
+  Future<void> payPendingPass([
+    PaymentMethod method = PaymentMethod.cash,
+  ]) async {
     await press(l10n.monthlyPassCharge);
     await see(l10n.paymentMethodTitle);
+    await tap(find.widgetWithText(ListTile, method.label(l10n)));
     await press(l10n.actionConfirm);
   }
 }

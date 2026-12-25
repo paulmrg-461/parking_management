@@ -12,6 +12,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/realtime/local_activity.dart';
 import '../../../core/state/submission.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/already_stored_dialog.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/plate_input_field.dart';
 import '../../../core/widgets/plate_keypad.dart';
@@ -42,6 +43,7 @@ import '../application/vehicle_lookup_cubit.dart';
 import '../domain/entities/new_vehicle_info.dart';
 import '../domain/entities/parking_session.dart';
 import '../domain/evidence_policy.dart';
+import 'widgets/already_stored_entry.dart';
 import 'widgets/check_in_helpers.dart';
 import 'widgets/evidence_section.dart';
 import 'widgets/holds_sheet.dart';
@@ -492,10 +494,33 @@ class _CheckInPageState extends State<CheckInPage> {
         );
         showInfoSnack(context, message);
         unawaited(_showReceipt(context, result));
+      case SubmissionFailed() when state.alreadyStored != null:
+        _resetForm();
+        unawaited(context.read<DashboardCubit>().load());
+        unawaited(_showAlreadyStored(context, state.alreadyStored!));
       case SubmissionFailed(:final message, :final failure):
         showErrorSnack(context, context.l10n.errorText(message, failure));
       default:
         break;
+    }
+  }
+
+  /// The first attempt did register the car: what was saved, and its ticket.
+  Future<void> _showAlreadyStored(
+    BuildContext context,
+    ParkingSession stored,
+  ) async {
+    final open = await AlreadyStoredDialog.show(
+      context,
+      alreadyStoredEntry(context.l10n, stored),
+    );
+    if (!context.mounted) {
+      return;
+    }
+    if (open) {
+      await _showReceipt(context, stored);
+    } else {
+      _plateFocus.requestFocus();
     }
   }
 

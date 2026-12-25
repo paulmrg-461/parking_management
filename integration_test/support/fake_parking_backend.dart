@@ -143,6 +143,22 @@ class FakeParkingBackend {
     return body;
   }
 
+  /// `stored_write_result` (0194): what [caller]'s own key stored, while it is
+  /// still an open stay or a paid charge.
+  Object? storedResult(String key, Staff caller) {
+    final stored = _idempotency[key];
+    if (stored == null || stored.userId != caller.id) {
+      return null;
+    }
+    final body = stored.body! as Map<String, dynamic>;
+    final current = switch (stored.rpc) {
+      'check_in' => openSessions.any((row) => row['id'] == body['id']),
+      'register_pass_payment' => caller.isAdmin,
+      _ => false,
+    };
+    return current ? body : null;
+  }
+
   Object? _replay(
     _StoredResponse stored,
     ({int userId, String rpc, Map<String, dynamic> params}) request,

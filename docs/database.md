@@ -375,6 +375,9 @@ days).
 
 **Helpers / infrastructure**
 `current_app_user_id`, `current_app_role`, `is_admin`, `require_app_user`,
+`stored_write_result` (`0194`, read-only: what the caller's own idempotency key
+stored, for an open stay of the active lot, or a paid pass charge if they are
+its admin; null otherwise),
 `is_lot_member`, `can_read_evidence`,
 `require_admin`, `current_lot_id`, `lot_from_header`, `is_lot_admin`,
 `require_lot_admin`, `resolve_lot`, `replay_idempotent`, `remember_idempotent`,

@@ -4212,5 +4212,20 @@
   "checkOutLostTitle": "Revisa el cobro de {plate}",
   "@checkOutLostTitle": {"placeholders": {"plate": {"type": "String"}}},
   "checkOutLostBody": "La estadía ya está cerrada, pero su recibo no llegó a este equipo.",
-  "checkOutLostAction": "Recuperar recibo"
+  "checkOutLostAction": "Recuperar recibo",
+  "alreadyStoredChangesLost": "Lo que cambiaste después no se guardó.",
+  "checkInStoredTitle": "{plate} ya había quedado registrado",
+  "@checkInStoredTitle": {"placeholders": {"plate": {"type": "String"}}},
+  "checkInStoredEntry": "El primer intento sí se guardó. Entrada: {time}",
+  "@checkInStoredEntry": {"placeholders": {"time": {"type": "String"}}},
+  "checkInStoredSpot": "Puesto: {spot}",
+  "@checkInStoredSpot": {"placeholders": {"spot": {"type": "String"}}},
+  "checkInStoredKeys": "Deja las llaves: {answer}",
+  "@checkInStoredKeys": {"placeholders": {"answer": {"type": "String"}}},
+  "checkInStoredPhotos": "Fotos guardadas: {count}",
+  "@checkInStoredPhotos": {"placeholders": {"count": {"type": "String"}}},
+  "checkInStoredOpen": "Ver el tiquete",
+  "passPaymentStoredTitle": "El pago ya había quedado registrado",
+  "passPaymentStoredBody": "El primer intento sí se guardó: {amount}, {method}.",
+  "@passPaymentStoredBody": {"placeholders": {"amount": {"type": "String"}, "method": {"type": "String"}}}
 }

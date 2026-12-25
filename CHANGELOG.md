@@ -55,6 +55,12 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
   receipt; scanning its ticket does the same. An open stay is never charged
   again by it, nothing goes to the offline queue, and signing out deletes it. No
   exit photo or invoice data is stored.
+- **What a first attempt stored is told** (`0194`): when a check-in without an
+  answer is retried with other photos, bay or keys, the page says that the first
+  one was saved, with its entry time, spot, keys and photos, that the later
+  changes were not, and opens its ticket. A pass payment retried with another
+  method says the recorded method and amount and offers its invoice. Another
+  booth's entry or payment keeps the usual message.
 
 ### Security
 - **A withdrawal cannot exceed the cash of the shift** (`0191`, `SEC-10`): the

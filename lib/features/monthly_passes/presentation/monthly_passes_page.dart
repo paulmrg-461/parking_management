@@ -37,6 +37,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../settings/application/whatsapp_mode.dart';
 import '../../settings/domain/whatsapp_url.dart';
 import 'customer_message.dart';
+import '../../../core/widgets/already_stored_dialog.dart';
 import '../../../core/widgets/submission_feedback.dart';
 import '../../../core/widgets/submission_listener.dart';
 import '../../vehicles/domain/entities/vehicle.dart';
@@ -76,7 +77,7 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
       onRefresh: context.read<MonthlyPassesCubit>().load,
       body: SubmissionListener<MonthlyPassesCubit, MonthlyPassesState>(
         submissionOf: _submissionOf,
-        onSuccess: (context, _) => _confirmAction(context),
+        onSuccess: _confirmAction,
         child: BlocBuilder<MonthlyPassesCubit, MonthlyPassesState>(
           buildWhen: (previous, current) =>
               previous is! MonthlyPassesLoaded ||
@@ -290,23 +291,59 @@ class _MonthlyPassesPageState extends State<MonthlyPassesPage> {
 
   /// Confirms creates, edits, deletes and payment collections in text and to
   /// screen readers.
-  void _confirmAction(BuildContext context) {
+  void _confirmAction(BuildContext context, Object? result) {
     final state = context.read<MonthlyPassesCubit>().state;
     final action = state is MonthlyPassesLoaded ? state.lastAction : null;
     final l10n = context.l10n;
+    if (action == MonthlyPassAction.paymentAlreadyStored &&
+        result is MonthlyPassPayment) {
+      unawaited(_showStoredPayment(context, result));
+      return;
+    }
     final message = switch (action) {
       MonthlyPassAction.created => l10n.monthlyPassCreated,
       MonthlyPassAction.deleted => l10n.monthlyPassDeleted,
       MonthlyPassAction.payment => l10n.monthlyPassPaymentDone,
       MonthlyPassAction.renewed => l10n.monthlyPassRenewed,
       MonthlyPassAction.renewalLinkSent => l10n.passRenewalLinkQueued,
-      null => null,
+      MonthlyPassAction.paymentAlreadyStored || null => null,
     };
     if (message == null) {
       return;
     }
     unawaited(SemanticsService.announce(message, Directionality.of(context)));
     showInfoSnack(context, message);
+  }
+
+  /// The first attempt did collect it: what was saved, and its invoice when
+  /// the lot issues them.
+  Future<void> _showStoredPayment(
+    BuildContext context,
+    MonthlyPassPayment stored,
+  ) async {
+    final l10n = context.l10n;
+    final config = await context
+        .read<MonthlyPassesCubit>()
+        .paymentFiscalConfig();
+    if (!context.mounted) {
+      return;
+    }
+    final issue = await AlreadyStoredDialog.show(
+      context,
+      AlreadyStoredDialog(
+        title: l10n.passPaymentStoredTitle,
+        lines: [
+          l10n.passPaymentStoredBody(
+            Formatters.money(stored.amount),
+            paymentMethodLabel(l10n, stored.paymentMethod),
+          ),
+        ],
+        actionLabel: config == null ? null : l10n.invoicingIssue,
+      ),
+    );
+    if (issue && context.mounted) {
+      await _issuePassInvoice(context, stored.id, config!);
+    }
   }
 
   void _showCreateDialog(BuildContext context) {
@@ -730,17 +767,23 @@ class _UninvoicedPaymentTile extends StatelessWidget {
       showErrorSnack(context, context.l10n.fiscalConfigUnavailable);
       return;
     }
-    await issueFiscalLater(
-      context,
-      request: FiscalRequest(
-        source: FiscalSource.passPayment,
-        sourceId: payment.paymentId,
-        config: config,
-      ),
-      send: cubit.issueFiscalLater,
-    );
+    await _issuePassInvoice(context, payment.paymentId, config);
   }
 }
+
+Future<void> _issuePassInvoice(
+  BuildContext context,
+  int paymentId,
+  FiscalConfig config,
+) => issueFiscalLater(
+  context,
+  request: FiscalRequest(
+    source: FiscalSource.passPayment,
+    sourceId: paymentId,
+    config: config,
+  ),
+  send: context.read<MonthlyPassesCubit>().issueFiscalLater,
+);
 
 class _PendingPaymentTile extends StatelessWidget {
   const _PendingPaymentTile({required this.payment});

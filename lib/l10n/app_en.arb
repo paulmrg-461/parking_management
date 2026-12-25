@@ -3689,5 +3689,20 @@
   "checkOutLostTitle": "Check the charge of {plate}",
   "@checkOutLostTitle": {"placeholders": {"plate": {"type": "String"}}},
   "checkOutLostBody": "The stay is already closed, but its receipt never reached this device.",
-  "checkOutLostAction": "Get the receipt"
+  "checkOutLostAction": "Get the receipt",
+  "alreadyStoredChangesLost": "What you changed afterwards was not saved.",
+  "checkInStoredTitle": "{plate} was already registered",
+  "@checkInStoredTitle": {"placeholders": {"plate": {"type": "String"}}},
+  "checkInStoredEntry": "The first attempt did get saved. Entry: {time}",
+  "@checkInStoredEntry": {"placeholders": {"time": {"type": "String"}}},
+  "checkInStoredSpot": "Spot: {spot}",
+  "@checkInStoredSpot": {"placeholders": {"spot": {"type": "String"}}},
+  "checkInStoredKeys": "Left the keys: {answer}",
+  "@checkInStoredKeys": {"placeholders": {"answer": {"type": "String"}}},
+  "checkInStoredPhotos": "Photos saved: {count}",
+  "@checkInStoredPhotos": {"placeholders": {"count": {"type": "String"}}},
+  "checkInStoredOpen": "View the ticket",
+  "passPaymentStoredTitle": "The payment was already registered",
+  "passPaymentStoredBody": "The first attempt did get saved: {amount}, {method}.",
+  "@passPaymentStoredBody": {"placeholders": {"amount": {"type": "String"}, "method": {"type": "String"}}}
 }
