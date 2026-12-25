@@ -160,20 +160,42 @@ class _CheckOutPageState extends State<CheckOutPage> {
             listener: _onFlow,
           ),
         ],
-        child: Column(
-          children: [
-            _buildFilterBar(context),
-            const ShiftBanner(),
-            BlocProvider.value(
-              value: _lostReceipts,
-              child: const LostReceiptBanner(),
-            ),
-            Expanded(child: _buildSessions(context)),
-          ],
-        ),
+        child: _headerScrolls(context)
+            ? NestedScrollView(
+                headerSliverBuilder: (context, _) => [
+                  SliverToBoxAdapter(child: _buildHeader(context)),
+                ],
+                body: _buildSessions(context),
+              )
+            : Column(
+                children: [
+                  _buildHeader(context),
+                  Expanded(child: _buildSessions(context)),
+                ],
+              ),
       ),
     );
   }
+
+  static const _largeText = 1.3;
+  static const _lowScreen = 800.0;
+
+  /// With large text on a phone the header alone fills the page and leaves no
+  /// room for the list. Otherwise the search bar stays at hand.
+  static bool _headerScrolls(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) > _largeText &&
+      MediaQuery.sizeOf(context).height < _lowScreen;
+
+  Widget _buildHeader(BuildContext context) => Column(
+    children: [
+      _buildFilterBar(context),
+      const ShiftBanner(),
+      BlocProvider.value(
+        value: _lostReceipts,
+        child: const LostReceiptBanner(),
+      ),
+    ],
+  );
 
   Widget _buildSessions(BuildContext context) =>
       BlocSelector<CheckOutFlowCubit, CheckOutFlowState, int?>(

@@ -9,6 +9,10 @@ releases yet; everything below is unreleased work on `feature/supabase`.**
 
 ## [Unreleased] — 2026-12-24 (check-out, write safety, booking protection)
 
+### Check-out with large text
+- **Fixed** on a phone with large text the search bar and the notices filled the
+  check-out page and left no room for the cars. They now scroll away with the list.
+
 ### Deploy and recovery (rehearsed from `0167` to `0193`)
 - **Added** `docs/runbook-deploy.md` (steps, measured downtime, way back) and
   `supabase/preflight.sh`, a read-only check of `.env` and the host that never

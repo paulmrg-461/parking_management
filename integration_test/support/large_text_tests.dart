@@ -124,6 +124,7 @@ class _ShiftTour {
 
   Future<void> _checkOut(int session) async {
     await _open('/check-out');
+    await _reveal(find.byKey(ValueKey('check_out_charge_$session')));
     await robot.tap(ValueKey('check_out_charge_$session'));
     await robot.scrollTo(const Key('checkout_confirm'));
     await audit.check('settlement');
@@ -142,6 +143,17 @@ class _ShiftTour {
     await robot.press(robot.l10n.receiptView);
     await audit.check('receipt');
     await robot.closeReceipt();
+  }
+
+  /// A lazy list builds nothing while a tall header takes the whole page.
+  Future<void> _reveal(Finder row) async {
+    for (var drags = 0; row.evaluate().isEmpty && drags < 10; drags++) {
+      await robot.tester.dragFrom(
+        const Offset(180, 400),
+        const Offset(0, -150),
+      );
+      await app.settle();
+    }
   }
 
   Future<void> _passes() async {
