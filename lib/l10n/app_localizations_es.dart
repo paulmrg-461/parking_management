@@ -1746,6 +1746,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shiftClose => 'Cerrar turno';
 
   @override
+  String get shiftPendingTitle => 'Hay cobros sin enviar';
+
+  @override
+  String shiftPendingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Faltan enviar $count cobros',
+      one: 'Falta enviar 1 cobro',
+    );
+    return '$_temp0. Si cierras ahora, ese dinero no quedará en este turno y el arqueo no cuadrará. Espera a que se envíen o ciérralo igualmente.';
+  }
+
+  @override
   String get shiftDifferenceConfirmTitle => 'El arqueo no cuadra';
 
   @override
@@ -3319,6 +3333,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tariffActiveLabel => 'Tarifa activa';
+
+  @override
+  String get tariffNotUsed => 'No se cobra: hay otra más antigua activa';
+
+  @override
+  String tariffDuplicate(String amount) {
+    return 'Ya hay una tarifa activa de este tipo ($amount) y se seguirá cobrando esa. Desactívala para que se use la nueva.';
+  }
 
   @override
   String get tariffDeleteTooltip => 'Eliminar tarifa';

@@ -4,6 +4,7 @@ import '../../../core/fare/fare_adjustment.dart';
 import '../../../core/receipt/receipt_data.dart';
 import '../../../core/receipt/receipt_labels.dart';
 import '../../../core/utils/cop_formatter.dart';
+import '../domain/printable_ascii.dart';
 import '../../settings/domain/entities/parking_settings.dart';
 
 /// Builds raw ESC/POS bytes for an 80mm thermal receipt. Pure Dart (no I/O),
@@ -228,7 +229,7 @@ class EscPosGenerator {
     }
     out.addAll([0x1B, 0x45, bold ? 1 : 0]); // ESC E — bold
     out.addAll([0x1B, 0x61, align]); // ESC a — alignment
-    out.addAll(latin1.encode(_latin1Safe(text)));
+    out.addAll(ascii.encode(printableAscii(text)));
     out.add(0x0A);
     if (doubleSize) {
       out.addAll(const [0x1D, 0x21, 0x00]); // reset size
@@ -240,17 +241,13 @@ class EscPosGenerator {
     if (bold) {
       out.addAll(const [0x1B, 0x45, 1]);
     }
-    out.addAll(latin1.encode(_latin1Safe('$label: $value')));
+    out.addAll(ascii.encode(printableAscii('$label: $value')));
     out.add(0x0A);
     if (bold) {
       out.addAll(const [0x1B, 0x45, 0]);
     }
   }
 
-  /// Replaces anything outside CP437/Latin-1 so user-typed settings (emoji,
-  /// accents) can never throw mid-print.
-  String _latin1Safe(String text) =>
-      String.fromCharCodes(text.runes.map((r) => r < 0x100 ? r : 0x3F));
 
   void _rule(List<int> out) {
     out.addAll(latin1.encode('--------------------------------'));

@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../../core/error/failure.dart';
+import '../../../core/l10n/failure_messages.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/tokens.dart';
 import '../domain/entities/lot_member.dart';
 import '../../../core/widgets/dialog_header.dart';
+import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/icon_tile.dart';
 
 class LotMembersDialog extends StatefulWidget {
@@ -26,6 +29,7 @@ class LotMembersDialog extends StatefulWidget {
 class _LotMembersDialogState extends State<LotMembersDialog> {
   List<LotMember>? _members;
   bool _busy = false;
+  Failure? _failure;
 
   @override
   void initState() {
@@ -34,10 +38,21 @@ class _LotMembersDialogState extends State<LotMembersDialog> {
   }
 
   Future<void> _load() async {
-    final members = await widget.loadMembers();
-    if (mounted) {
-      setState(() => _members = members);
+    try {
+      final members = await widget.loadMembers();
+      if (mounted) {
+        setState(() => _members = members);
+      }
+    } on Failure catch (failure) {
+      if (mounted) {
+        setState(() => _failure = failure);
+      }
     }
+  }
+
+  void _retry() {
+    setState(() => _failure = null);
+    unawaited(_load());
   }
 
   Future<void> _change(LotMember member, String? role) async {
@@ -59,6 +74,7 @@ class _LotMembersDialogState extends State<LotMembersDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final members = _members;
+    final failure = _failure;
     return AlertDialog(
       title: DialogHeader(
         icon: Icons.group_outlined,
@@ -66,7 +82,12 @@ class _LotMembersDialogState extends State<LotMembersDialog> {
       ),
       content: SizedBox(
         width: 360,
-        child: members == null
+        child: failure != null
+            ? ErrorState.compact(
+                message: l10n.failure(failure),
+                onRetry: _retry,
+              )
+            : members == null
             ? const Padding(
                 padding: EdgeInsets.all(Space.lg),
                 child: Center(child: CircularProgressIndicator()),

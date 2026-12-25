@@ -63,6 +63,21 @@ class _ReceiptPrintSheetContent extends StatelessWidget {
   final ReceiptData data;
   final ReceiptPrinter printer;
 
+  Future<void> _printPdf(BuildContext context) async {
+    final labels = ReceiptLabels.forLanguage(context.l10n.localeName);
+    try {
+      await printer.printPdf(data, labels);
+    } on Object {
+      if (context.mounted) {
+        showErrorSnack(context, context.l10n.printError);
+      }
+      return;
+    }
+    if (context.mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -82,15 +97,7 @@ class _ReceiptPrintSheetContent extends StatelessWidget {
               ),
               icon: const Icon(Icons.print),
               label: Text(l10n.printSystem),
-              onPressed: () async {
-                await printer.printPdf(
-                  data,
-                  ReceiptLabels.forLanguage(l10n.localeName),
-                );
-                if (context.mounted) {
-                  Navigator.of(context).pop();
-                }
-              },
+              onPressed: () => _printPdf(context),
             ),
             const SizedBox(height: Space.lg),
             Text(l10n.printBluetooth, style: theme.textTheme.titleSmall),

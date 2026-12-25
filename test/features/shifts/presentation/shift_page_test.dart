@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parking_management/core/sync/pending_mutation.dart';
+import 'package:parking_management/core/sync/sync_status_cubit.dart';
 import 'package:parking_management/core/money/currency.dart';
 import 'package:parking_management/core/money/money.dart';
 import 'package:parking_management/core/network/connectivity_cubit.dart';
@@ -9,6 +11,7 @@ import 'package:parking_management/features/shifts/application/shift_cubit.dart'
 import 'package:parking_management/features/shifts/presentation/shift_page.dart';
 
 import '../../../helpers/fake_shift_repository.dart';
+import '../../../helpers/fake_sync_outbox.dart';
 import '../../../helpers/test_app.dart';
 
 void main() {
@@ -513,6 +516,84 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(r'$135.000'), findsOneWidget);
+  });
+
+  group('closing with charges still in the queue', () {
+    late FakeSyncOutbox outbox;
+    late FakeShiftRepository repository;
+
+    Future<void> pumpShift(
+      WidgetTester tester, {
+      required Future<void> Function() flush,
+    }) async {
+      repository = FakeShiftRepository(currentShift: sampleShift());
+      final cubit = ShiftCubit(repository);
+      final sync = SyncStatusCubit(outbox, outbox.remove, flush);
+      addTearDown(cubit.close);
+      addTearDown(sync.close);
+      await sync.load();
+      await tester.pumpWidget(
+        testApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider.value(value: sync),
+            ],
+            child: const ShiftPage(isAdmin: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Cerrar turno'));
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() async {
+      outbox = FakeSyncOutbox();
+      await outbox.enqueue(
+        PendingMutation(
+          entityType: MutationEntity.checkOut,
+          operation: MutationOperation.close,
+          entityId: 5,
+          payloadJson: '{}',
+          enqueuedAt: DateTime.utc(2026),
+        ),
+      );
+    });
+
+    testWidgets('Security: it says so before asking for the count', (
+      tester,
+    ) async {
+      await pumpShift(tester, flush: () async {});
+
+      expect(find.text('Hay cobros sin enviar'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(repository.currentShift, isNotNull);
+      expect(find.text('Efectivo contado'), findsNothing);
+    });
+
+    testWidgets('Success: charges sent now are part of the count', (
+      tester,
+    ) async {
+      await pumpShift(
+        tester,
+        flush: () async {
+          await outbox.remove(0);
+          repository.currentShift = sampleShift(openingFloat: 12000);
+        },
+      );
+
+      expect(find.text('Hay cobros sin enviar'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Efectivo contado'),
+        '${sampleShift(openingFloat: 12000).expectedCash}',
+      );
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+      // Compared with the new total: no difference to confirm.
+      expect(find.text('No hay turno abierto'), findsOneWidget);
+    });
   });
 }
 

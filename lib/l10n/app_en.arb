@@ -940,6 +940,15 @@
   "shiftWithdraw": "Withdraw cash",
   "shiftDeposit": "Deposit cash",
   "shiftClose": "Close shift",
+  "shiftPendingTitle": "Some charges are not sent yet",
+  "shiftPendingBody": "{count, plural, =1{1 charge is still to be sent} other{{count} charges are still to be sent}}. If you close now, that money will not be in this shift and the count will not match. Wait until they are sent, or close it anyway.",
+  "@shiftPendingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shiftDifferenceConfirmTitle": "The cash count does not match",
   "shiftDifferenceConfirmBody": "Difference of {amount} against the expected cash. Close the shift anyway?",
   "@shiftDifferenceConfirmBody": {
@@ -1760,6 +1769,15 @@
   "tariffStart": "Start (HH:MM)",
   "tariffEnd": "End (HH:MM)",
   "tariffActiveLabel": "Tariff active",
+  "tariffNotUsed": "Not charged: an older one is active",
+  "tariffDuplicate": "There is already an active tariff of this type ({amount}) and it will still be the one charged. Deactivate it to use the new one.",
+  "@tariffDuplicate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "tariffDeleteTooltip": "Delete tariff",
   "tariffDeleteTitle": "Delete tariff?",
   "tariffDeleteBody": "Tariff {label} will be deleted. This cannot be undone.",

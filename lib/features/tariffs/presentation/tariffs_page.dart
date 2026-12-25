@@ -58,6 +58,9 @@ class _TariffsPageState extends State<TariffsPage> {
               itemBuilder: (context, index) => _TariffTile(
                 tariff: loaded.tariffs[index],
                 categoryName: _categoryName(context, loaded, index),
+                notCharged: tariffsNotCharged(
+                  loaded.tariffs,
+                ).contains(loaded.tariffs[index].id),
               ),
             ),
           ),
@@ -107,17 +110,28 @@ class _TariffsPageState extends State<TariffsPage> {
       showDialog<void>(
         context: context,
         builder: (_) =>
-            CreateTariffDialog(categories: options, onCreate: cubit.create),
+            CreateTariffDialog(
+              categories: options,
+              tariffs: state is TariffsLoaded ? state.tariffs : const [],
+              onCreate: cubit.create,
+            ),
       ),
     );
   }
 }
 
 class _TariffTile extends StatelessWidget {
-  const _TariffTile({required this.tariff, required this.categoryName});
+  const _TariffTile({
+    required this.tariff,
+    required this.categoryName,
+    required this.notCharged,
+  });
 
   final Tariff tariff;
   final String categoryName;
+
+  /// Active, but an older tariff of the same type is the one in use.
+  final bool notCharged;
 
   String get _window => tariff.type == TariffType.nightly
       ? ' · ${tariff.startTime}–${tariff.endTime}'
@@ -149,7 +163,18 @@ class _TariffTile extends StatelessWidget {
           style: Theme.of(context).textTheme.titleSmall
               ?.copyWith(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text('${Formatters.money(tariff.amount)}$_window'),
+        subtitle: Text.rich(
+          TextSpan(
+            text: '${Formatters.money(tariff.amount)}$_window',
+            children: [
+              if (notCharged)
+                TextSpan(
+                  text: '\n${l10n.tariffNotUsed}',
+                  style: TextStyle(color: scheme.error),
+                ),
+            ],
+          ),
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

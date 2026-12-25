@@ -3089,6 +3089,18 @@ abstract class AppLocalizations {
   /// **'Cerrar turno'**
   String get shiftClose;
 
+  /// No description provided for @shiftPendingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Hay cobros sin enviar'**
+  String get shiftPendingTitle;
+
+  /// No description provided for @shiftPendingBody.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{Falta enviar 1 cobro} other{Faltan enviar {count} cobros}}. Si cierras ahora, ese dinero no quedará en este turno y el arqueo no cuadrará. Espera a que se envíen o ciérralo igualmente.'**
+  String shiftPendingBody(int count);
+
   /// No description provided for @shiftDifferenceConfirmTitle.
   ///
   /// In es, this message translates to:
@@ -5848,6 +5860,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tarifa activa'**
   String get tariffActiveLabel;
+
+  /// No description provided for @tariffNotUsed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se cobra: hay otra más antigua activa'**
+  String get tariffNotUsed;
+
+  /// No description provided for @tariffDuplicate.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay una tarifa activa de este tipo ({amount}) y se seguirá cobrando esa. Desactívala para que se use la nueva.'**
+  String tariffDuplicate(String amount);
 
   /// No description provided for @tariffDeleteTooltip.
   ///

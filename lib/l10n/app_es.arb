@@ -981,6 +981,15 @@
   "shiftWithdraw": "Retirar efectivo",
   "shiftDeposit": "Ingresar efectivo",
   "shiftClose": "Cerrar turno",
+  "shiftPendingTitle": "Hay cobros sin enviar",
+  "shiftPendingBody": "{count, plural, =1{Falta enviar 1 cobro} other{Faltan enviar {count} cobros}}. Si cierras ahora, ese dinero no quedará en este turno y el arqueo no cuadrará. Espera a que se envíen o ciérralo igualmente.",
+  "@shiftPendingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shiftDifferenceConfirmTitle": "El arqueo no cuadra",
   "shiftDifferenceConfirmBody": "Diferencia de {amount} frente al efectivo esperado. ¿Cerrar el turno igualmente?",
   "@shiftDifferenceConfirmBody": {
@@ -1999,6 +2008,15 @@
   "tariffStart": "Inicio (HH:MM)",
   "tariffEnd": "Fin (HH:MM)",
   "tariffActiveLabel": "Tarifa activa",
+  "tariffNotUsed": "No se cobra: hay otra más antigua activa",
+  "tariffDuplicate": "Ya hay una tarifa activa de este tipo ({amount}) y se seguirá cobrando esa. Desactívala para que se use la nueva.",
+  "@tariffDuplicate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "tariffDeleteTooltip": "Eliminar tarifa",
   "tariffDeleteTitle": "¿Eliminar tarifa?",
   "tariffDeleteBody": "Se eliminará la tarifa {label}. Esta acción no se puede deshacer.",

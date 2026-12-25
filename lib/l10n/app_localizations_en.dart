@@ -1731,6 +1731,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shiftClose => 'Close shift';
 
   @override
+  String get shiftPendingTitle => 'Some charges are not sent yet';
+
+  @override
+  String shiftPendingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count charges are still to be sent',
+      one: '1 charge is still to be sent',
+    );
+    return '$_temp0. If you close now, that money will not be in this shift and the count will not match. Wait until they are sent, or close it anyway.';
+  }
+
+  @override
   String get shiftDifferenceConfirmTitle => 'The cash count does not match';
 
   @override
@@ -3294,6 +3308,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tariffActiveLabel => 'Tariff active';
+
+  @override
+  String get tariffNotUsed => 'Not charged: an older one is active';
+
+  @override
+  String tariffDuplicate(String amount) {
+    return 'There is already an active tariff of this type ($amount) and it will still be the one charged. Deactivate it to use the new one.';
+  }
 
   @override
   String get tariffDeleteTooltip => 'Delete tariff';
