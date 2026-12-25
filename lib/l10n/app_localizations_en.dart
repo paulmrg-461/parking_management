@@ -7163,4 +7163,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBookingConfirm => 'Turn on captcha';
+
+  @override
+  String errorWithdrawalExceedsCash(String amount) {
+    return 'The withdrawal exceeds the cash of the shift. Available: $amount.';
+  }
 }

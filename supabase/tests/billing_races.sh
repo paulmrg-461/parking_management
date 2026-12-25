@@ -1,6 +1,7 @@
 #!/bin/sh
-# Races of check_in, check_out and revoke_merchant_validation (0180), each with
-# two real connections. The first one keeps its transaction open until the
+# Races of check_in, check_out and revoke_merchant_validation (0180) and of the
+# withdrawals (0191), each with two real
+# connections. The first one keeps its transaction open until the
 # second is blocked on a lock, so the order is fixed and nothing depends on
 # timing. Commits its fixtures: run it last, on the throwaway test database.
 set -eu
@@ -99,5 +100,21 @@ REVOKE="select public.revoke_merchant_validation(
 race "$REVOKE" "select public.check_out($S) ->> 'amount_charged'"
 expect "the revoked benefit is not applied" "$(cat "$WORK/second")" "10000"
 expect "the validation stays revoked" "$(validation "$S")" "revoked 0"
+
+echo "race: two withdrawals of the same cash"
+$PSQL -c "$LOGIN" -c "select public.open_shift(10000)" >/dev/null
+WITHDRAW="select public.add_cash_movement('withdrawal', 8000, 'bank') ->> 'expected_cash'"
+race "$WITHDRAW" "$WITHDRAW"
+expect "the first one leaves 2000" "$(tail -1 "$WORK/first")" "2000"
+expect "the second one is refused" \
+  "$(grep -c 'HINT: *WithdrawalExceedsCashError' "$WORK/second" || true)" "1"
+expect "only one is stored" "$($PSQL -c "select count(*) from public.cash_movements m
+  join public.shifts s on s.id = m.shift_id where s.lot_id = $LOT")" "1"
+
+echo "race: a withdrawal waits for a sale"
+S=$(stay RACESALE)
+race "select public.check_out($S, p_discount_amount => 0) ->> 'payment_method'" \
+  "select public.add_cash_movement('withdrawal', 6000, 'bank') ->> 'expected_cash'"
+expect "the sale counts" "$(cat "$WORK/second")" "1000"
 
 exit "$FAILED"

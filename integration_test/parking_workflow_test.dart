@@ -257,6 +257,33 @@ void main() {
     expect(app.committedRpcs, ['open_shift']);
   });
 
+  testWidgets('a withdrawal cannot leave the shift without cash', (
+    tester,
+  ) async {
+    final (app, operator) = await start(tester);
+    final l10n = operator.l10n;
+    await operator.signIn(operatorAna);
+    await operator.openShift('50000');
+    await operator.see(r'$50.000');
+
+    // The same person took cash out on another device: this page is old.
+    app.backend.write('add_cash_movement', {
+      'p_type': 'withdrawal',
+      'p_amount': 40000,
+    }, operatorAna);
+    await operator.withdraw('20000');
+    await operator.see(l10n.errorWithdrawalExceedsCash(r'$10.000'));
+    await operator.see(r'$10.000');
+
+    await operator.withdraw('10000');
+    await operator.see(l10n.shiftMovementDone);
+    expect(app.committedRpcs, [
+      'open_shift',
+      'add_cash_movement',
+      'add_cash_movement',
+    ]);
+  });
+
   testWidgets('an operator cannot reach an admin page', (tester) async {
     final (app, operator) = await start(tester);
     app.backend.seedUnpaidPass('MES001', amount: 120000);

@@ -259,4 +259,30 @@ void main() {
       );
     },
   );
+
+  PostgrestException refusedWithdrawal(Object? details) => PostgrestException(
+    message: 'InvalidCashMovementAmount',
+    code: 'P0001',
+    hint: 'WithdrawalExceedsCashError',
+    details: details,
+  );
+
+  test('Success: a withdrawal over the cash carries what is available', () {
+    expect(
+      mapSupabaseError(refusedWithdrawal('10000')),
+      const WithdrawalExceedsCashFailure(10000),
+    );
+  });
+
+  test('Failure: without a readable amount it keeps the generic error', () {
+    for (final details in [null, '', 'x']) {
+      expect(
+        mapSupabaseError(refusedWithdrawal(details)),
+        const ValidationFailure(
+          'InvalidCashMovementAmount',
+          'InvalidCashMovementAmount',
+        ),
+      );
+    }
+  });
 }

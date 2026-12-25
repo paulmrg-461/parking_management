@@ -243,4 +243,15 @@ void main() {
       'You do not have access to this parking lot',
     );
   });
+
+  test('Success: an excessive withdrawal says what is available', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    const withdrawal = WithdrawalExceedsCashFailure(12500);
+
+    expect(
+      es.failure(withdrawal),
+      r'El retiro supera el efectivo del turno. Disponible: $12.500.',
+    );
+    expect(en.failure(withdrawal), contains(r'Available: $12.500.'));
+  });
 }

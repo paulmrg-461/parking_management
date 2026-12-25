@@ -12562,6 +12562,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Activar captcha'**
   String get settingsBookingConfirm;
+
+  /// No description provided for @errorWithdrawalExceedsCash.
+  ///
+  /// In es, this message translates to:
+  /// **'El retiro supera el efectivo del turno. Disponible: {amount}.'**
+  String errorWithdrawalExceedsCash(String amount);
 }
 
 class _AppLocalizationsDelegate

@@ -7223,4 +7223,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsBookingConfirm => 'Activar captcha';
+
+  @override
+  String errorWithdrawalExceedsCash(String amount) {
+    return 'El retiro supera el efectivo del turno. Disponible: $amount.';
+  }
 }

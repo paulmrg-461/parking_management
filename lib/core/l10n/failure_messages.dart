@@ -1,4 +1,5 @@
 import '../error/failure.dart';
+import '../money/money.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Must match the text `mapSupabaseError` uses for a 403 without a `code`.
@@ -10,7 +11,10 @@ const _forbiddenDetail = 'Forbidden';
 /// code show the backend `detail` as-is.
 extension FailureMessages on AppLocalizations {
   String failure(Failure failure) =>
-      _rateLimited(failure) ?? _byCode(failure.code) ?? _byType(failure);
+      _rateLimited(failure) ??
+      _cashLimit(failure) ??
+      _byCode(failure.code) ??
+      _byType(failure);
 
   /// [failure] when present, else the raw [message] (legacy states).
   String errorText(String message, Failure? failure) =>
@@ -39,6 +43,10 @@ extension FailureMessages on AppLocalizations {
     final minutes = (retry.inSeconds / 60).ceil();
     return errorRateLimited(minutes < 1 ? 1 : minutes);
   }
+
+  String? _cashLimit(Failure failure) => failure is WithdrawalExceedsCashFailure
+      ? errorWithdrawalExceedsCash(Money.format(failure.available))
+      : null;
 
   String? _byCode(String? code) => switch (code) {
     null => null,

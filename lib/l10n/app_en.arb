@@ -3676,5 +3676,7 @@
   "settingsBookingEmpty": "This site has no web booking settings yet.",
   "settingsBookingConfirmTitle": "Turn on the captcha?",
   "settingsBookingConfirmBody": "The app cannot check whether the server has the Turnstile secret key (TURNSTILE_SECRET_KEY). If it is missing or wrong, every online booking for this site will be blocked. Make a test booking after turning it on; you can turn it off here at any time.",
-  "settingsBookingConfirm": "Turn on captcha"
+  "settingsBookingConfirm": "Turn on captcha",
+  "errorWithdrawalExceedsCash": "The withdrawal exceeds the cash of the shift. Available: {amount}.",
+  "@errorWithdrawalExceedsCash": {"placeholders": {"amount": {"type": "String"}}}
 }
