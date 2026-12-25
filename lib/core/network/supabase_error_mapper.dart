@@ -219,11 +219,31 @@ Failure _postgrest(sb.PostgrestException error) {
   if (message == 'VersionConflictError') {
     return const VersionConflictFailure(null);
   }
+  final precise = _byHint(error);
+  if (precise != null) {
+    return precise;
+  }
   if (_domainCodes.contains(message)) {
     return ValidationFailure(message, message);
   }
   return _transient(error) ?? _postgrestCode(error);
 }
+
+/// Newer rules raise a message that older apps already translate and name the
+/// exact rule in the hint (0191, 0192).
+Failure? _byHint(sb.PostgrestException error) {
+  switch (error.hint) {
+    case WithdrawalExceedsCashFailure.serverCode:
+      final available = int.tryParse('${error.details}');
+      return available == null ? null : WithdrawalExceedsCashFailure(available);
+    case final hint? when _hintCodes.contains(hint):
+      return ValidationFailure(hint, hint);
+    default:
+      return null;
+  }
+}
+
+const _hintCodes = {'ExitMethodAdminError'};
 
 bool _isInvalidToken(sb.PostgrestException error) =>
     error.message == 'InvalidTokenError' || error.hint == 'InvalidTokenError';

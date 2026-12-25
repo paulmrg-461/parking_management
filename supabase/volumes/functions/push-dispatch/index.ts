@@ -10,6 +10,7 @@
 // Without FCM_SERVICE_ACCOUNT_JSON it is a safe no-op; in-app notifications
 // still arrive through Supabase Realtime.
 
+import { pushPayload } from '../_shared/push_payload.ts'
 import { checkServiceKey } from '../_shared/service_auth.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -297,7 +298,7 @@ Deno.serve(async (req) => {
   if (!response.ok || !Array.isArray(body)) {
     return done({ configured: true, error: 'Could not read notifications' }, 500)
   }
-  const pending = body as PendingNotification[]
+  const pending = (body as PendingNotification[]).map(pushPayload)
   if (pending.length === 0) {
     return done({ configured: true, sent: 0, failed: 0, pending: 0 })
   }

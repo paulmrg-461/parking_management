@@ -143,6 +143,13 @@ class OperatorRobot {
     await see(l10n.shiftOpenedDone);
   }
 
+  Future<void> withdraw(String amount) async {
+    await press(l10n.shiftWithdraw);
+    await type(l10n.fieldAmount, amount);
+    await type(l10n.shiftReason, 'Banco');
+    await press(l10n.actionConfirm);
+  }
+
   Future<void> checkInNewCar(String plate) async {
     await goTo('/check-in');
     await type(find.byType(PlateInputField), plate);

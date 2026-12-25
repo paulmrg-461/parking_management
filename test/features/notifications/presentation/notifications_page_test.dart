@@ -329,6 +329,36 @@ void main() {
     expect(find.text('Aviso de waitlist_offer'), findsOneWidget);
     expect(find.text('Aviso de cash_anomaly'), findsNothing);
   });
+
+  testWidgets('Success: a back-dated exit notice has its label and icon', (
+    tester,
+  ) async {
+    final repository = FakeNotificationRepository(
+      items: [
+        AppNotification(
+          id: 9,
+          type: 'exit_backdated',
+          title: 'Salidas con hora anterior: 2',
+          body: 'Ana registró 2 salidas',
+          createdAt: DateTime.utc(2026, 12, 24, 12),
+        ),
+      ],
+    );
+    final cubit = NotificationsCubit(repository);
+    await cubit.start(1);
+    addTearDown(cubit.close);
+    addTearDown(repository.dispose);
+    await tester.pumpWidget(
+      testApp(
+        BlocProvider.value(value: cubit, child: const NotificationsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('· Salida con hora anterior'), findsOneWidget);
+    expect(find.byIcon(Icons.history_toggle_off), findsWidgets);
+    expect(find.byIcon(Icons.notifications), findsNothing);
+  });
 }
 
 class _FakeWebPushService implements WebPushService {
